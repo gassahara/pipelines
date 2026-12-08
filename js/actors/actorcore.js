@@ -79,7 +79,7 @@ function SETACTORSTATE(ACTORNAME, ENV) {
   return ENV;
 }
 
-// ---------- §17.2 — Env slice (fresh-env return, I-3) ----------
+
 
 function ENSUREENVSLICE(ENV, SLICENAME, INITFN) {
   var E = ENV || {};
@@ -162,7 +162,7 @@ function DISPATCHIMMUTABLE(ACTORNAME, BEHAVIOR, MESSAGE) {
   });
 }
 
-// ---------- §17.4 — Actor registry, render accessor, ping ----------
+
 
 var ACTORREGISTRYREF = { current: Object.freeze({}) };
 
@@ -200,7 +200,7 @@ function PINGACTOR(ACTORNAME, RESPONSESPEC) {
   return TAG;
 }
 
-// ---------- §17.5 — Trigger registry (ref-swap, I-2) ----------
+
 
 function CREATETRIGGERREGISTRY() {
   return { current: Object.freeze({}) };
@@ -248,7 +248,7 @@ function REVALIDATEALL(REGISTRY) {
   return NEXT;
 }
 
-// ---------- §17.6 — Message validator ----------
+
 
 function CREATEMESSAGEVALIDATOR(SCHEMA) {
   var S = SCHEMA || {};
@@ -278,7 +278,7 @@ function CREATEMESSAGEVALIDATOR(SCHEMA) {
   };
 }
 
-// ---------- §17.7 — Dispatcher-object collection (I-1, I-2) ----------
+
 
 function CREATEGARBAGECOLLECTOR() {
   return { OBJECTS: Object.freeze([]), NEXTID: 1 };
@@ -370,7 +370,7 @@ function COLLECTENDED(GC) {
   return BEFORE - NEXT.length;
 }
 
-// ---------- §17.8 — Actor handle (I-1, I-6) ----------
+
 
 function CREATEACTORHANDLE(ACTORNAME) {
   if (typeof ACTORNAME !== 'string' || ACTORNAME.length === 0) {
@@ -439,26 +439,26 @@ function CREATEACTORHANDLE(ACTORNAME) {
   });
 }
 
-// ============================================================
-// §18 — Inference facility (P-INFER-001)
-// ============================================================
-//
-// INFERDISPATCHSTRATEGY is a pure function of (RECIPIENT, TYPE, PAYLOAD,
-// SENDER, TAG, RESPONSESPEC) and the current registry snapshots. It
-// returns { route, batch, suppress, reason }.
-//
-// Heuristic rules (evaluated in order):
-//   0. TYPE ∈ RESPONSETYPES                → mailbox
-//   1. RECIPIENT ∈ POLLERRECIPIENTS        → mailbox
-//   2. RECIPIENT ∈ BROADCASTRECIPIENTS     → broadcast
-//   3. RECIPIENT ∈ ACTORCONSUMERS          → direct
-//   4. TYPE ∈ SUPPRESSIBLETYPES ∧ below threshold → suppress
-//   5. TYPE ∈ BATCHABLETYPES               → batch
-//   6. fallback                            → mailbox
-//
-// Every registry uses the frozen-value/ref-swap idiom (I-2).
 
-// ---------- §18.0 — Script-load timeout (P-FLOW-BOUND-001) ----------
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 var SCRIPTLOADTIMEOUTREF = { current: 5000 };
 
@@ -476,7 +476,7 @@ function SETSCRIPTLOADTIMEOUT(MS) {
   return MS;
 }
 
-// ---------- §18.1 — Poller recipients ----------
+
 
 var POLLERRECIPIENTSREF = { current: Object.freeze({ BLOCKCOMPILER: true }) };
 
@@ -503,7 +503,7 @@ function UNREGISTERPOLLERRECIPIENT(NAME) {
   return true;
 }
 
-// ---------- §18.2 — Broadcast recipients ----------
+
 
 var BROADCASTRECIPIENTSREF = { current: Object.freeze({ BROADCAST: true }) };
 
@@ -530,7 +530,7 @@ function UNREGISTERBROADCASTRECIPIENT(NAME) {
   return true;
 }
 
-// ---------- §18.3 — Suppressible types ----------
+
 
 var SUPPRESSIBLETYPESREF = { current: Object.freeze({}) };
 
@@ -557,7 +557,7 @@ function UNREGISTERSUPPRESSIBLETYPE(TYPE) {
   return true;
 }
 
-// ---------- §18.4 — Batchable types ----------
+
 
 var BATCHABLETYPESREF = { current: Object.freeze({}) };
 
@@ -584,10 +584,10 @@ function UNREGISTERBATCHABLETYPE(TYPE) {
   return true;
 }
 
-// ---------- §18.5 — Batch windows ----------
-//
-// @refinement=R-BATCH (RUN 23) — initial value empty. DEBUGACTOR registers
-// the LOGLINE window (250 ms) at its own load time via SETBATCHWINDOW.
+
+
+
+
 
 var BATCHWINDOWSREF = { current: Object.freeze({}) };
 
@@ -607,7 +607,7 @@ function SETBATCHWINDOW(TYPE, MS) {
   return MS;
 }
 
-// ---------- §18.6 — Verbosity thresholds ----------
+
 
 var VERBOSITYTHRESHOLDREF = { current: Object.freeze({ LOGLINE: 'DEBUG' }) };
 
@@ -624,7 +624,7 @@ function SETVERBOSITYTHRESHOLD(TYPE, LEVEL) {
   return LEVEL;
 }
 
-// ---------- §18.7 — The inference facility ----------
+
 
 function INFERDISPATCHSTRATEGY(RECIPIENT, TYPE, PAYLOAD, SENDER, TAG, RESPONSESPEC) {
   var POLLERS = GETPOLLERRECIPIENTS();
@@ -663,12 +663,12 @@ function INFERDISPATCHSTRATEGY(RECIPIENT, TYPE, PAYLOAD, SENDER, TAG, RESPONSESP
   return { route: 'mailbox', batch: false, suppress: false, reason: 'fallback' };
 }
 
-// ---------- §18.8 — Response-type registry (P-FLOW-RESPONSE-ROUTING-003) ----------
-//
-// @proposal=P-TYPE-REGISTER-DYNAMIC-ONLY (RUN 23 Iteration 1'),
-// @refinement=R-BATCH — the bootstrap block that read MAILBOXFILTERTYPES
-// has been deleted. Each actor that owns a response type calls
-// REGISTERRESPONSETYPE at its own load time.
+
+
+
+
+
+
 
 var RESPONSETYPESREF = { current: Object.freeze({}) };
 
@@ -697,19 +697,19 @@ function UNREGISTERRESPONSETYPE(TYPE) {
   return true;
 }
 
-// ---------- §18.9 — CCC registry + CCCNOTIFY (P-CCC-FLOW-009) ----------
-//
-// The CCC (composite-block error-capture) settlement currently reads
-// from the broadcast fan-out (SUBSCRIBEBROADCAST on BLOCKEXECUTED /
-// BLOCKFAILED). Under the flow, responses travel via mailbox or
-// Promise; neither channel is a broadcast. This registry gives the
-// CCC a first-class hook into the flow: a response whose payload
-// carries CCC_TOKEN causes DISPATCHRESPOND to invoke CCCNOTIFY, which
-// dispatches to the subscribed handler. The connector is additive to
-// the broadcast channel; existing CCC subscribers are unaffected.
-//
-// The registry follows the ref-swap idiom (I-2). The CCC token
-// namespace is disjoint from the message TAG namespace.
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 var CCCREGISTRYREF = { current: Object.freeze({}) };
 
@@ -745,12 +745,12 @@ function CCCNOTIFY(TOKEN, SIGNAL) {
   var CURRENT = CCCREGISTRYREF.current;
   var HANDLER = CURRENT[TOKEN];
   if (typeof HANDLER !== 'function') return;
-  try { HANDLER(SIGNAL); } catch (E) { /* handler error does not block others */ }
+  try { HANDLER(SIGNAL); } catch (E) {  }
 }
 
-// ============================================================
-// §18b — Batch scheduler (P-INFER-001)
-// ============================================================
+
+
+
 
 var BATCHBUFFERS = {};
 
@@ -806,6 +806,6 @@ function FLUSHALLBATCHES() {
   });
 }
 
-// §19 (transducer-set registry) is REMOVED per @proposal=P-AUDIT-F-001.
-// The value-based dispatch carries transducer arrays by value through the
-// message payload. No name-keyed lookup, no registrar, no unregister.
+
+
+

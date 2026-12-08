@@ -15,8 +15,7 @@ var DOMQUERYCOMMANDREGISTRY = {
     'rewritestyleattrs', 'consolidatestyles',
     'panelayout',
     'optimizecontrast', 'optimizeharmony',
-    'optimizetextvisibility', 'optimizebuttonvisibility',
-    'settransformations'
+    'optimizetextvisibility', 'optimizebuttonvisibility'
   ],
   messages: [
     'gethtml', 'getvalue', 'getstyle', 'getposition', 'getlayout',
@@ -32,7 +31,7 @@ var DOMQUERYCOMMANDREGISTRY = {
     'optimizetextvisibility', 'optimizebuttonvisibility',
     'verifycontrast', 'verifytextvisibility', 'verifybuttonvisibility',
     'verifyharmony', 'checkfocusvisibility',
-    'settransformations'
+    'canonical'
   ],
   idexempt: ['getviewport', 'getscreen', 'matchmedia'],
   setterreqs: {
@@ -42,8 +41,7 @@ var DOMQUERYCOMMANDREGISTRY = {
     setvalue: ['value'],
     setlayout: ['value'],
     toggleclass: ['classname'],
-    rewritestyleattrs: ['rules'],
-    settransformations: []
+    rewritestyleattrs: ['rules']
   }
 };
 
@@ -63,7 +61,15 @@ function VALIDATEDOMQUERYCOMMAND(CMD, PROPS) {
     }
   }
   if (DOMQUERYCOMMANDREGISTRY.setters.indexOf(CMD) !== -1) {
-    var REQS = DOMQUERYCOMMANDREGISTRY.setters_setter_reqs_helper;
+    var REQS = DOMQUERYCOMMANDREGISTRY.setterreqs[CMD];
+    if (Array.isArray(REQS)) {
+      for (var r = 0; r < REQS.length; r++) {
+        var REQNAME = REQS[r];
+        if (!PROPS || typeof PROPS[REQNAME] !== 'string' || PROPS[REQNAME].length === 0) {
+          ERRORS.push('requires command.properties.' + REQNAME);
+        }
+      }
+    }
   }
   return { valid: ERRORS.length === 0, errors: ERRORS };
 }

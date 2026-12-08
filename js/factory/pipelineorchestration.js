@@ -53,15 +53,15 @@ function sendandawait(recipient, type, payload, timeout, responsetype) {
   });
 }
 
-// ============================================================
-// B11b — Loader primitives
-// ============================================================
+
+
+
 
 function loadscriptwithwitness(entry, basepath, timeout) {
-  // @proposal=P-FACTORY-ACTOR-NAME-INVERSION — the RENDERACTOR-owned
-  // type names ('LOADSCRIPT' request, 'SCRIPTLOADED' response) are
-  // obtained from their owner via RENDERACTORNAMES() rather than
-  // inlined as string literals.
+  
+  
+  
+  
   var RNAMES = RENDERACTORNAMES();
   return sendandawait('RENDERACTOR', RNAMES.LOADSCRIPT,
                       { SRC: basepath + entry.src },
@@ -82,7 +82,7 @@ function loadscripts(entries, basepath, timeout, label) {
   return loadscriptssequentially(normalized, basepath, timeout);
 }
 
-// @proposal=P43 — suppressshow pass-through.
+
 function wrapcompiledfn(innerfn, kind, id, blockkind) {
   var blockfn = function(env) {
     return callwithstack(null, kind + ':' + id, 'async-await',
@@ -98,9 +98,9 @@ function wrapcompiledfn(innerfn, kind, id, blockkind) {
   return blockfn;
 }
 
-// ============================================================
-// B11c — Stage runners
-// ============================================================
+
+
+
 
 function tagfn(fn, meta) {
   if (meta.blockmeta !== undefined) fn.blockmeta = meta.blockmeta;
@@ -208,10 +208,10 @@ function registereventstage(stage, pipelinename, stagepath, env, options) {
     BRIEFCASE: stage.briefcase || {},
     OPTIONS: options || {}
   };
-  // @proposal=P-FACTORY-ACTOR-NAME-INVERSION — the RENDERACTOR-owned
-  // type names ('REGISTEREVENTLISTENER' request,
-  // 'EVENTLISTENERREGISTERED' response) are obtained from their owner
-  // via RENDERACTORNAMES() rather than inlined as string literals.
+  
+  
+  
+  
   var RNAMES = RENDERACTORNAMES();
   return sendandawait('RENDERACTOR', RNAMES.REGISTEREVENTLISTENER, payload, mailboxresolve('mailboxwaittimeout'), RNAMES.EVENTLISTENERREGISTERED)
     .then(function(response) {
@@ -243,10 +243,10 @@ function buildrecoveryerrorstate(err, elementid, pipelinename, stagepath) {
 }
 
 function dispatchcccrecovery(type, pipelinename, stagepath, elementid, continuation) {
-  // @proposal=P-EXECUTIONACTOR-TYPE-PROVISION — the former guard
-  //   `typeof MESSAGETYPES === 'undefined'`
-  // is removed. No manifest-loaded file declares MESSAGETYPES, and the
-  // guard, being always true, silently disabled CCC recovery dispatch.
+  
+  
+  
+  
   if (typeof SENDINSTRUCTION !== 'function') return;
   SENDINSTRUCTION('EXECUTIONACTOR', type, {
     PIPELINEID: pipelinename || 'UNKNOWNPIPELINE',
@@ -408,13 +408,13 @@ function runloop(stage, pipelinename, stagepath, env, options, loopcount, runblo
     });
 }
 
-// @proposal=P-EVENT-STAGE-ISOLATION (RUN 157/158) — the three reads/writes
-// of `blockcompilerstate.ACTIVECANCELLATIONTOKEN` that appeared in the
-// deployed orchestratestage body have been removed. The framework has no
-// notion of a single active stage; each message carries its own tag
-// (GENERATETAG), each dispatch is independent (DISPATCHTOACTOR). Cancellation
-// is identified by the stagetoken local — a per-invocation object — and by
-// nothing else.
+
+
+
+
+
+
+
 function orchestratestage(stage, pipelinename, env, stagepath, options, runblocks) {
   var compilerconstants = makecompilerconstants(options);
   var execute = runblocks === true;
@@ -464,9 +464,9 @@ function orchestratestage(stage, pipelinename, env, stagepath, options, runblock
   return runnext();
 }
 
-// ============================================================
-// B13 — Loader primitives
-// ============================================================
+
+
+
 
 function waitforwitness(entry, timeout) {
   return new Promise(function(resolve, reject) {
@@ -515,9 +515,9 @@ function loadfrontendprograms(programs, basepath, timeout) {
   return loadscripts(programs, basepath, timeout, 'loading frontend programs:');
 }
 
-// ============================================================
-// B14 — Finalizers
-// ============================================================
+
+
+
 
 function orchestratepipeline(p, stageindex, env, options, runblocks) {
   if (stageindex >= p.elements.length) return Promise.resolve(env);

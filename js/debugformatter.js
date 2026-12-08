@@ -1,14 +1,14 @@
-// debugformatter.js — debug trace formatter.
-//
-// @proposal=P3 (Cycle 14) — the P3 sweep produced the lowercase
-// `htmlelement` at the formatdebugtrace replacer. (The source already
-// used the incorrect `HTMLELEMENT`, so the sweep's effect was a
-// spelling change, not a regression; the guard was already inert.)
-//
-// @proposal=P10 (Cycle P10-04, batch 10.3) — the canonical host
-// builtin spelling `HTMLElement` is restored at both sites. The
-// replacer's DOM-node branch is now live: frame argument values that
-// are DOM elements render as `[DOM_NODE]` in the trace.
+
+
+
+
+
+
+
+
+
+
+
 
 function formatdebugtrace(error, framelist) {
   if (framelist === undefined) framelist = frames;

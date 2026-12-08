@@ -1,31 +1,31 @@
-// ---- OP-094: rangemap helper (extracted from 4 call sites) ----
+
 function rangemap(count, fn) {
   return Array.apply(null, new Array(count)).map(function(unused, i) { return fn(i); });
 }
 
-// ============================================================
-// @proposal=P-OKLAB-PRIMITIVES (Cycle C5) — OKLab and OKLCh
-// primitives. These are peers of rgbtohsl / hsltorgb, added to
-// colorcore. The forward/inverse matrices are the standard OKLab
-// matrices (Björn Ottosson, 2020); the gamut-reduction loop reduces
-// chroma in 3% steps until the linear-RGB triple is in gamut,
-// bounded by the caller's chromasteps parameter.
-//
-// @proposal=P-PALETTE-MACHINERY (Cycle C5) — colorpalettes exposes
-// generic palette machinery: an anchor-parametric piecewise-linear
-// interpolator (lcurve), a contrast-targeted lightness solver
-// (solvel) using bracket-then-bisect, a numeric clamp, and a thin
-// `generate` wrapper. No palettes are defined here; the framework
-// ships zero rulesets. The palette functions live in the frontend.
-//
-// @proposal=P-BOOT-RECOVERY-COLORUTILS (Cycle C6) — the trailing
-// stylizercore.color attachment that appeared at the end of this
-// file has been removed. colorutils.js is a provider of color
-// primitives; it must not reference any global defined by a later
-// manifest entry. The stylizercore.color attachment lives at the
-// bottom of stylizerutilities.js (manifest position #16), where
-// stylizercore itself is defined.
-// ============================================================
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 var colorcore = {
   createcolorconstants: function() {
@@ -112,17 +112,17 @@ var colorcore = {
     return isNaN(dec) || dec < 0 || dec > 255 ? null : dec;
   },
 
-  // @proposal=P-OKLAB-PRIMITIVES (Cycle C5) — sRGB linearization.
-  // Matches the framework's existing threshold (0.04045) used inside
-  // relativeluminance. Internal to colorcore; not exported.
+  
+  
+  
   linearchannel: function(c) {
     var v = c / 255;
     if (v <= 0.04045) return v / 12.92;
     return Math.pow((v + 0.055) / 1.055, 2.4);
   },
 
-  // @proposal=P-OKLAB-PRIMITIVES (Cycle C5) — linear sRGB → OKLab.
-  // Input: linear channels (0–1). Output: [L, a, b].
+  
+  
   linearrgbtooklab: function(r, g, b) {
     var l = 0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b;
     var m = 0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b;
@@ -137,8 +137,8 @@ var colorcore = {
     ];
   },
 
-  // @proposal=P-OKLAB-PRIMITIVES (Cycle C5) — OKLab → linear sRGB.
-  // Input: (L, a, b). Output: [r, g, b] as linear channels (0–1).
+  
+  
   oklabtolinearrgb: function(L, a, b) {
     var l_ = L + 0.3963377774 * a + 0.2158037573 * b;
     var m_ = L - 0.1055613458 * a - 0.0638541728 * b;
@@ -153,10 +153,10 @@ var colorcore = {
     ];
   },
 
-  // @proposal=P-OKLAB-PRIMITIVES (Cycle C5) — OKLCh → RGB (0–255).
-  // Chroma is reduced by 3% per step until the linear triple is in
-  // gamut; the loop is capped at `chromasteps` (default 60).
-  // Returns { rgb: [r, g, b], inGamut: bool }.
+  
+  
+  
+  
   oklchtorgb: function(L, chroma, h, chromasteps) {
     var cap = (typeof chromasteps === 'number' && chromasteps > 0) ? chromasteps : 60;
     var radians = h * Math.PI / 180;
@@ -194,8 +194,8 @@ var colorcore = {
     };
   },
 
-  // @proposal=P-OKLAB-PRIMITIVES (Cycle C5) — RGB (0–255) → OKLCh.
-  // Returns { L, chroma, h } with h in [0, 360).
+  
+  
   rgbtooklch: function(r, g, b) {
     var lr = colorcore.linearchannel(r);
     var lg = colorcore.linearchannel(g);
@@ -555,19 +555,19 @@ var colorcontrast = {
   }
 };
 
-// ============================================================
-// @proposal=P-PALETTE-MACHINERY (Cycle C5) — palette machinery.
-// Generic algorithms. No palettes. No rulesets. No registry.
-// Palette functions and their assignment sequences live in the
-// frontend (pipelines/blocks.js).
-// ============================================================
+
+
+
+
+
+
 
 var colorpalettes = {
-  // Anchor-parametric piecewise-linear interpolation.
-  // anchors: array of [hue, value] pairs, sorted by hue, with
-  //          first.0 == 0 and last.0 == 360.
-  // h:       any real number; normalized via ((h % 360) + 360) % 360.
-  // Returns the interpolated value at h.
+  
+  
+  
+  
+  
   lcurve: function(anchors, h) {
     if (!anchors || anchors.length < 2) {
       throw new Error('[colorpalettes.lcurve] anchors must be at least two pairs');
@@ -586,23 +586,23 @@ var colorpalettes = {
     return anchors[anchors.length - 1][1];
   },
 
-  // Numeric clamp.
+  
   clamp: function(v, lo, hi) {
     if (v < lo) return lo;
     if (v > hi) return hi;
     return v;
   },
 
-  // Contrast-targeted lightness solver.
-  //   h:         hue in OKLCh degrees
-  //   chroma:    OKLCh chroma
-  //   bg:        background as [r, g, b] (0–255) or as a hex string
-  //   target:    desired WCAG contrast ratio
-  //   options:   { samples, steps, chromasteps }
-  // Returns { L, approximate }.
-  // Bracket-then-bisect. If no bracket contains the target (the
-  // target is not achievable at this chroma/hue against this bg),
-  // returns the L with CR closest to target and approximate: true.
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
   solvel: function(h, chroma, bg, target, options) {
     var opts = options || {};
     var samples = (typeof opts.samples === 'number' && opts.samples > 1) ? opts.samples : 5;
@@ -660,8 +660,8 @@ var colorpalettes = {
     return { L: Lfinal, approximate: false };
   },
 
-  // Thin wrapper. Calls rulesetFn(overrides || {}).
-  // The ruleset is a plain function that returns a palette.
+  
+  
   generate: function(rulesetFn, overrides) {
     if (typeof rulesetFn !== 'function') {
       throw new Error('[colorpalettes.generate] ruleset must be a function');

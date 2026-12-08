@@ -13,9 +13,91 @@ var deepmerge = function(target, source) {
   }, out);
 };
 
+
+
+function apidebugenabled(callsiteid, endpoint) {
+  var master = (typeof window !== 'undefined' && window.__KIS_DEBUG__ === true);
+  var sites = (typeof window !== 'undefined' && window.__KIS_DEBUG_CALLSITES__) || null;
+  if (sites !== null && typeof sites === 'object' && Object.prototype.hasOwnProperty.call(sites, callsiteid)) {
+    return sites[callsiteid] === true;
+  }
+  var map = (typeof window !== 'undefined' && window.__KIS_DEBUG_ENDPOINTS__) || null;
+  var epkey = (endpoint === undefined) ? callsiteid : endpoint;
+  if (map !== null && typeof map === 'object' && Object.prototype.hasOwnProperty.call(map, epkey)) {
+    return map[epkey] === true;
+  }
+  return master;
+}
+
+
+
+
+
+var TRANSDUCEKINDS = Object.freeze({
+  recipe: function (value, target, deps) { return deps.yjexprendercontainer(target, value, deps); },
+  step: function (value, target, deps) { return deps.yjexprendercontainer(target, value, deps); },
+  scenario: function (value, target, deps) { return deps.yjexprendercontainer(target, value, deps); },
+  html: function (value) { return String(value === undefined || value === null ? '' : value); }
+});
+
+// `transduce` is a SERIALIZER: it takes a canonical (or a request that names one) and returns text.
+// It never parses — text in is refused by name, because a renderer that reconstructs intent from
+// serialised text is a parser for a format nobody declared. One direction only.
+function transduce(canonical, target, deps) {
+  if (typeof canonical === 'string') return { unrepresentable: 'text-input' };
+  var kind = (canonical && canonical.kind) ? String(canonical.kind) : '';
+  var render = TRANSDUCEKINDS[kind];
+  if (!render) return { unrepresentable: kind };
+  var value = canonical ? canonical.value : undefined;
+  var html = render(value, target, deps || {});
+  return {
+    id: (typeof target === 'string' && target.length > 0) ? target : null,
+    timeout: (canonical && typeof canonical.timeout === 'number') ? canonical.timeout : 5000,
+    html: String(html === undefined || html === null ? '' : html)
+  };
+}
+
+
+
+
+function apidebugdisplayplan(endpointmap, master, entries, callsitemap) {
+  var map = (endpointmap !== null && typeof endpointmap === 'object') ? endpointmap : {};
+  var sites = (callsitemap !== null && typeof callsitemap === 'object') ? callsitemap : {};
+  var shown = [];
+  for (var i = 0; i < entries.length; i++) {
+    var e = entries[i] || {};
+    var cs = String(e.callsite || '');
+    var ep = String(e.endpoint || '');
+    var on = Object.prototype.hasOwnProperty.call(sites, cs)
+      ? (sites[cs] === true)
+      : (Object.prototype.hasOwnProperty.call(map, ep) ? (map[ep] === true) : (master === true));
+    if (on) { shown.push(e); }
+  }
+  
+  
+  
+  return { visible: shown.length > 0, entries: shown, count: shown.length };
+}
+
 function createapiconstants() {
+  var api = (typeof window !== 'undefined' && window.__KIS_API__ && typeof window.__KIS_API__ === 'object')
+    ? window.__KIS_API__
+    : {};
+  function pick(key, legacyKey, fallback) {
+    var fromApi = (typeof api[key] === 'string' && api[key] !== '') ? api[key] : '';
+    if (fromApi !== '') return fromApi;
+    var legacy = (typeof window !== 'undefined' && typeof window[legacyKey] === 'string' && window[legacyKey] !== '')
+      ? window[legacyKey] : '';
+    if (legacy !== '') return legacy;
+    return fallback;
+  }
   return Object.freeze({
-    APIBASE: 'https://vflkhntzwfovnuyccxow.supabase.co/functions/v1'
+    AUTHURL: pick('authUrl', '__KIS_AUTH_URL__',
+      'https://vflkhntzwfovnuyccxow.supabase.co/functions/v1/shared-frontend-api'),
+    ROUTERURL: pick('routerUrl', '__KIS_ROUTER_URL__',
+      'https://vflkhntzwfovnuyccxow.supabase.co/functions/v1/kis-router'),
+    APIBASE: pick('apiBase', '__KIS_API_BASE__',
+      'https://vflkhntzwfovnuyccxow.supabase.co/functions/v1')
   });
 }
 

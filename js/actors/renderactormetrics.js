@@ -29,7 +29,7 @@ function SUDETECTFONTSIZE(NODE) {
           if (isFinite(vr) && vr > 0) return vr;
         }
       }
-    } catch (_) { /* non-fatal */ }
+    } catch (_) {  }
   }
   return 16;
 }

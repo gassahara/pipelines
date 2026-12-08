@@ -1,26 +1,26 @@
-// stylizerutilities.js — style-string utility concern.
-//
-// @proposal=P-U — the pre-P6/P7 vestiges are removed:
-//   stylizercore.has / isarray                (no caller)
-//   stylizercore.debug / warn / error / info  (no caller)
-//   defaultverbositystate                     (only the loggers used it)
-//   stylizerrewrite                           (the whole object: the two
-//                                              string-HTML methods it
-//                                              carried had no caller,
-//                                              and the DOM helpers it
-//                                              once carried moved to
-//                                              renderactor.js under
-//                                              P7, frozen RUN 37)
-//
-// @proposal=P-FW-PANEGRAMMAR (Cycle C1) — computepanemaxwidth added:
-//   derives a pane's max-width from the detected viewport width and the
-//   pane's structural role. No literal pixel constant is emitted as a
-//   maxWidth; every operand is either measured (viewport), derived from
-//   the spacing system, or a structural constant (character count and
-//   average glyph advance).
-//
-// What remains is pure string / length / spacing computation. No DOM
-// operations, no string→string HTML transforms, no verbosity state.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 function scannumberend(str, i) {
   if (i >= str.length) return i;
@@ -161,13 +161,13 @@ var stylizercore = {
     };
   },
 
-  // @proposal=P-FW-PANEGRAMMAR — derived pane max-width.
-  // Below the tablet threshold (960px) the pane takes the full viewport.
-  // Above it, the pane is bounded by the smaller of (a) the viewport
-  // minus a spacing-derived gutter, and (b) a reading column expressed
-  // as (characters × reference font-size × average glyph advance).
-  // The 'app-shell' role is bounded only by the viewport minus gutter.
-  // No literal pixel value is emitted as maxWidth.
+  
+  
+  
+  
+  
+  
+  
   computepanemaxwidth: function(viewportwidth, panerole) {
     if (typeof viewportwidth !== 'number' || viewportwidth <= 0) viewportwidth = 1024;
     if (panerole === undefined) panerole = 'reading-column';
@@ -202,7 +202,7 @@ var stylizercore = {
   }
 };
 
-// Attach color utilities to stylizercore
+
 stylizercore.color = {
   core: colorcore,
   harmony: colorharmony,

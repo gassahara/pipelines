@@ -72,19 +72,19 @@ var REGISTERPIPELINETYPE = messagetype('REGISTERPIPELINE', {
 });
 var TASKRESULTTYPE = messagetype('TASKRESULT', {});
 
-// @proposal=P-EXECUTIONACTOR-TYPE-PROVISION — the submission-interface
-// type names, published by their owner. The factory layer obtains these
-// by calling this accessor; it must not read a message-type table.
+
+
+
 function EXECUTIONACTORSUBMISSIONTYPES() {
   return { ELEMENT: 'EXECUTEELEMENT', RESPONSE: 'TASKRESULT' };
 }
 
-// @proposal=P-FACTORY-ACTOR-NAME-INVERSION — the full EXECUTIONACTOR
-// type-name catalogue, published by its owner. The factory layer
-// (blockcompilers.js::compilehttpblock / compilers.executionquery)
-// obtains these names via this accessor rather than inlining string
-// literals. The values are identical to those registered via
-// REGISTERMESSAGETYPE above.
+
+
+
+
+
+
 function EXECUTIONACTORNAMES() {
   return Object.freeze({
     PIPELINELOADED: 'PIPELINELOADED',
@@ -123,7 +123,7 @@ REGISTERMESSAGETYPE(TASKRESULTTYPE);
 
 REGISTERRESPONSETYPE('TASKRESULT');
 
-// @proposal=P21 — bounded task history.
+
 var TASKHISTORYMAX = 200;
 
 function SANITIZEFORSTATE(VALUE, SEEN) {
@@ -277,9 +277,9 @@ function SENDEXECUTIONUPDATE(EXECSLICE) {
   }, GENERATETAG(), 'EXECUTIONACTOR');
 }
 
-// ============================================================
-// §1 — Message handlers
-// ============================================================
+
+
+
 
 function EXECUTIONBEHAVIORPIPELINELOADED(ENV, ARGS) {
   loginfo(ENV, '[EXECUTIONACTOR]', 'ACTION PIPELINELOADED:', ARGS.PIPELINEID);
@@ -353,7 +353,7 @@ function EXECUTIONBEHAVIORAWAITTASK(ENV, ARGS) {
   if (TASK.STATUS === 'STOPPED') {
     return { ENV: NEXTENV, RESPONSE: { ERROR: 'TASK STOPPED' } };
   }
-  // Pending: chain off the settle signal.
+  
   var CAPTURED_ENV = NEXTENV;
   return TASK.SETTLE_SIGNAL.PROMISE.then(function(SETTLEMENT) {
     if (SETTLEMENT.STATUS === 'EXECUTED') return { ENV: CAPTURED_ENV, RESPONSE: SETTLEMENT.RESULT || {} };
@@ -490,9 +490,9 @@ function EXECUTIONBEHAVIORPING(ENV, ARGS) {
   return { ENV: ENV, RESPONSE: true };
 }
 
-// ============================================================
-// §2 — Handler registration
-// ============================================================
+
+
+
 
 REGISTERACTORMESSAGE('EXECUTIONACTOR', PIPELINELOADEDTYPE,
   EXECUTIONBEHAVIORPIPELINELOADED);
@@ -542,9 +542,9 @@ REGISTERACTORMESSAGE('EXECUTIONACTOR', REGISTERPIPELINETYPE,
 REGISTERACTORMESSAGE('EXECUTIONACTOR', PINGTYPE,
   EXECUTIONBEHAVIORPING);
 
-// ============================================================
-// §3 — Aggregate behaviour
-// ============================================================
+
+
+
 
 function EXECUTIONBEHAVIOR(ENV, MESSAGE) {
   var OUT = INVOKEHANDLER('EXECUTIONACTOR', ENV, MESSAGE);
@@ -554,14 +554,14 @@ function EXECUTIONBEHAVIOR(ENV, MESSAGE) {
 
 REGISTERDISPATCH('EXECUTIONACTOR', EXECUTIONBEHAVIOR);
 
-// ============================================================
-// §4 — Task settlement (into the flow)
-// ============================================================
-//
-// @proposal=P-ACTOR-FLOW-002 — SETTLETASK returns { ENV, RESPONSE }.
-// It does NOT emit SENDRESPONSE. It resolves the task's settle signal
-// so AWAITTASK's promises resolve. The dispatcher emits the ONE response
-// owed to EXECUTEELEMENT's caller.
+
+
+
+
+
+
+
+
 
 function SETTLETASK(TASKID, STATUS, RESULT, ERROR, ENV) {
   logdebug(ENV, '[EXECUTIONACTOR]', 'SETTLETASK TASK:', TASKID, 'STATUS:', STATUS);
@@ -637,9 +637,9 @@ function RUNELEMENTTASK(TASKID, DESCRIPTOR, ENV) {
   });
 }
 
-// ============================================================
-// §5 — Producers (literals)
-// ============================================================
+
+
+
 
 function ENQUEUEEXECUTIONPIPELINELOADED(PIPELINEID, ENV, RESPONSESPEC) { var TAG = GENERATETAG(); SENDINSTRUCTION('EXECUTIONACTOR', 'PIPELINELOADED', { PIPELINEID: PIPELINEID, ENV: ENV }, TAG, 'BLOCKCOMPILER', RESPONSESPEC); }
 function ENQUEUEEXECUTIONSUBMIT(DESCRIPTOR, RESPONSESPEC) { var TAG = GENERATETAG(); SENDINSTRUCTION('EXECUTIONACTOR', 'EXECUTEELEMENT', DESCRIPTOR, TAG, 'BLOCKCOMPILER', RESPONSESPEC); }
@@ -657,9 +657,9 @@ function ENQUEUEEXECUTIONREGISTERPIPELINE(PIPELINEID, DNA, ENV, RESPONSESPEC) { 
 function ENQUEUEEXECUTIONRECOVER(RESPONSESPEC) { var TAG = GENERATETAG(); SENDINSTRUCTION('EXECUTIONACTOR', 'RECOVER', {}, TAG, 'BLOCKCOMPILER', RESPONSESPEC); }
 function ENQUEUEEXECUTIONPING(RESPONSESPEC) { var TAG = GENERATETAG(); SENDINSTRUCTION('EXECUTIONACTOR', 'PING', {}, TAG, 'BLOCKCOMPILER', RESPONSESPEC); }
 
-// ============================================================
-// §6 — Actor handle surface (unchanged)
-// ============================================================
+
+
+
 
 var EXECUTIONACTORHANDLE = null;
 

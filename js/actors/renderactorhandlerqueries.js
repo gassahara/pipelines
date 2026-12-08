@@ -45,6 +45,9 @@ function RENDERHANDLER_GETHTML(ENV, ARGS) {
 function RENDERHANDLER_GETVALUE(ENV, ARGS) {
   var EL = document.getElementById(ARGS.ID);
   if (!EL) return { RESPONSE: { ERROR: 'element not found: ' + ARGS.ID } };
+  var TAG = EL.tagName ? EL.tagName.toLowerCase() : '';
+  var KIND = (EL.getAttribute && EL.getAttribute('type')) || '';
+  if (TAG === 'input' && (KIND === 'checkbox' || KIND === 'radio')) return { RESPONSE: EL.checked === true };
   return { RESPONSE: EL.value };
 }
 
@@ -106,7 +109,7 @@ function RENDERHANDLER_GETELEMENTS(ENV, ARGS) {
     if (!EL || EL.nodeType !== 1) return;
     var TAG = EL.tagName.toLowerCase();
     if (!TAGFILTER || TAG === TAGFILTER) {
-      DESCRIPTORS.push({ TAG: TAG, ID: EL.id || null, CLASS: (typeof EL.className === 'string' ? EL.className : null), INLINESTYLE: EL.getAttribute('style') || '', INDEX: DESCRIPTORS.length });
+      DESCRIPTORS.push({ TAG: TAG, ID: EL.id || null, CLASS: (typeof EL.className === 'string' ? EL.className : null), SELECTED: EL.getAttribute ? EL.getAttribute('aria-selected') : null, INLINESTYLE: EL.getAttribute('style') || '', INDEX: DESCRIPTORS.length });
     }
     Array.prototype.slice.call(EL.children || []).some(function (CHILD) {
       if (DESCRIPTORS.length >= LIMIT) return true;

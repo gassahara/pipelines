@@ -20,6 +20,7 @@ function createblockcompilerconstants() {
     blocktypes: {
       fn: 'fn', api: 'api', fetch: 'fetch', writer: 'writer',
       io: 'io', domquery: 'domquery', crypto: 'crypto',
+      canonical: 'canonical',
       wait: 'wait', executionquery: 'executionquery',
       loader: 'loader',
       captureerror: 'captureerror',
@@ -30,9 +31,9 @@ function createblockcompilerconstants() {
   };
 }
 
-// ============================================================
-// §2b — Dynamic block-compiler extensions (P56r2)
-// ============================================================
+
+
+
 
 var blockcompilerextensionsref = {
   current: Object.freeze({
@@ -84,12 +85,12 @@ function unregisterblockcompilerextension(KIND, KEY) {
   return true;
 }
 
-// ============================================================
-// B9 — Compiler-constants builder
-// ============================================================
 
-// @proposal=P54 / @proposal=P56r2 — one builder for the four-field
-// compiler-constants object.
+
+
+
+
+
 function makecompilerconstants(options) {
   var constants = createblockcompilerconstants();
   var dnaconstants = creatednaserializerconstants();
@@ -113,9 +114,9 @@ function makecompilerconstants(options) {
   };
 }
 
-// ============================================================
-// B10 — Compile-block entry point
-// ============================================================
+
+
+
 
 function compileblock(block, inherited, constants, options) {
   if (inherited === undefined) inherited = {};

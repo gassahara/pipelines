@@ -1,10 +1,10 @@
-// tokenscanner.js — tokenization concern
-// Bottom of the DAG: defines the shared primitives and every scan/token function.
-// References only ECMAScript globals.
 
-// ============================================================
-// §1 — Shared primitives (bottom of the DAG; defined here and only here)
-// ============================================================
+
+
+
+
+
+
 
 var hasown = Object.prototype.hasOwnProperty;
 
@@ -33,9 +33,9 @@ function contains(arr, item) {
   return arr.indexOf(item) !== -1;
 }
 
-// ============================================================
-// §2 — Character predicates
-// ============================================================
+
+
+
 
 function iswhitespace(ch) {
   return ch === ' ' || ch === '\t' || ch === '\n' || ch === '\r' || ch === '\v' || ch === '\f' || ch === '\ufeff';
@@ -57,9 +57,9 @@ function isidentifierpart(ch) {
   return isidentifierstart(ch) || isdigit(ch);
 }
 
-// ============================================================
-// §3 — Keyword and builtin tables
-// ============================================================
+
+
+
 
 var reserved = (function() {
   var words = [
@@ -88,9 +88,9 @@ var builtins = (function() {
 function isreserved(word) { return has(reserved, word); }
 function isbuiltin(word) { return has(builtins, word); }
 
-// ============================================================
-// §4 — Punctuator table and matcher
-// ============================================================
+
+
+
 
 var punctuators = [
   ['===','binary'], ['!==','binary'], ['>>>','binary'], ['**=','assignment'],
@@ -126,9 +126,9 @@ function matchpunctuator(source, i) {
   return found;
 }
 
-// ============================================================
-// §5 — Comment skippers (TS-2; shared with fnblock.js via global scope)
-// ============================================================
+
+
+
 
 function skiplinecomment(source, i) {
   function loop(j) {
@@ -149,9 +149,9 @@ function skipblockcomment(source, i) {
   return trampoline(loop)(i);
 }
 
-// ============================================================
-// §6 — The four scanners
-// ============================================================
+
+
+
 
 function scanregexp(source, start) {
   if (source.charAt(start) !== '/') return null;
@@ -254,9 +254,9 @@ function scannumber(source, start) {
   return result;
 }
 
-// ============================================================
-// §7 — Token constructor
-// ============================================================
+
+
+
 
 function maketoken(type, value, kind, extra) {
   var token = { type: type, value: value };
@@ -265,9 +265,9 @@ function maketoken(type, value, kind, extra) {
   return token;
 }
 
-// ============================================================
-// §8 — Tokenization pipeline
-// ============================================================
+
+
+
 
 function tokenize(source) {
   var tokens = [];
@@ -383,9 +383,9 @@ function tokenize(source) {
   return tokens;
 }
 
-// ============================================================
-// §9 — Initial parser state
-// ============================================================
+
+
+
 
 function createstate(tokens) {
   return {
@@ -399,6 +399,6 @@ function createstate(tokens) {
   };
 }
 
-// ============================================================
-// §10 — Exports
-// ============================================================
+
+
+

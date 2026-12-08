@@ -54,6 +54,20 @@ requirements.
 | render | id, renderer, data, env | invoke renderer |
 | restorebodyhtml | html | set body's innerHTML |
 
+**Registry authority.** The compiler validates `COMMAND` against
+`DOMQUERYCOMMANDREGISTRY.messages` (`js/actors/renderactorprimitives.js:21-36`). That list admits
+`sethtml`, `setstyle`, `setvalue`, `setlayout`, `setposition`, `toggleclass`, `property`,
+`rewritestyleattrs`, `consolidatestyles`, `panelayout`, the `check*`/`correct*`/`verify*` families and
+`settransformations` — and it does **not** admit `html`, `clear`, `remove`, `setattr`, `render` or
+`restorebodyhtml`, which earlier revisions of this table listed. A block naming one of the six throws
+`[DOMQUERY] unknown COMMAND: <name>`. The registered way to reach a DOM method is `property`:
+
+    { COMMAND: 'property',
+      properties: { id: '<target>', name: 'insertAdjacentHTML',
+                    arguments: ['beforeend', '<markup>'] } }
+
+`setAttribute` is reached the same way (`name: 'setAttribute', arguments: [<name>, <value>]`).
+
 ## 5. Layout
 
 | Command | Required | Response |

@@ -119,9 +119,9 @@ var MESSAGETYPES = Object.freeze({
   BLOCKFAILED: 'BLOCKFAILED'
 });
 
-// @proposal=P65r2 — MAILBOXFILTERTYPES remains a boot-time frozen table.
-// Mailbox-response filter types are the framework's reply-channel
-// vocabulary and are declared once at load. Not extended at runtime.
+
+
+
 var MAILBOXFILTERTYPES = Object.freeze({
   RESPONSE: MESSAGETYPES.RESPONSE,
   APIRESULT: MESSAGETYPES.APIRESULT,
@@ -133,20 +133,20 @@ var MAILBOXFILTERTYPES = Object.freeze({
   SCRIPTLOADED: MESSAGETYPES.SCRIPTLOADED
 });
 
-// ============================================================
-// Dynamic message-type namespace (P65r2)
-// ============================================================
-//
-// MESSAGETYPES is the frozen boot-time contract. DYNAMICMESSAGETYPES is a
-// supplementary namespace whose value is Object.freeze'd and whose
-// reference is replaced on registration. The pattern is the framework's
-// own REGISTERTRIGGER precedent applied to the message-type namespace:
-// the value never mutates; the reference is swapped atomically within
-// the single-threaded JavaScript model.
-//
-// Readers (SENDINSTRUCTION's validation in mailactor.js, QUERYMAILBOX's
-// filter validation) consult MESSAGETYPEEXISTS or GETDYNAMICMESSAGETYPES
-// alongside MESSAGETYPES.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 var DYNAMICMESSAGETYPESREF = { current: Object.freeze({}) };
 
@@ -199,9 +199,9 @@ var MESSAGEREGISTRY = {
       MESSAGEREGISTRYSTORE[owner] = entry;
     }
     entry[type] = { iface: iface, handler: handler };
-    // @proposal=P-AC-001g — unconditional write. ACTORCONSUMERS is
-    // declared in actorcore.js (manifest position #13); register() runs
-    // from registerconsumers.js (position #30), after every provider.
+    
+    
+    
     ACTORCONSUMERS[owner + ':' + type] = handler;
     ACTORCONSUMERS[owner + ':' + String(type).toLowerCase()] = handler;
   },
@@ -228,10 +228,10 @@ var MESSAGEREGISTRY = {
     }
     var entry = MESSAGEREGISTRYSTORE[owner];
     var iface = (entry && entry[type]) ? entry[type].iface : null;
-    // @proposal=P65r2 — if the store has no iface for this type but the
-    // type is a dynamically registered message type, proceed with an
-    // empty iface: the type is routable, but no field-shape checks apply.
-    // Boot types retain their iface-based validation.
+    
+    
+    
+    
     if (!iface) {
       if (MESSAGETYPEEXISTS(type)) {
         iface = {};

@@ -1,13 +1,13 @@
-// js/factory/contract.js — framework contract constructor.
-//
-// @proposal=P-X-4a (BLUEPRINT-EXECUTION-CYCLE RUN 23/24, C-5).
-//
-// makecontract(assertions) — pure constructor.
-// Returns a frozen value { element: 'CONTRACT', assertions: <frozen array> }.
-// Each entry: { desc: <lowercase>, input: <path>, test: <fn>, fields: [<lowercase>] }.
-// No registry. No name. No side effects.
-//
-// ES5. No regex. No `this`. Lowercase identifiers.
+
+
+
+
+
+
+
+
+
+
 
 function makecontract(assertions) {
   if (!Array.isArray(assertions)) {

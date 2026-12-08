@@ -10,7 +10,7 @@ function makestage(id, control) {
   return { element: 'STAGE', id: id, control: control, elements: [], token: GENERATETAG() };
 }
 
-// @proposal=P53 — reserved keys are authoritative.
+
 function makeblock(id, type, behaviour, attrs) {
   var a = attrs || {};
   var b = {};
@@ -23,7 +23,7 @@ function makeblock(id, type, behaviour, attrs) {
   return b;
 }
 
-// @proposal=P55 — regenerator-block constructor.
+
 function makegenerator(type, wrapped, behaviour, attrs) {
   if (!wrapped || wrapped.element !== 'BLOCK') {
     throw new Error('[makegenerator] wrapped must be a block value');
@@ -40,12 +40,12 @@ function makegenerator(type, wrapped, behaviour, attrs) {
   b.token = GENERATETAG();
   b.behaviour = behaviour;
   b.wrapped = wrapped;
-  // @proposal=P-CAPTUREERROR-OUTPUT-PROPAGATION — propagate the wrapped
-  // block's declared outputs onto the composite. Without this line,
-  // createpersistentelementwrapper reads an empty output set from the
-  // composite, invokes mapoutputs(result, []) = {}, and writes no key
-  // to env. Downstream consumers of the wrapped block's outputs then
-  // fail their inputs-defined check.
+  
+  
+  
+  
+  
+  
   b.outputs = wrapped.outputs;
   return b;
 }
@@ -57,11 +57,11 @@ function makepipelineelement(id, childstate, attrs) {
   return b;
 }
 
-// ============================================================
-// B2 — Pipeline and stage manipulation
-// ============================================================
 
-// @proposal=P54 / @proposal=P56r2 — pipeline() uses makecompilerconstants.
+
+
+
+
 function pipeline(type, name, options) {
   var opts = options || {};
   var dnaconstants = creatednaserializerconstants();
@@ -182,7 +182,7 @@ function insertchildbytoken(node, parenttoken, child) {
   return nextnode;
 }
 
-// @proposal=P51 — structural only.
+
 function scheduleexecution(p, stage) {
   return p;
 }
@@ -230,9 +230,9 @@ function appendprogram(p, parent, child) {
   return next;
 }
 
-// ============================================================
-// B4 — Path accessors and primitives
-// ============================================================
+
+
+
 
 function walkentries(source, acc, step) {
   var keys = Object.keys(source || {});
@@ -291,10 +291,10 @@ function setblockcompilertools(tools) {
   if (typeof tools.parsesource === 'function') blockcompilertools.parsesource = tools.parsesource;
 }
 
-// ============================================================
-// B4b — Response-shape helpers (sibling of fnblock.js's copy; see
-// fnblock.js header for the load-order rationale)
-// ============================================================
+
+
+
+
 
 function MATCHESTYPES(VALUE, SPEC) {
   if (typeof SPEC !== 'string' || SPEC.length === 0) return true;
@@ -314,21 +314,21 @@ function DESCRIBEOBSERVED(VALUE) {
   return typeof VALUE;
 }
 
-// ============================================================
-// B12 — Persistent element wrapper
-// ============================================================
 
-// @proposal=P-BLOCKCOMPILER-EXCHANGE-CONTRACT-002 — the contract of
-// mailboxmessage at this site. `exchange` selects the channel from the
-// `responsetype` argument: for a registered response type (any value of
-// MAILBOXFILTERTYPES, including MESSAGETYPES.TASKRESULT) it takes the
-// promise path and delivers the actor handler's RESPONSE directly. The
-// delivered shape for EXECUTEELEMENT is the flat settlement payload
-//   { TASKID, PIPELINEID, ELEMENTID, RESULT }
-// where RESULT is the block's own return value. For an unregistered
-// responsetype it takes the mailbox path and delivers a mailbox envelope
-// whose PAYLOAD.RESULT carries the same settlement payload. The unwrap
-// below reads both shapes; it discriminates on the presence of PAYLOAD.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 function createpersistentelementwrapper(compiledelement, elementdef, stagepath, pipelinename, options) {
   var elementid = elementdef.id || compiledelement.id || 'elementunknown';
   function wrapper(env) {
@@ -359,18 +359,18 @@ function createpersistentelementwrapper(compiledelement, elementdef, stagepath, 
       : mailboxresolve('mailboxwaittimeout');
     var catchtimeout = (elementdef && elementdef.catchtimeout === true);
 
-    // @proposal=P-EXECUTIONACTOR-TYPE-PROVISION — the submission-interface
-    // type names are obtained from their owner (EXECUTIONACTOR), not read
-    // from a message-type table. See the RUN 89 materialization for the
-    // accessor's declaration.
+    
+    
+    
+    
     var SUBMISSIONTYPES = EXECUTIONACTORSUBMISSIONTYPES();
     return exchange('EXECUTIONACTOR', SUBMISSIONTYPES.ELEMENT, descriptor, waitduration, SUBMISSIONTYPES.RESPONSE, tag)
       .then(function(mailboxmessage) {
-        // @proposal=P-BLOCKCOMPILER-EXCHANGE-SHAPE-001 — dual-shape unwrap.
-        // Promise-path deliveries are flat RESPONSEPAYLOAD objects; mailbox-
-        // path deliveries are envelopes with a PAYLOAD field. The
-        // discriminator is the presence of PAYLOAD. In both shapes the
-        // block's own return value is the final RESULT.
+        
+        
+        
+        
+        
         var isEnvelope = (mailboxmessage && typeof mailboxmessage === 'object' && mailboxmessage.PAYLOAD && typeof mailboxmessage.PAYLOAD === 'object');
         var carrier = isEnvelope ? mailboxmessage.PAYLOAD : (mailboxmessage || {});
         var outer = (carrier.RESULT !== undefined) ? carrier.RESULT : ((carrier.result !== undefined) ? carrier.result : carrier);
@@ -394,6 +394,10 @@ function createpersistentelementwrapper(compiledelement, elementdef, stagepath, 
           if (failurediagnostic.RETRYTOKEN !== undefined) failureError.diagnostic.RETRYTOKEN = failurediagnostic.RETRYTOKEN;
           if (failurediagnostic.CONTINUATION !== undefined) failureError.diagnostic.CONTINUATION = failurediagnostic.CONTINUATION;
           if (failurediagnostic.KIND !== undefined) failureError.diagnostic.KIND = failurediagnostic.KIND;
+          if (failurediagnostic.PHASE !== undefined) failureError.diagnostic.PHASE = failurediagnostic.PHASE;
+          if (failurediagnostic.STATUS !== undefined) failureError.diagnostic.STATUS = failurediagnostic.STATUS;
+          if (failurediagnostic.CODE !== undefined) failureError.diagnostic.CODE = failurediagnostic.CODE;
+          if (failurediagnostic.MESSAGE !== undefined) failureError.diagnostic.MESSAGE = failurediagnostic.MESSAGE;
           if (failurediagnostic.CONTEXT !== undefined) failureError.diagnostic.CONTEXT = failurediagnostic.CONTEXT;
           if (failurediagnostic.CONTRACT_FAIL !== undefined) failureError.diagnostic.CONTRACT_FAIL = failurediagnostic.CONTRACT_FAIL;
           if (failurediagnostic.values !== undefined) failureError.diagnostic.values = failurediagnostic.values;

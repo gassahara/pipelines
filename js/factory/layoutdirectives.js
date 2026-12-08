@@ -1,23 +1,23 @@
-// layoutdirectives.js — layout-directive concern.
-//
-// @proposal=P-V — the pre-P6 vestiges are removed.
-// @proposal=P-SHELL-LAYOUTRULES-MIGRATION (Cycle C2) — positionmap['center']
-// no longer carries a maxWidth. After the shell pane's migration to the
-// PANELAYOUT command, no caller uses `position: center` for #shellroot;
-// the entry remains as `{ margin: '0 auto' }` so that a future caller
-// cannot silently inherit the previous literal 960px. No maxWidth
-// literal remains on any path.
-// @proposal=P-AJ — a parser and emitter for the `flex` keyword are
-// added. The pipeline programs emit `flex: dir=X, wrap=Y, gap=W`; the
-// parser collects the key=value pairs; the emitter maps them to
-// concrete CSS properties (display, flexDirection, flexWrap,
-// justifyContent, alignItems, gap).
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 function hasobj(obj, key) {
   return Object.prototype.hasOwnProperty.call(obj, key);
 }
 
-// ---- OP-089: per-kind directive parsers ----
+
 function dpedge(d, params) {
   d.target = params[0];
   if (params[1]) d.offset = parseFloat(params[1]);
@@ -72,10 +72,10 @@ function dpscreencorner(d, params) {
   d.corner = params[0];
 }
 
-// @proposal=P-AJ — parser for the `flex` keyword. Recognises the
-// comma-separated `key=value` pairs (dir, wrap, justify, align, gap)
-// and stores them in d.pairs. Unrecognised pairs are also stored so
-// the emitter can decide whether to map them.
+
+
+
+
 function dpflex(d, params) {
   d.pairs = params.reduce(function(acc, part) {
     var eq = part.indexOf('=');
@@ -107,7 +107,7 @@ var directiveparsers = {
   'flex': dpflex
 };
 
-// ---- OP-090: per-kind CSS emitters ----
+
 function deleftof(acc, d, offsetstr) { acc.order = -1; acc.marginRight = offsetstr; return acc; }
 function derightof(acc, d, offsetstr) { acc.order = 1; acc.marginLeft = offsetstr; return acc; }
 function deabove(acc, d, offsetstr) { acc.marginBottom = offsetstr; return acc; }
@@ -191,8 +191,8 @@ function descreencorner(acc, d, offsetstr, positionmap, cornermap) {
   return acc;
 }
 
-// @proposal=P-AJ — emitter for the `flex` keyword. Each recognised
-// key maps to a concrete CSS property; unrecognised keys are ignored.
+
+
 function deflex(acc, d) {
   (d.pairs || []).forEach(function(pair) {
     if (pair.key === 'dir') {
@@ -230,8 +230,8 @@ var directiveemitters = {
   'flex': deflex
 };
 
-// P6: the layout-correction subsystem lives in renderactor.js.
-// This file provides only layoutdirectivecore.
+
+
 function createlayoutdirectives() {
   var layoutdirectivecore = {
     createlayoutconstants: function() {

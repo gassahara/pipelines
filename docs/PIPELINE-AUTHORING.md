@@ -83,11 +83,15 @@ blocks; DOM writes in `writer` blocks. The gate reads the body's source, so it
 is textual: a name that merely ends in `style` is data, a property named
 `style` on a DOM node is the violation.
 
-Declared output shapes are enforced where the value enters the env: a block
-whose result violates its declaration raises `[RESPONSE-SHAPE-VIOLATION]`
-naming the key, the expected shape and the observed type. The shape tokens are
-`string`, `number`, `boolean`, `object`, `array`, `function`, `any`, each
-optionally suffixed with `?` for a value that may be absent.
+Declared output shapes are enforced where the value enters the env, and that
+seam is the PIPELINE element: its declared `outputs` map is handed to
+`mapoutputs` as the type table, so a value that violates its declaration
+raises `[RESPONSE-SHAPE-VIOLATION]` naming the key, the expected shape and the
+observed type. For a block, the declared keys are extracted from the return
+value and written to the env, and undeclared keys are dropped — the type token
+is documentation, not a check. The shape tokens are `string`, `number`,
+`boolean`, `object`, `array`, `function`, `any`, each optionally suffixed with
+`?` for a value that may be absent.
 
 ## 8. Style
 

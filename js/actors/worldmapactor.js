@@ -24,8 +24,8 @@ REGISTERMESSAGETYPE(GETENVTYPE);
 
 var WORLDMAPSTATE = { level: createverbosityconstants().DEBUG };
 
-// @proposal=P22 — framework keys are never pruned.
-// @proposal=P64-amendment-1 — DISPATCHERS is a framework key.
+
+
 var FRAMEWORKKEYS = {
   DEBUG: true, EXECUTION: true, MAIL: true, HYPERVISOR: true, RENDER: true,
   db: true, VERBOSITY: true, OBSERVERS: true, pipestate: true,
@@ -132,7 +132,7 @@ function DOPERSIST(ENV) {
     }).catch(function(E) { logwarn(ENV, '[WORLDMAPACTOR]', 'STATE PERSIST FAILED:', E); });
   };
   if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
-    try { window.requestIdleCallback(RUNCALL, { timeout: 500 }); return; } catch (e) { /* fall through */ }
+    try { window.requestIdleCallback(RUNCALL, { timeout: 500 }); return; } catch (e) {  }
   }
   setTimeout(RUNCALL, 0);
 }
@@ -147,9 +147,9 @@ function RECOVERENV() {
   });
 }
 
-// ============================================================
-// §1 — Message handlers
-// ============================================================
+
+
+
 
 function WORLDMAPBEHAVIORUPDATE(ENV, ARGS) {
   if (!ARGS.UPDATES || !Array.isArray(ARGS.UPDATES)) {
@@ -186,14 +186,14 @@ function WORLDMAPBEHAVIORUNOBSERVE(ENV, ARGS) {
   return SETINPATH(ENV, 'OBSERVERS', FILTERED);
 }
 
-// @proposal=P-ACTOR-FLOW-002 — response via return, not SENDRESPONSE.
+
 function WORLDMAPBEHAVIORGETENV(ENV, ARGS) {
   return { ENV: ENV, RESPONSE: ENV };
 }
 
-// ============================================================
-// §2 — Handler registration
-// ============================================================
+
+
+
 
 REGISTERACTORMESSAGE('WORLDMAPACTOR', UPDATETYPE,
   WORLDMAPBEHAVIORUPDATE);
@@ -213,9 +213,9 @@ REGISTERACTORMESSAGE('WORLDMAPACTOR', GETWORLDMAPTYPE,
 REGISTERACTORMESSAGE('WORLDMAPACTOR', GETENVTYPE,
   WORLDMAPBEHAVIORGETENV);
 
-// ============================================================
-// §3 — Aggregate behaviour
-// ============================================================
+
+
+
 
 function WORLDMAPBEHAVIOR(ENV, MESSAGE) {
   var OUT = INVOKEHANDLER('WORLDMAPACTOR', ENV, MESSAGE);
@@ -225,9 +225,9 @@ function WORLDMAPBEHAVIOR(ENV, MESSAGE) {
 
 REGISTERDISPATCH('WORLDMAPACTOR', WORLDMAPBEHAVIOR);
 
-// ============================================================
-// §4 — World-map state registration and start
-// ============================================================
+
+
+
 
 REGISTERACTORSTATE('WORLDMAPACTOR', {});
 
@@ -250,9 +250,9 @@ function STARTWORLDMAPACTOR(OPTIONS) {
   });
 }
 
-// ============================================================
-// §5 — Actor handle surface
-// ============================================================
+
+
+
 
 var WORLDMAPHANDLE = null;
 
@@ -265,9 +265,9 @@ function SUBMIT(ACTION) { return WORLDMAPHANDLEINSTANCE().SUBMIT(ACTION); }
 function EXPECT(ID, INTERVAL, TIMEOUT) { return WORLDMAPHANDLEINSTANCE().EXPECT(ID, INTERVAL, TIMEOUT); }
 function GETACTIONRESULT(ID) { return WORLDMAPHANDLEINSTANCE().GETACTIONRESULT(ID); }
 
-// ============================================================
-// §6 — Producers (literals)
-// ============================================================
+
+
+
 
 function SENDWORLDMAPPATCH(PATCH, RESPONSESPEC) {
   if (PATCH && PATCH.UPDATES) {

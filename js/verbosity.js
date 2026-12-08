@@ -114,7 +114,7 @@ function getverbosityname(levelvalue) {
   }
 }
 
-// ===== ADDED: logblockdebug helper =====
+
 function logblockdebug(state, prefix, blockid, values) {
   if (getverbosity(state) < constants.debug) return;
   var serialized;
@@ -131,4 +131,4 @@ function logblockdebug(state, prefix, blockid, values) {
   }
   logdebug(state, prefix, blockid + ' ' + serialized);
 }
-// ===== END ADDED =====
+

@@ -89,10 +89,10 @@ function callwithstack(initialstate, label, type, fn, args, options) {
         if (context && context.callerid) meta.callerid = context.callerid;
         callstackstate = pushframe(callstackstate, wrappedfn, args, context && context.pipestate, k, meta);
 
-        // @proposal=P18 — the success path no longer attaches `captured`
-        // to the result. The captured object is constructed above for
-        // the failure path's diagnostic; it is not reachable from any
-        // successful block result.
+        
+        
+        
+        
         var onsuccess = function(result) {
             var popped = popframe(callstackstate);
             callstackstate = popped.state;
@@ -106,19 +106,19 @@ function callwithstack(initialstate, label, type, fn, args, options) {
             var popped = popframe(callstackstate);
             callstackstate = popped.state;
 
-            // @proposal=P43 — when suppressshow is set on the call
-            // options (by submitwrapped, for a wrapped block inside a
-            // composite), the DEBUGACTOR.SHOW dispatch is skipped. The
-            // composite's policy owns the fall-through decision; a transient
-            // failure must not render the overlay.
-            //
-            // @proposal=P-EXECUTIONACTOR-TYPE-PROVISION — the DEBUGACTOR's
-            // SHOW type name is now obtained from the DEBUGACTOR-owned
-            // accessor DEBUGACTORSHOWTYPENAME(), which returns the string
-            // 'SHOW'. The former `typeof MESSAGETYPES !== 'undefined'`
-            // clause in the guard is removed: no manifest-loaded file
-            // declares MESSAGETYPES, and the guard, being always false,
-            // silently disabled this whole block.
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
             if (!options.suppressshow) {
                 var sendinstfn = (typeof SENDINSTRUCTION === 'function') ? SENDINSTRUCTION : null;
                 var gentagfn = (typeof GENERATETAG === 'function') ? GENERATETAG : function() { return 'tag'; };

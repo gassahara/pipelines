@@ -31,6 +31,9 @@ function buildblockproperties(merged, inherited, io, env) {
   properties.inputs = inputsobj;
   properties.outputs = io.outputs || {};
 
+  // Block deps resolve from the GLOBAL SCOPE and nowhere else: a name that is absent throws here, naming the
+  // block and every missing name, so a typo is a build error and not a runtime surprise. This is the authority
+  // gate/blockcontract mirrors — not the manifest's `provides`, which is only a post-load existence claim.
   if (merged && merged.deps) {
     if (Array.isArray(merged.deps)) {
       var depsmap = (typeof window !== 'undefined') ? window : (typeof globalThis !== 'undefined' ? globalThis : {});
@@ -138,9 +141,9 @@ function wrapblockresult(response, sig) {
   return response;
 }
 
-// ============================================================
-// B6 — Composite-error capture
-// ============================================================
+
+
+
 
 function makecaptureerror(wrapped, policy) {
   if (!wrapped || wrapped.element !== 'BLOCK') {
@@ -206,7 +209,7 @@ function makecaptureerror(wrapped, policy) {
       try {
         var p = submitwrapped(wrapped, submissionenv);
         if (p && typeof p.catch === 'function') {
-          p.catch(function (ignored) { /* outcome arrives via the settlement channels */ });
+          p.catch(function (ignored) {  });
         }
       } catch (sync) {
         settle(rejectpromise, sync);
@@ -270,22 +273,34 @@ function submitwrapped(block, env) {
   return wrapper(submissionenv);
 }
 
-// ============================================================
-// B8 — Block compilers
-// ============================================================
+
+
+
 
 function compilehttpblock(merged, id, sig, istextual, options) {
+  var debugsite = istextual ? merged.endpoint : (merged.route || merged.endpoint);
+  if (typeof REGISTERAPIDEBUGSITE === 'function') REGISTERAPIDEBUGSITE(id, debugsite);
   var innerfn = function(env) {
-    logdebug(blockcompilerstate, '[BLOCKCOMPILER]', 'executing http block:', id, 'type:', istextual ? 'fetch' : 'api', 'endpoint:', merged.endpoint);
+    logdebug(blockcompilerstate, '[BLOCKCOMPILER]', 'executing http block:', id, 'type:', istextual ? 'fetch' : 'api',
+      istextual ? 'endpoint:' : 'route:', istextual ? merged.endpoint : merged.route);
     var inputaccessors = (sig.inputs || []).map(compilepathaccessor);
     var inputdata = {};
     (sig.inputs || []).forEach(function(inp, idx) { inputdata[inp] = inputaccessors[idx](env); });
 
-    var endpoint = merged.endpoint;
-    if (typeof merged.endpoint === 'string' && containspathaccessorchars(merged.endpoint)) {
-      endpoint = compilepathaccessor(merged.endpoint)(env);
+    function resolvefield(value) {
+      if (value === undefined || value === null) return value;
+      if (typeof value === 'string' && containspathaccessorchars(value)) {
+        return compilepathaccessor(value)(env);
+      }
+      return value;
     }
+
+    var endpoint = resolvefield(merged.endpoint);
     if (endpoint === undefined) endpoint = merged.endpoint;
+    var route = resolvefield(merged.route);
+    if (route === undefined) route = merged.route;
+    var router = resolvefield(merged.router);
+    if (router === undefined) router = merged.router;
 
     var payload = buildpayload(merged.mapping && merged.mapping.payload ? merged.mapping.payload : {}, inputdata);
     Object.keys(sig.outputs || {}).forEach(function(field) {
@@ -296,12 +311,29 @@ function compilehttpblock(merged, id, sig, istextual, options) {
 
     var ANAMES = APIACTORNAMES();
 
-    return sendandawait('APIACTOR', istextual ? ANAMES.FETCH : ANAMES.API, {
-      ENDPOINT: endpoint,
-      METHOD: merged.method,
-      PAYLOAD: payload,
-      TOKEN: env.authsessionaccesstoken || ''
-    }, timeout, istextual ? ANAMES.FETCHRESULT : ANAMES.APIRESULT)
+    var message;
+    if (istextual) {
+      message = {
+        ENDPOINT: endpoint,
+        BLOCKID: id,
+        METHOD: merged.method,
+        PAYLOAD: payload,
+        TOKEN: env.authsessionaccesstoken || ''
+      };
+    } else {
+      if (typeof route !== 'string' || route === '') throw new Error('ROUTE_ABSENT');
+      message = {
+        ROUTE: route,
+        BLOCKID: id,
+        METHOD: merged.method,
+        PAYLOAD: payload,
+        TOKEN: env.authsessionaccesstoken || ''
+      };
+      if (typeof router === 'string' && router !== '') message.ROUTER = router;
+    }
+
+    return sendandawait('APIACTOR', istextual ? ANAMES.FETCH : ANAMES.API, message,
+      timeout, istextual ? ANAMES.FETCHRESULT : ANAMES.APIRESULT)
       .then(function(result) {
         if (result && result.error) throw new Error(result.error);
         var finalresult = result && result.data !== undefined ? result.data : result;
@@ -309,8 +341,20 @@ function compilehttpblock(merged, id, sig, istextual, options) {
           finalresult = buildresponse(merged.mapping.response, result);
         }
         if (typeof merged.validate === 'function' && merged.validate(finalresult) === false) {
+          var status = (result && typeof result.STATUS === 'number' && isFinite(result.STATUS)) ? result.STATUS : 0;
+          var refusals = (result && result.DATA && typeof result.DATA === 'object' && result.DATA.error && typeof result.DATA.error === 'object') ? result.DATA.error : null;
+          var code = (refusals && typeof refusals.code === 'string' && refusals.code.length > 0) ? refusals.code : '';
+          if (refusals && refusals.details && typeof refusals.details.code === 'string' && refusals.details.code.length > 0) code = refusals.details.code;
+          var refusalmessage = (refusals && typeof refusals.message === 'string') ? refusals.message : '';
+          var phase = status >= 400 ? 'api' : 'contract';
           var envelopeerror = new Error('[ENVELOPE_INVALID]');
-          envelopeerror.diagnostic = { KIND: 'envelope-invalid' };
+          envelopeerror.diagnostic = {
+            KIND: phase === 'api' ? 'api-refusal' : 'envelope-invalid',
+            PHASE: phase,
+            STATUS: status,
+            CODE: code,
+            MESSAGE: refusalmessage
+          };
           throw envelopeerror;
         }
         return wrapblockresult(finalresult, sig);
@@ -433,10 +477,10 @@ function compileloaderblock(merged, id, sig) {
   return wrapcompiledfn(innerfn, 'loader', id);
 }
 
-// ============================================================
-// buildtheoriesdebug — theory-block diagnostic report
-// @proposal=P-THEORY-DEBUG-1 (RUN 31, Frozen)
-// ============================================================
+
+
+
+
 function buildtheoriesdebug(block, leafast, deps) {
     if (!block || !Array.isArray(block.theories)) {
         return {
@@ -564,18 +608,18 @@ function buildtheoriesdebug(block, leafast, deps) {
     };
 }
 
-// ============================================================
-// removenodefromast — pure AST node removal
-// @proposal=P-FIXPOINT-NAME-MODE (RUN 37)
-// @proposal=P-FIXPOINT-SHRINK (RUN 48, Frozen) — reference-comparison
-//   propagation. Previously the length-comparison check discarded deep
-//   modifications: when a descendant's removal preserves the immediate
-//   child count of an ancestor (which is the common case, since the
-//   removal is a substitution at that level), the ancestor was pushed
-//   as the ORIGINAL. The bug caused 313 iterations in the observed run.
-//   Fix: at each level, compare newchildren[i] with n.children[i] by
-//   reference; rebuild n iff any reference differs.
-// ============================================================
+
+
+
+
+
+
+
+
+
+
+
+
 function removenodefromast(ast, node) {
     if (!Array.isArray(ast)) return ast;
     if (!node || typeof node !== 'object') return ast;
@@ -610,9 +654,9 @@ function removenodefromast(ast, node) {
     return step(0);
 }
 
-// ============================================================
-// countnodes — recursive AST node count (for safety bounds)
-// ============================================================
+
+
+
 function countnodes(ast) {
     if (!Array.isArray(ast)) return 0;
     function step(i, count) {
@@ -627,12 +671,12 @@ function countnodes(ast) {
     return step(0, 0);
 }
 
-// ============================================================
-// runregionfixpoint — region-mode fixpoint (step 1)
-// @proposal=P-TWO-STEP-V2 (RUN 48, Frozen) — one region per iteration;
-//   remove the region's subtree; retry until NULL (score === 0), invalid
-//   extractor return, or empty AST. Bounded by countnodes(initial) + 1.
-// ============================================================
+
+
+
+
+
+
 function runregionfixpoint(theories, initial_ast, deps) {
     if (!Array.isArray(initial_ast)) {
         return { regions: [], iterations: 0, iteration_trace: [] };
@@ -673,11 +717,11 @@ function runregionfixpoint(theories, initial_ast, deps) {
     return { regions: accumulator, iterations: iteration, iteration_trace: iteration_trace };
 }
 
-// ============================================================
-// runnamefixpoint — name-mode fixpoint per region (step 2)
-// @proposal=P-FIXPOINT-NAME-MODE (RUN 37)
-// @proposal=P-FIXPOINT-VALIDATE (RUN 44, Frozen) — string filter
-// ============================================================
+
+
+
+
+
 function runnamefixpoint(theories, leaf_value, deps) {
     var regions = [];
     if (Array.isArray(leaf_value)) {
@@ -754,10 +798,10 @@ function runnamefixpoint(theories, leaf_value, deps) {
     return { names: all_names, iterations: total_iterations, iteration_trace: iteration_trace };
 }
 
-// ============================================================
-// buildtheoriesdebug_full — extends buildtheoriesdebug with fixpoint fields
-// @proposal=P-DEBUG-PAIR-SCAN (RUN 37) — adds mode, iterations, iteration_trace
-// ============================================================
+
+
+
+
 function buildtheoriesdebug_full(theories_block, original_input, deps, mode, fixpoint_result) {
     var snapshot_input = original_input;
     if (mode === 'name' && Array.isArray(original_input) && original_input.length > 0 && Array.isArray(original_input[0])) {
@@ -804,7 +848,7 @@ function createblockcompilers(blocktypes, inheritedkeys, options) {
         if (!result || typeof result !== 'object' || result.html === undefined || result.id === undefined) {
           throw new Error('[WRITER] Block "' + id + '" returned invalid result');
         }
-        var target = merged.targetlabel || env.approot;
+        var target = result.id || merged.targetlabel || env.approot;
         if (!target) throw new Error('[WRITER] missing targetlabel/approot');
 
         var SENTINELATTR = 'data-writer-proof-id';
@@ -883,6 +927,77 @@ function createblockcompilers(blocktypes, inheritedkeys, options) {
     return wrapcompiledfn(innerfn, 'writer', id);
   };
 
+  // O-19 / O-22 / D-25, D-26 — the conversion block. A block, not an io: the reply arrives by
+  // message, and only a compiler-level block can await it from compiler scope. The block owns no
+  // conversion logic of its own: it names members, the actor converts, and the rules it carries are
+  // OVERRIDES over the framework's frozen default set.
+  compilers[blocktypes.canonical] = function(merged, id, sig, inheritedproperties) {
+    if (inheritedproperties === undefined) inheritedproperties = {};
+    logdebug(blockcompilerstate, '[BLOCKCOMPILER]', 'compiling CANONICAL block:', id);
+    var innerfn = function(env) {
+      var fn = merged.behaviour;
+      if (typeof fn !== 'function') throw new Error('[CANONICAL] Block "' + id + '" failed validation');
+      var properties = buildblockproperties(merged, inheritedproperties, sig, env);
+      var inputs = properties.inputs || {};
+      var deps = properties.deps || {};
+      return Promise.resolve(fn(inputs, deps, properties)).then(function(result) {
+        if (!result || typeof result !== 'object' || !Array.isArray(result.values)) {
+          throw new Error('[CANONICAL] Block "' + id + '" returned no values array');
+        }
+        var RNAMES = RENDERACTORNAMES();
+        var payload = { VALUES: result.values };
+        if (typeof result.format === 'string' && result.format.length > 0) payload.FORMAT = result.format;
+
+        return sendandawait('RENDERACTOR', RNAMES.CANONICAL, payload,
+          mailboxresolve('mailboxwaittimeout'), RNAMES.DOMRESULT)
+          .then(function(response) {
+            var reply = (response && response.RESPONSE !== undefined) ? response.RESPONSE : response;
+
+            if (reply && reply.unrepresentable !== undefined) {
+              var unrep = new Error('[CANONICAL] unrepresentable member: ' + reply.unrepresentable);
+              unrep.diagnostic = { KIND: 'canonical-unrepresentable', BLOCKID: id, MEMBERKIND: reply.unrepresentable };
+              throw unrep;
+            }
+            if (reply && reply.convertererror !== undefined) {
+              var cerr = new Error('[CANONICAL] conversion failed: ' + reply.convertererror.message +
+                ' at ' + reply.convertererror.path);
+              cerr.diagnostic = { KIND: 'canonical-converter-error', BLOCKID: id, ERROR: reply.convertererror };
+              throw cerr;
+            }
+
+            var shaped = iscanonicalmember(reply, 'tx-tree@1');
+            if (!shaped.ok) {
+              var shapeErr = new Error('[CANONICAL] the reply is not a tx-tree@1 at ' + shaped.path +
+                ': ' + shaped.reason);
+              shapeErr.diagnostic = { KIND: 'canonical-reply-invalid', BLOCKID: id, PATH: shaped.path, REASON: shaped.reason };
+              throw shapeErr;
+            }
+
+            var rules = txtmergerules(result.rules);
+            var textlen = (env && env.content && typeof env.content.textlen === 'number') ? env.content.textlen : 0;
+            var commands = txtcommandsfromrules(rules, textlen);
+            var converged = txconvert(reply, env, commands);
+            if (converged.ok === false) {
+              var refuseErr = new Error('[CANONICAL] the conversion refused the document: ' +
+                converged.refusal.unrepresentable.reason);
+              refuseErr.diagnostic = { KIND: 'canonical-not-an-element', BLOCKID: id,
+                                       REASON: converged.refusal.unrepresentable.reason };
+              throw refuseErr;
+            }
+            if (converged.closed !== true) {
+              var convErr = new Error('[CANONICAL] the conversion did not converge within ' +
+                converged.bound + ' passes');
+              convErr.diagnostic = { KIND: 'canonical-not-converged', BLOCKID: id, PASSES: converged.passes, BOUND: converged.bound };
+              throw convErr;
+            }
+            frameworkblockfn('tx.assertnormal')({ tree: converged.tree });
+            return converged.tree;
+          });
+      });
+    };
+    return wrapcompiledfn(innerfn, 'canonical', id);
+  };
+
   compilers[blocktypes.io] = function(merged, id, sig) {
     logdebug(blockcompilerstate, '[BLOCKCOMPILER]', 'compiling IO block:', id);
     var innerfn = function(env) {
@@ -919,9 +1034,17 @@ function createblockcompilers(blocktypes, inheritedkeys, options) {
       if (typeof props.rules === 'string' && (containspathaccessorchars(props.rules) || (sig.inputs || []).indexOf(props.rules) !== -1)) {
         resolvedrules = compilepathaccessor(props.rules)(env);
       }
+      var resolvedaxes = props.axes;
+      if (typeof props.axes === 'string' && (containspathaccessorchars(props.axes) || (sig.inputs || []).indexOf(props.axes) !== -1)) {
+        resolvedaxes = compilepathaccessor(props.axes)(env);
+      }
       var resolvedsources = props.sources;
       if (typeof props.sources === 'string' && (containspathaccessorchars(props.sources) || (sig.inputs || []).indexOf(props.sources) !== -1)) {
         resolvedsources = compilepathaccessor(props.sources)(env);
+      }
+      var resolvedtransducers = props.transducers;
+      if (typeof props.transducers === 'string' && (containspathaccessorchars(props.transducers) || (sig.inputs || []).indexOf(props.transducers) !== -1)) {
+        resolvedtransducers = compilepathaccessor(props.transducers)(env);
       }
       var resolvedsafeprops = props.safeprops;
       if (typeof props.safeprops === 'string' && (containspathaccessorchars(props.safeprops) || (sig.inputs || []).indexOf(props.safeprops) !== -1)) {
@@ -971,7 +1094,6 @@ function createblockcompilers(blocktypes, inheritedkeys, options) {
         case 'correctscrollability':     msgtype = RNAMES.CORRECTSCROLLABILITY; break;
         case 'correctcontrolledoverlay': msgtype = RNAMES.CORRECTCONTROLLEDOVERLAY; break;
         case 'rewritestyleattrs':        msgtype = RNAMES.REWRITESTYLEATTRS; break;
-        case 'settransformations':       msgtype = RNAMES.SETTRANSFORMATIONS; break;
         case 'consolidatestyles':        msgtype = RNAMES.CONSOLIDATESTYLES; break;
         case 'panelayout':               msgtype = RNAMES.PANELAYOUT; break;
         case 'palettegenerate':          msgtype = RNAMES.PALETTEGENERATE; break;
@@ -992,8 +1114,9 @@ function createblockcompilers(blocktypes, inheritedkeys, options) {
         VALUE: resolvedvalue,
         CLASSNAME: resolvedclassname,
         RULES: resolvedrules,
+        AXES: resolvedaxes,
         SOURCES: resolvedsources,
-        TRANSDUCERS: props.transducers,
+        TRANSDUCERS: resolvedtransducers,
         MODE: props.mode,
         SAFEPROPS: resolvedsafeprops,
         THEMESTYLES: resolvedthemestyles,
@@ -1249,12 +1372,12 @@ function createblockcompilers(blocktypes, inheritedkeys, options) {
                         TIMESTAMP: Date.now(),
                         PREFIX: 'theory'
                     }, null, 'THEORY-DEBUG');
-                } catch (notifyerr) { /* diagnostic failures must not affect result */ }
+                } catch (notifyerr) {  }
             }
             if (typeof logblockdebug === 'function' && typeof blockcompilerstate === 'object') {
                 try {
                     logblockdebug(blockcompilerstate, '[THEORY-DEBUG]', id, report);
-                } catch (logerr) { /* diagnostic failures must not affect result */ }
+                } catch (logerr) {  }
             }
         }
         return out;

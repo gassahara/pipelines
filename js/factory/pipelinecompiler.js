@@ -1,22 +1,22 @@
-// js/factory/pipelinecompilers.js — pipeline and stage constructors,
-// manipulation helpers, path accessors, and the persistent-element
-// wrapper.
-//
-// @proposal=CP2 (CYCLE-25) — extracted from /js/factory/blockcompiler.js
-// as concerns B1, B2, B4, B12.
-//
-// @proposal=CP2 (ARC-49) — factory-file NOMENCLATURE rename applied:
-//     BLOCKCOMPILERSTATE → blockcompilerstate
-//     (three sites inside createpersistentelementwrapper's inner
-//     `wrapper` function, all as the first argument of a log call).
-//
-// Load order: first among the five blockcompiler split files. The
-// identifiers declared here are consumed by blockcompilers.js,
-// pipelineorchestration.js, and blockcompiler.js at call time.
 
-// ============================================================
-// B1 — Pipeline and block constructors
-// ============================================================
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 function makelib(src, provides) {
   return { src: src, provides: provides };
@@ -30,7 +30,7 @@ function makestage(id, control) {
   return { element: 'STAGE', id: id, control: control, elements: [], token: GENERATETAG() };
 }
 
-// @proposal=P53 — reserved keys are authoritative.
+
 function makeblock(id, type, behaviour, attrs) {
   var a = attrs || {};
   var b = {};
@@ -43,7 +43,7 @@ function makeblock(id, type, behaviour, attrs) {
   return b;
 }
 
-// @proposal=P55 — regenerator-block constructor.
+
 function makegenerator(type, wrapped, behaviour, attrs) {
   if (!wrapped || wrapped.element !== 'BLOCK') {
     throw new Error('[makegenerator] wrapped must be a block value');
@@ -70,11 +70,11 @@ function makepipelineelement(id, childstate, attrs) {
   return b;
 }
 
-// ============================================================
-// B2 — Pipeline and stage manipulation
-// ============================================================
 
-// @proposal=P54 / @proposal=P56r2 — pipeline() uses makecompilerconstants.
+
+
+
+
 function pipeline(type, name, options) {
   var opts = options || {};
   var dnaconstants = creatednaserializerconstants();
@@ -195,7 +195,7 @@ function insertchildbytoken(node, parenttoken, child) {
   return nextnode;
 }
 
-// @proposal=P51 — structural only.
+
 function scheduleexecution(p, stage) {
   return p;
 }
@@ -243,9 +243,9 @@ function appendprogram(p, parent, child) {
   return next;
 }
 
-// ============================================================
-// B4 — Path accessors and primitives
-// ============================================================
+
+
+
 
 function walkentries(source, acc, step) {
   var keys = Object.keys(source || {});
@@ -304,21 +304,21 @@ function setblockcompilertools(tools) {
   if (typeof tools.parsesource === 'function') blockcompilertools.parsesource = tools.parsesource;
 }
 
-// ============================================================
-// B12 — Persistent element wrapper
-// ============================================================
 
-// @proposal=P-BLOCKCOMPILER-EXCHANGE-CONTRACT-002 — the contract of
-// mailboxmessage at this site. `exchange` selects the channel from the
-// `responsetype` argument: for a registered response type (any value of
-// MAILBOXFILTERTYPES, including MESSAGETYPES.TASKRESULT) it takes the
-// promise path and delivers the actor handler's RESPONSE directly. The
-// delivered shape for EXECUTEELEMENT is the flat settlement payload
-//   { TASKID, PIPELINEID, ELEMENTID, RESULT }
-// where RESULT is the block's own return value. For an unregistered
-// responsetype it takes the mailbox path and delivers a mailbox envelope
-// whose PAYLOAD.RESULT carries the same settlement payload. The unwrap
-// below reads both shapes; it discriminates on the presence of PAYLOAD.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 function createpersistentelementwrapper(compiledelement, elementdef, stagepath, pipelinename, options) {
   var elementid = elementdef.id || compiledelement.id || 'elementunknown';
   function wrapper(env) {
@@ -351,11 +351,11 @@ function createpersistentelementwrapper(compiledelement, elementdef, stagepath, 
 
     return exchange('EXECUTIONACTOR', MESSAGETYPES.EXECUTEELEMENT, descriptor, waitduration, MESSAGETYPES.TASKRESULT, tag)
       .then(function(mailboxmessage) {
-        // @proposal=P-BLOCKCOMPILER-EXCHANGE-SHAPE-001 — dual-shape unwrap.
-        // Promise-path deliveries are flat RESPONSEPAYLOAD objects; mailbox-
-        // path deliveries are envelopes with a PAYLOAD field. The
-        // discriminator is the presence of PAYLOAD. In both shapes the
-        // block's own return value is the final RESULT.
+        
+        
+        
+        
+        
         var isEnvelope = (mailboxmessage && typeof mailboxmessage === 'object' && mailboxmessage.PAYLOAD && typeof mailboxmessage.PAYLOAD === 'object');
         var carrier = isEnvelope ? mailboxmessage.PAYLOAD : (mailboxmessage || {});
         var outer = (carrier.RESULT !== undefined) ? carrier.RESULT : ((carrier.result !== undefined) ? carrier.result : carrier);

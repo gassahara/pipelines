@@ -43,12 +43,12 @@ var MARKBOOTTYPE = messagetype('MARKBOOT', {
 var MARKBOOTTYPE = messagetype('MARKBOOT', {
   BOOT: booleantype()
 });
-// @proposal=P-IFACE-EVENT-TRACE — STAGE, ENV, OPTIONS are added as
-// required fields. The sender (renderactorevents.js::ENSUREEVENTOBSERVER)
-// always supplies all three; without them in the iface, EXTRACTPAYLOAD
-// strips them from ARGS and HYPERVISORBEHAVIOREVENTTRIGGERED abandons
-// the walk with the observed "[HYPERVISOR] EVENTTRIGGERED received
-// without STAGE; no walk performed" warning.
+
+
+
+
+
+
 var EVENTTRIGGEREDTYPE = messagetype('EVENTTRIGGERED', {
   PIPELINEID: stringtype(),
   STAGEID: stringtype(),
@@ -78,7 +78,7 @@ REGISTERMESSAGETYPE(MARKBOOTTYPE);
 REGISTERMESSAGETYPE(EVENTTRIGGEREDTYPE);
 REGISTERMESSAGETYPE(ACTIVATEACTORSTYPE);
 
-// @proposal=P22 — the HYPERVISOR slice's persistent fields.
+
 var HYPERVISORPERSISTENTFIELDS = {
   PROGRAMS: true,
   ROUTES: true
@@ -98,7 +98,7 @@ function ENSUREHYPERVISORSLICE(ENV) {
   });
 }
 
-// @proposal=P21 — sweep the HYPERVISOR slice before it is persisted.
+
 function SWEEPHYPERVISORSLICE(SLICE) {
   if (!SLICE || typeof SLICE !== 'object') return SLICE;
   var OUT = {};
@@ -127,9 +127,9 @@ function REGISTERHYPERVISORPIPELINE(HYPERSLICE, PIPELINEID) {
   }
 }
 
-// ============================================================
-// §1 — Message handlers
-// ============================================================
+
+
+
 
 function HYPERVISORBEHAVIORLOAD(ENV, ARGS) {
   return ENV;
@@ -284,19 +284,19 @@ function HYPERVISORBEHAVIORMARKBOOT(ENV, ARGS) {
   return NEXTENV;
 }
 
-// @proposal=P-ACTOR-FLOW-002 — orchestratestage mutates its env argument
-// in place (via createpersistentelementwrapper). This handler wraps the
-// result in a fresh ENV before returning so the world map receives a
-// distinct object.
-//
-// @proposal=P-EVENT-STAGE-ISOLATION (RUN 157/158) — additionally, the
-// handler now clones ARGS.ENV into ISOLATEDENV before invoking
-// orchestratestage. The stage's mutations apply to ISOLATEDENV only;
-// concurrent events each operate on their own isolated clone; the env
-// captured at registration (ARGS.ENV) is not mutated. The framework's
-// tag generator (GENERATETAG) and per-dispatch independence
-// (DISPATCHTOACTOR) now hold at the state level as well as at the message
-// level.
+
+
+
+
+
+
+
+
+
+
+
+
+
 function HYPERVISORBEHAVIOREVENTTRIGGERED(ENV, ARGS) {
   if (!ARGS.STAGE) {
     logwarn(ENV, '[HYPERVISOR]', 'EVENTTRIGGERED received without STAGE; no walk performed',
@@ -344,9 +344,9 @@ function HYPERVISORBEHAVIORACTIVATEACTORS(ENV, ARGS) {
   return ENV;
 }
 
-// ============================================================
-// §2 — Handler registration
-// ============================================================
+
+
+
 
 REGISTERACTORMESSAGE('HYPERVISORACTOR', LOADTYPE,
   HYPERVISORBEHAVIORLOAD);
@@ -411,9 +411,9 @@ REGISTERACTORMESSAGE('HYPERVISORACTOR', RECOVERTYPE,
 REGISTERACTORMESSAGE('HYPERVISORACTOR', ACTIVATEACTORSTYPE,
   HYPERVISORBEHAVIORACTIVATEACTORS);
 
-// ============================================================
-// §3 — Aggregate behaviour
-// ============================================================
+
+
+
 
 function HYPERVISORBEHAVIOR(ENV, MESSAGE) {
   var OUT = INVOKEHANDLER('HYPERVISORACTOR', ENV, MESSAGE);
@@ -423,9 +423,9 @@ function HYPERVISORBEHAVIOR(ENV, MESSAGE) {
 
 REGISTERDISPATCH('HYPERVISORACTOR', HYPERVISORBEHAVIOR);
 
-// ============================================================
-// §4 — Producers (literals)
-// ============================================================
+
+
+
 
 function ENQUEUEHYPERVISOR(TYPE, PAYLOAD, RESPONSESPEC) {
   var TAG = GENERATETAG();
@@ -452,9 +452,9 @@ function ENQUEUEHYPERVISORMARKBOOT(BOOT, RESPONSESPEC) { return ENQUEUEHYPERVISO
 function ENQUEUEHYPERVISORPING(RESPONSESPEC) { return ENQUEUEHYPERVISOR('PING', {}, RESPONSESPEC); }
 function ENQUEUEHYPERVISORACTIVATEACTORS(RESPONSESPEC) { return ENQUEUEHYPERVISOR('ACTIVATEACTORS', {}, RESPONSESPEC); }
 
-// ============================================================
-// §5 — Actor handle surface (unchanged)
-// ============================================================
+
+
+
 
 var HYPERVISORACTORHANDLE = null;
 

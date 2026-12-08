@@ -4,9 +4,9 @@ function creatednaserializerconstants() {
   });
 }
 
-// ============================================================
-// §2 — String primitives
-// ============================================================
+
+
+
 
 function containsidentifier(src, target) {
   var len = src.length;
@@ -31,9 +31,43 @@ function containsidentifier(src, target) {
   return scan(0);
 }
 
-// ============================================================
-// §3 — Function-value validation
-// ============================================================
+
+
+
+function stripcomments(src) {
+  var out = '';
+  var i = 0;
+  var len = src.length;
+  var quote = null;
+  while (i < len) {
+    var c = src.charAt(i);
+    if (quote !== null) {
+      out += c;
+      if (c === '\\' && i + 1 < len) { out += src.charAt(i + 1); i += 2; continue; }
+      if (c === quote) quote = null;
+      i += 1;
+      continue;
+    }
+    if (c === "'" || c === '"' || c === '`') { quote = c; out += c; i += 1; continue; }
+    if (c === '/' && src.charAt(i + 1) === '/') {
+      while (i < len && src.charAt(i) !== '\n') i += 1;
+      continue;
+    }
+    if (c === '/' && src.charAt(i + 1) === '*') {
+      i += 2;
+      while (i + 1 < len && !(src.charAt(i) === '*' && src.charAt(i + 1) === '/')) i += 1;
+      i += 2;
+      continue;
+    }
+    out += c;
+    i += 1;
+  }
+  return out;
+}
+
+
+
+
 
 function checkfnvalue(fn, label, defaultfnkeys) {
   var errors = [];
@@ -44,7 +78,7 @@ function checkfnvalue(fn, label, defaultfnkeys) {
   if (fn.name === 'bound ') {
     errors.push('[REVIVABILITY] ' + label + ' contains a bound function');
   }
-  if (containsidentifier(src, 'this')) {
+  if (containsidentifier(stripcomments(src), 'this')) {
     errors.push('[REVIVABILITY] ' + label + ' uses "this"');
   }
   var customkeys = Object.getOwnPropertyNames(fn).filter(function(k) {
@@ -65,9 +99,9 @@ function validaterevivablefunctionblock(block, blocktypes, constants) {
   return checkfnvalue(fn, label, constants.defaultfnkeys);
 }
 
-// ============================================================
-// §4 — fn-block analysis
-// ============================================================
+
+
+
 
 function containsstyleaccess(source) {
   if (typeof source !== 'string') return false;
@@ -147,11 +181,11 @@ function containsstyleaccess(source) {
     if (isidchar(source.charAt(j))) return function() { return scanident(j + 1); };
     return j;
   }
-  // @proposal=P-AL — the guard that previously appeared here
-  //   `if (i + kind < len && isidchar(source.charAt(i + kind)))
-  //      return function() { return pass2(i + 1); };`
-  // has been removed. It fired for every valid declaration and
-  // prevented localbindings from being populated.
+  
+  
+  
+  
+  
   function pass2(i) {
     if (i >= len) return null;
     if (masked[i]) return function() { return pass2(i + 1); };
@@ -209,24 +243,24 @@ function containsstyleaccess(source) {
   return trampoline(pass3)(0);
 }
 
-// ============================================================
-// §4b — Response-shape validation
-// ============================================================
-//
-// @proposal=P-RESPONSE-SHAPE-FIDELITY (frozen, RUN 13 Iteration 8) —
-// mapoutputs accepts an optional `outputtypes` argument and validates
-// each mapped value against its declared type spec. The type-spec
-// vocabulary matches the framework's iface strings: 'string', 'number',
-// 'boolean', 'object', 'array', 'function', 'any', each optionally
-// suffixed with '?' to mark an optional value (declared with '?' and
-// provided as null).
-//
-// MATCHESTYPES and DESCRIBEOBSERVED are declared locally in this file.
-// fnblock.js loads at manifest position #5; pipelinecompilers.js (which
-// hosts a sibling copy) loads later. Referencing the later helpers from
-// this file would violate the framework's load-order discipline
-// (colorutils.js#P-BOOT-RECOVERY-COLORUTILS precedent). The duplication
-// is confined to a ten-line pure type-checker.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 function MATCHESTYPES(VALUE, SPEC) {
   if (typeof SPEC !== 'string' || SPEC.length === 0) return true;
@@ -284,9 +318,9 @@ function mapoutputs(rawresult, outputkeys, outputtypes) {
   return scan(0, {});
 }
 
-// ============================================================
-// §5 — Input assertion
-// ============================================================
+
+
+
 
 function assertdefinedinputs(blockid, iokeys, env, accessor, allowundefined) {
   if (allowundefined === true) return;
@@ -310,9 +344,9 @@ function assertdefinedinputs(blockid, iokeys, env, accessor, allowundefined) {
   }
 }
 
-// ============================================================
-// §6 — Container-usage analysis
-// ============================================================
+
+
+
 
 function analyzecontainerusage(src, container, declared, opts) {
   if (opts === undefined) opts = {};
@@ -451,7 +485,7 @@ function analyzefnblock(block, depsmap, env, parser) {
         (block.id || 'unknown') + '" srclen=' + src.length +
         ' err="' + errstr + '" src="' + fingerprint + '"' +
         (parsestack ? ' stack="' + parsestack.slice(0, 500) + '"' : ''));
-    } catch (_) { /* non-fatal */ }
+    } catch (_) {  }
     return {
       valid: false,
       violations: ['analysis could not complete (the parser rejected the source): ' + errstr],
@@ -470,6 +504,11 @@ function analyzefnblock(block, depsmap, env, parser) {
   (block.inputs || []).forEach(function(k) { declared[k] = true; });
   var builtinsarr = ['console','window','document','globalThis','Math','JSON','Object','Array','String','Number','Boolean','Promise','Date','RegExp','Error','parseInt','parseFloat','isNaN','isFinite','encodeURIComponent','decodeURIComponent'];
   builtinsarr.forEach(function(k) { declared[k] = true; });
+  
+  
+  if (typeof frameworkblockids === 'function') {
+    frameworkblockids().forEach(function(k) { declared[k] = true; });
+  }
   var violations = parsed.identifiers.filter(function(id) { return !declared[id]; });
 
   if (violations.length === 0) {
@@ -500,9 +539,9 @@ function analyzefnblock(block, depsmap, env, parser) {
   };
 }
 
-// ============================================================
-// §7 — Block analyzers
-// ============================================================
+
+
+
 
 function createblockanalyzer(rules) {
   return function(block) {
@@ -539,9 +578,9 @@ function createblockanalyzers(blocktypes, dnaconstants) {
   return analyzers;
 }
 
-// ============================================================
-// §8 — fn-block compiler
-// ============================================================
+
+
+
 
 function compilefnblock(merged, id, sig, inheritedproperties, options, runtime) {
   if (inheritedproperties === undefined) inheritedproperties = {};

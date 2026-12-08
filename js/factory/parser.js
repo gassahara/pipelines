@@ -1,13 +1,13 @@
-// parser.js — parsing concern
-// Middle of the DAG: reads tokenscanner.js globals; provides the parser surface.
-// Consolidations applied: iteratestates (PS-1), withscope (PS-2),
-// declareifidentifier (PS-3), bufferparser (PS-4).
-// @proposal=P2 — addfreevarsfromtokens / addfreevarsfrombuffer converted
-// to trampolined recursion; no `for` remains in this file.
 
-// ============================================================
-// §1 — State guards (OP-128)
-// ============================================================
+
+
+
+
+
+
+
+
+
 
 function peek(state) {
   if (!state || !state.tokens || !Array.isArray(state.tokens)) {
@@ -46,18 +46,18 @@ function assertparserstate(value, production, hintindex) {
   throw asserterr;
 }
 
-// ============================================================
-// §2 — Token predicate (OP-129)
-// ============================================================
+
+
+
 
 function nextis(state, kind, value) {
   var t = peek(state);
   return t.type === kind && (value === undefined || t.value === value);
 }
 
-// ============================================================
-// §3 — Loop generaliser (OP-130; PS-1)
-// ============================================================
+
+
+
 
 function iteratestates(start, done, step, label, hintindex) {
   function loop(s) {
@@ -67,9 +67,9 @@ function iteratestates(start, done, step, label, hintindex) {
   return assertparserstate(trampoline(loop)(start), label, hintindex);
 }
 
-// ============================================================
-// §4 — State primitives (OP-131)
-// ============================================================
+
+
+
 
 function advance(state) {
   var next = cloneobj(state);
@@ -124,17 +124,17 @@ function isdeclared(scopes, id) {
   return scan(scopes.length - 1);
 }
 
-// ============================================================
-// §5 — Scope-pair generaliser (OP-132; PS-2)
-// ============================================================
+
+
+
 
 function withscope(state, body) {
   return popscope(body(pushscope(state)));
 }
 
-// ============================================================
-// §6 — Declare-if-identifier helper (OP-133; PS-3)
-// ============================================================
+
+
+
 
 function declareifidentifier(state) {
   var t = peek(state);
@@ -142,9 +142,9 @@ function declareifidentifier(state) {
   return advance(declare(state, t.value));
 }
 
-// ============================================================
-// §7 — Expression-context helpers (OP-134)
-// ============================================================
+
+
+
 
 function pushcontext(state, ctx) {
   var next = cloneobj(state);
@@ -164,9 +164,9 @@ function setexpectexpression(state, value) {
   return next;
 }
 
-// ============================================================
-// §8 — Tentative-stack helpers (OP-135)
-// ============================================================
+
+
+
 
 function opententative(state, kindkey, startindex) {
   var t = {
@@ -207,9 +207,9 @@ function poptentative(state) {
   return next;
 }
 
-// ============================================================
-// §9 — Free-var accumulators (OP-136)
-// ============================================================
+
+
+
 
 function findkind(kindkey) {
   var found = null;
@@ -220,7 +220,7 @@ function findkind(kindkey) {
   return found;
 }
 
-// @proposal=P2 — recursion replaces the imperative for-loop.
+
 function addfreevarsfromtokens(state, tokens) {
   function scan(i, next) {
     if (i >= tokens.length) return next;
@@ -231,7 +231,7 @@ function addfreevarsfromtokens(state, tokens) {
   return trampoline(scan)(0, state);
 }
 
-// @proposal=P2 — recursion replaces the imperative for-loop.
+
 function addfreevarsfrombuffer(state, tokens, from, to) {
   var end = (to === undefined) ? tokens.length : to;
   function scan(i, next) {
@@ -243,9 +243,9 @@ function addfreevarsfrombuffer(state, tokens, from, to) {
   return trampoline(scan)(from, state);
 }
 
-// ============================================================
-// §10 — Buffer-parser factory (OP-137; PS-4)
-// ============================================================
+
+
+
 
 function bufferparser(cfg) {
   var scoped = cfg.scoped === true;
@@ -261,11 +261,11 @@ function bufferparser(cfg) {
   };
 }
 
-// ============================================================
-// §11 — Twelve buffer parsers (OP-138)
-// ============================================================
 
-// --- Seven factory-produced (OP-137) ---
+
+
+
+
 var parseprimaryfrombuffer      = bufferparser({ scoped: false, inneronly: false });
 var parseconditionalfrombuffer  = bufferparser({ scoped: false, inneronly: false });
 var parsemapconstructfrombuffer = bufferparser({ scoped: false, inneronly: false });
@@ -274,9 +274,9 @@ var parsearrayliteralfrombuffer = bufferparser({ scoped: false, inneronly: true 
 var parsejsonfrombuffer         = bufferparser({ scoped: false, inneronly: true  });
 var parseargumentsfrombuffer    = bufferparser({ scoped: false, inneronly: true  });
 
-// --- Five bespoke ---
 
-// parseobjectliteralfrombuffer — FR-2 applied: no closure mutation
+
+
 function parseobjectliteralfrombuffer(state, tokens) {
   var inner = tokens.slice(1, -1);
 
@@ -356,9 +356,9 @@ function parsetemplatefrombuffer(state, tokens) {
   return next;
 }
 
-// ============================================================
-// §12 — Tentative-kind registry (OP-139)
-// ============================================================
+
+
+
 
 function tokenis(token, kind, value) {
   return !!token && token.type === kind && (value === undefined || token.value === value);
@@ -506,9 +506,9 @@ var kinds = [
   })
 ];
 
-// ============================================================
-// §13 — Lookahead helpers (OP-140)
-// ============================================================
+
+
+
 
 function isarrowfunctionstart(state) {
   var idx = state.index;
@@ -570,11 +570,11 @@ function isasyncarrowstart(state) {
   return false;
 }
 
-// ============================================================
-// §14 — Thirteen trampoline productions (OP-141; PS-1)
-// ============================================================
 
-// ---- (1) parseprogram ----
+
+
+
+
 function parseprogram(state) {
   function done(s) { return nextis(s, 'eof'); }
   function step(s) {
@@ -586,7 +586,7 @@ function parseprogram(state) {
   });
 }
 
-// ---- (1b) parsestatement (OP-004) — relocated verbatim.
+
 function parsestatement(state) {
   var t = peek(state);
 
@@ -641,7 +641,7 @@ function parsestatement(state) {
   return consumesemicolon(state);
 }
 
-// ---- (2) parseblock ----
+
 function parseblock(state) {
   state = expectpunctuator(state, '{');
   state = pushscope(state);
@@ -654,7 +654,7 @@ function parseblock(state) {
   return popscope(state);
 }
 
-// ---- (3) parsevariabledeclaration ----
+
 function parsevariabledeclaration(state) {
   state = advance(state);
   function done(s) {
@@ -685,7 +685,7 @@ function parsevariabledeclaration(state) {
   return consumesemicolon(state);
 }
 
-// ---- (4) parsebindingpattern — BESPOKE (depth-carrying loop; R-ARC-14) ----
+
 function parsebindingpattern(state) {
   function loop(s, depth) {
     var t = peek(s);
@@ -705,14 +705,14 @@ function parsebindingpattern(state) {
   return assertparserstate(trampoline(loop)(state, 0), 'parsebindingpattern', state && state.index);
 }
 
-// ---- (5) parsefunctiondeclaration ----
+
 function parsefunctiondeclaration(state) {
   state = advance(state);
   state = declareifidentifier(state);
   return assertparserstate(parsefunctionbody(state), 'parsefunctiondeclaration.parsefunctionbody', state && state.index);
 }
 
-// ---- (6) parsefunctionbody ----
+
 function parsefunctionbody(state) {
   state = pushscope(state);
   if (nextis(state, 'punctuator', '(')) {
@@ -745,7 +745,7 @@ function parsefunctionbody(state) {
   return popscope(state);
 }
 
-// ---- (7) parseifstatement (no trampoline loop) ----
+
 function parseifstatement(state) {
   state = advance(state);
   if (nextis(state, 'punctuator', '(')) {
@@ -761,7 +761,7 @@ function parseifstatement(state) {
   return state;
 }
 
-// ---- (8) parseforstatement (no trampoline loop) ----
+
 function parseforstatement(state) {
   state = advance(state);
   state = pushscope(state);
@@ -801,7 +801,7 @@ function parseforstatement(state) {
   return popscope(state);
 }
 
-// ---- (9) parsewhilestatement ----
+
 function parsewhilestatement(state) {
   state = advance(state);
   if (nextis(state, 'punctuator', '(')) {
@@ -812,7 +812,7 @@ function parsewhilestatement(state) {
   return assertparserstate(parsestatement(state), 'parsewhilestatement.parsestatement', state && state.index);
 }
 
-// ---- (10) parsedostatement ----
+
 function parsedostatement(state) {
   state = advance(state);
   state = assertparserstate(parsestatement(state), 'parsedostatement.body.parsestatement', state && state.index);
@@ -825,7 +825,7 @@ function parsedostatement(state) {
   return consumesemicolon(state);
 }
 
-// ---- (11) parsetrystatement ----
+
 function parsetrystatement(state) {
   state = advance(state);
   if (nextis(state, 'punctuator', '{')) state = assertparserstate(parseblock(state), 'parsetrystatement.try.parseblock', state && state.index);
@@ -851,7 +851,7 @@ function parsetrystatement(state) {
   return state;
 }
 
-// ---- (12) parseswitchstatement ----
+
 function parseswitchstatement(state) {
   state = advance(state);
   if (nextis(state, 'punctuator', '(')) {
@@ -880,7 +880,7 @@ function parseswitchstatement(state) {
   return state;
 }
 
-// ---- (13) parseclassdeclaration ----
+
 function parseclassdeclaration(state) {
   state = advance(state);
   state = declareifidentifier(state);
@@ -927,14 +927,14 @@ function parseclassdeclaration(state) {
   return state;
 }
 
-// ---- (14) parseexpression ----
+
 function parseexpression(state, stoptokens) {
   state = pushcontext(state, 'expression');
   state = assertparserstate(parseassignmentexpression(state, stoptokens), 'parseexpression.parseassignmentexpression', state && state.index);
   return popcontext(state);
 }
 
-// ---- (15) parseassignmentexpression (no trampoline loop; recursive) ----
+
 function parseassignmentexpression(state, stoptokens) {
   state = assertparserstate(state, 'parseassignmentexpression.entry', state && state.index);
   state = assertparserstate(parseconditionalexpression(state, stoptokens), 'parseassignmentexpression.parseconditionalexpression', state && state.index);
@@ -946,7 +946,7 @@ function parseassignmentexpression(state, stoptokens) {
   return state;
 }
 
-// ---- (16) parseconditionalexpression (no trampoline loop) ----
+
 function parseconditionalexpression(state, stoptokens) {
   state = assertparserstate(state, 'parseconditionalexpression.entry', state && state.index);
   state = assertparserstate(parsebinaryexpression(state, stoptokens), 'parseconditionalexpression.parsebinaryexpression', state && state.index);
@@ -960,7 +960,7 @@ function parseconditionalexpression(state, stoptokens) {
   return state;
 }
 
-// ---- (17) parsebinaryexpression ----
+
 function parsebinaryexpression(state, stoptokens) {
   state = assertparserstate(state, 'parsebinaryexpression.entry', state && state.index);
   state = assertparserstate(parseunaryexpression(state), 'parsebinaryexpression.initial', state && state.index);
@@ -980,7 +980,7 @@ function parsebinaryexpression(state, stoptokens) {
   return iteratestates(state, done, step, 'parsebinaryexpression', state && state.index);
 }
 
-// ---- (18) parseunaryexpression (no trampoline loop; recursive) ----
+
 function parseunaryexpression(state) {
   state = assertparserstate(state, 'parseunaryexpression.entry', state && state.index);
   var t = peek(state);
@@ -995,7 +995,7 @@ function parseunaryexpression(state) {
   return assertparserstate(parsepostfixexpression(state), 'parseunaryexpression.postfix', state && state.index);
 }
 
-// ---- (19) parsepostfixexpression (no trampoline loop) ----
+
 function parsepostfixexpression(state) {
   state = assertparserstate(parseprimaryandmemberandcall(state), 'parsepostfixexpression.initial', state && state.index);
   var t = peek(state);
@@ -1003,7 +1003,7 @@ function parsepostfixexpression(state) {
   return state;
 }
 
-// ---- (20) parseprimaryandmemberandcall ----
+
 function parseprimaryandmemberandcall(state) {
   var t = peek(state);
 
@@ -1062,14 +1062,14 @@ function parseprimaryandmemberandcall(state) {
       nextstate2 = assertparserstate(parseexpression(nextstate2, [']']), 'parseprimaryandmemberandcall.loopmember.bracket', nextstate2 && nextstate2.index);
       return expectpunctuator(nextstate2, ']');
     }
-    // ct.value === '('
+    
     var nextstate3 = advance(s);
     return assertparserstate(parsearguments(nextstate3), 'parseprimaryandmemberandcall.loopmember.call', nextstate3 && nextstate3.index);
   }
   return iteratestates(state, done, step, 'parseprimaryandmemberandcall', state && state.index);
 }
 
-// ---- (21) parsetemplatetoken (no trampoline loop) ----
+
 function parsetemplatetoken(state) {
   var token = peek(state);
   state = advance(state);
@@ -1088,7 +1088,7 @@ function parsetemplatetoken(state) {
   return state;
 }
 
-// ---- (22) parseobjectliteral ----
+
 function parseobjectliteral(state) {
   state = expectpunctuator(state, '{');
   function done(s) { return nextis(s, 'punctuator', '}') || nextis(s, 'eof'); }
@@ -1124,7 +1124,7 @@ function parseobjectliteral(state) {
   return expectpunctuator(state, '}');
 }
 
-// ---- (23) parsearrayliteral ----
+
 function parsearrayliteral(state) {
   state = expectpunctuator(state, '[');
   function done(s) { return nextis(s, 'punctuator', ']') || nextis(s, 'eof'); }
@@ -1138,7 +1138,7 @@ function parsearrayliteral(state) {
   return expectpunctuator(state, ']');
 }
 
-// ---- (24) parsearguments ----
+
 function parsearguments(state) {
   function done(s) { return nextis(s, 'punctuator', ')') || nextis(s, 'eof'); }
   function step(s) {
@@ -1151,9 +1151,9 @@ function parsearguments(state) {
   return expectpunctuator(state, ')');
 }
 
-// ============================================================
-// §15 — parsearrowfunctionfromtokens (OP-142 + OP-143)
-// ============================================================
+
+
+
 
 function parsearrowfunctionfromtokens(state) {
   state = pushscope(state);
@@ -1193,18 +1193,18 @@ function parsearrowfunctionfromtokens(state) {
   return popscope(state);
 }
 
-// ============================================================
-// §16 — Statement terminators (OP-145)
-// ============================================================
+
+
+
 
 function consumesemicolon(state) {
   if (nextis(state, 'punctuator', ';')) return advance(state);
   return state;
 }
 
-// ============================================================
-// §17 — Unified expect (from B.2.5; carried from C3)
-// ============================================================
+
+
+
 
 function expect(state, kind, value) {
   var t = peek(state);
@@ -1217,9 +1217,9 @@ function expect(state, kind, value) {
 function expectpunctuator(state, value) { return expect(state, 'punctuator', value); }
 function expectkeyword(state, value) { return expect(state, 'keyword', value); }
 
-// ============================================================
-// §18 — Entry points (OP-144)
-// ============================================================
+
+
+
 
 function detectfreeidentifiers(source) {
   var tokens = tokenize(source);
@@ -1241,6 +1241,6 @@ function parsesource(source) {
   }
 }
 
-// ============================================================
-// §19 — Exports (OP-145)
-// ============================================================
+
+
+

@@ -78,7 +78,7 @@ var validatecall = function(schema, fn, functionname) {
   };
 };
 
-// validateschema — ES5 promise-chain CPS.
+
 function validateschemainner(value, schema, context, registry, strict) {
   var errors = [];
   var curr = typeof schema === 'string' ? registry[schema] : schema;
@@ -320,7 +320,7 @@ function validatespawncontracts(pipeline) {
   return errors;
 }
 
-// P17: Align with blockcompiler supported types. Remove 'spawn' from valid list.
+
 function validateblocktype(block) {
   var valid = ['fn', 'api', 'fetch', 'writer', 'domquery', 'io', 'crypto', 'wait', 'executionquery'];
   if (!block.type || valid.indexOf(block.type) === -1) {
@@ -329,12 +329,12 @@ function validateblocktype(block) {
   return [];
 }
 
-// P5 (frozen RUN 11 / executed RUN 12): delegate to the validator exposed by
-// RENDERACTOR. The validator is resolved at runtime — typesystem.js loads
-// before renderactor.js in the bootloader manifest, so a load-time capture
-// would be undefined. The caller adapts the validator's {valid, errors}
-// result to its existing return contract (array of error strings prefixed
-// with 'DOMQUERY: block "<id>" ').
+
+
+
+
+
+
 function validatedomqueryblock(block) {
   if (block.type !== 'domquery') return [];
   var command = block.command || {};
@@ -350,7 +350,7 @@ function validatedomqueryblock(block) {
   });
 }
 
-// P10: Align with actual compiler support (only six commands)
+
 function validateexecutionqueryblock(block) {
   if (block.type !== 'executionquery') return [];
   var command = block.command || {};
@@ -376,7 +376,7 @@ function validateblockproperties(block) {
   return [];
 }
 
-// P36: EVENT stage validation
+
 function validateeventstage(stage) {
   var errors = [];
   if (!stage.control || stage.control.command !== 'EVENT') return errors;
@@ -389,7 +389,7 @@ function validateeventstage(stage) {
   return errors;
 }
 
-// ===== ADDED: explicit block input/output contract validation =====
+
 function validateexplicitblockcontract(block) {
   var errors = [];
   if (!block || typeof block !== 'object') return ['EXPLICIT CONTRACT: block is not an object'];
@@ -418,4 +418,4 @@ function validateexplicitblockcontract(block) {
   }
   return errors;
 }
-// ===== END ADDED =====
+

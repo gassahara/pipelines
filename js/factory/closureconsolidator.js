@@ -1,4 +1,4 @@
-// ---- OP-092: shared var/const line parser (from RUN 49) ----
+
 function parsevardecl(line) {
   var trimmed = line.trim();
   if (trimmed.indexOf('var ') !== 0 && trimmed.indexOf('const ') !== 0) return null;
@@ -17,10 +17,10 @@ function parsevardecl(line) {
   return { name: name, literal: literal, hassemi: hassemi };
 }
 
-// ---- OP-104 (P46): local structuralhash removed ----
-// structuralhash is provided as a global by the bootloader manifest;
-// closureconsolidator.js (manifest entry #8) loads after it. The export
-// block below preserves the name via a fallback for standalone Node use.
+
+
+
+
 
 function collectbindings(closuresource) {
   var bindings = [];

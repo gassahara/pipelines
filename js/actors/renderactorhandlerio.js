@@ -31,13 +31,13 @@ var LOADINGINDICATORTYPE = messagetype('LOADINGINDICATOR', {
   MARKUP: optionaltype(stringtype()),
   ID: optionaltype(stringtype())
 });
-// @proposal=P-IFACE-EVENT-TRACE — STAGE and ENV are added as required
-// fields. The sender (pipelineorchestration.js::registereventstage)
-// always supplies both. Without them, EXTRACTPAYLOAD (mailactor.js)
-// strips the two keys from ARGS before they reach the handler, and
-// CREATEEVENTPRODUCERCONSUMER records METADATA.STAGE = undefined;
-// the DOM event observer then dispatches EVENTTRIGGERED with STAGE
-// undefined and HYPERVISORBEHAVIOREVENTTRIGGERED abandons the walk.
+
+
+
+
+
+
+
 var REGISTEREVENTLISTENERTYPE = messagetype('REGISTEREVENTLISTENER', {
   PIPELINEID: stringtype(),
   STAGEID: stringtype(),
@@ -63,7 +63,7 @@ REGISTERMESSAGETYPE(LOADSCRIPTTYPE);
 REGISTERMESSAGETYPE(LOADINGINDICATORTYPE);
 REGISTERMESSAGETYPE(REGISTEREVENTLISTENERTYPE);
 
-// ---------- Synchronous handlers — return { RESPONSE: value } ----------
+
 
 function RENDERHANDLER_PING(ENV, ARGS) { return true; }
 
@@ -124,7 +124,7 @@ function RENDERHANDLER_PROPERTY(ENV, ARGS) {
   try { return { RESPONSE: FN.apply(EL, ARGS.ARGUMENTS || []) }; } catch (E) { return { RESPONSE: { ERROR: E.message } }; }
 }
 
-// ---------- Async handlers — return Promise<{RESPONSE: value}> ----------
+
 
 function RENDERHANDLER_GEOLOCATION(ENV, ARGS) {
   return new Promise(function(RESOLVE) {
@@ -258,7 +258,7 @@ function RENDERHANDLER_REGISTEREVENTLISTENER(ENV, ARGS) {
   return { RESPONSE: { REGISTERED: true, SOURCEID: ARGS.SOURCEID, EVENT: ARGS.EVENT } };
 }
 
-// ---------- Registration ----------
+
 
 REGISTERACTORMESSAGE('RENDERACTOR', PINGTYPE,
   RENDERHANDLER_PING);

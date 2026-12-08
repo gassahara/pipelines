@@ -1,34 +1,34 @@
-// js/factory/theory.js — theory construction and selection.
-//
-// @proposal=P-16.1a — maketheoryfunction(name, fn)
-// @proposal=P-16.1b — makewitness(name, weight, theoryfunction)
-// @proposal=P-16.1c — maketheory(theoryid, witnesses, extractor)
-// @proposal=P-16.1d — maketheoryblock()
-// @proposal=P-16.2  — addtheoryfunction(block, theoryfunction)
-// @proposal=P-16.3  — addtheory(block, theory)
-// @proposal=P-16.4  — runtheories(block, leafast, deps)
-//
-// VALUES:
-//   theoryfunction value: { name: string, fn: function }
-//   witness value:        { name: string, weight: positive finite number,
-//                           theoryfunction: theoryfunction value }
-//   theory value:         { theoryid: string, witnesses: witness[],
-//                           extractor: theoryfunction value }
-//   block value:          { functions: theoryfunction[], theories: theory[] }
-//
-// All functions are pure (no mutation of arguments). All throw Error
-// with err.diagnostic on contract violation. ES5 only. No regex.
-// No `this`. No for/while — Array.prototype methods only. Lowercase
-// identifiers.
-//
-// BOUNDARY:
-//   The framework treats `leafast` and `deps` (in runtheories) as
-//   opaque values. It never reads into them; it passes them through to
-//   the frontend-provided `.fn` functions, which do their own inspection.
-//   Likewise, `block`, `theoryfunction`, `witness`, `theory` values are
-//   stored and passed through; the framework checks their structural
-//   shape but does not execute or dissect their `.fn` members beyond
-//   invoking them in runtheories.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 function isvalidtheoryfunction(value) {
     return value !== null

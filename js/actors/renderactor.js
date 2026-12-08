@@ -9,23 +9,23 @@ REGISTERRESPONSETYPE('EVENTLISTENERREGISTERED');
 REGISTERMESSAGETYPE(SCRIPTLOADEDTYPE);
 REGISTERRESPONSETYPE('SCRIPTLOADED');
 
-// @proposal=P-FACTORY-ACTOR-NAME-INVERSION — the RENDERACTOR-owned type
-// name catalogue, published by its owner. The factory layer
-// (blockcompilers.js, pipelineorchestration.js, pipelinediagnostics.js)
-// obtains these names by calling the accessor rather than inlining
-// string literals. Ownership of the RENDERACTOR's non-own names (PING,
-// RECOVER) is not asserted here; those are published by their own
-// owners (mailactor.js, debugactor.js respectively).
-//
-// @residual=RD-13-1 correction — LOADINGINDICATOR is owned by the
-// RENDERACTOR split-file set (its type value is declared in
-// renderactorhandlerio.js, pos 35). The catalogue here covers the
-// entire RENDERACTOR set, including that file's names.
-//
-// Pivot (RUN 33) — SETTRANSFORMATIONS is owned by
-// renderactorhandlersettransformations.js (added at Cycle 8 of the
-// pivot's blueprint). Its name is added to the catalogue here so that
-// factory-layer callers can reference it without inlining the literal.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 function RENDERACTORNAMES() {
   return Object.freeze({
     RENDER: 'RENDER',
@@ -70,6 +70,7 @@ function RENDERACTORNAMES() {
     CORRECTSCROLLABILITY: 'CORRECTSCROLLABILITY',
     CORRECTCONTROLLEDOVERLAY: 'CORRECTCONTROLLEDOVERLAY',
     REWRITESTYLEATTRS: 'REWRITESTYLEATTRS',
+    CANONICAL: 'CANONICAL',
     CONSOLIDATESTYLES: 'CONSOLIDATESTYLES',
     PANELAYOUT: 'PANELAYOUT',
     PALETTEGENERATE: 'PALETTEGENERATE',
@@ -87,14 +88,13 @@ function RENDERACTORNAMES() {
     EVENTLISTENERREGISTERED: 'EVENTLISTENERREGISTERED',
     SCRIPTLOADED: 'SCRIPTLOADED',
     LOADSCRIPT: 'LOADSCRIPT',
-    LOADINGINDICATOR: 'LOADINGINDICATOR',
-    SETTRANSFORMATIONS: 'SETTRANSFORMATIONS'
+    LOADINGINDICATOR: 'LOADINGINDICATOR'
   });
 }
 
-// ============================================================
-// §1 — Aggregate behaviour
-// ============================================================
+
+
+
 
 function RENDERBEHAVIOR(ENV, MESSAGE) {
   var OUT = INVOKEHANDLER('RENDERACTOR', ENV, MESSAGE);
@@ -104,9 +104,9 @@ function RENDERBEHAVIOR(ENV, MESSAGE) {
 
 REGISTERDISPATCH('RENDERACTOR', RENDERBEHAVIOR);
 
-// ============================================================
-// §2 — Enqueue helpers
-// ============================================================
+
+
+
 
 function CREATEENQUEUER(TYPE, IDREQUIRED, EXTRAPAYLOADFN) {
   return function() {
@@ -153,9 +153,9 @@ var ENQUEUEGETVIEWPORT = CREATEENQUEUER('GETVIEWPORT', false);
 var ENQUEUEGETSCREEN = CREATEENQUEUER('GETSCREEN', false);
 var ENQUEUEMATCHMEDIA = CREATEENQUEUER('MATCHMEDIA', false, function(REST) { return { QUERY: REST[0] }; });
 
-// ============================================================
-// §3 — Actor handle, START, and EXPECTELEMENT
-// ============================================================
+
+
+
 
 var RENDERACTORHANDLE = null;
 
@@ -185,32 +185,32 @@ var STARTRENDERACTOR = function(OPTIONS) {
   };
 };
 
-// @proposal=P1 (CYCLE-05) — EXPECTELEMENT is a presence-expectation
-// primitive, sampled on an interval. It observes the predicate
-// getElementById(ID) !== null directly, at a declared cadence, rather
-// than waiting for a document.body subtree mutation to trigger a
-// re-check. This is faithful to the semantics of "expect the element"
-// and is insensitive to the mutation queue's ordering pathologies.
-//
-// Signature: EXPECTELEMENT(ID, TIMEOUT, INTERVAL)
-//   - ID       : the id to expect.
-//   - TIMEOUT  : maximum wall-clock window, milliseconds.
-//                Default 30000 when undefined.
-//   - INTERVAL : sampling cadence, milliseconds.
-//                Default 500 when undefined.
-//
-// Behaviour:
-//   - Immediate synchronous check on entry. If the id is present, the
-//     promise resolves immediately and no timer is created.
-//   - Otherwise, an interval sampler runs every INTERVAL ms; the first
-//     tick at which the id is present clears both handles and resolves.
-//   - On timeout, the interval handle is cleared and the promise
-//     rejects with an Error carrying a diagnostic object under
-//     err.diagnostic describing the sampling window.
-//
-// The MutationObserver-based mechanism previously used here is
-// preserved as-is in WITHELEMENTRETRY, which has a different obligation
-// (locate the write target before the write).
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 var EXPECTELEMENT = function(ID, TIMEOUT, INTERVAL) {
   if (TIMEOUT === undefined) TIMEOUT = 30000;
   if (INTERVAL === undefined) INTERVAL = 500;

@@ -155,13 +155,13 @@ var pipelinesmanifest = [
     provides: [] },
   { src: 'actors/renderactorstyle.js',
     source: 'actors/renderactor.js',
-    provides: [] },
+    provides: ['sasplitwhitespace'] },
   { src: 'actors/renderactorhandlerqueries.js',
     source: 'actors/renderactor.js',
     provides: [] },
   { src: 'actors/renderactorhandlersetters.js',
     source: 'actors/renderactor.js',
-    provides: [] },
+    provides: ['RENDERHANDLER_HTML'] },
   { src: 'actors/renderactorhandlerlayout.js',
     source: 'actors/renderactor.js',
     provides: [] },
@@ -171,9 +171,9 @@ var pipelinesmanifest = [
   { src: 'actors/renderactorhandlerio.js',
     source: 'actors/renderactor.js',
     provides: [] },
-  { src: 'actors/renderactorhandlersettransformations.js',
+  { src: 'actors/renderactorhandlercanonical.js',
     source: 'actors/renderactor.js',
-    provides: [] },
+    provides: ['RENDERHANDLER_CANONICAL', 'yjcanonicalmember', 'yjcanonicalfrommd', 'yjcanonicaljsonnode'] },
   { src: 'actors/renderactor.js', provides: [
     'RENDERBEHAVIOR',
     'ENQUEUERENDER', 'ENQUEUECLEAR', 'ENQUEUEHTML', 'ENQUEUEREMOVE',
@@ -198,14 +198,24 @@ var pipelinesmanifest = [
     'CHECKOVERFLOW', 'CHECKSPACING', 'CHECKOVERLAP', 'CHECKSCROLLABILITY',
     'CHECKCONTROLLEDOVERLAY', 'CORRECTOVERFLOW', 'CORRECTSPACING', 'CORRECTOVERLAP',
     'CORRECTSCROLLABILITY', 'CORRECTCONTROLLEDOVERLAY',
-    'REWRITESTYLEATTRS', 'CONSOLIDATESTYLES', 'PANELAYOUT', 'PALETTEGENERATE', 'SETACCENT', 'OPTIMIZECONTRAST', 'OPTIMIZEHARMONY',
+    'REWRITESTYLEATTRS', 'CONSOLIDATESTYLES', 'CANONICAL', 'PANELAYOUT', 'PALETTEGENERATE', 'SETACCENT', 'OPTIMIZECONTRAST', 'OPTIMIZEHARMONY',
     'OPTIMIZETEXTVISIBILITY', 'OPTIMIZEBUTTONVISIBILITY',
     'VERIFYCONTRAST', 'VERIFYTEXTVISIBILITY', 'VERIFYBUTTONVISIBILITY',
     'VERIFYHARMONY', 'CHECKFOCUSVISIBILITY',
-    'LOADSCRIPT', 'LOADINGINDICATOR',
-    'SETTRANSFORMATIONS'
+    'LOADSCRIPT', 'LOADINGINDICATOR'
   ] },
 
+  { src: 'frameworkblocks.js', provides: ['registerframeworkblock', 'frameworkblock', 'frameworkblockids', 'frameworkblockfn', 'yjnodekind', 'yjtagof', 'yjattrsof', 'yjtextof', 'yjsubnodes'] },
+  { src: 'nodes/txnode.js', provides: ['TXSHAPEDESC', 'TXBLOCKS', 'txregister', 'txnodekind', 'txtext', 'txelem', 'txkids', 'txattrs', 'txtag', 'txtextof', 'txcopy', 'txfreeze', 'txmarked', 'txmark', 'txshapedescok'] },
+  { src: 'nodes/txcanonical.js', provides: ['TXCANONICALVERSION', 'TXCANONICAL', 'getcanonicaldefinition', 'getmemberdef', 'txjsonplainwhy', 'isplaincanonical', 'iscanonical', 'iscanonicalmember', 'txelement', 'txistree', 'txcanonicalwhy', 'txisfragment', 'txispairs', 'txisnames', 'txisrecord', 'txcanonicalisefragment'] },
+  { src: 'nodes/txdetect.js', provides: ['TXFORMATS', 'txdetect', 'txcanonicalmemberof', 'txismembertext', 'txismembernode', 'txlooksjson', 'txlookshtml', 'txlooksmd'] },
+  { src: 'nodes/txentry.js', provides: ['TXINPUTKINDS', 'TXSTRUCT', 'TXENTITIES', 'txdecodetext', 'txinputkind', 'txisnumbertext', 'txquotedend', 'txsplitparts', 'txbare', 'txkeyof', 'txnodeof', 'txlistparts', 'txentryparts', 'txentrypartat', 'txdocumentnode', 'txdocat', 'txplainrun', 'txlabelof', 'txvalueof', 'txwf', 'txdoc', 'txclassifyvalue', 'txcanonicalmap', 'txentry'] },
+  { src: 'nodes/txtransformset.js', provides: ['TXDEFAULTRULES', 'gettxtransformset', 'txtrulekey', 'txtmergerules', 'txtcommandsfromrules'] },
+  { src: 'blocks/txblocks.js', provides: ['TXVERBS', 'TXNORMAL', 'txapplydeep', 'txclassify', 'txclassifychildren', 'txenvfor', 'txenvwalk', 'txenvmap', 'txkindof', 'txislist', 'txstartsmarkerx', 'txmdheading', 'txmdlines', 'txstructuredkey', 'txruncommand', 'txruncommands', 'txplanfor', 'txispairtag', 'txallpairchildren', 'txassertnormal', 'txassertnormalnode', 'txstartsheading', 'txisheadingtag', 'txnpath', 'txwalk', 'txwalkchildren'] },
+  { src: 'nodes/txconvert.js', provides: ['TXCONVERTMAXPASSES', 'txshapecanon', 'txsamecanonical', 'txconvertdeep', 'txconvert'] },
+  { src: 'nodes/txprojection.js', provides: ['TXFIELDVOCAB', 'gettxfieldvocab', 'txinlist', 'txfieldwhy', 'txlabelnormal', 'txsignificant', 'txfirstwhere', 'txisheading', 'txpairvalue', 'txlistitems', 'txlistfromtree', 'txheadingvalue', 'txlisttexts', 'txclonefield', 'mergeyjrules', 'txpicktext', 'recordfromtree'] },
+    { src: 'nodes/txtypes.js', provides: ['TXTYPES', 'txtypeschema', 'txtypewhy', 'txtypevalidate', 'txtypecheck'] },
+{ src: 'blocks/ruleblocks.js', provides: ['YJRULEEFFECTS', 'YJRULEStages', 'yjrulestage', 'yjtruletagalias', 'yjtrulecheck', 'yjtruletable', 'yjrulestagetable'] },
   { src: 'factory/pipelinecompilers.js',
     source: 'factory/blockcompiler.js',
     provides: [
@@ -270,6 +280,9 @@ function getroot() {
 }
 
 function checkexistence(entry) {
+  // `provides` is a ONE-DIRECTIONAL post-load claim: after this row loads, these names exist. It is not an
+  // export inventory — the runtime never resolves block `deps` from it (that is buildblockproperties, which
+  // reads the global scope and throws on a missing name). See docs/USAGE.md, "What the manifest provides means".
   var root = getroot();
   var missing = [];
   entry.provides.forEach(function(name) {
@@ -338,7 +351,7 @@ function runpipelineboot(loadprogram, report, manifest) {
   loadnext();
 }
 
-var pipelinesbase = "FRAMEWORK/js/"; //https://github.com/gassahara/pipelines/js/
+var pipelinesbase = "FRAMEWORK/js/"; 
 function bootpipeline(ondone, options) {
   var DEFERREDMAILBOXCONFIG = (options && options.mailboxconfig) || null;
   function loadscript(entry, done) {

@@ -1,0 +1,191 @@
+var APITYPE = messagetype('API', {
+  ENDPOINT: stringtype(),
+  METHOD: stringtype(),
+  PAYLOAD: optionaltype(objecttype()),
+  TOKEN: optionaltype(stringtype()),
+  BLOCKID: optionaltype(stringtype())
+});
+var FETCHTYPE = messagetype('FETCH', {
+  ENDPOINT: stringtype(),
+  METHOD: stringtype(),
+  PAYLOAD: optionaltype(objecttype()),
+  TOKEN: optionaltype(stringtype()),
+  BLOCKID: optionaltype(stringtype())
+});
+var APIRESULTTYPE = messagetype('APIRESULT', {});
+var FETCHRESULTTYPE = messagetype('FETCHRESULT', {});
+
+REGISTERMESSAGETYPE(APITYPE);
+REGISTERMESSAGETYPE(FETCHTYPE);
+REGISTERMESSAGETYPE(APIRESULTTYPE);
+REGISTERMESSAGETYPE(FETCHRESULTTYPE);
+
+REGISTERRESPONSETYPE('APIRESULT');
+REGISTERRESPONSETYPE('FETCHRESULT');
+
+
+
+
+
+function APIACTORNAMES() {
+  return Object.freeze({
+    API: 'API',
+    FETCH: 'FETCH',
+    APIRESULT: 'APIRESULT',
+    FETCHRESULT: 'FETCHRESULT'
+  });
+}
+
+
+
+var APIDEBUGSITEREF = { current: [] };
+function REGISTERAPIDEBUGSITE(id, endpoint) {
+  APIDEBUGSITEREF.current.push(Object.freeze({ ID: String(id), ENDPOINT: String(endpoint) }));
+}
+function APIDEBUGSITES() {
+  return Object.freeze(APIDEBUGSITEREF.current.slice());
+}
+function apidebugsites() { return APIDEBUGSITES(); }
+
+function EMITAPIDEBUG(ENV, ARGS, PHASE, STATUS, BYTES) {
+  if (typeof SENDINSTRUCTION !== 'function' || typeof DEBUGACTORNAMES !== 'function') return;
+  try {
+    var DNAMES = DEBUGACTORNAMES();
+    SENDINSTRUCTION('DEBUGACTOR', DNAMES.LOGLINE, {
+      LEVEL: 'debug',
+      MESSAGE: 'api-call',
+      PREFIX: 'APIACTOR',
+      DATA: {
+        callsite: String(ARGS.BLOCKID || ''),
+        endpoint: String(ARGS.ENDPOINT || ''),
+        phase: String(PHASE),
+        status: (typeof STATUS === 'number') ? STATUS : null,
+        bytes: (typeof BYTES === 'number') ? BYTES : null
+      },
+      TIMESTAMP: Date.now()
+    }, null, 'APIACTOR');
+  } catch (notifyerr) {  }
+}
+
+function APIREQUESTCORE(ENV, ARGS, ISTEXTUAL) {
+  var DEBUGON = (typeof apidebugenabled === 'function') ? apidebugenabled(ARGS.BLOCKID, ARGS.ENDPOINT) : false;
+  if (DEBUGON) logdebug(ENV, '[APIACTOR]', 'ACTION:', ISTEXTUAL ? 'FETCH' : 'API', 'METHOD:', ARGS.METHOD, 'ENDPOINT:', ARGS.ENDPOINT);
+  if (DEBUGON) EMITAPIDEBUG(ENV, ARGS, 'request', null, null);
+
+  var APISLICE = ENV.API || {};
+  var UPDATEDAPI = {
+    LASTREQUEST: {
+      TYPE: ISTEXTUAL ? 'FETCH' : 'API',
+      ENDPOINT: ARGS.ENDPOINT,
+      METHOD: ARGS.METHOD,
+      PAYLOAD: ARGS.PAYLOAD || {},
+      TOKEN: ARGS.TOKEN || '',
+      TIMESTAMP: Date.now()
+    },
+    REQUESTCOUNT: (APISLICE.REQUESTCOUNT || 0) + 1
+  };
+
+  function BUILDNEXTENV() {
+    var NEXTENV = {};
+    Object.keys(ENV).forEach(function(K) { NEXTENV[K] = ENV[K]; });
+    NEXTENV.API = UPDATEDAPI;
+    return NEXTENV;
+  }
+
+  var APICONSTANTS = (typeof createapiconstants === 'function') ? createapiconstants() : { APIBASE: '', AITIMEOUT: 0 };
+  var APIBASE = APICONSTANTS.APIBASE || '';
+  var URL = APIBASE + '/' + ARGS.ENDPOINT;
+  var METHOD = String(ARGS.METHOD || 'GET').toUpperCase();
+  var HEADERS = {
+    'Authorization': 'Bearer ' + (ARGS.TOKEN || '')
+  };
+  if (METHOD === 'POST') {
+    HEADERS['Content-Type'] = 'application/json';
+  }
+  if (ISTEXTUAL) {
+    HEADERS['Accept'] = 'text/plain, */*';
+  }
+  var BODY = METHOD === 'POST' ? JSON.stringify(ARGS.PAYLOAD || {}) : undefined;
+
+  // Phase B: every API call leaves through the router when a session exists. The cipher rides in the JSON payload
+  // (the target's own gate verifies it), so the sixteen functions stop being reachable by anything that has not
+  // logged in. Calls that already address the router are left alone, and GET is untouched: the router route is POST.
+  var ROUTABLE = !ISTEXTUAL && METHOD === 'POST'
+    && typeof KISSESSION !== 'undefined'
+    && String(ARGS.ENDPOINT || '').indexOf('kis-frontend-api/') !== 0
+    && KISSESSION.session() !== null;
+  if (ROUTABLE) {
+    return KISSESSION.request(ARGS.ENDPOINT, ARGS.PAYLOAD || {}).then(function(OUTCOME) {
+      if (DEBUGON) EMITAPIDEBUG(ENV, ARGS, 'response', OUTCOME.status, null);
+      if (OUTCOME.reason === 'REAUTH_REQUIRED' && typeof logerror === 'function') {
+        logerror(ENV, '[APIACTOR]', 'REAUTH REQUIRED — the session gate refused this call for', ARGS.ENDPOINT);
+      }
+      return { ENV: BUILDNEXTENV(), RESPONSE: { STATUS: OUTCOME.status, DATA: OUTCOME.body } };
+    }).catch(function(ERR) {
+      logerror(ENV, '[APIACTOR]', 'ROUTED REQUEST ERROR FOR:', ARGS.ENDPOINT, ERR);
+      if (DEBUGON) EMITAPIDEBUG(ENV, ARGS, 'error', null, null);
+      return { ENV: BUILDNEXTENV(), RESPONSE: { ERROR: ERR.message || String(ERR) } };
+    });
+  }
+
+  return fetch(URL, { method: METHOD, headers: HEADERS, body: BODY }).then(function(RESPONSE) {
+    var STATUS = RESPONSE.status;
+    if (DEBUGON) logdebug(ENV, '[APIACTOR]', 'ACTION RESPONSE STATUS:', STATUS, 'FOR:', ARGS.ENDPOINT);
+    var PARSED = ISTEXTUAL ? RESPONSE.text() : RESPONSE.json();
+    return PARSED.then(function(DATA) {
+      if (DEBUGON) EMITAPIDEBUG(ENV, ARGS, 'response', STATUS, (typeof DATA === 'string') ? DATA.length : null);
+      return { ENV: BUILDNEXTENV(), RESPONSE: { STATUS: STATUS, DATA: DATA } };
+    });
+  }).catch(function(ERR) {
+    logerror(ENV, '[APIACTOR]', 'ACTION REQUEST ERROR FOR:', ARGS.ENDPOINT, ERR);
+    if (DEBUGON) EMITAPIDEBUG(ENV, ARGS, 'error', null, null);
+    return { ENV: BUILDNEXTENV(), RESPONSE: { ERROR: ERR.message || String(ERR) } };
+  });
+}
+
+function APIHANDLER_API(ENV, ARGS)   { return APIREQUESTCORE(ENV, ARGS, false); }
+function APIHANDLER_FETCH(ENV, ARGS) { return APIREQUESTCORE(ENV, ARGS, true); }
+
+REGISTERACTORMESSAGE('APIACTOR', APITYPE, APIHANDLER_API);
+REGISTERACTORMESSAGE('APIACTOR', FETCHTYPE, APIHANDLER_FETCH);
+
+function APIBEHAVIOR(ENV, MESSAGE) {
+  var OUT = INVOKEHANDLER('APIACTOR', ENV, MESSAGE);
+  if (OUT.matched !== true) return ENV;
+  return OUT.result;
+}
+
+REGISTERDISPATCH('APIACTOR', APIBEHAVIOR);
+
+function ENQUEUEAPI(ENDPOINT, METHOD, PAYLOAD, OPTIONS, RESPONSESPEC) {
+  var TAG = GENERATETAG();
+  SENDINSTRUCTION('APIACTOR', 'API', {
+    ENDPOINT: ENDPOINT,
+    METHOD: METHOD,
+    PAYLOAD: PAYLOAD || {},
+    TOKEN: (OPTIONS && OPTIONS.TOKEN) || ''
+  }, TAG, 'system', RESPONSESPEC);
+}
+
+function ENQUEUEFETCH(ENDPOINT, METHOD, PAYLOAD, OPTIONS, RESPONSESPEC) {
+  var TAG = GENERATETAG();
+  SENDINSTRUCTION('APIACTOR', 'FETCH', {
+    ENDPOINT: ENDPOINT,
+    METHOD: METHOD,
+    PAYLOAD: PAYLOAD || {},
+    TOKEN: (OPTIONS && OPTIONS.TOKEN) || ''
+  }, TAG, 'system', RESPONSESPEC);
+}
+
+var APIHANDLE = null;
+
+function APIHANDLEINSTANCE() {
+  if (!APIHANDLE) {
+    APIHANDLE = CREATEACTORHANDLE('APIACTOR');
+  }
+  return APIHANDLE;
+}
+
+function SUBMIT(ACTION) { return APIHANDLEINSTANCE().SUBMIT(ACTION); }
+function EXPECT(ID, INTERVAL, TIMEOUT) { return APIHANDLEINSTANCE().EXPECT(ID, INTERVAL, TIMEOUT); }
+function GETACTIONRESULT(ID) { return APIHANDLEINSTANCE().GETACTIONRESULT(ID); }

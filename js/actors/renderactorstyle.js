@@ -64,6 +64,240 @@ function SUAPPLYSTEP(nodes, step, filterfn, stylizercore) {
     }, []);
 }
 
+
+
+function isaxis(x) {
+    return !!(x && typeof x === 'object' && Array.isArray(x.path) && Array.isArray(x.transforms));
+}
+
+function axisstep(step) {
+    var out = { axis: step.op || step.axis || 'child' };
+    if (step.tag !== undefined) out.tag = step.tag;
+    if (step.class !== undefined) out.class = step.class;
+    if (step.id !== undefined) out.id = step.id;
+    if (step.index !== undefined) out.index = step.index;
+    if (step.skip !== undefined) out.skip = step.skip;
+    if (step.depth !== undefined) out.depth = step.depth;
+    if (step.content !== undefined) out.content = step.content;
+    return out;
+}
+
+function select(path, root, sc) {
+    var out = [root];
+    (Array.isArray(path) ? path : []).forEach(function (step) {
+        out = SUAPPLYSTEP(out, axisstep(step), null, sc);
+    });
+    return out.slice(0);
+}
+
+function makeaxiselement(doc, node) {
+    var el = doc.createElement(node.tag);
+    Object.keys(node.attrs || {}).forEach(function (k) { el.setAttribute(k, String(node.attrs[k])); });
+    (node.children || []).forEach(function (c) {
+        if (c && c.text !== undefined) el.appendChild(doc.createTextNode(String(c.text)));
+        else if (c && c.tag) el.appendChild(makeaxiselement(doc, c));
+    });
+    return el;
+}
+
+function applytransform(t, nodes) {
+    if (!t || typeof t !== 'object') return 0;
+    var n = 0;
+    nodes.forEach(function (EL) {
+        if (!EL || EL.nodeType !== 1) return;
+        if (t.kind === 'style' && t.style) { applystyle(EL, t.style); n++; return; }
+        if (t.kind === 'stylefn' && typeof t.stylefn === 'function') {
+            var computed = t.stylefn(EL, {});
+            if (computed) { applystyle(EL, computed); n++; }
+            return;
+        }
+        if (t.kind === 'tag' && typeof t.tag === 'string' && EL.ownerDocument) {
+            var next = EL.ownerDocument.createElement(t.tag);
+            Object.keys(EL.attributes || {}).forEach(function (k) {
+                next.setAttribute(EL.attributes[k].name, EL.attributes[k].value);
+            });
+            while (EL.firstChild) next.appendChild(EL.firstChild);
+            if (EL.parentNode) EL.parentNode.replaceChild(next, EL);
+            n++;
+            return;
+        }
+        if (t.kind === 'attrs') {
+            (t.set ? Object.keys(t.set) : []).forEach(function (k) { EL.setAttribute(k, String(t.set[k])); });
+            (Array.isArray(t.remove) ? t.remove : []).forEach(function (k) { EL.removeAttribute(k); });
+            n++;
+            return;
+        }
+        if (t.kind === 'wrap' && typeof t.tag === 'string' && EL.ownerDocument && EL.parentNode) {
+            var wrap = EL.ownerDocument.createElement(t.tag);
+            Object.keys(t.attrs || {}).forEach(function (k) { wrap.setAttribute(k, String(t.attrs[k])); });
+            EL.parentNode.replaceChild(wrap, EL);
+            wrap.appendChild(EL);
+            n++;
+            return;
+        }
+        if (t.kind === 'unwrap' && EL.parentNode) {
+            var parent = EL.parentNode;
+            while (EL.firstChild) parent.insertBefore(EL.firstChild, EL);
+            parent.removeChild(EL);
+            n++;
+            return;
+        }
+        if (t.kind === 'text') { EL.textContent = String(t.value === undefined ? '' : t.value); n++; return; }
+        if (t.kind === 'children' && Array.isArray(t.nodes) && EL.ownerDocument) {
+            EL.innerHTML = '';
+            t.nodes.forEach(function (child) {
+                if (child && child.text !== undefined) EL.appendChild(EL.ownerDocument.createTextNode(String(child.text)));
+                else if (child && child.tag) EL.appendChild(makeaxiselement(EL.ownerDocument, child));
+            });
+            n++;
+            return;
+        }
+        if (t.kind === 'replace' && t.tag && EL.ownerDocument && EL.parentNode) {
+            EL.parentNode.replaceChild(makeaxiselement(EL.ownerDocument, { tag: t.tag, attrs: t.attrs || {}, children: t.children || [] }), EL);
+            n++;
+        }
+    });
+    return n;
+}
+
+function applyaxes(root, axes) {
+    var sc = (typeof stylizercore !== 'undefined') ? stylizercore : null;
+    var applied = 0;
+    (Array.isArray(axes) ? axes : []).forEach(function (axis) {
+        if (!axis || axis.enabled === false) return;
+        var nodes = select(axis.path, root, sc);
+        (axis.transforms || []).forEach(function (t) { applied += applytransform(t, nodes); });
+    });
+    return applied;
+}
+
+
+
+function sukindof(EL) {
+    var t = EL && EL.tagName ? EL.tagName.toLowerCase() : '';
+    if (t === 'section' || t === 'article' || t === 'main' || t === 'aside' || t === 'header' || t === 'footer' || t === 'nav') return 'section';
+    if (t === 'ul' || t === 'ol' || t === 'menu') return 'list';
+    if (t === 'li') return 'listitem';
+    if (t === 'table') return 'table';
+    if (t === 'tr') return 'row';
+    if (t === 'td' || t === 'th') return 'cell';
+    if (t === 'button' || t === 'input' || t === 'select' || t === 'textarea') return 'control';
+    if (t === 'a') return 'link';
+    if (t === 'h1' || t === 'h2' || t === 'h3' || t === 'h4' || t === 'h5' || t === 'h6') return 'heading';
+    if (t === 'p' || t === 'span' || t === 'dt' || t === 'dd' || t === 'label') return 'text';
+    if (t === 'img' || t === 'svg') return 'media';
+    return 'block';
+}
+
+function suismatch(cat, EL, env) {
+    if (!cat) return true;
+    if (cat.class !== undefined) return false;
+    if (cat.classname !== undefined) return false;
+    if (cat.kind) {
+        var k = sukindof(EL);
+        if (Object.prototype.toString.call(cat.kind) === '[object Array]') {
+            if (cat.kind.indexOf(k) === -1) return false;
+        } else if (k !== cat.kind) return false;
+    }
+    if (cat.tag && (!EL.tagName || EL.tagName.toLowerCase() !== String(cat.tag).toLowerCase())) return false;
+    if (cat.id !== undefined && EL.id !== cat.id) return false;
+    if (cat.depth !== undefined && env.depth !== cat.depth) return false;
+    if (cat.parent && env.ancestors[env.ancestors.length - 1] !== cat.parent) return false;
+    if (cat.ancestor && env.ancestors.indexOf(cat.ancestor) === -1) return false;
+    if (cat.sibling) {
+        if (cat.sibling.first === true && env.siblingindex !== 0) return false;
+        if (cat.sibling.last === true && env.siblingindex !== env.siblingcount - 1) return false;
+        if (cat.sibling.index !== undefined) {
+            if (env.siblingcount !== 2) return false;
+            if (env.siblingindex !== cat.sibling.index) return false;
+        }
+    }
+    if (cat.role !== undefined) {
+        var rv = (EL.getAttribute ? EL.getAttribute('data-role') : '') || '';
+        if ((' ' + String(rv) + ' ').indexOf(' ' + String(cat.role) + ' ') === -1) return false;
+    }
+    if (cat.state) {
+        var sv = (EL.getAttribute ? EL.getAttribute(cat.state.attr) : null);
+        if (sv === null || String(sv) !== String(cat.state.value)) return false;
+    }
+    return true;
+}
+
+function sucategoryerror(cat) {
+    if (!cat || typeof cat !== 'object') return null;
+    if (cat.class !== undefined || cat.classname !== undefined) return 'category names a class';
+    if (cat.sibling && cat.sibling.index !== undefined) return 'sibling index requires a two-cell row at match time';
+    return null;
+}
+
+function sustructural(t) {
+    if (!t) return false;
+    return t.kind === 'tag' || t.kind === 'wrap' || t.kind === 'unwrap' || t.kind === 'replace' || t.kind === 'insert' || t.kind === 'remove';
+}
+
+function sudescenapply(root, rulers) {
+    var applied = 0;
+    var list = Array.isArray(rulers) ? rulers : [];
+    function rulertransforms(r) {
+        if (Array.isArray(r.transforms)) return r.transforms;
+        var ts = [];
+        if (typeof r.stylefn === 'function') ts.push({ kind: 'stylefn', stylefn: r.stylefn });
+        if (r.style) ts.push({ kind: 'style', style: r.style });
+        return ts;
+    }
+    function transformsfor(EL, here, wantstructural) {
+        var n = 0;
+        list.forEach(function (r) {
+            if (!r) return;
+            if (!suismatch(r.category, EL, here)) return;
+            rulertransforms(r).forEach(function (t) {
+                if (sustructural(t) !== wantstructural) return;
+                n += applytransform(t, [EL]);
+            });
+        });
+        return n;
+    }
+    function visit(EL, env, idx) {
+        var parentref = EL.parentNode;
+        var live = EL;
+        applied += transformsfor(live, env, true);
+        if (parentref && idx !== undefined) {
+            var sibs = Array.prototype.slice.call(parentref.children || []);
+            if (sibs[idx]) live = sibs[idx];
+        }
+        var kind = sukindof(live);
+        var kids = Array.prototype.slice.call(live.children || []);
+        kids.forEach(function (child, i) {
+            visit(child, {
+                depth: env.depth + 1,
+                ancestors: env.ancestors.concat([kind]),
+                siblingindex: i,
+                siblingcount: kids.length,
+                path: env.path.concat([kind + ':' + i])
+            }, i);
+        });
+        applied += transformsfor(live, env, false);
+    }
+    visit(root, { depth: 0, ancestors: [], siblingindex: 0, siblingcount: 1, path: [] });
+    return applied;
+}
+
+function axisfromrule(rule) {
+    if (!rule || typeof rule !== 'object') return null;
+    if (isaxis(rule)) return rule;
+    var selectors = (rule.tag !== undefined ? 1 : 0) + (rule.class !== undefined ? 1 : 0) + (rule.id !== undefined ? 1 : 0);
+    if (selectors > 1) return null;
+    if (selectors === 0 && rule.axis === undefined) return null;
+    var step = axisstep({ op: (rule.axis !== undefined) ? rule.axis : 'descendant',
+                          tag: rule.tag, class: rule.class, id: rule.id,
+                          index: rule.index, skip: rule.skip, depth: rule.depth, content: rule.content });
+    var transforms = [];
+    if (typeof rule.stylefn === 'function') transforms.push({ kind: 'stylefn', stylefn: rule.stylefn });
+    if (rule.style) transforms.push({ kind: 'style', style: rule.style });
+    if (transforms.length === 0) return null;
+    return { name: String(rule.tag || rule.class || rule.id) + '-style', path: [step], transforms: transforms, enabled: true };
+}
+
 function SUBUILDLAYOUTPROPERTYMAP(rootel, viewportwidth, inheritedfontsize, stylizercore) {
     if (inheritedfontsize === undefined) inheritedfontsize = SUDETECTFONTSIZE(rootel);
     var sc = stylizercore || (typeof stylizercore !== 'undefined' ? stylizercore : null);
@@ -95,6 +329,23 @@ function SUBUILDLAYOUTPROPERTYMAP(rootel, viewportwidth, inheritedfontsize, styl
     return walk(rootel, viewportwidth, inheritedfontsize, []);
 }
 
+// I46 / P-43: whitespace tokenising without a regular expression, for the environments that carry no stylizercore.
+function sasplitwhitespace(str) {
+    var s = String(str === undefined || str === null ? '' : str);
+    var out = [], cur = '';
+    for (var i = 0; i < s.length; i++) {
+        var ch = s.charAt(i);
+        if (ch === ' ' || ch === '\t' || ch === '\n' || ch === '\r' ||
+            ch === '\v' || ch === '\f' || ch === '\ufeff') {
+            if (cur !== '') { out.push(cur); cur = ''; }
+        } else {
+            cur += ch;
+        }
+    }
+    if (cur !== '') out.push(cur);
+    return out;
+}
+
 function SUGETPROPSFROMMAP(propsmap, EL, stylizercore) {
     var entry = propsmap.filter(function(item) { return item.element === EL; })[0];
     return entry ? entry.props : null;
@@ -112,7 +363,7 @@ function SUCOMPUTEINTRINSICSIZE(NODE, propertymap, inheritedprops, stylizercore)
         var lines = txt.split('\n');
         var isnowrap = inheritedprops.whitespace === 'nowrap' || inheritedprops.whitespace === 'pre';
         var maxlinelen = Math.max.apply(null, lines.map(function(line) {
-            var words = isnowrap ? [line] : (sc && sc.tokenizewhitespace ? sc.tokenizewhitespace(line) : line.split(/\s+/).filter(Boolean));
+            var words = isnowrap ? [line] : (sc && sc.tokenizewhitespace ? sc.tokenizewhitespace(line) : sasplitwhitespace(line));
             return words.reduce(function(len, w, i) { return len + w.length * fontsize + (i > 0 ? fontsize : 0); }, 0);
         }));
         var lineheight = inheritedprops.lineheight || fontsize * defaultlineheightfactor;
@@ -174,7 +425,7 @@ function SUESTIMATERECURSIVEBOUNDS(NODE, stylizercore) {
         fsize = resolved.size; isnowrap = resolved.nowrap;
         var charpx = fsize * 0.6;
         if (isnowrap) return txt.length * charpx;
-        var words = (sc && sc.tokenizewhitespace) ? sc.tokenizewhitespace(txt) : txt.split(/\s+/).filter(Boolean);
+        var words = (sc && sc.tokenizewhitespace) ? sc.tokenizewhitespace(txt) : sasplitwhitespace(txt);
         var maxwordlen = Math.max.apply(null, words.map(function(w) { return w.length; }));
         return maxwordlen * charpx;
     }
@@ -225,19 +476,19 @@ function SUHARMONYSCORE(fg, bg, sc) {
     return 0.7;
 }
 
-// ============================================================
-// @proposal=P-WALKER-STEP-MEMOIZATION (RUN 164/165) — the rule walker.
-//
-// Plan/apply factoring. The plan phase resolves each step rule's candidate
-// set exactly once and marks each candidate with a per-rule expando; the
-// apply phase performs a single recursive walk with O(1) membership checks.
-// Rule context is computed once per rule; a rule may carry a function-form
-// style (stylefn) that receives the matched element and the rule context
-// per application. Total cost is O(N · K) per invocation.
-//
-// The walker is ES5 and functional recursive: no imperative for/while;
-// the tree walk is a recursion over children indices.
-// ============================================================
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 var SRSAMARKERPREFIX = '__srsa_step_';
 
@@ -259,11 +510,11 @@ function buildstep(rule) {
     return step;
 }
 
-// PLAN PHASE — build a plan array of entries:
-//   { rule, isstep, markkey, candidates, rulecontext }
-// Every step rule's candidates are computed exactly once; every candidate
-// is marked with the entry's markkey. `sink` is called once per completed
-// entry so that partial plans are observable to the caller's try/finally.
+
+
+
+
+
 function buildplan(root, rules, sc, sink) {
     return rules.reduce(function(plan, rule, ri) {
         var entry;
@@ -306,7 +557,7 @@ function applystyle(EL, style) {
     Object.keys(style).forEach(function(prop) { EL.style[prop] = style[prop]; });
 }
 
-// APPLY PHASE — dispatch record-form style or function-form stylefn.
+
 function applyentry(EL, entry, counter) {
     if (!matchentry(EL, entry)) return counter;
     if (typeof entry.rule.stylefn === 'function') {
@@ -339,8 +590,8 @@ function walknode(EL, plan, counter) {
     return walkchildren(Array.prototype.slice.call(EL.children), 0, plan, afterplan);
 }
 
-// CLEANUP — remove markers left by the plan phase, including on partial
-// plans (RC-164-1). Called from the walker's try/finally.
+
+
 function cleanup(plan) {
     plan.forEach(function(entry) {
         if (entry.isstep && entry.candidates) {
@@ -349,17 +600,39 @@ function cleanup(plan) {
     });
 }
 
-function SUREWRITESTYLEATTRS(root, rules, sc) {
-    var plan = [];
-    var counter = { n: 0 };
-    function sink(nextplan) { plan = nextplan; }
-    try {
-        buildplan(root, rules, sc, sink);
-        walknode(root, plan, counter);
-    } finally {
-        cleanup(plan);
+function SUREWRITESTYLEATTRS(root, rules, sc, axes) {
+    var all = (Array.isArray(rules) ? rules : []).concat(Array.isArray(axes) ? axes : []);
+    var axislist = [];
+    var catlist = [];
+    var legacy = [];
+    all.forEach(function (r) {
+        if (r && r.category) {
+            var err = sucategoryerror(r.category);
+            if (err) throw new Error('[RULER] ' + err);
+            catlist.push(r);
+            return;
+        }
+        if (isaxis(r)) { axislist.push(r); return; }
+        var a = axisfromrule(r);
+        if (a) { axislist.push(a); return; }
+        legacy.push(r);
+    });
+    var applied = 0;
+    if (catlist.length > 0) applied += sudescenapply(root, catlist);
+    if (axislist.length > 0) applied += applyaxes(root, axislist);
+    if (legacy.length > 0) {
+        var plan = [];
+        var counter = { n: 0 };
+        function sink(nextplan) { plan = nextplan; }
+        try {
+            buildplan(root, legacy, sc, sink);
+            walknode(root, plan, counter);
+        } finally {
+            cleanup(plan);
+        }
+        applied += counter.n;
     }
-    return counter.n;
+    return applied;
 }
 
 function SUCONSOLIDATESTYLES(root, safeprops, sc) {

@@ -13,38 +13,45 @@ var LOGLINETYPE = messagetype('LOGLINE', {
   ITEMS: optionaltype(arraytype())
 });
 var RECOVERTYPE = messagetype('RECOVER', {});
+var GETLOGSTYPE = messagetype('GETLOGS', {});
 
-// @proposal=P-EXECUTIONACTOR-TYPE-PROVISION — the DEBUGACTOR-owned
-// SHOW type name, published by its owner. The factory layer (callwithstack.js)
-// obtains this by calling the accessor; it must not read a message-type table.
+
+
+
 function DEBUGACTORSHOWTYPENAME() { return 'SHOW'; }
 
-// @proposal=P-FACTORY-ACTOR-NAME-INVERSION — the full DEBUGACTOR type-
-// name catalogue, published by its owner. The factory layer
-// (pipelinediagnostics.js::emitinitializationroster) obtains these
-// names via this accessor rather than inlining string literals. The
-// values are identical to those registered via REGISTERMESSAGETYPE
-// below.
+
+
+
+
+
+
 function DEBUGACTORNAMES() {
   return Object.freeze({
     INITOVERLAY: 'INITOVERLAY',
     SHOW: 'SHOW',
     HIDE: 'HIDE',
     LOGLINE: 'LOGLINE',
-    RECOVER: 'RECOVER'
+    RECOVER: 'RECOVER',
+    GETLOGS: 'GETLOGS'
   });
 }
+function debugactorlogs() { return DEBUGLOGSMIRROR.slice(); }
 
 REGISTERMESSAGETYPE(INITOVERLAYTYPE);
 REGISTERMESSAGETYPE(SHOWTYPE);
 REGISTERMESSAGETYPE(HIDETYPE);
 REGISTERMESSAGETYPE(LOGLINETYPE);
 REGISTERMESSAGETYPE(RECOVERTYPE);
+REGISTERMESSAGETYPE(GETLOGSTYPE);
 
 SETBATCHWINDOW('LOGLINE', 250);
 
-// @proposal=P16 — bounded log storage.
+
 var DEBUGLOGSMAX = 200;
+
+
+var DEBUGLOGSMIRROR = [];
 var DEBUGLOGDATAMAX = 2048;
 var DEBUGSLICEUPDATEDEBOUNCE = 500;
 var DEBUGSLICEUPDATETIMER = null;
@@ -178,9 +185,9 @@ function BUILDLOGVIEWERHTML(LOGS, FILTER, AUTO) {
   return HTML;
 }
 
-// ============================================================
-// §1 — Message handlers (P64, P-ACTOR-FLOW-002)
-// ============================================================
+
+
+
 
 function DEBUGBEHAVIORPING(ENV, ARGS) {
   logdebug(ENV, '[DEBUGACTOR]', 'ACTION PING');
@@ -376,6 +383,10 @@ function DEBUGBEHAVIORLOGLINE(ENV, ARGS) {
 
   if (!DEBUGSLICE.LOGS) DEBUGSLICE.LOGS = [];
   INCOMING.forEach(function(ENTRY) { DEBUGSLICE.LOGS.push(ENTRY); });
+  INCOMING.forEach(function(ENTRY) { DEBUGLOGSMIRROR.push(ENTRY); });
+  if (DEBUGLOGSMIRROR.length > DEBUGLOGSMAX) {
+    DEBUGLOGSMIRROR = DEBUGLOGSMIRROR.slice(-DEBUGLOGSMAX);
+  }
 
   var CAP = DEBUGSLICE.LOGSMAX || DEBUGLOGSMAX;
   if (DEBUGSLICE.LOGS.length > CAP) {
@@ -426,9 +437,9 @@ function DEBUGBEHAVIORRECOVER(ENV, ARGS) {
   });
 }
 
-// ============================================================
-// §2 — Handler registration
-// ============================================================
+
+
+
 
 REGISTERACTORMESSAGE('DEBUGACTOR', PINGTYPE,
   DEBUGBEHAVIORPING);
@@ -448,9 +459,18 @@ REGISTERACTORMESSAGE('DEBUGACTOR', LOGLINETYPE,
 REGISTERACTORMESSAGE('DEBUGACTOR', RECOVERTYPE,
   DEBUGBEHAVIORRECOVER);
 
-// ============================================================
-// §3 — Aggregate behaviour
-// ============================================================
+REGISTERACTORMESSAGE('DEBUGACTOR', GETLOGSTYPE,
+  DEBUGBEHAVIORGETLOGS);
+
+
+
+
+
+function DEBUGBEHAVIORGETLOGS(ENV, ARGS) {
+  var NEXTENV = ENSUREDEBUGSLICE(ENV);
+  var DEBUGSLICE = NEXTENV.debug;
+  return { ENV: NEXTENV, RESPONSE: { ENTRIES: (DEBUGSLICE.LOGS || []).slice() } };
+}
 
 function DEBUGBEHAVIOR(ENV, MESSAGE) {
   var OUT = INVOKEHANDLER('DEBUGACTOR', ENV, MESSAGE);
@@ -460,9 +480,9 @@ function DEBUGBEHAVIOR(ENV, MESSAGE) {
 
 REGISTERDISPATCH('DEBUGACTOR', DEBUGBEHAVIOR);
 
-// ============================================================
-// §4 — Enqueue helpers (literals)
-// ============================================================
+
+
+
 
 function ENQUEUEDEBUGPING(RESPONSESPEC) {
   var TAG = GENERATETAG();
@@ -474,9 +494,9 @@ function ENQUEUEDEBUGRECOVER(RESPONSESPEC) {
   SENDINSTRUCTION('DEBUGACTOR', 'RECOVER', {}, TAG, 'system', RESPONSESPEC);
 }
 
-// ============================================================
-// §5 — Actor handle surface (unchanged)
-// ============================================================
+
+
+
 
 var DEBUGHANDLE = null;
 

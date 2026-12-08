@@ -1,17 +1,17 @@
-// js/factory/writertransformers.js — automatic writer HTML transformer set.
-//
-// @proposal=P-WT-1, @proposal=P-WT-2, @proposal=P-WT-3 (Frozen)
-// @amendment=A-WT-1, @amendment=A-WT-2, @amendment=A-WT-3
-//
-// Provides:
-//   - Lossless ES5 HTML fragment parser & serializer (wtparsehtml, wtserializenode)
-//     independent of SETTRANSFORMATIONS (Instr-19).
-//   - Immutable WriterTransformerSet model & pure functional combinators.
-//   - Ref-swap WRITERTRANSFORMERSETREF seeded with the honest transparent default
-//     ruleset: ['enclosingdiv', 'nestedlist', 'innerdivs'].
-//   - Pure context-aware execution runner (applywritertransformers).
-//
-// ES5 only. No regex. No `this`. No `for`/`while`. Lowercase identifiers.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 function wttrampoline(fn) {
   if (typeof trampoline === 'function') return trampoline(fn);
@@ -66,9 +66,9 @@ function wtmakenode(tag, rawtag, attrs, children, selfclose) {
   return node;
 }
 
-// ============================================================
-// §1 — HTML fragment parser & serializer (P-WT-3, A-WT-3)
-// ============================================================
+
+
+
 
 var WTVOIDTAGS = Object.freeze({
   area: true, base: true, br: true, col: true, embed: true,
@@ -366,9 +366,9 @@ function wtserializenode(nodeOrNodes) {
   return wtserializesingle(nodeOrNodes);
 }
 
-// ============================================================
-// §2 — WriterTransformerSet model & combinators (P-WT-1, A-WT-1)
-// ============================================================
+
+
+
 
 function wtvalidaterule(entry) {
   if (!entry || typeof entry !== 'object') {
@@ -391,7 +391,8 @@ function wtvalidaterule(entry) {
     name: entry.name,
     scope: scope,
     match: entry.match,
-    transform: entry.transform
+    transform: entry.transform,
+    path: (Array.isArray(entry.path) ? Object.freeze(entry.path.slice()) : undefined)
   });
 }
 
@@ -459,8 +460,8 @@ function replacewritertransformer(set, name, patch) {
   return wtbuildset(set.order, nextRules);
 }
 
-// @amendment=A-WT-1 — unary higher-order combinator:
-// wrapperFn(prevTransform) -> function(node, ctx) -> node | node[] | null.
+
+
 function wrapwritertransformer(set, name, wrapperFn) {
   if (!iswritertransformerset(set)) {
     throw new Error('[wrapwritertransformer] first argument must be a WriterTransformerSet');
@@ -553,9 +554,9 @@ function mergewritertransformers(baseSet, overrideArg) {
   }, baseSet);
 }
 
-// ============================================================
-// §3 — Honest transparent default rules (P-WT-2, A-WT-2)
-// ============================================================
+
+
+
 
 function wtcomputechildstats(node) {
   var children = (node && wtisarray(node.children)) ? node.children : [];
@@ -601,8 +602,8 @@ function wtislistcontext(ctx) {
   return false;
 }
 
-// Rule 1: enclosingdiv — writer called inside an enclosing <div> target.
-// @amendment=A-WT-2 — skips non-visual/metadata tags (style, script, link, meta).
+
+
 var WTRULE_ENCLOSINGDIV = {
   name: 'enclosingdiv',
   scope: 'root',
@@ -623,7 +624,7 @@ var WTRULE_ENCLOSINGDIV = {
   }
 };
 
-// Rule 2: nestedlist — list produced inside an enclosing list or containing bare nested lists.
+
 var WTRULE_NESTEDLIST = {
   name: 'nestedlist',
   scope: 'tree',
@@ -654,15 +655,17 @@ var WTRULE_NESTEDLIST = {
   }
 };
 
-// Rule 3: innerdivs — produced <div> analyzed so inner <div>s adapt deterministically.
+
 var WTRULE_INNERDIVS = {
   name: 'innerdivs',
   scope: 'tree',
   match: function (node, ctx) {
     if (!node || node.tag !== 'div') return false;
+    // O-31 / P-18 — a div is an inner div because of what it CONTAINS, never because of where it
+    // sits. The old predicate also fired on `parentTag === 'div'`, which decorated every div the
+    // card nests (pair wrappers included) and is how the article's own children acquired wt-div-*.
     var hasInnerDivs = !!(ctx && ctx.childStats && ctx.childStats.divCount > 0);
-    var insideDiv = !!(ctx && ctx.parentTag === 'div');
-    return hasInnerDivs || insideDiv;
+    return hasInnerDivs;
   },
   transform: function (node, ctx) {
     var nextAttrs = wtcloneattrs(node.attrs);
@@ -691,9 +694,9 @@ var WT_DEFAULT_TRANSFORMER_SET = makewritertransformerset([
   WTRULE_INNERDIVS
 ]);
 
-// ============================================================
-// §4 — Ref-swap registry (P-WT-1, CON-4)
-// ============================================================
+
+
+
 
 var WRITERTRANSFORMERSETREF = { current: WT_DEFAULT_TRANSFORMER_SET };
 
@@ -727,9 +730,9 @@ function resetwritertransformerset() {
   return WRITERTRANSFORMERSETREF.current;
 }
 
-// ============================================================
-// §5 — Transformer runner (P-WT-1)
-// ============================================================
+
+
+
 
 function wtflattenresults(arr) {
   return (arr || []).reduce(function (acc, item) {
@@ -787,6 +790,32 @@ function wtrunruleonnodes(nodes, rule, domCtx) {
   }));
 }
 
+
+
+function wtstepnodes(list, step) {
+  var op = step.op || 'child';
+  var out = [];
+  function kidsofelement(n) {
+    return (n && Array.isArray(n.children)) ? n.children.filter(function (c) { return c && typeof c.tag === 'string'; }) : [];
+  }
+  function descendants(ns) {
+    return ns.reduce(function (acc, c) {
+      return acc.concat([c], descendants(kidsofelement(c)));
+    }, []);
+  }
+  list.forEach(function (n) {
+    if (!n || typeof n.tag !== 'string') return;
+    var cand = [];
+    if (op === 'self') cand = [n];
+    else if (op === 'child') cand = kidsofelement(n);
+    else if (op === 'descendant') cand = descendants(kidsofelement(n));
+    if (step.tag) cand = cand.filter(function (c) { return c.tag === step.tag; });
+    if (step.index !== undefined) cand = cand.length > step.index ? [cand[step.index]] : [];
+    cand.forEach(function (c) { if (out.indexOf(c) === -1) out.push(c); });
+  });
+  return out;
+}
+
 function applywritertransformers(html, domContext, transformerSet) {
   if (typeof html !== 'string') return '';
   var activeSet = iswritertransformerset(transformerSet)
@@ -800,6 +829,19 @@ function applywritertransformers(html, domContext, transformerSet) {
   var finalAst = activeSet.order.reduce(function (currentNodes, ruleName) {
     var rule = activeSet.rules[ruleName];
     if (!rule) return currentNodes;
+    if (Array.isArray(rule.path)) {
+      var selected = rule.path.reduce(function (cur, step) { return wtstepnodes(cur, step); }, currentNodes);
+      selected.forEach(function (n) { n.__wtselected = true; });
+      var wrapped = {
+        name: rule.name,
+        scope: rule.scope,
+        match: function (n) { return !!(n && n.__wtselected === true); },
+        transform: rule.transform
+      };
+      var outnodes = wtrunruleonnodes(currentNodes, wrapped, domCtx);
+      selected.forEach(function (n) { delete n.__wtselected; });
+      return outnodes;
+    }
     return wtrunruleonnodes(currentNodes, rule, domCtx);
   }, ast);
   return wtserializenode(finalAst);

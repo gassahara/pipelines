@@ -55,9 +55,9 @@ function setaccent(selector, accentref, palette, prop) {
 
   var cssprop = prop || 'color';
 
-  // @proposal=P-FACTORY-ACTOR-NAME-INVERSION — the RENDERACTOR-owned
-  // 'SETACCENT' type name is obtained from its owner via
-  // RENDERACTORNAMES() rather than inlined as a string literal.
+  
+  
+  
   var RNAMES = RENDERACTORNAMES();
 
   SENDINSTRUCTION('RENDERACTOR', RNAMES.SETACCENT, {
@@ -68,32 +68,32 @@ function setaccent(selector, accentref, palette, prop) {
   }, GENERATETAG(), 'BLOCKCOMPILER');
 }
 
-// ============================================================
-// §7 — Boot diagnostics (P-FRONTEND-BOUNDARY-001v2 /
-//      P-FRONTEND-BOUNDARY-002v2)
-// ============================================================
-//
-// @proposal=P-FRONTEND-BOUNDARY-001v2 — the two boot-time visual
-// diagnostics are blockcompiler-owned. They are the sole legal
-// producers of the loading indicator for the frontend's boot path.
-// The frontend calls these by name; it does not reference the actor
-// or the message type.
-//
-// @proposal=P-FRONTEND-BOUNDARY-002v2 (option a) — the initialization
-// roster is emitted internally, from run() and compile(), under the
-// gate `options.roster === true`. It is NOT exported. The frontend
-// supplies the boolean and does not walk the pipeline.
-//
-// @proposal=P-EXECUTIONACTOR-TYPE-PROVISION — the three former guards
-//   `typeof SENDINSTRUCTION !== 'function' || typeof MESSAGETYPES === 'undefined'`
-// are reduced to `typeof SENDINSTRUCTION !== 'function'`. No manifest-
-// loaded file declares MESSAGETYPES, so the second clause was always
-// true and silently disabled each path.
-//
-// @proposal=P-FACTORY-ACTOR-NAME-INVERSION — the RENDERACTOR-owned
-// 'SETACCENT' type name (in setaccent) and the DEBUGACTOR-owned
-// 'LOGLINE' type name (in emitline) are obtained from their owners
-// via RENDERACTORNAMES() and DEBUGACTORNAMES() respectively.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 function showbootloader() {
   if (typeof SENDINSTRUCTION !== 'function') return;
@@ -127,16 +127,16 @@ function hidebootloader() {
   }, null, 'BLOCKCOMPILER');
 }
 
-// Internal. Not exported. Invoked by run() and compile() when
-// options.roster === true.
+
+
 function emitinitializationroster(p) {
   if (!p || !Array.isArray(p.elements)) return;
   if (typeof SENDINSTRUCTION !== 'function') return;
 
-  // @proposal=P-FACTORY-ACTOR-NAME-INVERSION — the DEBUGACTOR-owned
-  // 'LOGLINE' type name is obtained from its owner via DEBUGACTORNAMES()
-  // rather than inlined as a string literal. The accessor is read once
-  // per roster walk.
+  
+  
+  
+  
   var DNAMES = DEBUGACTORNAMES();
 
   function emitline(kind, id, blocktype) {

@@ -40,7 +40,8 @@ var CORRECTCONTROLLEDOVERLAYTYPE = messagetype('CORRECTCONTROLLEDOVERLAY', {
 });
 var REWRITESTYLEATTRSTYPE = messagetype('REWRITESTYLEATTRS', {
   ID: stringtype(),
-  RULES: arraytype()
+  RULES: arraytype(),
+  AXES: optionaltype(arraytype())
 });
 var CONSOLIDATESTYLESTYPE = messagetype('CONSOLIDATESTYLES', {
   ID: stringtype(),
@@ -67,16 +68,16 @@ REGISTERMESSAGETYPE(REWRITESTYLEATTRSTYPE);
 REGISTERMESSAGETYPE(CONSOLIDATESTYLESTYPE);
 REGISTERMESSAGETYPE(PANELAYOUTTYPE);
 
-// @proposal=P-STYLE-APPLICATION-GUARDS — the 13 direct-null handlers in this
-// file treat a missing target as a non-error skip. A caller that fires
-// before its target is provisioned (e.g. the recipe pipeline's style stage
-// listening on #styleselect while the recipe scaffold has not yet been
-// inserted) receives `{ APPLIED: false, SKIPPED: 'element not found: …' }`
-// instead of `{ ERROR: 'element not found: …' }`. The domquery block's
-// throw-on-r.ERROR path (blockcompilers.js::compilers.domquery) is thus not
-// entered for this class of failure. Non-missing-target error paths are
-// unchanged: a genuine throw inside SUREWRITESTYLEATTRS, SUCONSOLIDATESTYLES,
-// or an LC* check continues to propagate.
+
+
+
+
+
+
+
+
+
+
 
 function RENDERHANDLER_CHECKOVERFLOW(ENV, ARGS) {
   var ROOT = document.getElementById(ARGS.ID);
@@ -168,7 +169,7 @@ function RENDERHANDLER_REWRITESTYLEATTRS(ENV, ARGS) {
   var ROOT = document.getElementById(ARGS.ID);
   if (!ROOT) return { RESPONSE: { APPLIED: false, SKIPPED: 'element not found: ' + ARGS.ID } };
   var SC = (typeof stylizercore !== 'undefined') ? stylizercore : null;
-  return { RESPONSE: { APPLIED: SUREWRITESTYLEATTRS(ROOT, ARGS.RULES || [], SC) } };
+  return { RESPONSE: { APPLIED: SUREWRITESTYLEATTRS(ROOT, ARGS.RULES || [], SC, ARGS.AXES || []) } };
 }
 
 function RENDERHANDLER_CONSOLIDATESTYLES(ENV, ARGS) {

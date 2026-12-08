@@ -19,16 +19,16 @@ REGISTERMESSAGETYPE(DBRESULTTYPE);
 
 REGISTERRESPONSETYPE('DBRESULT');
 
-// ============================================================
-// §1b — DB-native message and dispatch system
-// @proposal=P-DBACTOR-NATIVE-MESSAGE-SYSTEM
-// ============================================================
-//
-// DBACTOR provides its own tag generation and send-await primitive so
-// that the four client wrappers (DBSTORE, DBRESTORE, DBLIST, DBDELETE)
-// reference no symbol provided by mailactor.js (R6). The dispatch is
-// in-process: SENDDBINSTRUCTION reaches DBBEHAVIOR directly. There is
-// no mailbox, no expectation registry, and no timeout on this path.
+
+
+
+
+
+
+
+
+
+
 
 var DBTAGCOUNTER = 0;
 
@@ -132,7 +132,7 @@ function PERSIST(STORE) {
   return PERSISTATTEMPT(STORE, ROOT, STORAGE);
 }
 
-// ==================== DNA FUNCTION SERIALIZATION ====================
+
 
 function DNAREPLACER(KEY, VALUE) { if (typeof VALUE === 'function') return { SERIALIZEDFUNCTION: true, SOURCE: VALUE.toString() }; return VALUE; }
 
@@ -153,7 +153,7 @@ function DNAREVIVER(KEY, VALUE) {
 var SERIALIZEDNA = function(DNA) { return JSON.stringify(DNA, DNAREPLACER); };
 var DESERIALIZEDNA = function(JSONSTR) { return JSON.parse(JSONSTR, DNAREVIVER); };
 
-// ==================== PROPERTY PAIR STORE ====================
+
 
 var PAIRSTORE = {};
 var PAIRCOUNTER = 0;
@@ -300,11 +300,11 @@ function DEOPTIMIZESERIALIZEDDNA(JSONSTRING) {
   return JSON.stringify(RESOLVENODE(OBJ));
 }
 
-// ============================================================
-// §2 — Message handlers (P-ACTOR-FLOW-002)
-// ============================================================
-// DBACTOR-EXEMPTION: handlers keep (ENV, MESSAGE); they read MESSAGE.X
-// directly. P-HANDLER-FUNCTIONAL-CONVENTION does not apply.
+
+
+
+
+
 
 function DBBEHAVIORSTORE(ENV, MESSAGE) {
   logdebug(ENV, '[DBACTOR]', 'ACTION STORE KEY:', MESSAGE.KEY);
@@ -336,10 +336,10 @@ function DBBEHAVIORRESTORE(ENV, MESSAGE) {
   return { ENV: NEXTENV, RESPONSE: { RESULT: RESTOREDVALUE } };
 }
 
-// @proposal=P-MAIL-INTERVAL-QUIET — DBBEHAVIORLIST now honors an optional
-// MESSAGE.PREFIX. When PREFIX is a non-empty string, only keys beginning
-// with that prefix are returned. When PREFIX is absent, the prior
-// behavior (full key set) is preserved.
+
+
+
+
 function DBBEHAVIORLIST(ENV, MESSAGE) {
   var NEXTENV = ENSUREDBSLICE(ENV);
   var STORE = NEXTENV.db.STORE;
@@ -364,10 +364,10 @@ function DBBEHAVIORDEFAULT(ENV, MESSAGE) {
   return { ENV: ENV, RESPONSE: { ERROR: '[DBACTOR] unknown message type' } };
 }
 
-// ============================================================
-// §3 — Local dispatcher (DBACTOR-EXEMPTION: inline switch, no
-// framework helper; the shared MAKEACTORDISPATCHSURFACE is not used)
-// ============================================================
+
+
+
+
 
 function DBBEHAVIORDISPATCH(ENV, MESSAGE) {
   switch (MESSAGE.TYPE) {
@@ -386,9 +386,9 @@ function DBBEHAVIOR(ENV, MESSAGE) {
 
 REGISTERDISPATCH('DBACTOR', DBBEHAVIOR);
 
-// ============================================================
-// §4 — Direct DB API (literals)
-// ============================================================
+
+
+
 
 function DBSTORE(KEY, VALUE) {
   return SENDDBINSTRUCTION('STORE', { KEY: KEY, VALUE: VALUE }, { responsetype: 'DBRESULT' })
@@ -405,9 +405,9 @@ function DBLIST() {
     .then(function(RESPONSE) { return RESPONSE && RESPONSE.RESULT !== undefined ? RESPONSE.RESULT : undefined; });
 }
 
-// @proposal=P-MAIL-INTERVAL-QUIET — prefix-filtered list primitive.
-// Returns a Promise resolving to an array of keys beginning with PREFIX.
-// The filtering is performed inside DBBEHAVIORLIST, keyed on MESSAGE.PREFIX.
+
+
+
 function DBLISTPREFIX(PREFIX) {
   return SENDDBINSTRUCTION('LIST', { PREFIX: PREFIX }, { responsetype: 'DBRESULT' })
     .then(function(RESPONSE) { return RESPONSE && RESPONSE.RESULT !== undefined ? RESPONSE.RESULT : []; });
@@ -418,9 +418,9 @@ function DBDELETE(KEY) {
     .then(function(RESPONSE) { return RESPONSE && RESPONSE.RESULT !== undefined ? RESPONSE.RESULT : undefined; });
 }
 
-// ============================================================
-// §5 — Actor handle surface (unchanged)
-// ============================================================
+
+
+
 
 var DBACTORHANDLE = null;
 
@@ -433,9 +433,9 @@ function SUBMIT(ACTION) { return DBACTORHANDLEINSTANCE().SUBMIT(ACTION); }
 function EXPECT(ID, INTERVAL, TIMEOUT) { return DBACTORHANDLEINSTANCE().EXPECT(ID, INTERVAL, TIMEOUT); }
 function GETACTIONRESULT(ID) { return DBACTORHANDLEINSTANCE().GETACTIONRESULT(ID); }
 
-// ============================================================
-// §6 — Start function
-// ============================================================
+
+
+
 
 function STARTDBACTOR(OPTIONS) {
   if (OPTIONS !== undefined) {
