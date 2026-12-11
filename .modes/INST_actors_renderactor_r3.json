@@ -1,0 +1,41 @@
+{
+  "file": "js/actors/renderactor.js",
+  "source_sha256": "0901c2dd2f2d24488d20573373a36ac53465a256adfc0d8ef57dab504b3ca1fc",
+  "create": false,
+  "blueprint_operations": [
+    "PLAN-r3/verify"
+  ],
+  "structural": "none",
+  "file_checks": [
+    {
+      "kind": "occurs",
+      "text": "var DOMRESULTTYPE = messagetype('DOMRESULT', {});",
+      "count": 1
+    },
+    {
+      "kind": "absent",
+      "text": "  // "
+    }
+  ],
+  "operations": [
+    {
+      "id": "I001",
+      "order": 1,
+      "op": "REPLACE",
+      "expected": "var DOMRESULTTYPE = messagetype('DOMRESULT', {});\n",
+      "replacement": "var DOMRESULTTYPE = messagetype('DOMRESULT', {});\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-r3/verify",
+      "post": [
+        {
+          "kind": "occurs",
+          "text": "var DOMRESULTTYPE = messagetype('DOMRESULT', {});",
+          "count": 1
+        }
+      ]
+    }
+  ],
+  "proposals": [
+    "P1"
+  ]
+}

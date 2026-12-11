@@ -1,3 +1,13 @@
+function requireelement(ID, ONMISSING) {
+  var EL = document.getElementById(ID);
+  if (!EL) return ONMISSING ? ONMISSING(ID) : null;
+  return EL;
+}
+
+function getstylizercore() {
+  return (typeof stylizercore !== 'undefined') ? stylizercore : null;
+}
+
 var CRYPTOTYPE = messagetype('CRYPTO', {
   BYTES: numbertype()
 });
@@ -117,7 +127,7 @@ function RENDERHANDLER_CREATEFROMHTML(ENV, ARGS) {
 }
 
 function RENDERHANDLER_PROPERTY(ENV, ARGS) {
-  var EL = document.getElementById(ARGS.ID);
+  var EL = requireelement(ARGS.ID, function() { return null; });
   if (!EL) return { RESPONSE: { ERROR: 'element not found: ' + ARGS.ID } };
   var FN = EL[ARGS.NAME];
   if (typeof FN !== 'function') return { RESPONSE: { ERROR: 'property "' + ARGS.NAME + '" is not a function' } };

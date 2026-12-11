@@ -1,0 +1,41 @@
+{
+  "file": "js/evalstack.js",
+  "source_sha256": "9b64209052fde514212fb127f078d01b76239a92d5e3afce54def9c19fa3f69b",
+  "create": false,
+  "blueprint_operations": [
+    "PLAN-r3/verify"
+  ],
+  "structural": "none",
+  "file_checks": [
+    {
+      "kind": "occurs",
+      "text": "function evalstackidentity(value) {",
+      "count": 1
+    },
+    {
+      "kind": "absent",
+      "text": "  // "
+    }
+  ],
+  "operations": [
+    {
+      "id": "I001",
+      "order": 1,
+      "op": "REPLACE",
+      "expected": "function evalstackidentity(value) {\n",
+      "replacement": "function evalstackidentity(value) {\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-r3/verify",
+      "post": [
+        {
+          "kind": "occurs",
+          "text": "function evalstackidentity(value) {",
+          "count": 1
+        }
+      ]
+    }
+  ],
+  "proposals": [
+    "P1"
+  ]
+}

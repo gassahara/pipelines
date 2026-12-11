@@ -78,3 +78,6 @@ function appinitmailboxconfig(cfg) {
         }
     });
 }
+
+
+var fnmaxsourcechars = 50000;

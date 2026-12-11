@@ -1,0 +1,31 @@
+{
+  "file": "js/actors/renderactorstyle.js",
+  "source_sha256": "d0e4e11f7b6da6848112c580047872856c3c097e0703bfcfdc701d3c0abe3581",
+  "create": false,
+  "blueprint_operations": [
+    "PLAN-G/renderactorstyle"
+  ],
+  "structural": "none",
+  "file_checks": [
+    {
+      "kind": "absent",
+      "text": "// I46 / P-43: whitespace tokenising without a regular expression, for the environments that carry no stylizercore."
+    }
+  ],
+  "operations": [
+    {
+      "id": "I001",
+      "order": 1,
+      "op": "DELETE",
+      "expected": "// I46 / P-43: whitespace tokenising without a regular expression, for the environments that carry no stylizercore.\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-G/renderactorstyle",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "// I46 / P-43: whitespace tokenising without a regular expression, for the environments that carry no stylizercore."
+        }
+      ]
+    }
+  ]
+}

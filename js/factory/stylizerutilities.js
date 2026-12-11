@@ -83,8 +83,7 @@ var stylizercore = {
       }
       var ch = s.charAt(i);
 
-      if (ch === ' ' || ch === '\t' || ch === '\n' || ch === '\r' ||
-          ch === '\v' || ch === '\f' || ch === '\ufeff') {
+      if (iswhitespace(ch)) {
         if (current !== '') {
           tokens.push(current);
           current = '';

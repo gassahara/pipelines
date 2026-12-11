@@ -1,0 +1,28 @@
+{
+  "file": "js/factory/parser.js",
+  "cycle": "C81",
+  "evidence": "EXTERNALLY-EXECUTED: apply_instructions.py",
+  "inst": ".modes/INST_parser_js.json",
+  "sha256_before": "552dcc26672a13b96095b384b30d7bfbcbbcfb37047d9f2ca0ac2f9051f316ac",
+  "sha256_after": "d43e828176dc670485257f967abdb02bf7687195dabd5d04166ca61ef59d2b72",
+  "bytes_before": 43065,
+  "bytes_after": 32444,
+  "operations": [
+    {
+      "id": "I001",
+      "op": "DELETE",
+      "status": "PASS",
+      "idx": 3942,
+      "delta": -10621
+    }
+  ],
+  "verification": {
+    "all_instructions_applied": true,
+    "no_unauthorised_operation": true,
+    "file_checks": "PASS",
+    "structural_integrity": "SKIPPED (no parser for this file type)",
+    "on_disk_readback": "PASS"
+  },
+  "status": "FILE_CYCLE_COMPLETE",
+  "ts": "2026-12-11T16:28:27+0100"
+}

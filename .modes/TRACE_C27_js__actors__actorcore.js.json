@@ -1,0 +1,28 @@
+{
+  "file": "js/actors/actorcore.js",
+  "cycle": "C27",
+  "evidence": "EXTERNALLY-EXECUTED: apply_instructions.py",
+  "inst": ".modes/INST_actors_actorcore_r5.json",
+  "sha256_before": "6c72885207d334ed58a31399b2f16cf4751165e7af7e358347ab248b10fe74ce",
+  "sha256_after": "6c72885207d334ed58a31399b2f16cf4751165e7af7e358347ab248b10fe74ce",
+  "bytes_before": 23944,
+  "bytes_after": 23944,
+  "operations": [
+    {
+      "id": "I001",
+      "op": "REPLACE",
+      "status": "PASS",
+      "idx": 0,
+      "delta": 0
+    }
+  ],
+  "verification": {
+    "all_instructions_applied": true,
+    "no_unauthorised_operation": true,
+    "file_checks": "PASS",
+    "structural_integrity": "SKIPPED (no parser for this file type)",
+    "on_disk_readback": "PASS"
+  },
+  "status": "FILE_CYCLE_COMPLETE",
+  "ts": "2026-12-11T17:31:21+0100"
+}

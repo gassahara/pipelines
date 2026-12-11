@@ -1,0 +1,31 @@
+{
+  "file": "js/nodes/txtypes.js",
+  "source_sha256": "9f8cc2603c7b9c20f0daf0e68feba9c84d2407d8d4b39a62ae404050b806a882",
+  "create": false,
+  "blueprint_operations": [
+    "PLAN-3d/txtypes"
+  ],
+  "structural": "none",
+  "file_checks": [
+    {
+      "kind": "absent",
+      "text": "function txtypecheck("
+    }
+  ],
+  "operations": [
+    {
+      "id": "I001",
+      "order": 1,
+      "op": "DELETE",
+      "expected": "var TXTYPES = Object.freeze(['tx-canonical-tree', 'tx-env', 'tx-commands', 'rule-table']);\n\nfunction txtypeschema(name) {\n    if (TXTYPES.indexOf(String(name)) === -1) throw new Error('[TXTYPE] unknown type: ' + String(name));\n    if (name === 'tx-canonical-tree') return { kind: 'object', carries: 'txnode', optional: false };\n    if (name === 'tx-env') return { kind: 'object', fields: ['context', 'content'], optional: false };\n    if (name === 'tx-commands') return { kind: 'array', items: 'op', optional: false };\n    return { kind: 'array', items: 'effect', optional: false };\n}\n\nfunction txtypewhy(name, value) {\n    if (name === 'tx-canonical-tree') {\n        if (txnodekind(value) !== 'element') return 'not a canonical root';\n        return '';\n    }\n    if (name === 'tx-env') {\n        if (!value || typeof value !== 'object' || Array.isArray(value)) return 'not an object';\n        if (!value.context || typeof value.context !== 'object') return 'no context';\n        if (!value.content || typeof value.content !== 'object') return 'no content';\n        return '';\n    }\n    if (name === 'tx-commands') {\n        if (!Array.isArray(value)) return 'not an array';\n        for (var i = 0; i < value.length; i++) {\n            var cmd = value[i];\n            if (!cmd || typeof cmd !== 'object') return 'command ' + String(i) + ' is not an object';\n            if (typeof cmd.op !== 'string' || cmd.op.length === 0) return 'command ' + String(i) + ' names no op';\n        }\n        return '';\n    }\n    if (!Array.isArray(value)) return 'not an array';\n    for (var j = 0; j < value.length; j++) {\n        var rule = value[j];\n        if (!rule || typeof rule !== 'object') return 'rule ' + String(j) + ' is not an object';\n        if (typeof rule.effect !== 'string') return 'rule ' + String(j) + ' declares no effect';\n    }\n    return '';\n}\n\nfunction txtypevalidate(name, value) {\n    var why = txtypewhy(name, value);\n    if (why.length > 0) throw new Error('[TXTYPE] ' + String(name) + ': ' + why);\n    return true;\n}\n\nfunction txtypecheck(value, schema) {\n    var name = (schema && typeof schema.carries === 'string') ? 'tx-canonical-tree'\n        : (schema && Array.isArray(schema.fields)) ? 'tx-env'\n        : (schema && schema.items === 'op') ? 'tx-commands'\n        : (schema && schema.items === 'effect') ? 'rule-table'\n        : '';\n    if (name.length === 0) return false;\n    return txtypewhy(name, value).length === 0;\n}\n\ntxregister('tx.typecheck', {\n    type: 'fn', purity: 'pure', meta: { effect: 'classification' },\n    inputs: { value: 'tx-any', schema: 'tx-type-schema' },\n    outputs: { ok: 'tx-boolean' },\n    fn: function (input) { return { ok: txtypecheck(input.value, input.schema) }; }\n});\n",
+      "proposal_ref": "P3",
+      "plan_ref": "PLAN-3d/txtypes",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "TXTYPES"
+        }
+      ]
+    }
+  ]
+}

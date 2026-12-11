@@ -1,0 +1,28 @@
+{
+  "file": "js/factory/tokenscanner.js",
+  "cycle": "C83",
+  "evidence": "EXTERNALLY-EXECUTED: apply_instructions.py",
+  "inst": ".modes/INST_factory_tokenscanner_r5.json",
+  "sha256_before": "366090721bf04ca0bec32c0ed5d93a701789d8a01194c83911dfb18f100f17b6",
+  "sha256_after": "366090721bf04ca0bec32c0ed5d93a701789d8a01194c83911dfb18f100f17b6",
+  "bytes_before": 11863,
+  "bytes_after": 11863,
+  "operations": [
+    {
+      "id": "I001",
+      "op": "REPLACE",
+      "status": "PASS",
+      "idx": 8,
+      "delta": 0
+    }
+  ],
+  "verification": {
+    "all_instructions_applied": true,
+    "no_unauthorised_operation": true,
+    "file_checks": "PASS",
+    "structural_integrity": "SKIPPED (no parser for this file type)",
+    "on_disk_readback": "PASS"
+  },
+  "status": "FILE_CYCLE_COMPLETE",
+  "ts": "2026-12-11T17:32:37+0100"
+}

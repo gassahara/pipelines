@@ -1,0 +1,120 @@
+{
+  "file": "js/bootloader.js",
+  "source_sha256": "b7741df62d6807914263b9b5bee5b3e0fce251eee2aa3dfcb84a37374826f87d",
+  "create": false,
+  "blueprint_operations": [
+    "PLAN-8/rows"
+  ],
+  "structural": "none",
+  "file_checks": [
+    {
+      "kind": "absent",
+      "text": "{ src: 'factory/callwithstack.js'"
+    },
+    {
+      "kind": "absent",
+      "text": "{ src: 'context.js'"
+    },
+    {
+      "kind": "absent",
+      "text": "{ src: 'actors/renderactormetrics.js'"
+    },
+    {
+      "kind": "absent",
+      "text": "{ src: 'nodes/txtypes.js'"
+    },
+    {
+      "kind": "occurs",
+      "text": "{ src: 'factory/blockcompilersblocks.js'",
+      "count": 1
+    },
+    {
+      "kind": "occurs",
+      "text": "{ src: 'factory/blockcompilerstheory.js'",
+      "count": 1
+    },
+    {
+      "kind": "occurs",
+      "text": "{ src: 'actors/renderactorcorrections.js'",
+      "count": 1
+    }
+  ],
+  "operations": [
+    {
+      "id": "I001",
+      "order": 1,
+      "op": "DELETE",
+      "expected": "  { src: 'factory/callwithstack.js', provides: ['callwithstack'] },\n",
+      "proposal_ref": "P3",
+      "plan_ref": "PLAN-8/rows",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "{ src: 'factory/callwithstack.js'"
+        }
+      ]
+    },
+    {
+      "id": "I002",
+      "order": 2,
+      "op": "DELETE",
+      "expected": "  { src: 'context.js', provides: ['createinitialworldmap', 'updateworldmap', 'select'] },\n",
+      "proposal_ref": "P3",
+      "plan_ref": "PLAN-8/rows",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "{ src: 'context.js'"
+        }
+      ]
+    },
+    {
+      "id": "I003",
+      "order": 3,
+      "op": "DELETE",
+      "expected": "  { src: 'actors/renderactormetrics.js',\n    source: 'actors/renderactor.js',\n    provides: [] },\n",
+      "proposal_ref": "P3",
+      "plan_ref": "PLAN-8/rows",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "{ src: 'actors/renderactormetrics.js'"
+        }
+      ]
+    },
+    {
+      "id": "I004",
+      "order": 4,
+      "op": "DELETE",
+      "expected": "    { src: 'nodes/txtypes.js', provides: ['TXTYPES', 'txtypeschema', 'txtypewhy', 'txtypevalidate', 'txtypecheck'] },\n",
+      "proposal_ref": "P3",
+      "plan_ref": "PLAN-8/rows",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "{ src: 'nodes/txtypes.js'"
+        }
+      ]
+    },
+    {
+      "id": "I005",
+      "order": 5,
+      "op": "INSERT_AFTER",
+      "anchor": "  { src: 'factory/blockcompilers.js',\n    source: 'factory/blockcompiler.js',\n    provides: [\n      'buildblockproperties', 'wrapblockresult'\n    ] },\n",
+      "insert": "  { src: 'factory/blockcompilersblocks.js',\n    source: 'factory/blockcompiler.js',\n    provides: [\n      'buildtheoriesdebug_full', 'createblockcompilers'\n    ] },\n  { src: 'factory/blockcompilerstheory.js',\n    source: 'factory/blockcompiler.js',\n    provides: [\n      'buildtheoriesdebug', 'removenodefromast', 'countnodes',\n      'runregionfixpoint', 'runnamefixpoint'\n    ] },\n",
+      "proposal_ref": "P2",
+      "plan_ref": "PLAN-8/rows",
+      "post": []
+    },
+    {
+      "id": "I006",
+      "order": 6,
+      "op": "INSERT_AFTER",
+      "anchor": "  { src: 'actors/renderactorstyle.js',\n    source: 'actors/renderactor.js',\n    provides: ['sasplitwhitespace'] },\n",
+      "insert": "  { src: 'actors/renderactorcorrections.js',\n    source: 'actors/renderactor.js',\n    provides: [\n      'LCCORRECTIONMAXITER', 'LCGETCANDIDATEELEMENTS',\n      'LCCHECKSPACINGDOC', 'LCCORRECTSPACINGDOC',\n      'LCCHECKOVERLAPDOC', 'LCCORRECTOVERLAPDOC',\n      'LCCHECKSCROLLABILITYDOC', 'LCCORRECTSCROLLABILITYDOC',\n      'LCCHECKCONTROLLEDOVERLAYDOC', 'LCCORRECTCONTROLLEDOVERLAYDOC',\n      'LCCHECKOVERFLOWDOC', 'LCCORRECTOVERFLOWDOC'\n    ] },\n",
+      "proposal_ref": "P2",
+      "plan_ref": "PLAN-8/rows",
+      "post": []
+    }
+  ]
+}

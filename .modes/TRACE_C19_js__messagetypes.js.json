@@ -1,0 +1,28 @@
+{
+  "file": "js/messagetypes.js",
+  "cycle": "C19",
+  "evidence": "EXTERNALLY-EXECUTED: apply_instructions.py",
+  "inst": ".modes/INST_messagetypes_r5.json",
+  "sha256_before": "0fecd011dbd19474206ef8899e72a79d25532746edda73e467b8b8abf973042f",
+  "sha256_after": "0fecd011dbd19474206ef8899e72a79d25532746edda73e467b8b8abf973042f",
+  "bytes_before": 7755,
+  "bytes_after": 7755,
+  "operations": [
+    {
+      "id": "I001",
+      "op": "REPLACE",
+      "status": "PASS",
+      "idx": 0,
+      "delta": 0
+    }
+  ],
+  "verification": {
+    "all_instructions_applied": true,
+    "no_unauthorised_operation": true,
+    "file_checks": "PASS",
+    "structural_integrity": "SKIPPED (no parser for this file type)",
+    "on_disk_readback": "PASS"
+  },
+  "status": "FILE_CYCLE_COMPLETE",
+  "ts": "2026-12-11T17:31:19+0100"
+}

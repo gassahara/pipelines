@@ -1,12 +1,3 @@
-// O-19 / O-22 / O-23 — the default rule set and the merge rule.
-//
-// D-49 fixes the default set and its order: splitmd, keystrip, pairwrap, retag, lift, group,
-// unwrap — with group conditional on the text length the classifier measured.
-// D-28 fixes the ownership: the defaults are a FROZEN value behind this accessor, and a block's
-// rules are OVERRIDES merged replace-by-identity on `op`. A block never replaces the set, and a
-// rule that is not overridden keeps its default position.
-//
-// No globals are read here and none are written: the frozen array is the value.
 
 var TXDEFAULTRULES = Object.freeze([
     Object.freeze({ op: 'splitmd', order: 10,
@@ -62,7 +53,6 @@ function txtmergerules(overrides) {
             if (txtrulekey(out[j]) === key) { found = j; break; }
         }
 
-        // an override may switch a default off; a rule that was never there is not invented here
         if (rule.enabled === false) {
             if (found !== -1) out.splice(found, 1);
             continue;
@@ -75,9 +65,6 @@ function txtmergerules(overrides) {
     return Object.freeze(out);
 }
 
-// The commands a rule set issues for a tree of this size. `mintextlen` is a lower bound that must
-// be EXCEEDED, so group is skipped at exactly 240 and issued at 241 — the boundary is stated here
-// once instead of being re-derived by every caller.
 function txtcommandsfromrules(rules, textlen) {
     var set = Array.isArray(rules) ? rules : TXDEFAULTRULES;
     var out = [];
@@ -88,3 +75,65 @@ function txtcommandsfromrules(rules, textlen) {
     }
     return out;
 }
+
+var TXTYPES = Object.freeze(['tx-canonical-tree', 'tx-env', 'tx-commands', 'rule-table']);
+
+function txtypeschema(name) {
+    if (TXTYPES.indexOf(String(name)) === -1) throw new Error('[TXTYPE] unknown type: ' + String(name));
+    if (name === 'tx-canonical-tree') return { kind: 'object', carries: 'txnode', optional: false };
+    if (name === 'tx-env') return { kind: 'object', fields: ['context', 'content'], optional: false };
+    if (name === 'tx-commands') return { kind: 'array', items: 'op', optional: false };
+    return { kind: 'array', items: 'effect', optional: false };
+}
+
+function txtypewhy(name, value) {
+    if (name === 'tx-canonical-tree') {
+        if (txnodekind(value) !== 'element') return 'not a canonical root';
+        return '';
+    }
+    if (name === 'tx-env') {
+        if (!value || typeof value !== 'object' || Array.isArray(value)) return 'not an object';
+        if (!value.context || typeof value.context !== 'object') return 'no context';
+        if (!value.content || typeof value.content !== 'object') return 'no content';
+        return '';
+    }
+    if (name === 'tx-commands') {
+        if (!Array.isArray(value)) return 'not an array';
+        for (var i = 0; i < value.length; i++) {
+            var cmd = value[i];
+            if (!cmd || typeof cmd !== 'object') return 'command ' + String(i) + ' is not an object';
+            if (typeof cmd.op !== 'string' || cmd.op.length === 0) return 'command ' + String(i) + ' names no op';
+        }
+        return '';
+    }
+    if (!Array.isArray(value)) return 'not an array';
+    for (var j = 0; j < value.length; j++) {
+        var rule = value[j];
+        if (!rule || typeof rule !== 'object') return 'rule ' + String(j) + ' is not an object';
+        if (typeof rule.effect !== 'string') return 'rule ' + String(j) + ' declares no effect';
+    }
+    return '';
+}
+
+function txtypevalidate(name, value) {
+    var why = txtypewhy(name, value);
+    if (why.length > 0) throw new Error('[TXTYPE] ' + String(name) + ': ' + why);
+    return true;
+}
+
+function txtypecheck(value, schema) {
+    var name = (schema && typeof schema.carries === 'string') ? 'tx-canonical-tree'
+        : (schema && Array.isArray(schema.fields)) ? 'tx-env'
+        : (schema && schema.items === 'op') ? 'tx-commands'
+        : (schema && schema.items === 'effect') ? 'rule-table'
+        : '';
+    if (name.length === 0) return false;
+    return txtypewhy(name, value).length === 0;
+}
+
+txregister('tx.typecheck', {
+    type: 'fn', purity: 'pure', meta: { effect: 'classification' },
+    inputs: { value: 'tx-any', schema: 'tx-type-schema' },
+    outputs: { ok: 'tx-boolean' },
+    fn: function (input) { return { ok: txtypecheck(input.value, input.schema) }; }
+});

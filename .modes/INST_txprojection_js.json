@@ -1,0 +1,229 @@
+{
+  "file": "js/nodes/txprojection.js",
+  "source_sha256": "797fd1f9de169f666612d9249e28b3acacead6a8dc45b8c6cec30e164097152c",
+  "create": false,
+  "blueprint_operations": [
+    "PLAN-G/txprojection"
+  ],
+  "structural": "none",
+  "file_checks": [
+    {
+      "kind": "absent",
+      "text": "// nodes/txprojection.js \u2014 C4 / P-04: field rules, their merge, and the projector."
+    },
+    {
+      "kind": "absent",
+      "text": "// a field rule is well formed when its identity and its two closed vocabularies are satisfied"
+    },
+    {
+      "kind": "absent",
+      "text": "// ---- label normalisation (D-70) -----------------------------------------"
+    },
+    {
+      "kind": "absent",
+      "text": "// I41 / D-101: a tx-fragment@1 is a LIST of elements; an element is a node with children. Both shapes are"
+    },
+    {
+      "kind": "absent",
+      "text": "// ---- the three navigations ---------------------------------------------"
+    },
+    {
+      "kind": "absent",
+      "text": "// find the dt's siblings: its parent's children (N7 guarantees the pair sits in a dl)"
+    },
+    {
+      "kind": "absent",
+      "text": "// ---- merge (O-38) -------------------------------------------------------"
+    },
+    {
+      "kind": "absent",
+      "text": "// identity is id; a replaced rule keeps its position; enabled:false removes; an unknown id appends."
+    },
+    {
+      "kind": "absent",
+      "text": "// ---- the projector (O-45) ----------------------------------------------"
+    },
+    {
+      "kind": "absent",
+      "text": "// I41 / Df-14: a projection accepts a tree (one element) or a fragment (a list of them) \u2014 and says so when"
+    },
+    {
+      "kind": "absent",
+      "text": "// TR-1: a `text[]` reads items. A pair whose `dd` holds a `ul`/`ol` is a legitimate list source \u2014"
+    },
+    {
+      "kind": "absent",
+      "text": "// a record is only a record against declared fields \u2014 nothing else may ride along"
+    }
+  ],
+  "operations": [
+    {
+      "id": "I001",
+      "order": 1,
+      "op": "DELETE",
+      "expected": "// nodes/txprojection.js \u2014 C4 / P-04: field rules, their merge, and the projector.\n//\n// Two vocabularies exist in this tree and they are never concatenated (D-60):\n//   tree verbs      {op, args?, mintextlen?}   executed by TXVERBS over a tx-tree@1   (blocks/txblocks.js)\n//   field rules     {id, from, key, pick, required?} executed here over a tx-tree@1 \u2192 record@1\n// Each executor refuses the other's unit BY NAME, never silently.\n//\n// A field rule reads a labelled value out of the tree's normal form (N3/N6/N7):\n//   from:'pair'    the dt whose label matches, value = the next significant dd sibling\n//   from:'list'    the li children of the list under the matching heading, or of the dd of the matching pair\n//   from:'heading' the text of the matching h1..h6\n//\n// No regular expressions: every test is a character or typeof check.\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-G/txprojection",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "// nodes/txprojection.js \u2014 C4 / P-04: field rules, their merge, and the projector."
+        }
+      ]
+    },
+    {
+      "id": "I002",
+      "order": 2,
+      "op": "DELETE",
+      "expected": "// a field rule is well formed when its identity and its two closed vocabularies are satisfied\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-G/txprojection",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "// a field rule is well formed when its identity and its two closed vocabularies are satisfied"
+        }
+      ]
+    },
+    {
+      "id": "I003",
+      "order": 3,
+      "op": "DELETE",
+      "expected": "// ---- label normalisation (D-70) -----------------------------------------\n// trim, strip leading '*', strip a trailing ':', lowercase \u2014 the card's labels arrive in all of these.\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-G/txprojection",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "// ---- label normalisation (D-70) -----------------------------------------"
+        }
+      ]
+    },
+    {
+      "id": "I004",
+      "order": 4,
+      "op": "DELETE",
+      "expected": "    // I41 / D-101: a tx-fragment@1 is a LIST of elements; an element is a node with children. Both shapes are\n    // canonical, so the walker descends both. The list itself is not a node and is not visited.\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-G/txprojection",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "// I41 / D-101: a tx-fragment@1 is a LIST of elements; an element is a node with children. Both shapes are"
+        }
+      ]
+    },
+    {
+      "id": "I005",
+      "order": 5,
+      "op": "DELETE",
+      "expected": "// ---- the three navigations ---------------------------------------------\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-G/txprojection",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "// ---- the three navigations ---------------------------------------------"
+        }
+      ]
+    },
+    {
+      "id": "I006",
+      "order": 6,
+      "op": "DELETE",
+      "expected": "    // find the dt's siblings: its parent's children (N7 guarantees the pair sits in a dl)\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-G/txprojection",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "// find the dt's siblings: its parent's children (N7 guarantees the pair sits in a dl)"
+        }
+      ]
+    },
+    {
+      "id": "I007",
+      "order": 7,
+      "op": "DELETE",
+      "expected": "// ---- merge (O-38) -------------------------------------------------------\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-G/txprojection",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "// ---- merge (O-38) -------------------------------------------------------"
+        }
+      ]
+    },
+    {
+      "id": "I008",
+      "order": 8,
+      "op": "DELETE",
+      "expected": "// identity is id; a replaced rule keeps its position; enabled:false removes; an unknown id appends.\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-G/txprojection",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "// identity is id; a replaced rule keeps its position; enabled:false removes; an unknown id appends."
+        }
+      ]
+    },
+    {
+      "id": "I009",
+      "order": 9,
+      "op": "DELETE",
+      "expected": "// ---- the projector (O-45) ----------------------------------------------\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-G/txprojection",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "// ---- the projector (O-45) ----------------------------------------------"
+        }
+      ]
+    },
+    {
+      "id": "I010",
+      "order": 10,
+      "op": "DELETE",
+      "expected": "    // I41 / Df-14: a projection accepts a tree (one element) or a fragment (a list of them) \u2014 and says so when\n    // neither is what it was handed. `missing` may only ever mean the label is absent from the walked elements.\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-G/txprojection",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "// I41 / Df-14: a projection accepts a tree (one element) or a fragment (a list of them) \u2014 and says so when"
+        }
+      ]
+    },
+    {
+      "id": "I011",
+      "order": 11,
+      "op": "DELETE",
+      "expected": "            // TR-1: a `text[]` reads items. A pair whose `dd` holds a `ul`/`ol` is a legitimate list source \u2014\n            // `txlistitems` finds it \u2014 while a `dd` of scalar text yields no items, in which case the field's\n            // source is the heading list for the same key (ANALYSIS_OVERHAUL_I42 \u00a715).\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-G/txprojection",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "// TR-1: a `text[]` reads items. A pair whose `dd` holds a `ul`/`ol` is a legitimate list source \u2014"
+        }
+      ]
+    },
+    {
+      "id": "I012",
+      "order": 12,
+      "op": "DELETE",
+      "expected": "    // a record is only a record against declared fields \u2014 nothing else may ride along\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-G/txprojection",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "// a record is only a record against declared fields \u2014 nothing else may ride along"
+        }
+      ]
+    }
+  ]
+}

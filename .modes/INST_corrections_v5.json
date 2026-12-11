@@ -1,0 +1,124 @@
+{
+  "file": "js/actors/renderactorcorrections.js",
+  "source_sha256": "20664820ddd45588d75bd95152b0ed57f0d76c04768ecc50f9dcefd24883dc14",
+  "create": false,
+  "blueprint_operations": [
+    "PLAN-6/convergeloop"
+  ],
+  "structural": "none",
+  "file_checks": [
+    {
+      "kind": "occurs",
+      "text": "function convergeloop(ROOT, CHECK, KEYFN, FIXFN, LIMIT) {",
+      "count": 1
+    },
+    {
+      "kind": "occurs",
+      "text": "return convergeloop(ROOT,",
+      "count": 5
+    },
+    {
+      "kind": "occurs",
+      "text": "trampoline(STEP)(0)",
+      "count": 1
+    }
+  ],
+  "operations": [
+    {
+      "id": "I001",
+      "order": 1,
+      "op": "INSERT_AFTER",
+      "anchor": "var LCCORRECTIONMAXITER = 32;\n",
+      "insert": "\nfunction convergeloop(ROOT, CHECK, KEYFN, FIXFN, LIMIT) {\n    var REGISTER = new WeakSet();\n    var APPLIED = 0;\n    var CONVERGED = false;\n    function STEP(ITER) {\n        if (ITER >= (LIMIT || LCCORRECTIONMAXITER)) return null;\n        var VIOLATIONS = CHECK(ROOT);\n        var UNCORRECTED = VIOLATIONS.filter(function(V) { var K = KEYFN(V); return !!K && !REGISTER.has(K); });\n        if (UNCORRECTED.length === 0) { CONVERGED = true; return null; }\n        UNCORRECTED.forEach(function(V) { var K = KEYFN(V); REGISTER.add(K); if (FIXFN(V, K) !== false) APPLIED += 1; });\n        return function() { return STEP(ITER + 1); };\n    }\n    trampoline(STEP)(0);\n    return { applied: APPLIED, converged: CONVERGED };\n}\n\n",
+      "proposal_ref": "P6",
+      "plan_ref": "PLAN-6/convergeloop",
+      "post": [
+        {
+          "kind": "occurs",
+          "text": "function convergeloop(ROOT, CHECK, KEYFN, FIXFN, LIMIT) {",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "I002",
+      "order": 2,
+      "op": "REPLACE",
+      "expected": "    function walkparentchildren(parent, childindex, violations) {\n        var rawchildren = Array.prototype.slice.call(parent.children);\n        if (childindex >= rawchildren.length) return violations;\n        walk(rawchildren[childindex], violations);\n        return walkparentchildren(parent, childindex + 1, violations);\n    }\n    function walk(NODE, violations) {\n        if (!NODE || NODE.nodeType !== 1) return violations;\n        if (!iseligiblecontainer(NODE)) return violations;\n        var rawchildren = Array.prototype.slice.call(NODE.children);\n        var eligible = filtereligiblechildren(rawchildren, 0, []);\n        violations = comparechildren(eligible, 0, violations);\n        return walkparentchildren(NODE, 0, violations);\n    }\n    return walk(root, []);\n}\n",
+      "replacement": "function LCCORRECTSPACINGDOC(ROOT, MINGAP, STYLIZERCORE) {\n    if (MINGAP === undefined) MINGAP = 12;\n    return convergeloop(ROOT,\n        function(R) { return LCCHECKSPACINGDOC(R, MINGAP, STYLIZERCORE); },\n        function(V) { return V.elementa; },\n        function(V) { if (!V.elementa) return false; V.elementa.style.marginBottom = MINGAP + 'px'; return true; });\n}\n",
+      "proposal_ref": "P6",
+      "plan_ref": "PLAN-6/convergeloop",
+      "post": [
+        {
+          "kind": "occurs",
+          "text": "return convergeloop(ROOT,",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "I003",
+      "order": 3,
+      "op": "REPLACE",
+      "expected": "            if (aw && ah && bw && bh && aleft < bleft + bw && aleft + aw > bleft && atop < btop + bh && atop + ah > btop) {\n                return inneracc.concat([{ elementa: a.tagName + (a.id ? '#' + a.id : ''), elementb: b.tagName + (b.id ? '#' + b.id : ''), elementaref: a, elementbref: b }]);\n            }\n            return inneracc;\n        }, acc);\n    }, []);\n}\n\nfunction LCCORRECTOVERLAPDOC(ROOT) {\n    return convergeloop(ROOT,\n        function(R) { return LCCHECKOVERLAPDOC(R); },\n        function(V) { return V.elementbref; },\n        function(V) { var EL = V.elementbref; if (!EL) return false; EL.style.position = 'relative'; return true; });\n}\n\n",
+      "replacement": "function LCCORRECTOVERLAPDOC(ROOT) {\n    return convergeloop(ROOT,\n        function(R) { return LCCHECKOVERLAPDOC(R); },\n        function(V) { return V.elementbref; },\n        function(V) { var EL = V.elementbref; if (!EL) return false; EL.style.position = 'relative'; return true; });\n}\n",
+      "proposal_ref": "P6",
+      "plan_ref": "PLAN-6/convergeloop",
+      "post": [
+        {
+          "kind": "occurs",
+          "text": "return convergeloop(ROOT,",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "I004",
+      "order": 4,
+      "op": "REPLACE",
+      "expected": "    return convergeloop(ROOT,\n        function(R) { return LCCHECKSCROLLABILITYDOC(R); },\n        function(V) { return V.elementref; },\n        function(V) { var EL = V.elementref; if (!EL) return false; EL.style.touchAction = 'pan-y'; return true; });\n}\n\nfunction LCCHECKCONTROLLEDOVERLAYDOC(root) {\n    return Array.prototype.slice.call(root.getElementsByTagName('*')).filter(function(EL) {\n        var s = EL.style;\n        return s && (s.position === 'absolute' || s.position === 'fixed') && !s.zIndex;\n    }).map(function(EL) { return { element: EL.tagName + (EL.id ? '#' + EL.id : ''), elementref: EL }; });\n}\n\nfunction LCCORRECTCONTROLLEDOVERLAYDOC(ROOT) {\n    return convergeloop(ROOT,\n",
+      "replacement": "function LCCORRECTSCROLLABILITYDOC(ROOT) {\n    return convergeloop(ROOT,\n        function(R) { return LCCHECKSCROLLABILITYDOC(R); },\n        function(V) { return V.elementref; },\n        function(V) { var EL = V.elementref; if (!EL) return false; EL.style.touchAction = 'pan-y'; return true; });\n}\n",
+      "proposal_ref": "P6",
+      "plan_ref": "PLAN-6/convergeloop",
+      "post": [
+        {
+          "kind": "occurs",
+          "text": "return convergeloop(ROOT,",
+          "count": 3
+        }
+      ]
+    },
+    {
+      "id": "I005",
+      "order": 5,
+      "op": "REPLACE",
+      "expected": "        return climb(EL.parentElement);\n    }\n    var buildmapfn = (stylizercore && stylizercore.buildlayoutpropertymap) ? stylizercore.buildlayoutpropertymap : SUBUILDLAYOUTPROPERTYMAP;\n    var getpropsfn = (stylizercore && stylizercore.getpropsfrommap) ? stylizercore.getpropsfrommap : SUGETPROPSFROMMAP;\n    var computefn = (stylizercore && stylizercore.computeintrinsicsize) ? stylizercore.computeintrinsicsize : SUCOMPUTEINTRINSICSIZE;\n    var propertymap = buildmapfn(root, viewportwidth, undefined, stylizercore);\n    return LCGETCANDIDATEELEMENTS(root, stylizercore)\n        .filter(function(EL) { return !isinsidescrollwrapper(EL); })\n        .filter(function(EL) {\n            var props = getpropsfn(propertymap, EL, stylizercore);\n            if (!props) return false;\n            try { var size = computefn(EL, propertymap, props, stylizercore); return size.width > props.availablewidth; }\n            catch (err) { if (stylizercore && stylizercore.warn) { stylizercore.warn('[checkoverflowdoc] Failed to compute intrinsic size:', EL.tagName, err); } return false; }\n        });\n}\n",
+      "replacement": "function LCCORRECTCONTROLLEDOVERLAYDOC(ROOT) {\n    return convergeloop(ROOT,\n        function(R) { return LCCHECKCONTROLLEDOVERLAYDOC(R); },\n        function(V) { return V.elementref; },\n        function(V) { var EL = V.elementref; if (!EL) return false; EL.style.zIndex = '10'; return true; });\n}\n",
+      "proposal_ref": "P6",
+      "plan_ref": "PLAN-6/convergeloop",
+      "post": [
+        {
+          "kind": "occurs",
+          "text": "return convergeloop(ROOT,",
+          "count": 4
+        }
+      ]
+    },
+    {
+      "id": "I006",
+      "order": 6,
+      "op": "REPLACE",
+      "expected": "",
+      "replacement": "function LCCORRECTOVERFLOWDOC(ROOT, VIEWPORTWIDTH, CONTAINERWIDTHS, STYLIZERCORE) {\n    return convergeloop(ROOT,\n        function(R) { return LCCHECKOVERFLOWDOC(R, VIEWPORTWIDTH, CONTAINERWIDTHS, STYLIZERCORE); },\n        function(EL) { return EL; },\n        function(EL) {\n            if (LCISINTENTIONALCLIP(EL)) return false;\n            var wrapper = document.createElement('div');\n            wrapper.style.width = '80%';\n            wrapper.style.overflow = 'scroll';\n            EL.parentNode.insertBefore(wrapper, EL);\n            wrapper.appendChild(EL);\n            return true;\n        });\n}\n",
+      "proposal_ref": "P6",
+      "plan_ref": "PLAN-6/convergeloop",
+      "post": [
+        {
+          "kind": "occurs",
+          "text": "return convergeloop(ROOT,",
+          "count": 5
+        }
+      ]
+    }
+  ]
+}

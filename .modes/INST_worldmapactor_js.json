@@ -1,0 +1,33 @@
+{
+  "file": "js/actors/worldmapactor.js",
+  "source_sha256": "5ec66a3b320ac3c550ef67dc37bb5b97d913f94e2ee04bcdec70c37a0c41d4e4",
+  "create": false,
+  "blueprint_operations": [
+    "PLAN-B/append"
+  ],
+  "structural": "none",
+  "file_checks": [
+    {
+      "kind": "occurs",
+      "text": "var createinitialworldmap = function(envoverrides) {",
+      "count": 1
+    }
+  ],
+  "operations": [
+    {
+      "id": "I001",
+      "order": 1,
+      "op": "APPEND",
+      "insert": "\n\nvar createinitialworldmap = function(envoverrides) {\n  envoverrides = envoverrides !== undefined ? envoverrides : {};\n  var baseenv = {\n    locale: (typeof document !== 'undefined' && document.documentElement && document.documentElement.lang) || 'en',\n    theme: (typeof document !== 'undefined' && document.documentElement && document.documentElement.getAttribute('data-theme')) || 'dark',\n    dpr: (typeof window !== 'undefined' && window.devicePixelRatio) || 1,\n    breakpoint: 'desktop'\n  };\n  var env = Object.keys(envoverrides).reduce(function(acc, k) {\n    acc[k] = envoverrides[k];\n    return acc;\n  }, baseenv);\n  return {\n    env: env,\n    entropy: { seed: null, bits: 0, iscomplete: false },\n    transit: { inputs: {}, outputs: {} },\n    data: {},\n    layout: { currenttemplate: 'default', isloading: false, error: null, activestage: null, progress: 0, messages: [] }\n  };\n};\n\nvar updateworldmap = function(update) {\n  if (typeof update === 'function') {\n    return UPDATEWORLDMAPFN(update);\n  }\n  return SENDWORLDMAPPATCH(update);\n};\n\nvar select = function(selectorfn) { return function(state) { return selectorfn(state); }; };\n",
+      "proposal_ref": "P3",
+      "plan_ref": "PLAN-B/append",
+      "post": [
+        {
+          "kind": "occurs",
+          "text": "var createinitialworldmap = function(envoverrides) {",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

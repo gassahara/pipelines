@@ -1,0 +1,41 @@
+{
+  "file": "js/factory/mailboxconfig.js",
+  "source_sha256": "cdf4e890c618bb907576a6057451ceb800576e8232d36690100f9350762cce55",
+  "create": false,
+  "blueprint_operations": [
+    "PLAN-r3/verify"
+  ],
+  "structural": "none",
+  "file_checks": [
+    {
+      "kind": "occurs",
+      "text": "var MAILBOXCONFIG = Object.freeze({",
+      "count": 1
+    },
+    {
+      "kind": "absent",
+      "text": "  // "
+    }
+  ],
+  "operations": [
+    {
+      "id": "I001",
+      "order": 1,
+      "op": "REPLACE",
+      "expected": "var MAILBOXCONFIG = Object.freeze({\n",
+      "replacement": "var MAILBOXCONFIG = Object.freeze({\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-r3/verify",
+      "post": [
+        {
+          "kind": "occurs",
+          "text": "var MAILBOXCONFIG = Object.freeze({",
+          "count": 1
+        }
+      ]
+    }
+  ],
+  "proposals": [
+    "P1"
+  ]
+}

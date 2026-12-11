@@ -1,0 +1,66 @@
+WARN  <alias> is unreachable from <ident>
+WARN  <audit> is unreachable from <ident>
+WARN  <boundary> is unreachable from <ident>
+WARN  <ceiling> is unreachable from <ident>
+WARN  <collapse> is unreachable from <ident>
+WARN  <comment-kind> is unreachable from <ident>
+WARN  <declare-bh> is unreachable from <ident>
+WARN  <dedupe> is unreachable from <ident>
+WARN  <delete-file> is unreachable from <ident>
+WARN  <delete-ranges> is unreachable from <ident>
+WARN  <delete-row> is unreachable from <ident>
+WARN  <delete-run> is unreachable from <ident>
+WARN  <edit-provides> is unreachable from <ident>
+WARN  <family> is unreachable from <ident>
+WARN  <fileref> is unreachable from <ident>
+WARN  <floor> is unreachable from <ident>
+WARN  <guard> is unreachable from <ident>
+WARN  <if-measure> is unreachable from <ident>
+WARN  <insert-row> is unreachable from <ident>
+WARN  <keep-literal> is unreachable from <ident>
+WARN  <keep-name> is unreachable from <ident>
+WARN  <kneeref> is unreachable from <ident>
+WARN  <lineref> is unreachable from <ident>
+WARN  <literal-kind> is unreachable from <ident>
+WARN  <loopop> is unreachable from <ident>
+WARN  <mapper-tool> is unreachable from <ident>
+WARN  <measure> is unreachable from <ident>
+WARN  <merge> is unreachable from <ident>
+WARN  <misskind> is unreachable from <ident>
+WARN  <nameref> is unreachable from <ident>
+WARN  <nat> is unreachable from <ident>
+WARN  <p1-op> is unreachable from <ident>
+WARN  <p1-plan> is unreachable from <ident>
+WARN  <p2-op> is unreachable from <ident>
+WARN  <p2-plan> is unreachable from <ident>
+WARN  <p3-op> is unreachable from <ident>
+WARN  <p3-plan> is unreachable from <ident>
+WARN  <p4-op> is unreachable from <ident>
+WARN  <p4-plan> is unreachable from <ident>
+WARN  <p5-op> is unreachable from <ident>
+WARN  <p5-plan> is unreachable from <ident>
+WARN  <p6-op> is unreachable from <ident>
+WARN  <p6-plan> is unreachable from <ident>
+WARN  <p7-op> is unreachable from <ident>
+WARN  <p7-plan> is unreachable from <ident>
+WARN  <p8-op> is unreachable from <ident>
+WARN  <p8-plan> is unreachable from <ident>
+WARN  <params> is unreachable from <ident>
+WARN  <path> is unreachable from <ident>
+WARN  <retain> is unreachable from <ident>
+WARN  <rowref> is unreachable from <ident>
+WARN  <site> is unreachable from <ident>
+WARN  <site-list> is unreachable from <ident>
+WARN  <span> is unreachable from <ident>
+WARN  <split> is unreachable from <ident>
+WARN  <stylemap> is unreachable from <ident>
+WARN  <tool> is unreachable from <ident>
+WARN  <unify> is unreachable from <ident>
+WARN  <wrapper> is unreachable from <ident>
+WARN  <alias> is defined more than once (merged as alternatives)
+WARN  <tool> is defined more than once (merged as alternatives)
+WARN  cyclic definitions (identify and justify in FORMAL file): <path>
+INFO  62 non-terminals, 91 distinct terminals, start <ident>
+INFO  term mappings resolved: 28
+BNF CHECK: PASS
+EXTERNALLY-EXECUTED: bnf_check.py (SYMBOL CLOSURE, PRODUCTIVITY, TERM->SYMBOL EXISTENCE). Not covered: DERIVATION CONSISTENCY, mapping adequacy, FOL.

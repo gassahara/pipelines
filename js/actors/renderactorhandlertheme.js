@@ -77,72 +77,72 @@ function RENDERHANDLER_SETACCENT(ENV, ARGS) {
   if (SELECTOR.class) rule.class = SELECTOR.class;
   if (!rule.id && !rule.tag && !rule.class) return { RESPONSE: { ERROR: 'SETACCENT selector must declare id, tag, or class' } };
   rule.style[PROP] = HEX;
-  var SC = (typeof stylizercore !== 'undefined') ? stylizercore : null;
+  var SC = getstylizercore();
   var applied = SUREWRITESTYLEATTRS(root, [rule], SC);
   return { RESPONSE: { APPLIED: applied, REF: ARGS.REF || null, HEX: HEX, PROP: PROP } };
 }
 
 function RENDERHANDLER_OPTIMIZECONTRAST(ENV, ARGS) {
-  var ROOT = document.getElementById(ARGS.ID);
+  var ROOT = requireelement(ARGS.ID, function() { return null; });
   if (!ROOT) return { RESPONSE: { ERROR: 'element not found: ' + ARGS.ID } };
-  var SC = (typeof stylizercore !== 'undefined') ? stylizercore : null;
+  var SC = getstylizercore();
   return { RESPONSE: { APPLIED: SUOPTIMIZECONTRAST(ROOT, ARGS.THEMESTYLES || {}, ARGS.OPTIONS || {}, SC) } };
 }
 
 function RENDERHANDLER_OPTIMIZEHARMONY(ENV, ARGS) {
-  var ROOT = document.getElementById(ARGS.ID);
+  var ROOT = requireelement(ARGS.ID, function() { return null; });
   if (!ROOT) return { RESPONSE: { ERROR: 'element not found: ' + ARGS.ID } };
-  var SC = (typeof stylizercore !== 'undefined') ? stylizercore : null;
+  var SC = getstylizercore();
   return { RESPONSE: { APPLIED: SUOPTIMIZEHARMONY(ROOT, ARGS.THEMESTYLES || {}, ARGS.OPTIONS || {}, SC) } };
 }
 
 function RENDERHANDLER_OPTIMIZETEXTVISIBILITY(ENV, ARGS) {
-  var ROOT = document.getElementById(ARGS.ID);
+  var ROOT = requireelement(ARGS.ID, function() { return null; });
   if (!ROOT) return { RESPONSE: { ERROR: 'element not found: ' + ARGS.ID } };
-  var SC = (typeof stylizercore !== 'undefined') ? stylizercore : null;
+  var SC = getstylizercore();
   return { RESPONSE: { APPLIED: SUOPTIMIZETEXTVISIBILITY(ROOT, ARGS.THEMESTYLES || {}, ARGS.OPTIONS || {}, SC) } };
 }
 
 function RENDERHANDLER_OPTIMIZEBUTTONVISIBILITY(ENV, ARGS) {
-  var ROOT = document.getElementById(ARGS.ID);
+  var ROOT = requireelement(ARGS.ID, function() { return null; });
   if (!ROOT) return { RESPONSE: { ERROR: 'element not found: ' + ARGS.ID } };
-  var SC = (typeof stylizercore !== 'undefined') ? stylizercore : null;
+  var SC = getstylizercore();
   return { RESPONSE: { APPLIED: SUOPTIMIZEBUTTONVISIBILITY(ROOT, SC) } };
 }
 
 function RENDERHANDLER_VERIFYCONTRAST(ENV, ARGS) {
-  var ROOT = document.getElementById(ARGS.ID);
+  var ROOT = requireelement(ARGS.ID, function() { return null; });
   if (!ROOT) return { RESPONSE: { ERROR: 'element not found: ' + ARGS.ID } };
-  var SC = (typeof stylizercore !== 'undefined') ? stylizercore : null;
+  var SC = getstylizercore();
   var MINRATIO = ARGS.MINRATIO !== undefined ? ARGS.MINRATIO : 4.5;
   return { RESPONSE: { VIOLATIONS: SUVERIFYCONTRAST(ROOT, MINRATIO, SC) } };
 }
 
 function RENDERHANDLER_VERIFYTEXTVISIBILITY(ENV, ARGS) {
-  var ROOT = document.getElementById(ARGS.ID);
+  var ROOT = requireelement(ARGS.ID, function() { return null; });
   if (!ROOT) return { RESPONSE: { ERROR: 'element not found: ' + ARGS.ID } };
-  var SC = (typeof stylizercore !== 'undefined') ? stylizercore : null;
+  var SC = getstylizercore();
   return { RESPONSE: { VIOLATIONS: SUVERIFYTEXTVISIBILITY(ROOT, SC) } };
 }
 
 function RENDERHANDLER_VERIFYBUTTONVISIBILITY(ENV, ARGS) {
-  var ROOT = document.getElementById(ARGS.ID);
+  var ROOT = requireelement(ARGS.ID, function() { return null; });
   if (!ROOT) return { RESPONSE: { ERROR: 'element not found: ' + ARGS.ID } };
-  var SC = (typeof stylizercore !== 'undefined') ? stylizercore : null;
+  var SC = getstylizercore();
   return { RESPONSE: { VIOLATIONS: SUVERIFYBUTTONVISIBILITY(ROOT, SC) } };
 }
 
 function RENDERHANDLER_VERIFYHARMONY(ENV, ARGS) {
-  var ROOT = document.getElementById(ARGS.ID);
+  var ROOT = requireelement(ARGS.ID, function() { return null; });
   if (!ROOT) return { RESPONSE: { ERROR: 'element not found: ' + ARGS.ID } };
-  var SC = (typeof stylizercore !== 'undefined') ? stylizercore : null;
+  var SC = getstylizercore();
   return { RESPONSE: { VIOLATIONS: SUVERIFYHARMONY(ROOT, ARGS.OPTIONS || {}, SC) } };
 }
 
 function RENDERHANDLER_CHECKFOCUSVISIBILITY(ENV, ARGS) {
-  var ROOT = document.getElementById(ARGS.ID);
+  var ROOT = requireelement(ARGS.ID, function() { return null; });
   if (!ROOT) return { RESPONSE: { ERROR: 'element not found: ' + ARGS.ID } };
-  var SC = (typeof stylizercore !== 'undefined') ? stylizercore : null;
+  var SC = getstylizercore();
   return { RESPONSE: { VIOLATIONS: SUCHECKFOCUSVISIBILITY(ROOT, SC) } };
 }
 

@@ -1,0 +1,78 @@
+{
+  "file": "js/factory/writertransformers.js",
+  "source_sha256": "4d0120927f4f0bf29ee1a757fe9d8b4691cdc128200d5ad9f7ce1f9b10eaef50",
+  "create": false,
+  "blueprint_operations": [
+    "PLAN-Q/writertransformers",
+    "PLAN-G/writertransformers"
+  ],
+  "structural": "none",
+  "file_checks": [
+    {
+      "kind": "occurs",
+      "text": "return trampoline(fn);",
+      "count": 1
+    },
+    {
+      "kind": "occurs",
+      "text": "return iswhitespace(ch);",
+      "count": 1
+    },
+    {
+      "kind": "absent",
+      "text": "a div is an inner div because of what it CONTAINS"
+    }
+  ],
+  "operations": [
+    {
+      "id": "I001",
+      "order": 1,
+      "op": "REPLACE",
+      "expected": "function wttrampoline(fn) {\n  if (typeof trampoline === 'function') return trampoline(fn);\n  return function () {\n    var result = fn.apply(null, arguments);\n    return typeof result === 'function' ? wttrampolinestep(result) : result;\n  };\n}\n\nfunction wttrampolinestep(step) {\n  if (typeof step !== 'function') return step;\n  return wttrampolinestep(step());\n}\n",
+      "replacement": "function wttrampoline(fn) {\n  return trampoline(fn);\n}\n",
+      "proposal_ref": "P7",
+      "plan_ref": "PLAN-Q/writertransformers",
+      "post": [
+        {
+          "kind": "occurs",
+          "text": "function wttrampoline(fn) {\n  return trampoline(fn);\n}",
+          "count": 1
+        },
+        {
+          "kind": "absent",
+          "text": "wttrampolinestep"
+        }
+      ]
+    },
+    {
+      "id": "I002",
+      "order": 2,
+      "op": "REPLACE",
+      "expected": "function wtisws(ch) {\n  return ch === ' ' || ch === '\\t' || ch === '\\n' ||\n         ch === '\\r' || ch === '\\f' || ch === '\\v';\n}\n",
+      "replacement": "function wtisws(ch) {\n  return iswhitespace(ch);\n}\n",
+      "proposal_ref": "P7",
+      "plan_ref": "PLAN-Q/writertransformers",
+      "post": [
+        {
+          "kind": "occurs",
+          "text": "return iswhitespace(ch);",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "I003",
+      "order": 3,
+      "op": "DELETE",
+      "expected": "    // O-31 / P-18 \u2014 a div is an inner div because of what it CONTAINS, never because of where it\n    // sits. The old predicate also fired on `parentTag === 'div'`, which decorated every div the\n    // card nests (pair wrappers included) and is how the article's own children acquired wt-div-*.\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-G/writertransformers",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "a div is an inner div because of what it CONTAINS"
+        }
+      ]
+    }
+  ]
+}

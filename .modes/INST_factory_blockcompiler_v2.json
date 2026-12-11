@@ -1,0 +1,34 @@
+{
+  "file": "js/factory/blockcompiler.js",
+  "source_sha256": "6ce0a196cc4eb8925faf222daeffa1f85646220cf07f0c7adef6fdb4f8546730",
+  "create": false,
+  "blueprint_operations": [
+    "PLAN-verify/1"
+  ],
+  "structural": "none",
+  "file_checks": [
+    {
+      "kind": "occurs",
+      "text": "var blockcompilerstate = { level: createverbosityconstants().DEBUG };",
+      "count": 1
+    }
+  ],
+  "operations": [
+    {
+      "id": "I001",
+      "order": 1,
+      "op": "REPLACE",
+      "expected": "var blockcompilerstate = { level: createverbosityconstants().DEBUG };\n",
+      "replacement": "var blockcompilerstate = { level: createverbosityconstants().DEBUG };\n",
+      "proposal_ref": "P8",
+      "plan_ref": "PLAN-verify/1",
+      "post": [
+        {
+          "kind": "occurs",
+          "text": "var blockcompilerstate = { level: createverbosityconstants().DEBUG };",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

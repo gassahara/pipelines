@@ -1,0 +1,28 @@
+{
+  "file": "js/factory/blockcompilers.js",
+  "cycle": "C80",
+  "evidence": "EXTERNALLY-EXECUTED: apply_instructions.py",
+  "inst": ".modes/INST_bc_parent.json",
+  "sha256_before": "caf05cf453aebf198c0c540af7167d4aa4d1968f4f48049f76a05aa70f6eaee7",
+  "sha256_after": "2f1264816379606b97dbd7d88b1a5267fef9a656c66fde3ee37ebbbd0b5aa382",
+  "bytes_before": 60698,
+  "bytes_after": 17196,
+  "operations": [
+    {
+      "id": "I001",
+      "op": "DELETE",
+      "status": "PASS",
+      "idx": 17196,
+      "delta": -43500
+    }
+  ],
+  "verification": {
+    "all_instructions_applied": true,
+    "no_unauthorised_operation": true,
+    "file_checks": "PASS",
+    "structural_integrity": "SKIPPED (no parser for this file type)",
+    "on_disk_readback": "PASS"
+  },
+  "status": "FILE_CYCLE_COMPLETE",
+  "ts": "2026-12-11T17:03:13+0100"
+}

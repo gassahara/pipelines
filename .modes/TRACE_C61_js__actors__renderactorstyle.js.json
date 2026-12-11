@@ -1,0 +1,28 @@
+{
+  "file": "js/actors/renderactorstyle.js",
+  "cycle": "C61",
+  "evidence": "EXTERNALLY-EXECUTED: apply_instructions.py",
+  "inst": ".modes/INST_actors_renderactorstyle_r5.json",
+  "sha256_before": "9cb2a412de2c65a63cb2861213aead8ad3924dbed58f2bd6431af014cdeb1bda",
+  "sha256_after": "9cb2a412de2c65a63cb2861213aead8ad3924dbed58f2bd6431af014cdeb1bda",
+  "bytes_before": 38437,
+  "bytes_after": 38437,
+  "operations": [
+    {
+      "id": "I001",
+      "op": "REPLACE",
+      "status": "PASS",
+      "idx": 0,
+      "delta": 0
+    }
+  ],
+  "verification": {
+    "all_instructions_applied": true,
+    "no_unauthorised_operation": true,
+    "file_checks": "PASS",
+    "structural_integrity": "SKIPPED (no parser for this file type)",
+    "on_disk_readback": "PASS"
+  },
+  "status": "FILE_CYCLE_COMPLETE",
+  "ts": "2026-12-11T17:31:30+0100"
+}

@@ -390,33 +390,24 @@ REGISTERDISPATCH('DBACTOR', DBBEHAVIOR);
 
 
 
-function DBSTORE(KEY, VALUE) {
-  return SENDDBINSTRUCTION('STORE', { KEY: KEY, VALUE: VALUE }, { responsetype: 'DBRESULT' })
-    .then(function(RESPONSE) { return RESPONSE && RESPONSE.RESULT !== undefined ? RESPONSE.RESULT : undefined; });
+function makedbverb(verb, buildpayload, fallback) {
+  return function(KEY, VALUE) {
+    return SENDDBINSTRUCTION(verb, buildpayload(KEY, VALUE), { responsetype: 'DBRESULT' })
+      .then(function(RESPONSE) { return RESPONSE && RESPONSE.RESULT !== undefined ? RESPONSE.RESULT : fallback; });
+  };
 }
 
-function DBRESTORE(KEY) {
-  return SENDDBINSTRUCTION('RESTORE', { KEY: KEY }, { responsetype: 'DBRESULT' })
-    .then(function(RESPONSE) { return RESPONSE && RESPONSE.RESULT !== undefined ? RESPONSE.RESULT : undefined; });
-}
+var DBSTORESEND = makedbverb('STORE', function(KEY, VALUE) { return { KEY: KEY, VALUE: VALUE }; }, undefined);
+var DBRESTORESEND = makedbverb('RESTORE', function(KEY) { return { KEY: KEY }; }, undefined);
+var DBLISTSEND = makedbverb('LIST', function() { return {}; }, undefined);
+var DBLISTPREFIXSEND = makedbverb('LIST', function(PREFIX) { return { PREFIX: PREFIX }; }, []);
+var DBDELETESEND = makedbverb('DELETE', function(KEY) { return { KEY: KEY }; }, undefined);
 
-function DBLIST() {
-  return SENDDBINSTRUCTION('LIST', {}, { responsetype: 'DBRESULT' })
-    .then(function(RESPONSE) { return RESPONSE && RESPONSE.RESULT !== undefined ? RESPONSE.RESULT : undefined; });
-}
-
-
-
-
-function DBLISTPREFIX(PREFIX) {
-  return SENDDBINSTRUCTION('LIST', { PREFIX: PREFIX }, { responsetype: 'DBRESULT' })
-    .then(function(RESPONSE) { return RESPONSE && RESPONSE.RESULT !== undefined ? RESPONSE.RESULT : []; });
-}
-
-function DBDELETE(KEY) {
-  return SENDDBINSTRUCTION('DELETE', { KEY: KEY }, { responsetype: 'DBRESULT' })
-    .then(function(RESPONSE) { return RESPONSE && RESPONSE.RESULT !== undefined ? RESPONSE.RESULT : undefined; });
-}
+function DBSTORE(KEY, VALUE) { return DBSTORESEND(KEY, VALUE); }
+function DBRESTORE(KEY) { return DBRESTORESEND(KEY); }
+function DBLIST() { return DBLISTSEND(); }
+function DBLISTPREFIX(PREFIX) { return DBLISTPREFIXSEND(PREFIX); }
+function DBDELETE(KEY) { return DBDELETESEND(KEY); }
 
 
 
@@ -429,9 +420,11 @@ function DBACTORHANDLEINSTANCE() {
   return DBACTORHANDLE;
 }
 
-function SUBMIT(ACTION) { return DBACTORHANDLEINSTANCE().SUBMIT(ACTION); }
-function EXPECT(ID, INTERVAL, TIMEOUT) { return DBACTORHANDLEINSTANCE().EXPECT(ID, INTERVAL, TIMEOUT); }
-function GETACTIONRESULT(ID) { return DBACTORHANDLEINSTANCE().GETACTIONRESULT(ID); }
+var DBFACADE = makeactorfacade('DBACTOR', DBACTORHANDLEINSTANCE);
+
+function SUBMIT(ACTION) { return DBFACADE.SUBMIT(ACTION); }
+function EXPECT(ID, INTERVAL, TIMEOUT) { return DBFACADE.EXPECT(ID, INTERVAL, TIMEOUT); }
+function GETACTIONRESULT(ID) { return DBFACADE.GETACTIONRESULT(ID); }
 
 
 

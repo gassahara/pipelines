@@ -1,0 +1,28 @@
+{
+  "file": "js/actors/renderactorhandlerio.js",
+  "cycle": "C45",
+  "evidence": "EXTERNALLY-EXECUTED: apply_instructions.py",
+  "inst": ".modes/INST_actors_renderactorhandlerio_r5.json",
+  "sha256_before": "e9227cd53485635f9ca2872f20e632ef85479a939c7fedcba8b1ec93e336a0de",
+  "sha256_after": "e9227cd53485635f9ca2872f20e632ef85479a939c7fedcba8b1ec93e336a0de",
+  "bytes_before": 12182,
+  "bytes_after": 12182,
+  "operations": [
+    {
+      "id": "I001",
+      "op": "REPLACE",
+      "status": "PASS",
+      "idx": 0,
+      "delta": 0
+    }
+  ],
+  "verification": {
+    "all_instructions_applied": true,
+    "no_unauthorised_operation": true,
+    "file_checks": "PASS",
+    "structural_integrity": "SKIPPED (no parser for this file type)",
+    "on_disk_readback": "PASS"
+  },
+  "status": "FILE_CYCLE_COMPLETE",
+  "ts": "2026-12-11T17:31:26+0100"
+}

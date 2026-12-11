@@ -1,0 +1,38 @@
+{
+  "file": "js/factory/pipelinecompilers.js",
+  "source_sha256": "7d75547bde12699a70056d1362bacd2635dceaddce6bf07b6aaeb172d5c800b6",
+  "create": false,
+  "blueprint_operations": [
+    "PLAN-r4/P1"
+  ],
+  "structural": "none",
+  "file_checks": [
+    {
+      "kind": "occurs",
+      "text": "function makelib(src, provides) {",
+      "count": 1
+    },
+    {
+      "kind": "absent",
+      "text": "  // "
+    }
+  ],
+  "operations": [
+    {
+      "id": "I001",
+      "order": 1,
+      "op": "REPLACE",
+      "expected": "function makelib(src, provides) {\n",
+      "replacement": "function makelib(src, provides) {\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-r4/P1",
+      "post": [
+        {
+          "kind": "occurs",
+          "text": "function makelib(src, provides) {",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

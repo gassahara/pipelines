@@ -14,16 +14,7 @@
 
 
 function wttrampoline(fn) {
-  if (typeof trampoline === 'function') return trampoline(fn);
-  return function () {
-    var result = fn.apply(null, arguments);
-    return typeof result === 'function' ? wttrampolinestep(result) : result;
-  };
-}
-
-function wttrampolinestep(step) {
-  if (typeof step !== 'function') return step;
-  return wttrampolinestep(step());
+  return trampoline(fn);
 }
 
 function wtisarray(v) {
@@ -89,8 +80,7 @@ var WTNONVISUALTAGS = Object.freeze({
 });
 
 function wtisws(ch) {
-  return ch === ' ' || ch === '\t' || ch === '\n' ||
-         ch === '\r' || ch === '\f' || ch === '\v';
+  return iswhitespace(ch);
 }
 
 function wttrim(s) {
@@ -661,9 +651,6 @@ var WTRULE_INNERDIVS = {
   scope: 'tree',
   match: function (node, ctx) {
     if (!node || node.tag !== 'div') return false;
-    // O-31 / P-18 — a div is an inner div because of what it CONTAINS, never because of where it
-    // sits. The old predicate also fired on `parentTag === 'div'`, which decorated every div the
-    // card nests (pair wrappers included) and is how the article's own children acquired wt-div-*.
     var hasInnerDivs = !!(ctx && ctx.childStats && ctx.childStats.divCount > 0);
     return hasInnerDivs;
   },

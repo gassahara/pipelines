@@ -1,0 +1,28 @@
+{
+  "file": "js/blocks/ruleblocks.js",
+  "cycle": "C120",
+  "evidence": "EXTERNALLY-EXECUTED: apply_instructions.py",
+  "inst": ".modes/INST_ruleblocks_js.json",
+  "sha256_before": "7235e5c0275ad33beb6427a812ee467cc0ce6addc80dde29d73fd5802561826f",
+  "sha256_after": "7235e5c0275ad33beb6427a812ee467cc0ce6addc80dde29d73fd5802561826f",
+  "bytes_before": 4857,
+  "bytes_after": 4857,
+  "operations": [
+    {
+      "id": "I001",
+      "op": "REPLACE",
+      "status": "PASS",
+      "idx": 0,
+      "delta": 0
+    }
+  ],
+  "verification": {
+    "all_instructions_applied": true,
+    "no_unauthorised_operation": true,
+    "file_checks": "PASS",
+    "structural_integrity": "SKIPPED (no parser for this file type)",
+    "on_disk_readback": "PASS"
+  },
+  "status": "FILE_CYCLE_COMPLETE",
+  "ts": "2026-12-11T16:30:59+0100"
+}

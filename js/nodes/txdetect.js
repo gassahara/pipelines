@@ -1,9 +1,3 @@
-// O-25 / D-29, D-50 — format detection and the member predicate.
-//
-// Total, deterministic and regex-free: every test is a typeof, a character comparison or a
-// JSON.parse attempt. The order is fixed and is the specification: canonical, json, html, md,
-// unknown. JSON wins over HTML on purpose: '{"a":"<p>"}' is a JSON document that happens to
-// carry markup, not markup that happens to carry braces.
 
 var TXFORMATS = Object.freeze(['canonical', 'json', 'html', 'md', 'unknown']);
 
@@ -78,8 +72,6 @@ function txlooksmd(s) {
     return false;
 }
 
-// D-50 / INV-2: a value is "canonical" for detection only when it is one of the DECLARED members.
-// Plainness alone is not enough — a plain object that is no member is unknown, not canonical.
 function txcanonicalmemberof(v) {
     if (txistree(v, '/').ok) return 'tx-tree@1';
     if (txisfragment(v).ok) return 'tx-fragment@1';
@@ -101,8 +93,6 @@ function txdetect(v) {
     return 'unknown';
 }
 
-// D-50: a member is text, never markup. HTML text inside HTML is nesting, not a format
-// boundary; treating it as one would make the conversion recursion non-terminating.
 function txismembertext(s) {
     if (typeof s !== 'string') return false;
     var f = txdetect(s);

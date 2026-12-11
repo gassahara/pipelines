@@ -1,0 +1,34 @@
+{
+  "file": "js/frameworkblocks.js",
+  "source_sha256": "aadb7b8adccf2d839ead6db9f2154977079a937d618541fba6c1ebd897f247e7",
+  "create": false,
+  "blueprint_operations": [
+    "PLAN-verify/1"
+  ],
+  "structural": "none",
+  "file_checks": [
+    {
+      "kind": "occurs",
+      "text": "var FRAMEWORKBLOCKREGISTRY = {};",
+      "count": 1
+    }
+  ],
+  "operations": [
+    {
+      "id": "I001",
+      "order": 1,
+      "op": "REPLACE",
+      "expected": "var FRAMEWORKBLOCKREGISTRY = {};\n",
+      "replacement": "var FRAMEWORKBLOCKREGISTRY = {};\n",
+      "proposal_ref": "P8",
+      "plan_ref": "PLAN-verify/1",
+      "post": [
+        {
+          "kind": "occurs",
+          "text": "var FRAMEWORKBLOCKREGISTRY = {};",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

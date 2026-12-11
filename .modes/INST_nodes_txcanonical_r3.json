@@ -1,0 +1,41 @@
+{
+  "file": "js/nodes/txcanonical.js",
+  "source_sha256": "f1e9376737a128e6422b0d706131ac66d2bb8a05ad143bdc4e41c3c20f811090",
+  "create": false,
+  "blueprint_operations": [
+    "PLAN-r3/verify"
+  ],
+  "structural": "none",
+  "file_checks": [
+    {
+      "kind": "occurs",
+      "text": "var TXCANONICALVERSION = 'txc.6';",
+      "count": 1
+    },
+    {
+      "kind": "absent",
+      "text": "  // "
+    }
+  ],
+  "operations": [
+    {
+      "id": "I001",
+      "order": 1,
+      "op": "REPLACE",
+      "expected": "var TXCANONICALVERSION = 'txc.6';\n",
+      "replacement": "var TXCANONICALVERSION = 'txc.6';\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-r3/verify",
+      "post": [
+        {
+          "kind": "occurs",
+          "text": "var TXCANONICALVERSION = 'txc.6';",
+          "count": 1
+        }
+      ]
+    }
+  ],
+  "proposals": [
+    "P1"
+  ]
+}

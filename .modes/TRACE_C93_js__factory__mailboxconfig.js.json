@@ -1,0 +1,28 @@
+{
+  "file": "js/factory/mailboxconfig.js",
+  "cycle": "C93",
+  "evidence": "EXTERNALLY-EXECUTED: apply_instructions.py",
+  "inst": ".modes/INST_factory_mailboxconfig_r5.json",
+  "sha256_before": "cdf4e890c618bb907576a6057451ceb800576e8232d36690100f9350762cce55",
+  "sha256_after": "cdf4e890c618bb907576a6057451ceb800576e8232d36690100f9350762cce55",
+  "bytes_before": 1839,
+  "bytes_after": 1839,
+  "operations": [
+    {
+      "id": "I001",
+      "op": "REPLACE",
+      "status": "PASS",
+      "idx": 24,
+      "delta": 0
+    }
+  ],
+  "verification": {
+    "all_instructions_applied": true,
+    "no_unauthorised_operation": true,
+    "file_checks": "PASS",
+    "structural_integrity": "SKIPPED (no parser for this file type)",
+    "on_disk_readback": "PASS"
+  },
+  "status": "FILE_CYCLE_COMPLETE",
+  "ts": "2026-12-11T17:32:40+0100"
+}

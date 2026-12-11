@@ -1,0 +1,41 @@
+{
+  "file": "js/factory/blockcompilersblocks.js",
+  "source_sha256": "67d02cc025a892e2032d7ac7185ebfaa229ddb7005c3c4bcb118c8d7decdf40c",
+  "create": false,
+  "blueprint_operations": [
+    "PLAN-r3/verify"
+  ],
+  "structural": "none",
+  "file_checks": [
+    {
+      "kind": "occurs",
+      "text": "function buildtheoriesdebug_full(theories_block, original_input, deps, mode, fixpoint_result) {",
+      "count": 1
+    },
+    {
+      "kind": "absent",
+      "text": "  // "
+    }
+  ],
+  "operations": [
+    {
+      "id": "I001",
+      "order": 1,
+      "op": "REPLACE",
+      "expected": "function buildtheoriesdebug_full(theories_block, original_input, deps, mode, fixpoint_result) {\n",
+      "replacement": "function buildtheoriesdebug_full(theories_block, original_input, deps, mode, fixpoint_result) {\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-r3/verify",
+      "post": [
+        {
+          "kind": "occurs",
+          "text": "function buildtheoriesdebug_full(theories_block, original_input, deps, mode, fixpoint_result) {",
+          "count": 1
+        }
+      ]
+    }
+  ],
+  "proposals": [
+    "P1"
+  ]
+}

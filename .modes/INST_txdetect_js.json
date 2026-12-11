@@ -1,0 +1,67 @@
+{
+  "file": "js/nodes/txdetect.js",
+  "source_sha256": "24adb04d88e4941d9cbf9b9d3154759528286c1bfc3f8092f93097fb4f697073",
+  "create": false,
+  "blueprint_operations": [
+    "PLAN-G/txdetect"
+  ],
+  "structural": "none",
+  "file_checks": [
+    {
+      "kind": "absent",
+      "text": "// O-25 / D-29, D-50 \u2014 format detection and the member predicate."
+    },
+    {
+      "kind": "absent",
+      "text": "// D-50 / INV-2: a value is \"canonical\" for detection only when it is one of the DECLARED members."
+    },
+    {
+      "kind": "absent",
+      "text": "// D-50: a member is text, never markup. HTML text inside HTML is nesting, not a format"
+    }
+  ],
+  "operations": [
+    {
+      "id": "I001",
+      "order": 1,
+      "op": "DELETE",
+      "expected": "// O-25 / D-29, D-50 \u2014 format detection and the member predicate.\n//\n// Total, deterministic and regex-free: every test is a typeof, a character comparison or a\n// JSON.parse attempt. The order is fixed and is the specification: canonical, json, html, md,\n// unknown. JSON wins over HTML on purpose: '{\"a\":\"<p>\"}' is a JSON document that happens to\n// carry markup, not markup that happens to carry braces.\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-G/txdetect",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "// O-25 / D-29, D-50 \u2014 format detection and the member predicate."
+        }
+      ]
+    },
+    {
+      "id": "I002",
+      "order": 2,
+      "op": "DELETE",
+      "expected": "// D-50 / INV-2: a value is \"canonical\" for detection only when it is one of the DECLARED members.\n// Plainness alone is not enough \u2014 a plain object that is no member is unknown, not canonical.\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-G/txdetect",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "// D-50 / INV-2: a value is \"canonical\" for detection only when it is one of the DECLARED members."
+        }
+      ]
+    },
+    {
+      "id": "I003",
+      "order": 3,
+      "op": "DELETE",
+      "expected": "// D-50: a member is text, never markup. HTML text inside HTML is nesting, not a format\n// boundary; treating it as one would make the conversion recursion non-terminating.\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-G/txdetect",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "// D-50: a member is text, never markup. HTML text inside HTML is nesting, not a format"
+        }
+      ]
+    }
+  ]
+}

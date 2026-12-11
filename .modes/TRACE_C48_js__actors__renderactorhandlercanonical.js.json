@@ -1,0 +1,28 @@
+{
+  "file": "js/actors/renderactorhandlercanonical.js",
+  "cycle": "C48",
+  "evidence": "EXTERNALLY-EXECUTED: apply_instructions.py",
+  "inst": ".modes/INST_actors_renderactorhandlercanonical_v2.json",
+  "sha256_before": "cee27bb909fc1e3f5a2c20bf6a6e1eff2e574445a70b2863dbe4b0c00683aa05",
+  "sha256_after": "cee27bb909fc1e3f5a2c20bf6a6e1eff2e574445a70b2863dbe4b0c00683aa05",
+  "bytes_before": 5576,
+  "bytes_after": 5576,
+  "operations": [
+    {
+      "id": "I001",
+      "op": "REPLACE",
+      "status": "PASS",
+      "idx": 0,
+      "delta": 0
+    }
+  ],
+  "verification": {
+    "all_instructions_applied": true,
+    "no_unauthorised_operation": true,
+    "file_checks": "PASS",
+    "structural_integrity": "SKIPPED (no parser for this file type)",
+    "on_disk_readback": "PASS"
+  },
+  "status": "FILE_CYCLE_COMPLETE",
+  "ts": "2026-12-11T17:00:58+0100"
+}

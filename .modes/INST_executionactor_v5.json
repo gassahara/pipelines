@@ -1,0 +1,172 @@
+{
+  "file": "js/actors/executionactor.js",
+  "source_sha256": "b8ecb028cba963c048aded722f5af02b56c8a17e508e8fee42bead47b34978f2",
+  "create": false,
+  "blueprint_operations": [
+    "PLAN-5/executionactor"
+  ],
+  "structural": "none",
+  "file_checks": [
+    {
+      "kind": "absent",
+      "text": "var TAG = GENERATETAG(); SENDINSTRUCTION("
+    },
+    {
+      "kind": "occurs",
+      "text": "makeenqueue('EXECUTIONACTOR'",
+      "count": 15
+    }
+  ],
+  "operations": [
+    {
+      "id": "I001",
+      "order": 1,
+      "op": "REPLACE",
+      "expected": "function ENQUEUEEXECUTIONPIPELINELOADED(PIPELINEID, ENV, RESPONSESPEC) { var TAG = GENERATETAG(); SENDINSTRUCTION('EXECUTIONACTOR', 'PIPELINELOADED', { PIPELINEID: PIPELINEID, ENV: ENV }, TAG, 'BLOCKCOMPILER', RESPONSESPEC); }\n",
+      "replacement": "function ENQUEUEEXECUTIONPIPELINELOADED(PIPELINEID, ENV, RESPONSESPEC) { makeenqueue('EXECUTIONACTOR', 'PIPELINELOADED', { PIPELINEID: PIPELINEID, ENV: ENV }, 'BLOCKCOMPILER', RESPONSESPEC); }\n",
+      "proposal_ref": "P5",
+      "plan_ref": "PLAN-5/executionactor",
+      "post": []
+    },
+    {
+      "id": "I002",
+      "order": 2,
+      "op": "REPLACE",
+      "expected": "function ENQUEUEEXECUTIONSUBMIT(DESCRIPTOR, RESPONSESPEC) { var TAG = GENERATETAG(); SENDINSTRUCTION('EXECUTIONACTOR', 'EXECUTEELEMENT', DESCRIPTOR, TAG, 'BLOCKCOMPILER', RESPONSESPEC); }\n",
+      "replacement": "function ENQUEUEEXECUTIONSUBMIT(DESCRIPTOR, RESPONSESPEC) { makeenqueue('EXECUTIONACTOR', 'EXECUTEELEMENT', DESCRIPTOR, 'BLOCKCOMPILER', RESPONSESPEC); }\n",
+      "proposal_ref": "P5",
+      "plan_ref": "PLAN-5/executionactor",
+      "post": []
+    },
+    {
+      "id": "I003",
+      "order": 3,
+      "op": "REPLACE",
+      "expected": "function ENQUEUEEXECUTIONAWAITTASK(TASKID, RESPONSESPEC) { var TAG = GENERATETAG(); SENDINSTRUCTION('EXECUTIONACTOR', 'AWAITTASK', { TASKID: TASKID }, TAG, 'BLOCKCOMPILER', RESPONSESPEC); }\n",
+      "replacement": "function ENQUEUEEXECUTIONAWAITTASK(TASKID, RESPONSESPEC) { makeenqueue('EXECUTIONACTOR', 'AWAITTASK', { TASKID: TASKID }, 'BLOCKCOMPILER', RESPONSESPEC); }\n",
+      "proposal_ref": "P5",
+      "plan_ref": "PLAN-5/executionactor",
+      "post": []
+    },
+    {
+      "id": "I004",
+      "order": 4,
+      "op": "REPLACE",
+      "expected": "function ENQUEUEEXECUTIONGETTASKS(FILTERS, RESPONSESPEC) { var TAG = GENERATETAG(); SENDINSTRUCTION('EXECUTIONACTOR', 'GETTASKS', FILTERS || {}, TAG, 'BLOCKCOMPILER', RESPONSESPEC); }\n",
+      "replacement": "function ENQUEUEEXECUTIONGETTASKS(FILTERS, RESPONSESPEC) { makeenqueue('EXECUTIONACTOR', 'GETTASKS', FILTERS || {}, 'BLOCKCOMPILER', RESPONSESPEC); }\n",
+      "proposal_ref": "P5",
+      "plan_ref": "PLAN-5/executionactor",
+      "post": []
+    },
+    {
+      "id": "I005",
+      "order": 5,
+      "op": "REPLACE",
+      "expected": "function ENQUEUEEXECUTIONGETTASKSTATUS(TASKID, RESPONSESPEC) { var TAG = GENERATETAG(); SENDINSTRUCTION('EXECUTIONACTOR', 'GETTASKSTATUS', { TASKID: TASKID }, TAG, 'BLOCKCOMPILER', RESPONSESPEC); }\n",
+      "replacement": "function ENQUEUEEXECUTIONGETTASKSTATUS(TASKID, RESPONSESPEC) { makeenqueue('EXECUTIONACTOR', 'GETTASKSTATUS', { TASKID: TASKID }, 'BLOCKCOMPILER', RESPONSESPEC); }\n",
+      "proposal_ref": "P5",
+      "plan_ref": "PLAN-5/executionactor",
+      "post": []
+    },
+    {
+      "id": "I006",
+      "order": 6,
+      "op": "REPLACE",
+      "expected": "function ENQUEUEEXECUTIONCANCELTASK(TASKID, RESPONSESPEC) { var TAG = GENERATETAG(); SENDINSTRUCTION('EXECUTIONACTOR', 'CANCELTASK', { TASKID: TASKID }, TAG, 'BLOCKCOMPILER', RESPONSESPEC); }\n",
+      "replacement": "function ENQUEUEEXECUTIONCANCELTASK(TASKID, RESPONSESPEC) { makeenqueue('EXECUTIONACTOR', 'CANCELTASK', { TASKID: TASKID }, 'BLOCKCOMPILER', RESPONSESPEC); }\n",
+      "proposal_ref": "P5",
+      "plan_ref": "PLAN-5/executionactor",
+      "post": []
+    },
+    {
+      "id": "I007",
+      "order": 7,
+      "op": "REPLACE",
+      "expected": "function ENQUEUEEXECUTIONSTOPTASK(TASKID, RESPONSESPEC) { var TAG = GENERATETAG(); SENDINSTRUCTION('EXECUTIONACTOR', 'STOPTASK', { TASKID: TASKID }, TAG, 'BLOCKCOMPILER', RESPONSESPEC); }\n",
+      "replacement": "function ENQUEUEEXECUTIONSTOPTASK(TASKID, RESPONSESPEC) { makeenqueue('EXECUTIONACTOR', 'STOPTASK', { TASKID: TASKID }, 'BLOCKCOMPILER', RESPONSESPEC); }\n",
+      "proposal_ref": "P5",
+      "plan_ref": "PLAN-5/executionactor",
+      "post": []
+    },
+    {
+      "id": "I008",
+      "order": 8,
+      "op": "REPLACE",
+      "expected": "function ENQUEUEEXECUTIONGETSTATUS(PIPELINEID, RESPONSESPEC) { var TAG = GENERATETAG(); SENDINSTRUCTION('EXECUTIONACTOR', 'GETSTATUS', { PIPELINEID: PIPELINEID }, TAG, 'BLOCKCOMPILER', RESPONSESPEC); }\n",
+      "replacement": "function ENQUEUEEXECUTIONGETSTATUS(PIPELINEID, RESPONSESPEC) { makeenqueue('EXECUTIONACTOR', 'GETSTATUS', { PIPELINEID: PIPELINEID }, 'BLOCKCOMPILER', RESPONSESPEC); }\n",
+      "proposal_ref": "P5",
+      "plan_ref": "PLAN-5/executionactor",
+      "post": []
+    },
+    {
+      "id": "I009",
+      "order": 9,
+      "op": "REPLACE",
+      "expected": "function ENQUEUEEXECUTIONENVUPDATED(PIPELINEID, ENV, RESPONSESPEC) { var TAG = GENERATETAG(); SENDINSTRUCTION('EXECUTIONACTOR', 'ENVUPDATED', { PIPELINEID: PIPELINEID, ENV: ENV }, TAG, 'BLOCKCOMPILER', RESPONSESPEC); }\n",
+      "replacement": "function ENQUEUEEXECUTIONENVUPDATED(PIPELINEID, ENV, RESPONSESPEC) { makeenqueue('EXECUTIONACTOR', 'ENVUPDATED', { PIPELINEID: PIPELINEID, ENV: ENV }, 'BLOCKCOMPILER', RESPONSESPEC); }\n",
+      "proposal_ref": "P5",
+      "plan_ref": "PLAN-5/executionactor",
+      "post": []
+    },
+    {
+      "id": "I010",
+      "order": 10,
+      "op": "REPLACE",
+      "expected": "function ENQUEUEEXECUTIONCCCABORT(PIPELINEID, PATH, ELEMENTID, CONTINUATION, RESPONSESPEC) { var TAG = GENERATETAG(); SENDINSTRUCTION('EXECUTIONACTOR', 'CCCABORT', { PIPELINEID: PIPELINEID, PATH: PATH, ELEMENTID: ELEMENTID, CONTINUATION: CONTINUATION }, TAG, 'BLOCKCOMPILER', RESPONSESPEC); }\n",
+      "replacement": "function ENQUEUEEXECUTIONCCCABORT(PIPELINEID, PATH, ELEMENTID, CONTINUATION, RESPONSESPEC) { makeenqueue('EXECUTIONACTOR', 'CCCABORT', { PIPELINEID: PIPELINEID, PATH: PATH, ELEMENTID: ELEMENTID, CONTINUATION: CONTINUATION }, 'BLOCKCOMPILER', RESPONSESPEC); }\n",
+      "proposal_ref": "P5",
+      "plan_ref": "PLAN-5/executionactor",
+      "post": []
+    },
+    {
+      "id": "I011",
+      "order": 11,
+      "op": "REPLACE",
+      "expected": "function ENQUEUEEXECUTIONCCCCONTINUE(PIPELINEID, PATH, ELEMENTID, CONTINUATION, RESPONSESPEC) { var TAG = GENERATETAG(); SENDINSTRUCTION('EXECUTIONACTOR', 'CCCCONTINUE', { PIPELINEID: PIPELINEID, PATH: PATH, ELEMENTID: ELEMENTID, CONTINUATION: CONTINUATION }, TAG, 'BLOCKCOMPILER', RESPONSESPEC); }\n",
+      "replacement": "function ENQUEUEEXECUTIONCCCCONTINUE(PIPELINEID, PATH, ELEMENTID, CONTINUATION, RESPONSESPEC) { makeenqueue('EXECUTIONACTOR', 'CCCCONTINUE', { PIPELINEID: PIPELINEID, PATH: PATH, ELEMENTID: ELEMENTID, CONTINUATION: CONTINUATION }, 'BLOCKCOMPILER', RESPONSESPEC); }\n",
+      "proposal_ref": "P5",
+      "plan_ref": "PLAN-5/executionactor",
+      "post": []
+    },
+    {
+      "id": "I012",
+      "order": 12,
+      "op": "REPLACE",
+      "expected": "function ENQUEUEEXECUTIONCCCRETRY(PIPELINEID, PATH, ELEMENTID, CONTINUATION, RESPONSESPEC) { var TAG = GENERATETAG(); SENDINSTRUCTION('EXECUTIONACTOR', 'CCCRETRY', { PIPELINEID: PIPELINEID, PATH: PATH, ELEMENTID: ELEMENTID, CONTINUATION: CONTINUATION }, TAG, 'BLOCKCOMPILER', RESPONSESPEC); }\n",
+      "replacement": "function ENQUEUEEXECUTIONCCCRETRY(PIPELINEID, PATH, ELEMENTID, CONTINUATION, RESPONSESPEC) { makeenqueue('EXECUTIONACTOR', 'CCCRETRY', { PIPELINEID: PIPELINEID, PATH: PATH, ELEMENTID: ELEMENTID, CONTINUATION: CONTINUATION }, 'BLOCKCOMPILER', RESPONSESPEC); }\n",
+      "proposal_ref": "P5",
+      "plan_ref": "PLAN-5/executionactor",
+      "post": []
+    },
+    {
+      "id": "I013",
+      "order": 13,
+      "op": "REPLACE",
+      "expected": "function ENQUEUEEXECUTIONREGISTERPIPELINE(PIPELINEID, DNA, ENV, RESPONSESPEC) { var TAG = GENERATETAG(); SENDINSTRUCTION('EXECUTIONACTOR', 'REGISTERPIPELINE', { PIPELINEID: PIPELINEID, DNA: DNA, ENV: ENV }, TAG, 'BLOCKCOMPILER', RESPONSESPEC); }\n",
+      "replacement": "function ENQUEUEEXECUTIONREGISTERPIPELINE(PIPELINEID, DNA, ENV, RESPONSESPEC) { makeenqueue('EXECUTIONACTOR', 'REGISTERPIPELINE', { PIPELINEID: PIPELINEID, DNA: DNA, ENV: ENV }, 'BLOCKCOMPILER', RESPONSESPEC); }\n",
+      "proposal_ref": "P5",
+      "plan_ref": "PLAN-5/executionactor",
+      "post": []
+    },
+    {
+      "id": "I014",
+      "order": 14,
+      "op": "REPLACE",
+      "expected": "function ENQUEUEEXECUTIONRECOVER(RESPONSESPEC) { var TAG = GENERATETAG(); SENDINSTRUCTION('EXECUTIONACTOR', 'RECOVER', {}, TAG, 'BLOCKCOMPILER', RESPONSESPEC); }\n",
+      "replacement": "function ENQUEUEEXECUTIONRECOVER(RESPONSESPEC) { makeenqueue('EXECUTIONACTOR', 'RECOVER', {}, 'BLOCKCOMPILER', RESPONSESPEC); }\n",
+      "proposal_ref": "P5",
+      "plan_ref": "PLAN-5/executionactor",
+      "post": []
+    },
+    {
+      "id": "I015",
+      "order": 15,
+      "op": "REPLACE",
+      "expected": "function ENQUEUEEXECUTIONPING(RESPONSESPEC) { var TAG = GENERATETAG(); SENDINSTRUCTION('EXECUTIONACTOR', 'PING', {}, TAG, 'BLOCKCOMPILER', RESPONSESPEC); }\n",
+      "replacement": "function ENQUEUEEXECUTIONPING(RESPONSESPEC) { makeenqueue('EXECUTIONACTOR', 'PING', {}, 'BLOCKCOMPILER', RESPONSESPEC); }\n",
+      "proposal_ref": "P5",
+      "plan_ref": "PLAN-5/executionactor",
+      "post": []
+    }
+  ]
+}

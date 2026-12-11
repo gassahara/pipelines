@@ -1,0 +1,28 @@
+{
+  "file": "js/nodes/txtransformset.js",
+  "cycle": "C130",
+  "evidence": "EXTERNALLY-EXECUTED: apply_instructions.py",
+  "inst": ".modes/INST_txtransformset_v2.json",
+  "sha256_before": "0c148530f0879e2a9634c08eeed9b3fa785e577d9e1386b729a85eed01ef7cbc",
+  "sha256_after": "ab93c7fd6804128dc2dffa6b65e91278592307f6a837518bda8bf9233efe7ee2",
+  "bytes_before": 3074,
+  "bytes_after": 5801,
+  "operations": [
+    {
+      "id": "I001",
+      "op": "APPEND",
+      "status": "PASS",
+      "idx": 3074,
+      "delta": 2727
+    }
+  ],
+  "verification": {
+    "all_instructions_applied": true,
+    "no_unauthorised_operation": true,
+    "file_checks": "PASS",
+    "structural_integrity": "SKIPPED (no parser for this file type)",
+    "on_disk_readback": "PASS"
+  },
+  "status": "FILE_CYCLE_COMPLETE",
+  "ts": "2026-12-11T17:04:26+0100"
+}

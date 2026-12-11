@@ -1,22 +1,9 @@
-// O-28 / D-36, D-39, D-40 (I36) — raised; revised at I37 C1: O-32, O-33, O-34, O-44 / D-56, D-57, D-58, D-69.
-//
-// RAISED, not invented: frontend/docs/AST-RENDERER.md §0 already defines a canonical as
-// "any plain JS value derived from the AST by a canonizer". This file declares that sentence in the
-// framework, names the members inside the family, and decides membership in code.
-//
-// Two predicates, deliberately separate (INV-1):
-//   iscanonical(v)                     — the FAMILY question: is v a plain canonical value?
-//   iscanonicalmember(v, member, fields) — the MEMBER question: does v have that member's shape?
-// The block's output is a member (tx-tree@1); a caller that needs a tree asks for the tree.
-//
-// No regular expressions: every test below is a typeof/array/number check.
 
 var TXCANONICALVERSION = 'txc.6';
 
 var TXCANONICAL = Object.freeze({
     version: TXCANONICALVERSION,
     family: 'any plain JS value derived from the AST by a canonizer',
-    // the member the canonical block composes; kept for the callers that need one name
     member: 'tx-tree@1',
     members: Object.freeze({
         'tx-node@1': Object.freeze({
@@ -72,7 +59,6 @@ function getmemberdef(member) {
     return m || null;
 }
 
-// ---- the language (I56 / P-69) ------------------------------------------
 
 var TXKINDS = Object.freeze(['map', 'entry', 'list', 'scalar', 'text', 'block']);
 
@@ -123,7 +109,6 @@ function iscanonicalnode(v) {
 
 function txproject(n) {
     if (!n || typeof n !== 'object') return txtext('');
-    // I58 — the classifier returns entries, so the projection must know one: a pair is a dl.
     if (n.kind === 'entry') {
         return txelem('dl', {}, [txelem('dt', {}, [txtext(String(n.label))]),
                                  txelem('dd', {}, [txproject(n.value)])]);
@@ -152,7 +137,6 @@ function txproject(n) {
     return txtext('');
 }
 
-// ---- the family question -------------------------------------------------
 
 function txjsonplainwhy(v, path, seen) {
     if (v === null) return null;
@@ -196,12 +180,10 @@ function isplaincanonical(v) {
     return { ok: false, path: why.path, reason: why.reason };
 }
 
-// The family predicate. It answers "is this a canonical value?" and nothing else.
 function iscanonical(v) {
     return isplaincanonical(v);
 }
 
-// ---- the member questions ------------------------------------------------
 
 function txelement(v) {
     if (!v || typeof v !== 'object' || Array.isArray(v)) return false;
@@ -234,15 +216,12 @@ function txistreewhy(v, path) {
     return { ok: true, path: '', reason: '' };
 }
 
-// kept for callers that want the tree verdict with the old name
 function txcanonicalwhy(v, path) {
     var r = txistree(v, path);
     if (r.ok) return null;
     return { path: r.path, reason: r.reason };
 }
 
-// a fragment: a non-empty array of elements — exactly what txelem()'s children accept, so it can
-// always be wrapped in a root without change. A text entry is not a fragment.
 function txisfragment(v) {
     if (!Array.isArray(v)) return { ok: false, path: '/', reason: 'not-a-member' };
     if (v.length === 0) return { ok: false, path: '/', reason: 'not-a-member' };
@@ -273,8 +252,6 @@ function txisnames(v) {
     return { ok: true, path: '', reason: '' };
 }
 
-// a record is only a record against DECLARED fields: without a field list there is no shape to check,
-// and an undeclared key carrying a value is not silently part of it.
 function txisrecord(v, fields) {
     if (!fields || !Array.isArray(fields) || fields.length === 0) {
         return { ok: false, path: '/', reason: 'declared-fields-required' };
@@ -293,7 +270,6 @@ function txisrecord(v, fields) {
     return { ok: true, path: '', reason: '' };
 }
 
-// a name is validated by the predicate its PRODUCER uses — INV-3: no second heuristic in the framework
 function txisname(v, accept) {
     if (typeof accept !== 'function') return { ok: false, path: '/', reason: 'declared-predicate-required' };
     if (typeof v !== 'string') return { ok: false, path: '/', reason: 'not-a-member' };
@@ -301,7 +277,6 @@ function txisname(v, accept) {
     return accept(v) === true ? { ok: true, path: '', reason: '' } : { ok: false, path: '/', reason: 'not-a-member' };
 }
 
-// The member predicate. Family first, then the shape rule of the named member.
 function iscanonicalmember(v, member, param) {
     var plain = isplaincanonical(v);
     if (!plain.ok) return { ok: false, path: plain.path, reason: plain.reason, member: member };
@@ -318,10 +293,6 @@ function iscanonicalmember(v, member, param) {
     return { ok: shape.ok, path: shape.path, reason: shape.reason, member: def.id };
 }
 
-// I38 / P-09 / D-78, D-79: THE BRIDGE. The read-side AST (`yjhtmlparse`: {tag, children}) is not a
-// canonical and never becomes one in place; this function makes the crossing, once, in the framework.
-// It refuses everything that is not a read-side list, by name, so a caller cannot accidentally hand it a
-// canonical and get a second, silently different copy.
 function txcanonicalisefragment(nodes) {
     if (typeof nodes === 'string') throw new Error('[CANON] not-a-node: a string is not a read-side list');
     if (iscanonicalmember(nodes, 'tx-fragment@1').ok === true || iscanonicalmember(nodes, 'tx-tree@1').ok === true) {

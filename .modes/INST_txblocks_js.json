@@ -1,0 +1,193 @@
+{
+  "file": "js/blocks/txblocks.js",
+  "source_sha256": "b4f5ee750ba4803b039104e42ff8ee6ed931190b0b33698fc2e6f241700e8a11",
+  "create": false,
+  "blueprint_operations": [
+    "PLAN-G/txblocks"
+  ],
+  "structural": "none",
+  "file_checks": [
+    {
+      "kind": "absent",
+      "text": "// P-21 / N2 \u2014 a paragraph that already carries a decided heading is not a candidate"
+    },
+    {
+      "kind": "absent",
+      "text": "// P-16\u2032 \u2014 a shape defect is repaired where it is, never delegated downstream. A structured"
+    },
+    {
+      "kind": "absent",
+      "text": "// P-21 \u2014 an element that is already a heading has been decided. Retagging it again"
+    },
+    {
+      "kind": "absent",
+      "text": "// a wrapper holding a decided heading is not retagged either: retagging it would bury"
+    },
+    {
+      "kind": "absent",
+      "text": "// P-21 \u2014 a wrapper whose only significant child is a decided heading is nothing but a"
+    },
+    {
+      "kind": "absent",
+      "text": "// R-8 \u2014 the tree-level counterpart of the entry: a payload that survived entry (a markdown line, a sliced"
+    },
+    {
+      "kind": "absent",
+      "text": "// I56 / P-63 \u2014 the matching close of a document opened at p: depth, string state, escapes. -1 when it never closes."
+    },
+    {
+      "kind": "absent",
+      "text": "// P-14: the standalone-line bound is this module's own. yjclassifierconfig.HEADER_MAX_CHARS"
+    },
+    {
+      "kind": "absent",
+      "text": "// N2 \u2014 a heading is never inside a paragraph, a quote or another heading. Without this the"
+    },
+    {
+      "kind": "absent",
+      "text": "// N7 \u2014 a pair is not destroyed: a dl holds dt/dd and nothing else, and a dd is always"
+    }
+  ],
+  "operations": [
+    {
+      "id": "I001",
+      "order": 1,
+      "op": "DELETE",
+      "expected": "            // P-21 / N2 \u2014 a paragraph that already carries a decided heading is not a candidate\n            // for retagging: re-wrapping it here is what produced h3[h2[\u2026]]. It is left alone for\n            // `lift` to unwrap.\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-G/txblocks",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "// P-21 / N2 \u2014 a paragraph that already carries a decided heading is not a candidate"
+        }
+      ]
+    },
+    {
+      "id": "I002",
+      "order": 2,
+      "op": "DELETE",
+      "expected": "        // P-16\u2032 \u2014 a shape defect is repaired where it is, never delegated downstream. A structured\n        // `dt` label (\"molecules[{\"name\"\") is repaired IN PLACE: the pair stays a dt/dd pair, and\n        // pairwrap later puts it in a dl. The old form rebuilt the pair as div[p,div] and destroyed\n        // it \u2014 which is exactly the damage ISSUE-24 measured on the card.\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-G/txblocks",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "// P-16\u2032 \u2014 a shape defect is repaired where it is, never delegated downstream. A structured"
+        }
+      ]
+    },
+    {
+      "id": "I003",
+      "order": 3,
+      "op": "DELETE",
+      "expected": "            // P-21 \u2014 an element that is already a heading has been decided. Retagging it again\n            // manufactures h3[h2[\u2026]]: a heading inside a heading, which N2 forbids.\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-G/txblocks",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "// P-21 \u2014 an element that is already a heading has been decided. Retagging it again"
+        }
+      ]
+    },
+    {
+      "id": "I004",
+      "order": 4,
+      "op": "DELETE",
+      "expected": "            // a wrapper holding a decided heading is not retagged either: retagging it would bury\n            // the heading one level deeper (p[h2] \u2192 h3[h2]), which N2 forbids. `lift` removes it.\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-G/txblocks",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "// a wrapper holding a decided heading is not retagged either: retagging it would bury"
+        }
+      ]
+    },
+    {
+      "id": "I005",
+      "order": 5,
+      "op": "DELETE",
+      "expected": "        // P-21 \u2014 a wrapper whose only significant child is a decided heading is nothing but a\n        // nesting defect: the heading is lifted out of it. This is what `lift` is named for, and\n        // what it must do for N2 to hold after splitmd.\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-G/txblocks",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "// P-21 \u2014 a wrapper whose only significant child is a decided heading is nothing but a"
+        }
+      ]
+    },
+    {
+      "id": "I006",
+      "order": 6,
+      "op": "DELETE",
+      "expected": "    // R-8 \u2014 the tree-level counterpart of the entry: a payload that survived entry (a markdown line, a sliced\n    // record value) is materialised here, whole, by the same entry. Scope: any element's children.\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-G/txblocks",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "// R-8 \u2014 the tree-level counterpart of the entry: a payload that survived entry (a markdown line, a sliced"
+        }
+      ]
+    },
+    {
+      "id": "I007",
+      "order": 7,
+      "op": "DELETE",
+      "expected": "// I56 / P-63 \u2014 the matching close of a document opened at p: depth, string state, escapes. -1 when it never closes.\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-G/txblocks",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "// I56 / P-63 \u2014 the matching close of a document opened at p: depth, string state, escapes. -1 when it never closes."
+        }
+      ]
+    },
+    {
+      "id": "I008",
+      "order": 8,
+      "op": "DELETE",
+      "expected": "// P-14: the standalone-line bound is this module's own. yjclassifierconfig.HEADER_MAX_CHARS\n// (pipelines/yjblocks-transducerbase.js:61) carries the same value today and is a different\n// owner: the tx stage cannot read it, so a change to either must be made in both, deliberately.\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-G/txblocks",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "// P-14: the standalone-line bound is this module's own. yjclassifierconfig.HEADER_MAX_CHARS"
+        }
+      ]
+    },
+    {
+      "id": "I009",
+      "order": 9,
+      "op": "DELETE",
+      "expected": "    // N2 \u2014 a heading is never inside a paragraph, a quote or another heading. Without this the\n    // chain could report success while nesting h2 inside p, which is the damage O-27 measured.\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-G/txblocks",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "// N2 \u2014 a heading is never inside a paragraph, a quote or another heading. Without this the"
+        }
+      ]
+    },
+    {
+      "id": "I010",
+      "order": 10,
+      "op": "DELETE",
+      "expected": "    // N7 \u2014 a pair is not destroyed: a dl holds dt/dd and nothing else, and a dd is always\n    // answering a dt.\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-G/txblocks",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "// N7 \u2014 a pair is not destroyed: a dl holds dt/dd and nothing else, and a dd is always"
+        }
+      ]
+    }
+  ]
+}

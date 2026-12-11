@@ -1,0 +1,28 @@
+{
+  "file": "js/nodes/txtypes.js",
+  "cycle": "C116",
+  "evidence": "EXTERNALLY-EXECUTED: apply_instructions.py",
+  "inst": ".modes/INST_txtypes_js.json",
+  "sha256_before": "9f8cc2603c7b9c20f0daf0e68feba9c84d2407d8d4b39a62ae404050b806a882",
+  "sha256_after": "9f8cc2603c7b9c20f0daf0e68feba9c84d2407d8d4b39a62ae404050b806a882",
+  "bytes_before": 2726,
+  "bytes_after": 2726,
+  "operations": [
+    {
+      "id": "I001",
+      "op": "REPLACE",
+      "status": "PASS",
+      "idx": 0,
+      "delta": 0
+    }
+  ],
+  "verification": {
+    "all_instructions_applied": true,
+    "no_unauthorised_operation": true,
+    "file_checks": "PASS",
+    "structural_integrity": "SKIPPED (no parser for this file type)",
+    "on_disk_readback": "PASS"
+  },
+  "status": "FILE_CYCLE_COMPLETE",
+  "ts": "2026-12-11T16:30:58+0100"
+}

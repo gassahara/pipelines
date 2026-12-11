@@ -40,9 +40,6 @@ var TRANSDUCEKINDS = Object.freeze({
   html: function (value) { return String(value === undefined || value === null ? '' : value); }
 });
 
-// `transduce` is a SERIALIZER: it takes a canonical (or a request that names one) and returns text.
-// It never parses — text in is refused by name, because a renderer that reconstructs intent from
-// serialised text is a parser for a format nobody declared. One direction only.
 function transduce(canonical, target, deps) {
   if (typeof canonical === 'string') return { unrepresentable: 'text-input' };
   var kind = (canonical && canonical.kind) ? String(canonical.kind) : '';

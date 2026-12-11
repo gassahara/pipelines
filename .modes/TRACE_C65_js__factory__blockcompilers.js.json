@@ -1,0 +1,35 @@
+{
+  "file": "js/factory/blockcompilers.js",
+  "cycle": "C65",
+  "evidence": "EXTERNALLY-EXECUTED: apply_instructions.py",
+  "inst": ".modes/INST_blockcompilers_js.json",
+  "sha256_before": "66fa7379b0adcdd8c338698bc456057805c3c799d8b3b0efae61047e6c5019f0",
+  "sha256_after": "caf05cf453aebf198c0c540af7167d4aa4d1968f4f48049f76a05aa70f6eaee7",
+  "bytes_before": 61382,
+  "bytes_after": 60698,
+  "operations": [
+    {
+      "id": "I001",
+      "op": "DELETE",
+      "status": "PASS",
+      "idx": 1010,
+      "delta": -330
+    },
+    {
+      "id": "I002",
+      "op": "DELETE",
+      "status": "PASS",
+      "idx": 35096,
+      "delta": -350
+    }
+  ],
+  "verification": {
+    "all_instructions_applied": true,
+    "no_unauthorised_operation": true,
+    "file_checks": "PASS",
+    "structural_integrity": "SKIPPED (no parser for this file type)",
+    "on_disk_readback": "PASS"
+  },
+  "status": "FILE_CYCLE_COMPLETE",
+  "ts": "2026-12-11T16:27:43+0100"
+}

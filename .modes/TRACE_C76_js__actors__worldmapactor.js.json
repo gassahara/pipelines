@@ -1,0 +1,35 @@
+{
+  "file": "js/actors/worldmapactor.js",
+  "cycle": "C76",
+  "evidence": "EXTERNALLY-EXECUTED: apply_instructions.py",
+  "inst": ".modes/INST_worldmapactor_p4.json",
+  "sha256_before": "9fed3df47da3edcb0b4b2d99a183c564d7417dfc21c188d5c3fd3ff9e4188bb0",
+  "sha256_after": "48d2282e6e78abbf72d9288ccea5a76e045d23ce6bb9e60e78b9f6dd7ec3eff2",
+  "bytes_before": 10531,
+  "bytes_after": 10473,
+  "operations": [
+    {
+      "id": "I001",
+      "op": "REPLACE",
+      "status": "PASS",
+      "idx": 7010,
+      "delta": -108
+    },
+    {
+      "id": "I002",
+      "op": "REPLACE",
+      "status": "PASS",
+      "idx": 8104,
+      "delta": 50
+    }
+  ],
+  "verification": {
+    "all_instructions_applied": true,
+    "no_unauthorised_operation": true,
+    "file_checks": "PASS",
+    "structural_integrity": "SKIPPED (no parser for this file type)",
+    "on_disk_readback": "PASS"
+  },
+  "status": "FILE_CYCLE_COMPLETE",
+  "ts": "2026-12-11T17:03:01+0100"
+}

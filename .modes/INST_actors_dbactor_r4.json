@@ -1,0 +1,38 @@
+{
+  "file": "js/actors/dbactor.js",
+  "source_sha256": "2040323482ea36ef8e17d7f98b2297c2c4bd68bf91fc266b7ad7a7b3e63b4215",
+  "create": false,
+  "blueprint_operations": [
+    "PLAN-r4/P4"
+  ],
+  "structural": "none",
+  "file_checks": [
+    {
+      "kind": "occurs",
+      "text": "var STORETYPE = messagetype('STORE', {",
+      "count": 1
+    },
+    {
+      "kind": "absent",
+      "text": "  // "
+    }
+  ],
+  "operations": [
+    {
+      "id": "I001",
+      "order": 1,
+      "op": "REPLACE",
+      "expected": "var STORETYPE = messagetype('STORE', {\n",
+      "replacement": "var STORETYPE = messagetype('STORE', {\n",
+      "proposal_ref": "P4",
+      "plan_ref": "PLAN-r4/P4",
+      "post": [
+        {
+          "kind": "occurs",
+          "text": "var STORETYPE = messagetype('STORE', {",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

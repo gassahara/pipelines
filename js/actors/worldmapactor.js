@@ -217,11 +217,7 @@ REGISTERACTORMESSAGE('WORLDMAPACTOR', GETENVTYPE,
 
 
 
-function WORLDMAPBEHAVIOR(ENV, MESSAGE) {
-  var OUT = INVOKEHANDLER('WORLDMAPACTOR', ENV, MESSAGE);
-  if (OUT.matched !== true) return ENV;
-  return OUT.result;
-}
+var WORLDMAPBEHAVIOR = makebehaviour('WORLDMAPACTOR');
 
 REGISTERDISPATCH('WORLDMAPACTOR', WORLDMAPBEHAVIOR);
 
@@ -261,9 +257,11 @@ function WORLDMAPHANDLEINSTANCE() {
   return WORLDMAPHANDLE;
 }
 
-function SUBMIT(ACTION) { return WORLDMAPHANDLEINSTANCE().SUBMIT(ACTION); }
-function EXPECT(ID, INTERVAL, TIMEOUT) { return WORLDMAPHANDLEINSTANCE().EXPECT(ID, INTERVAL, TIMEOUT); }
-function GETACTIONRESULT(ID) { return WORLDMAPHANDLEINSTANCE().GETACTIONRESULT(ID); }
+var WORLDMAPFACADE = makeactorfacade('WORLDMAPACTOR', WORLDMAPHANDLEINSTANCE);
+
+function SUBMIT(ACTION) { return WORLDMAPFACADE.SUBMIT(ACTION); }
+function EXPECT(ID, INTERVAL, TIMEOUT) { return WORLDMAPFACADE.EXPECT(ID, INTERVAL, TIMEOUT); }
+function GETACTIONRESULT(ID) { return WORLDMAPFACADE.GETACTIONRESULT(ID); }
 
 
 
@@ -295,3 +293,34 @@ function GETWORLDMAP(RESPONSESPEC) {
   var TAG = GENERATETAG();
   SENDINSTRUCTION('WORLDMAPACTOR', 'GETWORLDMAP', {}, TAG, 'system', RESPONSESPEC);
 }
+
+
+var createinitialworldmap = function(envoverrides) {
+  envoverrides = envoverrides !== undefined ? envoverrides : {};
+  var baseenv = {
+    locale: (typeof document !== 'undefined' && document.documentElement && document.documentElement.lang) || 'en',
+    theme: (typeof document !== 'undefined' && document.documentElement && document.documentElement.getAttribute('data-theme')) || 'dark',
+    dpr: (typeof window !== 'undefined' && window.devicePixelRatio) || 1,
+    breakpoint: 'desktop'
+  };
+  var env = Object.keys(envoverrides).reduce(function(acc, k) {
+    acc[k] = envoverrides[k];
+    return acc;
+  }, baseenv);
+  return {
+    env: env,
+    entropy: { seed: null, bits: 0, iscomplete: false },
+    transit: { inputs: {}, outputs: {} },
+    data: {},
+    layout: { currenttemplate: 'default', isloading: false, error: null, activestage: null, progress: 0, messages: [] }
+  };
+};
+
+var updateworldmap = function(update) {
+  if (typeof update === 'function') {
+    return UPDATEWORLDMAPFN(update);
+  }
+  return SENDWORLDMAPPATCH(update);
+};
+
+var select = function(selectorfn) { return function(state) { return selectorfn(state); }; };

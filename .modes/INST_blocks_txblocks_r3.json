@@ -1,0 +1,41 @@
+{
+  "file": "js/blocks/txblocks.js",
+  "source_sha256": "1732906d01acd374bc41ca52df521f4272cba5a93eeca67fbe47d9a3247e6258",
+  "create": false,
+  "blueprint_operations": [
+    "PLAN-r3/verify"
+  ],
+  "structural": "none",
+  "file_checks": [
+    {
+      "kind": "occurs",
+      "text": "function txmdheading(line) {",
+      "count": 1
+    },
+    {
+      "kind": "absent",
+      "text": "  // "
+    }
+  ],
+  "operations": [
+    {
+      "id": "I001",
+      "order": 1,
+      "op": "REPLACE",
+      "expected": "function txmdheading(line) {\n",
+      "replacement": "function txmdheading(line) {\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-r3/verify",
+      "post": [
+        {
+          "kind": "occurs",
+          "text": "function txmdheading(line) {",
+          "count": 1
+        }
+      ]
+    }
+  ],
+  "proposals": [
+    "P1"
+  ]
+}

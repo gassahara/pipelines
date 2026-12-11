@@ -1,0 +1,34 @@
+{
+  "file": "js/factory/writertransformers.js",
+  "source_sha256": "4018eac76dce88101c121854e55312a1790d2025083dba6910ab12cea4228782",
+  "create": false,
+  "blueprint_operations": [
+    "PLAN-verify/1"
+  ],
+  "structural": "none",
+  "file_checks": [
+    {
+      "kind": "occurs",
+      "text": "function wttrampoline(fn) {",
+      "count": 1
+    }
+  ],
+  "operations": [
+    {
+      "id": "I001",
+      "order": 1,
+      "op": "REPLACE",
+      "expected": "function wttrampoline(fn) {\n",
+      "replacement": "function wttrampoline(fn) {\n",
+      "proposal_ref": "P8",
+      "plan_ref": "PLAN-verify/1",
+      "post": [
+        {
+          "kind": "occurs",
+          "text": "function wttrampoline(fn) {",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

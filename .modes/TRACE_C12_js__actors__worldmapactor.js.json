@@ -1,0 +1,28 @@
+{
+  "file": "js/actors/worldmapactor.js",
+  "cycle": "C12",
+  "evidence": "EXTERNALLY-EXECUTED: apply_instructions.py",
+  "inst": ".modes/INST_worldmapactor_js.json",
+  "sha256_before": "5ec66a3b320ac3c550ef67dc37bb5b97d913f94e2ee04bcdec70c37a0c41d4e4",
+  "sha256_after": "9fed3df47da3edcb0b4b2d99a183c564d7417dfc21c188d5c3fd3ff9e4188bb0",
+  "bytes_before": 9389,
+  "bytes_after": 10531,
+  "operations": [
+    {
+      "id": "I001",
+      "op": "APPEND",
+      "status": "PASS",
+      "idx": 9389,
+      "delta": 1142
+    }
+  ],
+  "verification": {
+    "all_instructions_applied": true,
+    "no_unauthorised_operation": true,
+    "file_checks": "PASS",
+    "structural_integrity": "SKIPPED (no parser for this file type)",
+    "on_disk_readback": "PASS"
+  },
+  "status": "FILE_CYCLE_COMPLETE",
+  "ts": "2026-12-11T16:11:13+0100"
+}

@@ -112,12 +112,10 @@ function APIREQUESTCORE(ENV, ARGS, ISTEXTUAL) {
   var URL;
   var SENDPAYLOAD = ARGS.PAYLOAD || {};
   if (ISTEXTUAL) {
-    // FETCH keeps the external endpoint and the shared origin (D16).
     var APIBASE = APICONSTANTS.APIBASE || '';
     if (APIBASE === '') throw new Error('API_BASE_ABSENT');
     URL = APIBASE + '/' + ARGS.ENDPOINT;
   } else {
-    // API always posts to the auth front door; router/route travel in the flat body (D3/D4).
     var AUTHURL = APICONSTANTS.AUTHURL || '';
     if (AUTHURL === '') throw new Error('AUTH_URL_ABSENT');
     URL = AUTHURL;
@@ -132,7 +130,6 @@ function APIREQUESTCORE(ENV, ARGS, ISTEXTUAL) {
   }
   var BODY = METHOD === 'POST' ? JSON.stringify(SENDPAYLOAD || {}) : undefined;
 
-  // P-8: the actor is transport. The payload carries the credentials; route/router name the hop; nothing here mints or inspects.
   return fetch(URL, { method: METHOD, headers: HEADERS, body: BODY }).then(function(RESPONSE) {
     var STATUS = RESPONSE.status;
     if (DEBUGON) logdebug(ENV, '[APIACTOR]', 'ACTION RESPONSE STATUS:', STATUS, 'FOR:', SITE);
@@ -162,25 +159,28 @@ function APIBEHAVIOR(ENV, MESSAGE) {
 
 REGISTERDISPATCH('APIACTOR', APIBEHAVIOR);
 
-function ENQUEUEAPI(ROUTE, METHOD, PAYLOAD, OPTIONS, RESPONSESPEC) {
+function makeenqueue(ACTOR, VERB, PAYLOAD, SOURCE, RESPONSESPEC) {
   var TAG = GENERATETAG();
-  SENDINSTRUCTION('APIACTOR', 'API', {
+  SENDINSTRUCTION(ACTOR, VERB, PAYLOAD, TAG, SOURCE, RESPONSESPEC);
+}
+
+function ENQUEUEAPI(ROUTE, METHOD, PAYLOAD, OPTIONS, RESPONSESPEC) {
+  makeenqueue('APIACTOR', 'API', {
     ROUTE: ROUTE,
     ROUTER: (OPTIONS && OPTIONS.ROUTER) || '',
     METHOD: METHOD,
     PAYLOAD: PAYLOAD || {},
     TOKEN: (OPTIONS && OPTIONS.TOKEN) || ''
-  }, TAG, 'system', RESPONSESPEC);
+  }, 'system', RESPONSESPEC);
 }
 
 function ENQUEUEFETCH(ENDPOINT, METHOD, PAYLOAD, OPTIONS, RESPONSESPEC) {
-  var TAG = GENERATETAG();
-  SENDINSTRUCTION('APIACTOR', 'FETCH', {
+  makeenqueue('APIACTOR', 'FETCH', {
     ENDPOINT: ENDPOINT,
     METHOD: METHOD,
     PAYLOAD: PAYLOAD || {},
     TOKEN: (OPTIONS && OPTIONS.TOKEN) || ''
-  }, TAG, 'system', RESPONSESPEC);
+  }, 'system', RESPONSESPEC);
 }
 
 var APIHANDLE = null;
@@ -192,6 +192,8 @@ function APIHANDLEINSTANCE() {
   return APIHANDLE;
 }
 
-function SUBMIT(ACTION) { return APIHANDLEINSTANCE().SUBMIT(ACTION); }
-function EXPECT(ID, INTERVAL, TIMEOUT) { return APIHANDLEINSTANCE().EXPECT(ID, INTERVAL, TIMEOUT); }
-function GETACTIONRESULT(ID) { return APIHANDLEINSTANCE().GETACTIONRESULT(ID); }
+var APIFACADE = makeactorfacade('APIACTOR', APIHANDLEINSTANCE);
+
+function SUBMIT(ACTION) { return APIFACADE.SUBMIT(ACTION); }
+function EXPECT(ID, INTERVAL, TIMEOUT) { return APIFACADE.EXPECT(ID, INTERVAL, TIMEOUT); }
+function GETACTIONRESULT(ID) { return APIFACADE.GETACTIONRESULT(ID); }

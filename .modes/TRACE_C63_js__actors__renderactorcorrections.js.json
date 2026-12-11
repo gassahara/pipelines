@@ -1,0 +1,28 @@
+{
+  "file": "js/actors/renderactorcorrections.js",
+  "cycle": "C63",
+  "evidence": "EXTERNALLY-EXECUTED: apply_instructions.py",
+  "inst": ".modes/INST_actors_renderactorcorrections_r4.json",
+  "sha256_before": "6317510c8c24708a00356b0f4e1d66e155c1296f4f809af1f08ab9fe69ee0903",
+  "sha256_after": "6317510c8c24708a00356b0f4e1d66e155c1296f4f809af1f08ab9fe69ee0903",
+  "bytes_before": 10160,
+  "bytes_after": 10160,
+  "operations": [
+    {
+      "id": "I001",
+      "op": "REPLACE",
+      "status": "PASS",
+      "idx": 0,
+      "delta": 0
+    }
+  ],
+  "verification": {
+    "all_instructions_applied": true,
+    "no_unauthorised_operation": true,
+    "file_checks": "PASS",
+    "structural_integrity": "SKIPPED (no parser for this file type)",
+    "on_disk_readback": "PASS"
+  },
+  "status": "FILE_CYCLE_COMPLETE",
+  "ts": "2026-12-11T17:25:10+0100"
+}

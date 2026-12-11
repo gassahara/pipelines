@@ -1,0 +1,63 @@
+{
+  "file": "js/actors/renderactorcorrections.js",
+  "cycle": "C67",
+  "evidence": "EXTERNALLY-EXECUTED: apply_instructions.py",
+  "inst": ".modes/INST_corrections_v5.json",
+  "sha256_before": "6317510c8c24708a00356b0f4e1d66e155c1296f4f809af1f08ab9fe69ee0903",
+  "sha256_after": "20664820ddd45588d75bd95152b0ed57f0d76c04768ecc50f9dcefd24883dc14",
+  "bytes_before": 10160,
+  "bytes_after": 8676,
+  "operations": [
+    {
+      "id": "I001",
+      "op": "INSERT_AFTER",
+      "status": "PASS",
+      "idx": 30,
+      "delta": 720
+    },
+    {
+      "id": "I002",
+      "op": "REPLACE",
+      "status": "PASS",
+      "idx": 3582,
+      "delta": -435
+    },
+    {
+      "id": "I003",
+      "op": "REPLACE",
+      "status": "PASS",
+      "idx": 5011,
+      "delta": -444
+    },
+    {
+      "id": "I004",
+      "op": "REPLACE",
+      "status": "PASS",
+      "idx": 5659,
+      "delta": -443
+    },
+    {
+      "id": "I005",
+      "op": "REPLACE",
+      "status": "PASS",
+      "idx": 6319,
+      "delta": -443
+    },
+    {
+      "id": "I006",
+      "op": "REPLACE",
+      "status": "PASS",
+      "idx": 8072,
+      "delta": -439
+    }
+  ],
+  "verification": {
+    "all_instructions_applied": true,
+    "no_unauthorised_operation": true,
+    "file_checks": "PASS",
+    "structural_integrity": "SKIPPED (no parser for this file type)",
+    "on_disk_readback": "PASS"
+  },
+  "status": "FILE_CYCLE_COMPLETE",
+  "ts": "2026-12-11T17:32:33+0100"
+}

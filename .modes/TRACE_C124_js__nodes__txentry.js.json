@@ -1,0 +1,28 @@
+{
+  "file": "js/nodes/txentry.js",
+  "cycle": "C124",
+  "evidence": "EXTERNALLY-EXECUTED: apply_instructions.py",
+  "inst": ".modes/INST_nodes_txentry_v2.json",
+  "sha256_before": "b3c2dde9d9675d247a5ea8bc8d4255860f69c20efbd061455f21159ba1d7f570",
+  "sha256_after": "b3c2dde9d9675d247a5ea8bc8d4255860f69c20efbd061455f21159ba1d7f570",
+  "bytes_before": 19448,
+  "bytes_after": 19448,
+  "operations": [
+    {
+      "id": "I001",
+      "op": "REPLACE",
+      "status": "PASS",
+      "idx": 0,
+      "delta": 0
+    }
+  ],
+  "verification": {
+    "all_instructions_applied": true,
+    "no_unauthorised_operation": true,
+    "file_checks": "PASS",
+    "structural_integrity": "SKIPPED (no parser for this file type)",
+    "on_disk_readback": "PASS"
+  },
+  "status": "FILE_CYCLE_COMPLETE",
+  "ts": "2026-12-11T17:04:25+0100"
+}

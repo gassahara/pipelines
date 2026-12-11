@@ -1,0 +1,28 @@
+{
+  "file": "js/factory/fnblock.js",
+  "cycle": "C89",
+  "evidence": "EXTERNALLY-EXECUTED: apply_instructions.py",
+  "inst": ".modes/INST_factory_fnblock_r5.json",
+  "sha256_before": "ba44b9322760b9333a24085db88b58e9fc5233b7d95e690c25f0c2b1522058fb",
+  "sha256_after": "ba44b9322760b9333a24085db88b58e9fc5233b7d95e690c25f0c2b1522058fb",
+  "bytes_before": 20161,
+  "bytes_after": 20161,
+  "operations": [
+    {
+      "id": "I001",
+      "op": "REPLACE",
+      "status": "PASS",
+      "idx": 0,
+      "delta": 0
+    }
+  ],
+  "verification": {
+    "all_instructions_applied": true,
+    "no_unauthorised_operation": true,
+    "file_checks": "PASS",
+    "structural_integrity": "SKIPPED (no parser for this file type)",
+    "on_disk_readback": "PASS"
+  },
+  "status": "FILE_CYCLE_COMPLETE",
+  "ts": "2026-12-11T17:32:39+0100"
+}

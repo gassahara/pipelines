@@ -1,0 +1,38 @@
+{
+  "file": "js/factory/stylizerutilities.js",
+  "source_sha256": "785faca8381d1e2cfacdfd0a41e04c452022489e5d355063143bc634a060209d",
+  "create": false,
+  "blueprint_operations": [
+    "PLAN-7/stylizerutilities"
+  ],
+  "structural": "none",
+  "file_checks": [
+    {
+      "kind": "occurs",
+      "text": "if (iswhitespace(ch)) {",
+      "count": 1
+    }
+  ],
+  "operations": [
+    {
+      "id": "I001",
+      "order": 1,
+      "op": "REPLACE",
+      "expected": "      if (ch === ' ' || ch === '\\t' || ch === '\\n' || ch === '\\r' ||\n          ch === '\\v' || ch === '\\f' || ch === '\\ufeff') {\n",
+      "replacement": "      if (iswhitespace(ch)) {\n",
+      "proposal_ref": "P7",
+      "plan_ref": "PLAN-7/stylizerutilities",
+      "post": [
+        {
+          "kind": "occurs",
+          "text": "if (iswhitespace(ch)) {",
+          "count": 1
+        },
+        {
+          "kind": "absent",
+          "text": "ch === '\\v'"
+        }
+      ]
+    }
+  ]
+}

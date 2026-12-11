@@ -1,0 +1,28 @@
+{
+  "file": "js/factory/blockcompilerstheory.js",
+  "cycle": "C77",
+  "evidence": "EXTERNALLY-EXECUTED: apply_instructions.py",
+  "inst": ".modes/INST_factory_blockcompilerstheory_r5.json",
+  "sha256_before": "43b8a9a2d9b434f20ee45979d9d6f843213f3a4a9db608a9c56ee226ff402887",
+  "sha256_after": "43b8a9a2d9b434f20ee45979d9d6f843213f3a4a9db608a9c56ee226ff402887",
+  "bytes_before": 11808,
+  "bytes_after": 11808,
+  "operations": [
+    {
+      "id": "I001",
+      "op": "REPLACE",
+      "status": "PASS",
+      "idx": 0,
+      "delta": 0
+    }
+  ],
+  "verification": {
+    "all_instructions_applied": true,
+    "no_unauthorised_operation": true,
+    "file_checks": "PASS",
+    "structural_integrity": "SKIPPED (no parser for this file type)",
+    "on_disk_readback": "PASS"
+  },
+  "status": "FILE_CYCLE_COMPLETE",
+  "ts": "2026-12-11T17:32:36+0100"
+}

@@ -1,0 +1,35 @@
+{
+  "file": "js/actors/renderactorhandlerio.js",
+  "cycle": "C54",
+  "evidence": "EXTERNALLY-EXECUTED: apply_instructions.py",
+  "inst": ".modes/INST_io_js.json",
+  "sha256_before": "e399322cf24ef57b8d7273fa28070789e9c8f62c08ecd1928f99a4afc473c7d9",
+  "sha256_after": "e9227cd53485635f9ca2872f20e632ef85479a939c7fedcba8b1ec93e336a0de",
+  "bytes_before": 11911,
+  "bytes_after": 12182,
+  "operations": [
+    {
+      "id": "I001",
+      "op": "PREPEND",
+      "status": "PASS",
+      "idx": 0,
+      "delta": 251
+    },
+    {
+      "id": "I002",
+      "op": "SUBSTITUTE",
+      "status": "PASS",
+      "idx": null,
+      "delta": 20
+    }
+  ],
+  "verification": {
+    "all_instructions_applied": true,
+    "no_unauthorised_operation": true,
+    "file_checks": "PASS",
+    "structural_integrity": "SKIPPED (no parser for this file type)",
+    "on_disk_readback": "PASS"
+  },
+  "status": "FILE_CYCLE_COMPLETE",
+  "ts": "2026-12-11T17:02:00+0100"
+}

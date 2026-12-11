@@ -1,0 +1,38 @@
+{
+  "file": "js/nodes/txdetect.js",
+  "source_sha256": "e4cb9addb1b78243e5ac97d8e6277769ca6870887214d62b8241c1862f4d219b",
+  "create": false,
+  "blueprint_operations": [
+    "PLAN-r4/P1"
+  ],
+  "structural": "none",
+  "file_checks": [
+    {
+      "kind": "occurs",
+      "text": "var TXFORMATS = Object.freeze(['canonical', 'json', 'html', 'md', 'unknown']);",
+      "count": 1
+    },
+    {
+      "kind": "absent",
+      "text": "  // "
+    }
+  ],
+  "operations": [
+    {
+      "id": "I001",
+      "order": 1,
+      "op": "REPLACE",
+      "expected": "var TXFORMATS = Object.freeze(['canonical', 'json', 'html', 'md', 'unknown']);\n",
+      "replacement": "var TXFORMATS = Object.freeze(['canonical', 'json', 'html', 'md', 'unknown']);\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-r4/P1",
+      "post": [
+        {
+          "kind": "occurs",
+          "text": "var TXFORMATS = Object.freeze(['canonical', 'json', 'html', 'md', 'unknown']);",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

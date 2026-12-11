@@ -279,9 +279,6 @@ function txretagrun(children) {
     for (var i = 0; i < list.length; i++) {
         var c = list[i];
         if (!txmarked(c) && txtag(c) === 'p' && txstandaloneline(c, list, i)) {
-            // P-21 / N2 — a paragraph that already carries a decided heading is not a candidate
-            // for retagging: re-wrapping it here is what produced h3[h2[…]]. It is left alone for
-            // `lift` to unwrap.
             var inner = txkids(c);
             var carriesheading = false;
             for (var j = 0; j < inner.length; j++) {
@@ -323,10 +320,6 @@ var TXVERBS = Object.freeze({
     },
 
     keystrip: function (tree) {
-        // P-16′ — a shape defect is repaired where it is, never delegated downstream. A structured
-        // `dt` label ("molecules[{"name"") is repaired IN PLACE: the pair stays a dt/dd pair, and
-        // pairwrap later puts it in a dl. The old form rebuilt the pair as div[p,div] and destroyed
-        // it — which is exactly the damage ISSUE-24 measured on the card.
         return txapplydeep(tree, function (el) {
             if (txmarked(el)) return el;
             if (el.tag !== 'dl' && el.tag !== 'div') return el;
@@ -351,11 +344,7 @@ var TXVERBS = Object.freeze({
         return txapplydeep(tree, function (el, parent) {
             if (txmarked(el)) return el;
             if (parent === 'dd' || parent === 'dl') return el;
-            // P-21 — an element that is already a heading has been decided. Retagging it again
-            // manufactures h3[h2[…]]: a heading inside a heading, which N2 forbids.
             if (txisheadingtag(el.tag)) return el;
-            // a wrapper holding a decided heading is not retagged either: retagging it would bury
-            // the heading one level deeper (p[h2] → h3[h2]), which N2 forbids. `lift` removes it.
             var rekids = txsignificantkids(el.children);
             for (var ri = 0; ri < rekids.length; ri++) {
                 if (txnodekind(rekids[ri]) === 'element' && txisheadingtag(txtag(rekids[ri]))) return el;
@@ -379,9 +368,6 @@ var TXVERBS = Object.freeze({
     },
 
     lift: function (tree) {
-        // P-21 — a wrapper whose only significant child is a decided heading is nothing but a
-        // nesting defect: the heading is lifted out of it. This is what `lift` is named for, and
-        // what it must do for N2 to hold after splitmd.
         return txapplydeep(tree, function (el, parent) {
             if (txmarked(el)) return el;
             if (parent === 'dd' || parent === 'dl') return el;
@@ -402,8 +388,6 @@ var TXVERBS = Object.freeze({
         });
     },
 
-    // R-8 — the tree-level counterpart of the entry: a payload that survived entry (a markdown line, a sliced
-    // record value) is materialised here, whole, by the same entry. Scope: any element's children.
     payloadline: function (tree) {
         return txapplydeep(tree, function (el) {
             if (txmarked(el)) return el;
@@ -442,7 +426,6 @@ function txpayloadchildren(children) {
     return out;
 }
 
-// I56 / P-63 — the matching close of a document opened at p: depth, string state, escapes. -1 when it never closes.
 function txjsonend(s, p) {
     var str = String(s);
     var depth = 0, instr = false, esc = false;
@@ -581,9 +564,6 @@ txregister('tx.plan', {
 
 var TXNORMAL = Object.freeze(['N1', 'N3', 'N4', 'N5', 'N6']);
 
-// P-14: the standalone-line bound is this module's own. yjclassifierconfig.HEADER_MAX_CHARS
-// (pipelines/yjblocks-transducerbase.js:61) carries the same value today and is a different
-// owner: the tx stage cannot read it, so a change to either must be made in both, deliberately.
 var TXSTANDALONEMAXCHARS = 80;
 
 function txnpath(path, tag, index) {
@@ -620,8 +600,6 @@ function txassertnormalnode(n, parenttag, path) {
     }
     var tag = txtag(n);
     if ((tag === 'dt' || tag === 'dd') && parenttag !== 'dl') throw new Error('[NORMAL] N3: ' + path);
-    // N2 — a heading is never inside a paragraph, a quote or another heading. Without this the
-    // chain could report success while nesting h2 inside p, which is the damage O-27 measured.
     if (txisheadingtag(tag) && (parenttag === 'p' || parenttag === 'blockquote' || txisheadingtag(parenttag))) {
         throw new Error('[NORMAL] N2: ' + path);
     }
@@ -635,8 +613,6 @@ function txassertnormalnode(n, parenttag, path) {
             if (txnodekind(kids[i]) === 'element' && txtag(kids[i]) !== 'li') throw new Error('[NORMAL] N6: ' + txnpath(path, tag, i));
         }
     }
-    // N7 — a pair is not destroyed: a dl holds dt/dd and nothing else, and a dd is always
-    // answering a dt.
     if (tag === 'dl') {
         var awaiting = false;
         for (var m = 0; m < kids.length; m++) {

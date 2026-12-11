@@ -1,0 +1,41 @@
+{
+  "file": "js/actors/renderactorhandlerio.js",
+  "source_sha256": "e9227cd53485635f9ca2872f20e632ef85479a939c7fedcba8b1ec93e336a0de",
+  "create": false,
+  "blueprint_operations": [
+    "PLAN-r3/verify"
+  ],
+  "structural": "none",
+  "file_checks": [
+    {
+      "kind": "occurs",
+      "text": "function requireelement(ID, ONMISSING) {",
+      "count": 1
+    },
+    {
+      "kind": "absent",
+      "text": "  // "
+    }
+  ],
+  "operations": [
+    {
+      "id": "I001",
+      "order": 1,
+      "op": "REPLACE",
+      "expected": "function requireelement(ID, ONMISSING) {\n",
+      "replacement": "function requireelement(ID, ONMISSING) {\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-r3/verify",
+      "post": [
+        {
+          "kind": "occurs",
+          "text": "function requireelement(ID, ONMISSING) {",
+          "count": 1
+        }
+      ]
+    }
+  ],
+  "proposals": [
+    "P1"
+  ]
+}

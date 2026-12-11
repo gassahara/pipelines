@@ -1,0 +1,38 @@
+{
+  "file": "js/factory/blockcompilerstheory.js",
+  "source_sha256": "43b8a9a2d9b434f20ee45979d9d6f843213f3a4a9db608a9c56ee226ff402887",
+  "create": false,
+  "blueprint_operations": [
+    "PLAN-r4/P2"
+  ],
+  "structural": "none",
+  "file_checks": [
+    {
+      "kind": "occurs",
+      "text": "function buildtheoriesdebug(block, leafast, deps) {",
+      "count": 1
+    },
+    {
+      "kind": "absent",
+      "text": "  // "
+    }
+  ],
+  "operations": [
+    {
+      "id": "I001",
+      "order": 1,
+      "op": "REPLACE",
+      "expected": "function buildtheoriesdebug(block, leafast, deps) {\n",
+      "replacement": "function buildtheoriesdebug(block, leafast, deps) {\n",
+      "proposal_ref": "P2",
+      "plan_ref": "PLAN-r4/P2",
+      "post": [
+        {
+          "kind": "occurs",
+          "text": "function buildtheoriesdebug(block, leafast, deps) {",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

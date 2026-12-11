@@ -1,0 +1,42 @@
+{
+  "file": "js/actors/apiactor.js",
+  "cycle": "C34",
+  "evidence": "EXTERNALLY-EXECUTED: apply_instructions.py",
+  "inst": ".modes/INST_apiactor_js.json",
+  "sha256_before": "d27f423ca18bd2a2b7983bcf18d6780c1241ca7292d81a387c99d83e19b05989",
+  "sha256_after": "9f361b8bc9c99703236bc88a91f893933649440975e2a8550a050b95e4130be6",
+  "bytes_before": 6544,
+  "bytes_after": 6703,
+  "operations": [
+    {
+      "id": "I001",
+      "op": "INSERT_BEFORE",
+      "status": "PASS",
+      "idx": 5482,
+      "delta": 161
+    },
+    {
+      "id": "I002",
+      "op": "REPLACE",
+      "status": "PASS",
+      "idx": 5643,
+      "delta": -1
+    },
+    {
+      "id": "I003",
+      "op": "REPLACE",
+      "status": "PASS",
+      "idx": 5972,
+      "delta": -1
+    }
+  ],
+  "verification": {
+    "all_instructions_applied": true,
+    "no_unauthorised_operation": true,
+    "file_checks": "PASS",
+    "structural_integrity": "SKIPPED (no parser for this file type)",
+    "on_disk_readback": "PASS"
+  },
+  "status": "FILE_CYCLE_COMPLETE",
+  "ts": "2026-12-11T17:00:49+0100"
+}

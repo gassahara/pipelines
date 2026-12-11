@@ -1,0 +1,21 @@
+{
+  "file": "js/actors/mailactor.js",
+  "source_sha256": "02aecf0b4e780657402009eb1192ca978b116540e21a52f4b121d6e5fc38d4b1",
+  "create": false,
+  "blueprint_operations": ["PLAN-N/mailactor"],
+  "structural": "none",
+  "file_checks": [
+    {"kind": "occurs", "text": "function makebehaviour(ACTORNAME) {", "count": 1}
+  ],
+  "operations": [
+    {
+      "id": "I001",
+      "order": 1,
+      "op": "APPEND",
+      "insert": "\n\nfunction makebehaviour(ACTORNAME) {\n  return function (ENV, MESSAGE) {\n    var OUT = INVOKEHANDLER(ACTORNAME, ENV, MESSAGE);\n    if (OUT.matched !== true) return ENV;\n    return OUT.result;\n  };\n}\n",
+      "proposal_ref": "P4",
+      "plan_ref": "PLAN-N/mailactor",
+      "post": [{"kind": "occurs", "text": "function makebehaviour(ACTORNAME) {", "count": 1}]
+    }
+  ]
+}

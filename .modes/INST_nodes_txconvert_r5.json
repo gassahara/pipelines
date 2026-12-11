@@ -1,0 +1,38 @@
+{
+  "file": "js/nodes/txconvert.js",
+  "source_sha256": "5865c71956d58a853062093f90a06fcfa1d08d23c53b7ad701b3ea7616bfe497",
+  "create": false,
+  "blueprint_operations": [
+    "PLAN-r4/P1"
+  ],
+  "structural": "none",
+  "file_checks": [
+    {
+      "kind": "occurs",
+      "text": "var TXCONVERTMAXPASSES = 8;",
+      "count": 1
+    },
+    {
+      "kind": "absent",
+      "text": "  // "
+    }
+  ],
+  "operations": [
+    {
+      "id": "I001",
+      "order": 1,
+      "op": "REPLACE",
+      "expected": "var TXCONVERTMAXPASSES = 8;\n",
+      "replacement": "var TXCONVERTMAXPASSES = 8;\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-r4/P1",
+      "post": [
+        {
+          "kind": "occurs",
+          "text": "var TXCONVERTMAXPASSES = 8;",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

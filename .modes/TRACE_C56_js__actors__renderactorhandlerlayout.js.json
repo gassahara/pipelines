@@ -1,0 +1,42 @@
+{
+  "file": "js/actors/renderactorhandlerlayout.js",
+  "cycle": "C56",
+  "evidence": "EXTERNALLY-EXECUTED: apply_instructions.py",
+  "inst": ".modes/INST_layout_js.json",
+  "sha256_before": "b5dbb6e19aa7790d356f0adbf531c200b6d4019d34447e3e28c683bdedc2fe76",
+  "sha256_after": "e2a7235fe3d1d80db8dbc45448bc85ca4ab3329d97fe3846c78a9921b459f5c3",
+  "bytes_before": 10289,
+  "bytes_after": 10255,
+  "operations": [
+    {
+      "id": "I001",
+      "op": "SUBSTITUTE",
+      "status": "PASS",
+      "idx": null,
+      "delta": -294
+    },
+    {
+      "id": "I002",
+      "op": "SUBSTITUTE",
+      "status": "PASS",
+      "idx": null,
+      "delta": 240
+    },
+    {
+      "id": "I003",
+      "op": "SUBSTITUTE",
+      "status": "PASS",
+      "idx": null,
+      "delta": 20
+    }
+  ],
+  "verification": {
+    "all_instructions_applied": true,
+    "no_unauthorised_operation": true,
+    "file_checks": "PASS",
+    "structural_integrity": "SKIPPED (no parser for this file type)",
+    "on_disk_readback": "PASS"
+  },
+  "status": "FILE_CYCLE_COMPLETE",
+  "ts": "2026-12-11T17:02:01+0100"
+}

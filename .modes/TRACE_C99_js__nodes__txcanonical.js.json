@@ -1,0 +1,112 @@
+{
+  "file": "js/nodes/txcanonical.js",
+  "cycle": "C99",
+  "evidence": "EXTERNALLY-EXECUTED: apply_instructions.py",
+  "inst": ".modes/INST_txcanonical_js.json",
+  "sha256_before": "28be6a39346987265ec73a2e73d0eb49c9ca21bb1fa808d693bb6588e3afa33e",
+  "sha256_after": "f1e9376737a128e6422b0d706131ac66d2bb8a05ad143bdc4e41c3c20f811090",
+  "bytes_before": 16229,
+  "bytes_after": 13951,
+  "operations": [
+    {
+      "id": "I001",
+      "op": "DELETE",
+      "status": "PASS",
+      "idx": 0,
+      "delta": -803
+    },
+    {
+      "id": "I002",
+      "op": "DELETE",
+      "status": "PASS",
+      "idx": 173,
+      "delta": -88
+    },
+    {
+      "id": "I003",
+      "op": "DELETE",
+      "status": "PASS",
+      "idx": 2567,
+      "delta": -77
+    },
+    {
+      "id": "I004",
+      "op": "DELETE",
+      "status": "PASS",
+      "idx": 4627,
+      "delta": -94
+    },
+    {
+      "id": "I005",
+      "op": "DELETE",
+      "status": "PASS",
+      "idx": 5811,
+      "delta": -78
+    },
+    {
+      "id": "I006",
+      "op": "DELETE",
+      "status": "PASS",
+      "idx": 7270,
+      "delta": -83
+    },
+    {
+      "id": "I007",
+      "op": "DELETE",
+      "status": "PASS",
+      "idx": 7331,
+      "delta": -78
+    },
+    {
+      "id": "I008",
+      "op": "DELETE",
+      "status": "PASS",
+      "idx": 8493,
+      "delta": -65
+    },
+    {
+      "id": "I009",
+      "op": "DELETE",
+      "status": "PASS",
+      "idx": 8636,
+      "delta": -177
+    },
+    {
+      "id": "I010",
+      "op": "DELETE",
+      "status": "PASS",
+      "idx": 10008,
+      "delta": -173
+    },
+    {
+      "id": "I011",
+      "op": "DELETE",
+      "status": "PASS",
+      "idx": 10812,
+      "delta": -104
+    },
+    {
+      "id": "I012",
+      "op": "DELETE",
+      "status": "PASS",
+      "idx": 11244,
+      "delta": -80
+    },
+    {
+      "id": "I013",
+      "op": "DELETE",
+      "status": "PASS",
+      "idx": 12096,
+      "delta": -365
+    }
+  ],
+  "verification": {
+    "all_instructions_applied": true,
+    "no_unauthorised_operation": true,
+    "file_checks": "PASS",
+    "structural_integrity": "SKIPPED (no parser for this file type)",
+    "on_disk_readback": "PASS"
+  },
+  "status": "FILE_CYCLE_COMPLETE",
+  "ts": "2026-12-11T16:30:21+0100"
+}

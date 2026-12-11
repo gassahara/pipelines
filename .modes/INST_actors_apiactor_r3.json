@@ -1,0 +1,41 @@
+{
+  "file": "js/actors/apiactor.js",
+  "source_sha256": "9f361b8bc9c99703236bc88a91f893933649440975e2a8550a050b95e4130be6",
+  "create": false,
+  "blueprint_operations": [
+    "PLAN-r3/verify"
+  ],
+  "structural": "none",
+  "file_checks": [
+    {
+      "kind": "occurs",
+      "text": "var APITYPE = messagetype('API', {",
+      "count": 1
+    },
+    {
+      "kind": "absent",
+      "text": "  // "
+    }
+  ],
+  "operations": [
+    {
+      "id": "I001",
+      "order": 1,
+      "op": "REPLACE",
+      "expected": "var APITYPE = messagetype('API', {\n",
+      "replacement": "var APITYPE = messagetype('API', {\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-r3/verify",
+      "post": [
+        {
+          "kind": "occurs",
+          "text": "var APITYPE = messagetype('API', {",
+          "count": 1
+        }
+      ]
+    }
+  ],
+  "proposals": [
+    "P1"
+  ]
+}

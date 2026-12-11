@@ -133,9 +133,14 @@ function RENDERHANDLER_HTML(ENV, ARGS) {
     .catch(function(ERR) { return { RESPONSE: { ERROR: ERR.message || String(ERR) } }; });
 }
 
+function applystylemap(EL, MAP, TARGET) {
+  var bag = TARGET === 'self' ? EL : EL.style;
+  Object.keys(MAP || {}).forEach(function(PROP) { bag[PROP] = MAP[PROP]; });
+}
+
 function RENDERHANDLER_SETSTYLES(ENV, ARGS) {
   return WITHELEMENTRETRY(ARGS.ID, null, function(EL) {
-    Object.keys(ARGS.STYLES || {}).forEach(function(PROP) { EL.style[PROP] = ARGS.STYLES[PROP]; });
+    applystylemap(EL, ARGS.STYLES, 'style');
   }).then(function() { return { RESPONSE: true }; })
     .catch(function(ERR) { return { RESPONSE: { ERROR: ERR.message || String(ERR) } }; });
 }
@@ -161,14 +166,14 @@ function RENDERHANDLER_SETHTML(ENV, ARGS) {
 
 function RENDERHANDLER_SETPOSITION(ENV, ARGS) {
   return WITHELEMENTRETRY(ARGS.ID, null, function(EL) {
-    Object.keys(ARGS.VALUE || {}).forEach(function(PROP) { EL.style[PROP] = ARGS.VALUE[PROP]; });
+    applystylemap(EL, ARGS.VALUE, 'style');
   }).then(function() { return { RESPONSE: true }; })
     .catch(function(ERR) { return { RESPONSE: { ERROR: ERR.message || String(ERR) } }; });
 }
 
 function RENDERHANDLER_SETSTYLE(ENV, ARGS) {
   return WITHELEMENTRETRY(ARGS.ID, null, function(EL) {
-    Object.keys(ARGS.VALUE || {}).forEach(function(PROP) { EL.style[PROP] = ARGS.VALUE[PROP]; });
+    applystylemap(EL, ARGS.VALUE, 'style');
   }).then(function() { return { RESPONSE: true }; })
     .catch(function(ERR) { return { RESPONSE: { ERROR: ERR.message || String(ERR) } }; });
 }
@@ -181,7 +186,7 @@ function RENDERHANDLER_SETVALUE(ENV, ARGS) {
 
 function RENDERHANDLER_SETLAYOUT(ENV, ARGS) {
   return WITHELEMENTRETRY(ARGS.ID, null, function(EL) {
-    Object.keys(ARGS.VALUE || {}).forEach(function(PROP) { EL[PROP] = ARGS.VALUE[PROP]; });
+    applystylemap(EL, ARGS.VALUE, 'self');
   }).then(function() { return { RESPONSE: true }; })
     .catch(function(ERR) { return { RESPONSE: { ERROR: ERR.message || String(ERR) } }; });
 }

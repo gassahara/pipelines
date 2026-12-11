@@ -1,0 +1,41 @@
+{
+  "file": "js/actors/executionactor.js",
+  "source_sha256": "b8ecb028cba963c048aded722f5af02b56c8a17e508e8fee42bead47b34978f2",
+  "create": false,
+  "blueprint_operations": [
+    "PLAN-r3/verify"
+  ],
+  "structural": "none",
+  "file_checks": [
+    {
+      "kind": "occurs",
+      "text": "var PIPELINELOADEDTYPE = messagetype('PIPELINELOADED', {",
+      "count": 1
+    },
+    {
+      "kind": "absent",
+      "text": "  // "
+    }
+  ],
+  "operations": [
+    {
+      "id": "I001",
+      "order": 1,
+      "op": "REPLACE",
+      "expected": "var PIPELINELOADEDTYPE = messagetype('PIPELINELOADED', {\n",
+      "replacement": "var PIPELINELOADEDTYPE = messagetype('PIPELINELOADED', {\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-r3/verify",
+      "post": [
+        {
+          "kind": "occurs",
+          "text": "var PIPELINELOADEDTYPE = messagetype('PIPELINELOADED', {",
+          "count": 1
+        }
+      ]
+    }
+  ],
+  "proposals": [
+    "P1"
+  ]
+}

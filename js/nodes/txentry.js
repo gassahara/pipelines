@@ -1,5 +1,3 @@
-// I54 / P-56 — one entry. Every input kind becomes a canonical tree here, at the top, and the map reapplies
-// itself to what it produced (a payload string is not a leaf: it is a value waiting to be parsed).
 var TXINPUTKINDS = Object.freeze(['value', 'json-text', 'markdown', 'html-text', 'plain-text']);
 
 function txismdline(line) {
@@ -12,20 +10,12 @@ function txismdline(line) {
     return (c === '-' || c === '*' || c === '+') && s.charAt(1) === ' ' && s.length > 2;
 }
 
-// I58 / P-79, P-80, P-81 — the grammar decides membership. A document is the tx language declared in
-// txcanonical.js, closed by txjsonend and admitted by txwf. No foreign validity test is consulted here:
-// a span is a document because of its structure, not because some other grammar accepts it.
 var TXSTRUCT = Object.freeze(['{', '}', '[', ']', ',', '"']);
 
-// I59 / P-86, P-88 — CONTRACT: txclassifyvalue classifies the characters it is given and does NOT decode. An
-// entity is a representation, not a quoting mark; teaching the language one would make the same document classify
-// differently depending on how it was written. The caller decodes, once, at the html -> text boundary.
 var TXENTITIES = Object.freeze([
     ['&quot;', '"'], ['&#39;', "'"], ['&amp;', '&'], ['&lt;', '<'], ['&gt;', '>']
 ]);
 
-// one scan with a position; the emitted text is never rescanned, so `&amp;quot;` becomes `&quot;` (one level) and
-// never `"` (two). A chain of replacements cannot make that promise.
 function txdecodetext(s) {
     var t = String(s === undefined || s === null ? '' : s);
     var out = '', i = 0, k, lit, hit;
@@ -100,8 +90,6 @@ function txsplitparts(s) {
     return out;
 }
 
-// a bare run: non-empty after trim, no structural character. A colon IS allowed here (D-7): inside a
-// document the entry boundary was already decided by the entry's own colon.
 function txbare(s) {
     var t = String(s).trim();
     if (t.length === 0) return null;
@@ -112,7 +100,6 @@ function txbare(s) {
     return t;
 }
 
-// D-6: a key ends at the entry's first colon and may not contain structure or a colon of its own.
 function txkeyof(k) {
     var t = String(k).trim();
     if (t.length === 0) return null;
@@ -176,7 +163,6 @@ function txentryparts(inner) {
     return out;
 }
 
-// a node from one run: quoted scalar, number, bare scalar, or a document that consumes the run whole.
 function txnodeof(s) {
     var t = String(s).trim();
     if (t.length === 0) return null;
@@ -210,8 +196,6 @@ function txdocumentnode(t) {
     return null;
 }
 
-// the first well-formed document in a string, scanning at top level only: an opener inside a quoted
-// run is text, not a document.
 function txdocat(s) {
     var text = String(s), i = 0, instr = false, esc = false, c, e, node;
     while (i < text.length) {
@@ -271,8 +255,6 @@ function txvalueof(t) {
     return txscalarnode(b);
 }
 
-// D-10, D-11: a span is well formed when the grammar admits it; a document is a BRACKETED well-formed
-// node (a top-level scalar is a node, not a document — P-78's falsifier depends on it).
 function txwf(s) {
     var t = String(s).trim();
     if (t.length === 0) return false;
@@ -284,8 +266,6 @@ function txdoc(s) {
     return txdocat(s) !== null;
 }
 
-// P-78: three outcomes and no fourth. C1 a document present (label before it, suffix classified
-// again), C2 a plain run (one colon may separate), C3 neither — verbatim text, never split.
 function txclassifyvalue(s) {
     var rest = String(s === undefined || s === null ? '' : s);
     var out = [];
@@ -355,8 +335,6 @@ function txmdtoTree(text) {
     return txelem('div', {}, out);
 }
 
-// I56 / P-66, P-69 — the canonical layer: a value becomes a node of the five-kind language, and the language is
-// applied to its own result (a string member that parses is a document, so it is entered again).
 function txentrynode(label, value) { return { kind: 'entry', label: String(label), value: value }; }
 function txtextnode(t) { return { kind: 'text', text: String(t) }; }
 function txscalarnode(v) { return { kind: 'scalar', value: v }; }
@@ -403,7 +381,6 @@ function txfromvalue(v) {
     return txtextnode(String(v));
 }
 
-// ---- the productions (I56 / P-66) ------------------------------------------------------------
 function txblockheading(level, text) { return { kind: 'block', role: 'heading', level: level, content: txtextnode(text) }; }
 function txblockparagraph(text) { return { kind: 'block', role: 'paragraph', content: txtextnode(text) }; }
 function txblockelement(tag, attrs, content) { return { kind: 'block', role: 'element', tag: tag, attrs: attrs, content: content }; }
@@ -530,8 +507,6 @@ function txparsedocument(s) {
     return nodes;
 }
 
-// The parser's entry: a JSON document descends through the value map; any other string is parsed by the productions
-// and comes back as one node, or as several (a fragment).
 function txnode(v) {
     if (typeof v === 'string') {
         var trimmed = String(v).trim();
@@ -580,7 +555,6 @@ function txcanonicalmap(v) {
 }
 
 function txentry(v) {
-    // an already-projected tree is canonical: the entry is the identity on it, or it would not be idempotent.
     if (v && typeof v === 'object' && !Array.isArray(v) &&
         (typeof v.tag === 'string' || typeof v.text === 'string')) return v;
     var node = txnode(v);

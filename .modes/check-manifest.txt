@@ -1,0 +1,58 @@
+rows=57
+ 1 factory/mailboxconfig.js                   4 names
+ 2 factory/contract.js                        1 names
+ 3 factory/tokenscanner.js                    2 names
+ 4 factory/parser.js                          2 names
+ 5 factory/fnblock.js                         9 names
+ 6 factory/domqueryconstants.js               3 names
+ 7 factory/theory.js                          7 names
+ 8 messagetypes.js                            5 names
+ 9 verbosity.js                               9 names
+10 functorial/maybe.js                        5 names
+11 evalstack.js                               11 names
+12 factory/callwithstack.js                   1 names
+13 factory/colorutils.js                      4 names
+14 factory/closureconsolidator.js             1 names
+15 actors/actorcore.js                        76 names
+16 factory/layoutdirectives.js                1 names
+17 fundamental/domref.js                      4 names
+18 typesystem.js                              18 names
+19 factory/stylizerutilities.js               1 names
+20 debugformatter.js                          1 names
+21 utils.js                                   11 names
+22 factory/writertransformers.js              14 names
+23 actors/dbactor.js                          12 names
+24 actors/mailactor.js                        10 names
+25 actors/worldmapactor.js                    10 names
+26 actors/apiactor.js                         7 names
+27 actors/debugactor.js                       8 names
+28 actors/executionactor.js                   23 names
+29 context.js                                 3 names
+30 actors/renderactorprimitives.js            2 names
+31 actors/renderactormetrics.js               0 names
+32 actors/renderactorevents.js                0 names
+33 actors/renderactorstyle.js                 1 names
+34 actors/renderactorhandlerqueries.js        0 names
+35 actors/renderactorhandlersetters.js        1 names
+36 actors/renderactorhandlerlayout.js         0 names
+37 actors/renderactorhandlertheme.js          0 names
+38 actors/renderactorhandlerio.js             0 names
+39 actors/renderactorhandlercanonical.js      4 names
+40 actors/renderactor.js                      31 names
+41 frameworkblocks.js                         9 names
+42 nodes/txnode.js                            15 names
+43 nodes/txcanonical.js                       16 names
+44 nodes/txdetect.js                          8 names
+45 nodes/txentry.js                           24 names
+46 nodes/txtransformset.js                    5 names
+47 blocks/txblocks.js                         26 names
+48 nodes/txconvert.js                         5 names
+49 nodes/txprojection.js                      17 names
+50 nodes/txtypes.js                           5 names
+51 blocks/ruleblocks.js                       7 names
+52 factory/pipelinecompilers.js               13 names
+53 factory/blockcompilers.js                  2 names
+54 factory/pipelineorchestration.js           10 names
+55 factory/pipelinediagnostics.js             3 names
+56 factory/blockcompiler.js                   2 names
+57 actors/hypervisoractor.js                  24 names

@@ -1,0 +1,41 @@
+{
+  "file": "js/factory/layoutdirectives.js",
+  "source_sha256": "14864ca6dd65cd255128af459207107aadf068fa888d7a3d05fca327b4699321",
+  "create": false,
+  "blueprint_operations": [
+    "PLAN-r3/verify"
+  ],
+  "structural": "none",
+  "file_checks": [
+    {
+      "kind": "occurs",
+      "text": "function hasobj(obj, key) {",
+      "count": 1
+    },
+    {
+      "kind": "absent",
+      "text": "  // "
+    }
+  ],
+  "operations": [
+    {
+      "id": "I001",
+      "order": 1,
+      "op": "REPLACE",
+      "expected": "function hasobj(obj, key) {\n",
+      "replacement": "function hasobj(obj, key) {\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-r3/verify",
+      "post": [
+        {
+          "kind": "occurs",
+          "text": "function hasobj(obj, key) {",
+          "count": 1
+        }
+      ]
+    }
+  ],
+  "proposals": [
+    "P1"
+  ]
+}

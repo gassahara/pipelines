@@ -1,0 +1,59 @@
+{
+  "file": "js/actors/renderactorhandlerio.js",
+  "source_sha256": "e399322cf24ef57b8d7273fa28070789e9c8f62c08ecd1928f99a4afc473c7d9",
+  "create": false,
+  "blueprint_operations": [
+    "PLAN-6/io"
+  ],
+  "structural": "none",
+  "file_checks": [
+    {
+      "kind": "occurs",
+      "text": "requireelement(ARGS.ID",
+      "count": 1
+    },
+    {
+      "kind": "absent",
+      "text": "var EL = document.getElementById(ARGS.ID);"
+    }
+  ],
+  "operations": [
+    {
+      "id": "I001",
+      "order": 1,
+      "op": "PREPEND",
+      "insert": "function requireelement(ID, ONMISSING) {\n  var EL = document.getElementById(ID);\n  if (!EL) return ONMISSING ? ONMISSING(ID) : null;\n  return EL;\n}\n\nfunction getstylizercore() {\n  return (typeof stylizercore !== 'undefined') ? stylizercore : null;\n}\n\n",
+      "proposal_ref": "P6",
+      "plan_ref": "PLAN-6/io",
+      "post": [
+        {
+          "kind": "occurs",
+          "text": "function requireelement(ID, ONMISSING) {",
+          "count": 1
+        },
+        {
+          "kind": "occurs",
+          "text": "function getstylizercore() {",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "I002",
+      "order": 2,
+      "op": "SUBSTITUTE",
+      "expected": "  var EL = document.getElementById(ARGS.ID);\n",
+      "replacement": "  var EL = requireelement(ARGS.ID, function() { return null; });\n",
+      "expected_count": 1,
+      "proposal_ref": "P6",
+      "plan_ref": "PLAN-6/io",
+      "post": [
+        {
+          "kind": "occurs",
+          "text": "requireelement(ARGS.ID",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

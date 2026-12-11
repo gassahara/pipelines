@@ -1,0 +1,39 @@
+{
+  "file": "js/actors/debugactor.js",
+  "source_sha256": "d7eb2b8f2243d02a8b93da6ac820a18195436af661a4a9bf1bc780adcb2db210",
+  "create": false,
+  "blueprint_operations": [
+    "PLAN-N/debugactor"
+  ],
+  "structural": "none",
+  "file_checks": [
+    {
+      "kind": "occurs",
+      "text": "var DEBUGFACADE = makeactorfacade('DEBUGACTOR'",
+      "count": 1
+    },
+    {
+      "kind": "occurs",
+      "text": "function SUBMIT(ACTION) { return DEBUGFACADE.SUBMIT(ACTION); }",
+      "count": 1
+    }
+  ],
+  "operations": [
+    {
+      "id": "I001",
+      "order": 1,
+      "op": "REPLACE",
+      "expected": "function SUBMIT(ACTION) { return DEBUGHANDLEINSTANCE().SUBMIT(ACTION); }\nfunction EXPECT(ID, INTERVAL, TIMEOUT) { return DEBUGHANDLEINSTANCE().EXPECT(ID, INTERVAL, TIMEOUT); }\nfunction GETACTIONRESULT(ID) { return DEBUGHANDLEINSTANCE().GETACTIONRESULT(ID); }\n",
+      "replacement": "var DEBUGFACADE = makeactorfacade('DEBUGACTOR', DEBUGHANDLEINSTANCE);\n\nfunction SUBMIT(ACTION) { return DEBUGFACADE.SUBMIT(ACTION); }\nfunction EXPECT(ID, INTERVAL, TIMEOUT) { return DEBUGFACADE.EXPECT(ID, INTERVAL, TIMEOUT); }\nfunction GETACTIONRESULT(ID) { return DEBUGFACADE.GETACTIONRESULT(ID); }\n",
+      "proposal_ref": "P4",
+      "plan_ref": "PLAN-N/debugactor",
+      "post": [
+        {
+          "kind": "occurs",
+          "text": "DEBUGFACADE.SUBMIT(ACTION)",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

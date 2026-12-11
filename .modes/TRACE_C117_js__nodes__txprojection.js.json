@@ -1,0 +1,28 @@
+{
+  "file": "js/nodes/txprojection.js",
+  "cycle": "C117",
+  "evidence": "EXTERNALLY-EXECUTED: apply_instructions.py",
+  "inst": ".modes/INST_nodes_txprojection_r4.json",
+  "sha256_before": "b2de8a2f2b627096e8eaa7f3b12b05d36ea5f56e3a6ab6462e1cb823c1d3c2a8",
+  "sha256_after": "b2de8a2f2b627096e8eaa7f3b12b05d36ea5f56e3a6ab6462e1cb823c1d3c2a8",
+  "bytes_before": 8512,
+  "bytes_after": 8512,
+  "operations": [
+    {
+      "id": "I001",
+      "op": "REPLACE",
+      "status": "PASS",
+      "idx": 1,
+      "delta": 0
+    }
+  ],
+  "verification": {
+    "all_instructions_applied": true,
+    "no_unauthorised_operation": true,
+    "file_checks": "PASS",
+    "structural_integrity": "SKIPPED (no parser for this file type)",
+    "on_disk_readback": "PASS"
+  },
+  "status": "FILE_CYCLE_COMPLETE",
+  "ts": "2026-12-11T17:25:28+0100"
+}

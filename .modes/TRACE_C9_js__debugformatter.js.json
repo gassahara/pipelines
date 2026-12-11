@@ -1,0 +1,28 @@
+{
+  "file": "js/debugformatter.js",
+  "cycle": "C9",
+  "evidence": "EXTERNALLY-EXECUTED: apply_instructions.py",
+  "inst": ".modes/INST_debugformatter_r5.json",
+  "sha256_before": "886f8a8b996cbe107a395a90afdc1e11367ff5f6296d74cfd340dcbf3d957cc6",
+  "sha256_after": "886f8a8b996cbe107a395a90afdc1e11367ff5f6296d74cfd340dcbf3d957cc6",
+  "bytes_before": 2819,
+  "bytes_after": 2819,
+  "operations": [
+    {
+      "id": "I001",
+      "op": "REPLACE",
+      "status": "PASS",
+      "idx": 12,
+      "delta": 0
+    }
+  ],
+  "verification": {
+    "all_instructions_applied": true,
+    "no_unauthorised_operation": true,
+    "file_checks": "PASS",
+    "structural_integrity": "SKIPPED (no parser for this file type)",
+    "on_disk_readback": "PASS"
+  },
+  "status": "FILE_CYCLE_COMPLETE",
+  "ts": "2026-12-11T17:31:16+0100"
+}

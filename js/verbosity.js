@@ -82,25 +82,17 @@ function emit(level, state, prefix, args) {
   }
 }
 
-function logcritical(state, prefix) {
-  emit(constants.none, state, prefix, Array.prototype.slice.call(arguments, 2));
+function makeloglevel(level) {
+  return function(state, prefix) {
+    emit(level, state, prefix, Array.prototype.slice.call(arguments, 2));
+  };
 }
 
-function logerror(state, prefix) {
-  emit(constants.error, state, prefix, Array.prototype.slice.call(arguments, 2));
-}
-
-function logwarn(state, prefix) {
-  emit(constants.warn, state, prefix, Array.prototype.slice.call(arguments, 2));
-}
-
-function loginfo(state, prefix) {
-  emit(constants.info, state, prefix, Array.prototype.slice.call(arguments, 2));
-}
-
-function logdebug(state, prefix) {
-  emit(constants.debug, state, prefix, Array.prototype.slice.call(arguments, 2));
-}
+var logcritical = makeloglevel(constants.none);
+var logerror = makeloglevel(constants.error);
+var logwarn = makeloglevel(constants.warn);
+var loginfo = makeloglevel(constants.info);
+var logdebug = makeloglevel(constants.debug);
 
 function getverbosityname(levelvalue) {
   var lvl = resolvelevel(levelvalue);

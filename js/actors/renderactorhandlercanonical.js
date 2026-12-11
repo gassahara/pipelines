@@ -1,15 +1,3 @@
-// O-20, O-21 — the CANONICAL message: one converter from a raw format to a canonical.
-//
-// Contract (REASONED I36 D-26, D-46, D-47):
-//   request   { VALUES: [...], FORMAT?: 'md'|'html'|'json'|'canonical' }
-//   reply     the canonical tree (tx-tree@1, validated by iscanonical)
-//   refusal   { unrepresentable: kind } | { convertererror: { message, path } }
-//
-// FORMAT is optional: without it each member is detected by txdetect. The JSON member mapping
-// follows the tree's own normal forms — N3 (a dt/dd pair lives in a dl) and N6 (a list's element
-// children are li) — so the mapping is not a new convention:
-//   object -> dl(dt(label), dd(value))   array -> ul(li …)   scalar -> text
-
 var CANONICALTYPE = messagetype('CANONICAL', {
     VALUES: arraytype(),
     FORMAT: optionaltype(stringtype())
@@ -118,8 +106,6 @@ function yjcanonicalfrommd(text) {
 
 function yjcanonicalmember(value, format) {
     if (format === 'canonical') {
-        // a value handed over as already-canonical is pushed into the composed tree, so it must be
-        // the TREE member — the family check alone would accept a pairs array as a child (O-34).
         var c = iscanonicalmember(value, 'tx-tree@1');
         if (!c.ok) return { ok: false, refusal: { convertererror: { message: 'not-member', path: c.path } } };
         return { ok: true, nodes: [value] };
@@ -165,7 +151,6 @@ function RENDERHANDLER_CANONICAL(ENV, ARGS) {
     }
 
     var tree = txelem('div', {}, nodes);
-    // the composed root is a tree, so the verdict is the MEMBER verdict (O-34)
     var verdict = iscanonicalmember(tree, 'tx-tree@1');
     if (!verdict.ok) {
         return { RESPONSE: { convertererror: { message: 'canonical-validation', path: verdict.path } } };

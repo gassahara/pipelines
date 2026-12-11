@@ -1,0 +1,28 @@
+{
+  "file": "js/actors/executionactor.js",
+  "cycle": "C40",
+  "evidence": "EXTERNALLY-EXECUTED: apply_instructions.py",
+  "inst": ".modes/INST_actors_executionactor_v2.json",
+  "sha256_before": "b8ecb028cba963c048aded722f5af02b56c8a17e508e8fee42bead47b34978f2",
+  "sha256_after": "b8ecb028cba963c048aded722f5af02b56c8a17e508e8fee42bead47b34978f2",
+  "bytes_before": 27843,
+  "bytes_after": 27843,
+  "operations": [
+    {
+      "id": "I001",
+      "op": "REPLACE",
+      "status": "PASS",
+      "idx": 0,
+      "delta": 0
+    }
+  ],
+  "verification": {
+    "all_instructions_applied": true,
+    "no_unauthorised_operation": true,
+    "file_checks": "PASS",
+    "structural_integrity": "SKIPPED (no parser for this file type)",
+    "on_disk_readback": "PASS"
+  },
+  "status": "FILE_CYCLE_COMPLETE",
+  "ts": "2026-12-11T17:00:56+0100"
+}

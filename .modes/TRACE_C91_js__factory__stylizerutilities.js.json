@@ -1,0 +1,28 @@
+{
+  "file": "js/factory/stylizerutilities.js",
+  "cycle": "C91",
+  "evidence": "EXTERNALLY-EXECUTED: apply_instructions.py",
+  "inst": ".modes/INST_stylizerutilities_js.json",
+  "sha256_before": "785faca8381d1e2cfacdfd0a41e04c452022489e5d355063143bc634a060209d",
+  "sha256_after": "785faca8381d1e2cfacdfd0a41e04c452022489e5d355063143bc634a060209d",
+  "bytes_before": 5473,
+  "bytes_after": 5473,
+  "operations": [
+    {
+      "id": "I001",
+      "op": "REPLACE",
+      "status": "PASS",
+      "idx": 24,
+      "delta": 0
+    }
+  ],
+  "verification": {
+    "all_instructions_applied": true,
+    "no_unauthorised_operation": true,
+    "file_checks": "PASS",
+    "structural_integrity": "SKIPPED (no parser for this file type)",
+    "on_disk_readback": "PASS"
+  },
+  "status": "FILE_CYCLE_COMPLETE",
+  "ts": "2026-12-11T16:29:47+0100"
+}

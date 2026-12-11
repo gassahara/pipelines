@@ -1,0 +1,38 @@
+{
+  "file": "js/utils.js",
+  "source_sha256": "af40e60cfb7e46213ca16e92d3b46c578bec0d71b2bfbbef683a6ef79426a461",
+  "create": false,
+  "blueprint_operations": [
+    "PLAN-r4/P1"
+  ],
+  "structural": "none",
+  "file_checks": [
+    {
+      "kind": "occurs",
+      "text": "var deepmerge = function(target, source) {",
+      "count": 1
+    },
+    {
+      "kind": "absent",
+      "text": "  // "
+    }
+  ],
+  "operations": [
+    {
+      "id": "I001",
+      "order": 1,
+      "op": "REPLACE",
+      "expected": "var deepmerge = function(target, source) {\n",
+      "replacement": "var deepmerge = function(target, source) {\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-r4/P1",
+      "post": [
+        {
+          "kind": "occurs",
+          "text": "var deepmerge = function(target, source) {",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

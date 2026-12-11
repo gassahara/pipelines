@@ -1,0 +1,34 @@
+{
+  "file": "js/verbosity.js",
+  "source_sha256": "fb3bd9cfc30b5e844d2c3c705a97667c3bf354a1c0b24b5f62e46e9b000a6ec4",
+  "create": false,
+  "blueprint_operations": [
+    "PLAN-verify/1"
+  ],
+  "structural": "none",
+  "file_checks": [
+    {
+      "kind": "occurs",
+      "text": "function createverbosityconstants() {",
+      "count": 1
+    }
+  ],
+  "operations": [
+    {
+      "id": "I001",
+      "order": 1,
+      "op": "REPLACE",
+      "expected": "function createverbosityconstants() {\n",
+      "replacement": "function createverbosityconstants() {\n",
+      "proposal_ref": "P8",
+      "plan_ref": "PLAN-verify/1",
+      "post": [
+        {
+          "kind": "occurs",
+          "text": "function createverbosityconstants() {",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

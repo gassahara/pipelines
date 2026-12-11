@@ -1,14 +1,3 @@
-// O-24 / O-26 — the transformation is recursive and it must stop.
-//
-// One pass is not a conversion: a pass repairs the level it can see, and the repairs it makes can
-// open new work one level down (a heading split out of a paragraph still holds a `## ` marker a
-// level deeper; a nested list still holds unbound pairs). So the commands are applied at EVERY
-// element, deepest first, and the whole thing repeats until the tree stops changing.
-//
-// Termination is not hoped for, it is bounded twice: the fixpoint test ends the loop as soon as a
-// pass changes nothing, and TXCONVERTMAXPASSES ends it even if a pass never stops changing. The
-// caller is told which of the two happened — `closed` — so a non-convergent result can be refused
-// instead of rendered as if it were normal.
 
 var TXCONVERTMAXPASSES = 8;
 
@@ -20,8 +9,6 @@ function txsamecanonical(a, b) {
     return txshapecanon(a) === txshapecanon(b);
 }
 
-// One structural pass: txapplydeep rebuilds bottom-up, so a node is handed to the commands after
-// its children have already been repaired.
 function txconvertdeep(tree, env, commands) {
     return txapplydeep(tree, function (node) {
         return txruncommands(node, env, commands).tree;
@@ -39,9 +26,6 @@ function txconvertpass(tree, env, commands) {
 }
 
 function txconvert(tree, env, commands) {
-    // Df-27/D-28 + I42 / L-9: `txapplydeep` returns a non-element untouched, so a fragment converted
-    // "successfully" is a conversion of nothing — and `closed:true` is then a convergence claim about a no-op.
-    // A non-element is refused by name instead; `closed:false` makes any caller that trusts the flag stop.
     if (!tree || typeof tree !== 'object' || Array.isArray(tree)) {
         return {
             ok: false,
@@ -80,8 +64,6 @@ function txconvert(tree, env, commands) {
     };
 }
 
-// I54 / P-58 — the parser is applied to its own result, from the root, until nothing changes. There is no start-node
-// parameter: a deeper start cannot be expressed.
 function txsettle(value, env, rules) {
     var kind = txinputkind(value);
     var node = txnode(value);

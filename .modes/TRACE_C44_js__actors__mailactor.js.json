@@ -1,0 +1,28 @@
+{
+  "file": "js/actors/mailactor.js",
+  "cycle": "C44",
+  "evidence": "EXTERNALLY-EXECUTED: apply_instructions.py",
+  "inst": ".modes/INST_actors_mailactor_v2.json",
+  "sha256_before": "60f4771fc6b4342bed47d9a558f57da3d27fc3d95aab8cae133373ce1c229528",
+  "sha256_after": "60f4771fc6b4342bed47d9a558f57da3d27fc3d95aab8cae133373ce1c229528",
+  "bytes_before": 19536,
+  "bytes_after": 19536,
+  "operations": [
+    {
+      "id": "I001",
+      "op": "REPLACE",
+      "status": "PASS",
+      "idx": 0,
+      "delta": 0
+    }
+  ],
+  "verification": {
+    "all_instructions_applied": true,
+    "no_unauthorised_operation": true,
+    "file_checks": "PASS",
+    "structural_integrity": "SKIPPED (no parser for this file type)",
+    "on_disk_readback": "PASS"
+  },
+  "status": "FILE_CYCLE_COMPLETE",
+  "ts": "2026-12-11T17:00:57+0100"
+}

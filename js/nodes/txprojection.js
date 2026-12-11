@@ -1,16 +1,3 @@
-// nodes/txprojection.js — C4 / P-04: field rules, their merge, and the projector.
-//
-// Two vocabularies exist in this tree and they are never concatenated (D-60):
-//   tree verbs      {op, args?, mintextlen?}   executed by TXVERBS over a tx-tree@1   (blocks/txblocks.js)
-//   field rules     {id, from, key, pick, required?} executed here over a tx-tree@1 → record@1
-// Each executor refuses the other's unit BY NAME, never silently.
-//
-// A field rule reads a labelled value out of the tree's normal form (N3/N6/N7):
-//   from:'pair'    the dt whose label matches, value = the next significant dd sibling
-//   from:'list'    the li children of the list under the matching heading, or of the dd of the matching pair
-//   from:'heading' the text of the matching h1..h6
-//
-// No regular expressions: every test is a character or typeof check.
 
 var TXFIELDVOCAB = Object.freeze({
     from: Object.freeze(['pair', 'list', 'heading']),
@@ -28,7 +15,6 @@ function txinlist(list, value) {
     return false;
 }
 
-// a field rule is well formed when its identity and its two closed vocabularies are satisfied
 function txfieldwhy(rule) {
     if (!rule || typeof rule !== 'object' || Array.isArray(rule)) return 'not-a-field';
     if (typeof rule.id !== 'string' || rule.id.length === 0) return 'missing-id';
@@ -38,8 +24,6 @@ function txfieldwhy(rule) {
     return '';
 }
 
-// ---- label normalisation (D-70) -----------------------------------------
-// trim, strip leading '*', strip a trailing ':', lowercase — the card's labels arrive in all of these.
 function txlabelnormal(s) {
     var t = String(s === null || s === undefined ? '' : s);
     var start = 0;
@@ -57,8 +41,6 @@ function txsignificant(n) {
 }
 
 function txwalkall(n, visit) {
-    // I41 / D-101: a tx-fragment@1 is a LIST of elements; an element is a node with children. Both shapes are
-    // canonical, so the walker descends both. The list itself is not a node and is not visited.
     if (Array.isArray(n)) {
         for (var a = 0; a < n.length; a++) txwalkall(n[a], visit);
         return;
@@ -84,7 +66,6 @@ function txisheading(n) {
     return t.length === 2 && t.charAt(0) === 'h' && t.charAt(1) >= '1' && t.charAt(1) <= '6';
 }
 
-// ---- the three navigations ---------------------------------------------
 
 function txpairvalue(tree, key) {
     var want = txlabelnormal(key);
@@ -93,7 +74,6 @@ function txpairvalue(tree, key) {
     });
     if (!dt) return null;
     var parentkids = null;
-    // find the dt's siblings: its parent's children (N7 guarantees the pair sits in a dl)
     txwalkall(tree, function (n) {
         if (parentkids !== null) return;
         var kids = Array.isArray(n.children) ? n.children : [];
@@ -161,7 +141,6 @@ function txlisttexts(list) {
     return out;
 }
 
-// ---- merge (O-38) -------------------------------------------------------
 
 function txclonefield(rule) {
     var out = {};
@@ -170,7 +149,6 @@ function txclonefield(rule) {
     return Object.freeze(out);
 }
 
-// identity is id; a replaced rule keeps its position; enabled:false removes; an unknown id appends.
 function mergeyjrules(table, overrides) {
     var base = (table && Array.isArray(table.fields)) ? table.fields : [];
     var out = [];
@@ -197,7 +175,6 @@ function mergeyjrules(table, overrides) {
     });
 }
 
-// ---- the projector (O-45) ----------------------------------------------
 
 function txpicktext(node) {
     if (!node) return null;
@@ -206,8 +183,6 @@ function txpicktext(node) {
 }
 
 function recordfromtree(tree, table, numeric) {
-    // I41 / Df-14: a projection accepts a tree (one element) or a fragment (a list of them) — and says so when
-    // neither is what it was handed. `missing` may only ever mean the label is absent from the walked elements.
     var iselement = function (x) { return !!x && typeof x === 'object' && !Array.isArray(x); };
     if (Array.isArray(tree)) {
         for (var e = 0; e < tree.length; e++) {
@@ -237,9 +212,6 @@ function recordfromtree(tree, table, numeric) {
         var value = null;
         if (f.from === 'pair') {
             var dd = txpairvalue(tree, f.key);
-            // TR-1: a `text[]` reads items. A pair whose `dd` holds a `ul`/`ol` is a legitimate list source —
-            // `txlistitems` finds it — while a `dd` of scalar text yields no items, in which case the field's
-            // source is the heading list for the same key (ANALYSIS_OVERHAUL_I42 §15).
             if (f.pick === 'text[]') value = txlisttexts(txlistitems(dd));
             else value = txpicktext(dd);
         } else if (f.from === 'list') {
@@ -263,7 +235,6 @@ function recordfromtree(tree, table, numeric) {
         }
         record[f.id] = value;
     }
-    // a record is only a record against declared fields — nothing else may ride along
     var keys = Object.keys(record);
     for (i = 0; i < keys.length; i++) {
         if (declared.indexOf(keys[i]) === -1) {

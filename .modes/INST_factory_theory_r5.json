@@ -1,0 +1,38 @@
+{
+  "file": "js/factory/theory.js",
+  "source_sha256": "1b783f1a126d0dd2d5c8533f1b42454522a928bf45a7392d070c572a15c5ed99",
+  "create": false,
+  "blueprint_operations": [
+    "PLAN-r4/P1"
+  ],
+  "structural": "none",
+  "file_checks": [
+    {
+      "kind": "occurs",
+      "text": "function isvalidtheoryfunction(value) {",
+      "count": 1
+    },
+    {
+      "kind": "absent",
+      "text": "  // "
+    }
+  ],
+  "operations": [
+    {
+      "id": "I001",
+      "order": 1,
+      "op": "REPLACE",
+      "expected": "function isvalidtheoryfunction(value) {\n",
+      "replacement": "function isvalidtheoryfunction(value) {\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-r4/P1",
+      "post": [
+        {
+          "kind": "occurs",
+          "text": "function isvalidtheoryfunction(value) {",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

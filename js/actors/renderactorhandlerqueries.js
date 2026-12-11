@@ -37,13 +37,13 @@ REGISTERMESSAGETYPE(GETBODYHTMLTYPE);
 REGISTERMESSAGETYPE(GETELEMENTSTYPE);
 
 function RENDERHANDLER_GETHTML(ENV, ARGS) {
-  var EL = document.getElementById(ARGS.ID);
+  var EL = requireelement(ARGS.ID, function() { return null; });
   if (!EL) return { RESPONSE: { ERROR: 'element not found: ' + ARGS.ID } };
   return { RESPONSE: { TAG: EL.tagName.toLowerCase(), INNERHTML: EL.innerHTML } };
 }
 
 function RENDERHANDLER_GETVALUE(ENV, ARGS) {
-  var EL = document.getElementById(ARGS.ID);
+  var EL = requireelement(ARGS.ID, function() { return null; });
   if (!EL) return { RESPONSE: { ERROR: 'element not found: ' + ARGS.ID } };
   var TAG = EL.tagName ? EL.tagName.toLowerCase() : '';
   var KIND = (EL.getAttribute && EL.getAttribute('type')) || '';
@@ -52,7 +52,7 @@ function RENDERHANDLER_GETVALUE(ENV, ARGS) {
 }
 
 function RENDERHANDLER_GETSTYLE(ENV, ARGS) {
-  var EL = document.getElementById(ARGS.ID);
+  var EL = requireelement(ARGS.ID, function() { return null; });
   if (!EL) return { RESPONSE: { ERROR: 'element not found: ' + ARGS.ID } };
   var COMPUTED = window.getComputedStyle(EL);
   var STYLEOBJ = Array.prototype.slice.call(COMPUTED).reduce(function(ACC, PROP) {
@@ -63,14 +63,14 @@ function RENDERHANDLER_GETSTYLE(ENV, ARGS) {
 }
 
 function RENDERHANDLER_GETPOSITION(ENV, ARGS) {
-  var EL = document.getElementById(ARGS.ID);
+  var EL = requireelement(ARGS.ID, function() { return null; });
   if (!EL) return { RESPONSE: { ERROR: 'element not found: ' + ARGS.ID } };
   var RECT = EL.getBoundingClientRect();
   return { RESPONSE: { X: RECT.x, Y: RECT.y, WIDTH: RECT.width, HEIGHT: RECT.height, TOP: RECT.top, RIGHT: RECT.right, BOTTOM: RECT.bottom, LEFT: RECT.left } };
 }
 
 function RENDERHANDLER_GETLAYOUT(ENV, ARGS) {
-  var EL = document.getElementById(ARGS.ID);
+  var EL = requireelement(ARGS.ID, function() { return null; });
   if (!EL) return { RESPONSE: { ERROR: 'element not found: ' + ARGS.ID } };
   return { RESPONSE: {
     OFFSETWIDTH: EL.offsetWidth, OFFSETHEIGHT: EL.offsetHeight,
@@ -99,7 +99,7 @@ function RENDERHANDLER_GETBODYHTML(ENV, ARGS) {
 }
 
 function RENDERHANDLER_GETELEMENTS(ENV, ARGS) {
-  var ROOT = document.getElementById(ARGS.ID);
+  var ROOT = requireelement(ARGS.ID, function() { return null; });
   if (!ROOT) return { RESPONSE: { ERROR: 'element not found: ' + ARGS.ID } };
   var TAGFILTER = ARGS.TAGNAME ? String(ARGS.TAGNAME).toLowerCase() : null;
   var LIMIT = (typeof ARGS.LIMIT === 'number' && ARGS.LIMIT > 0) ? ARGS.LIMIT : Infinity;

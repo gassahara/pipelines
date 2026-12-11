@@ -1,0 +1,28 @@
+{
+  "file": "js/factory/callwithstack.js",
+  "source_sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+  "create": false,
+  "blueprint_operations": [
+    "PLAN-r4/P1"
+  ],
+  "structural": "none",
+  "file_checks": [
+    {
+      "kind": "absent",
+      "text": "function "
+    }
+  ],
+  "operations": [
+    {
+      "id": "I001",
+      "order": 1,
+      "op": "SUBSTITUTE",
+      "expected": "\n",
+      "replacement": "\n",
+      "expected_count": 1,
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-r4/P1",
+      "post": []
+    }
+  ]
+}

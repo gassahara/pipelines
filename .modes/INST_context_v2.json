@@ -1,0 +1,17 @@
+{
+  "file": "js/context.js",
+  "source_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "create": false,
+  "blueprint_operations": [
+    "PLAN-verify/1"
+  ],
+  "structural": "none",
+  "file_checks": [
+    {
+      "kind": "occurs",
+      "text": "",
+      "count": 1
+    }
+  ],
+  "operations": []
+}

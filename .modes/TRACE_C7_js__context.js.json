@@ -1,0 +1,28 @@
+{
+  "file": "js/context.js",
+  "cycle": "C7",
+  "evidence": "EXTERNALLY-EXECUTED: apply_instructions.py",
+  "inst": ".modes/INST_context_r5.json",
+  "sha256_before": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+  "sha256_after": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+  "bytes_before": 1,
+  "bytes_after": 1,
+  "operations": [
+    {
+      "id": "I001",
+      "op": "SUBSTITUTE",
+      "status": "PASS",
+      "idx": null,
+      "delta": 0
+    }
+  ],
+  "verification": {
+    "all_instructions_applied": true,
+    "no_unauthorised_operation": true,
+    "file_checks": "PASS",
+    "structural_integrity": "SKIPPED (no parser for this file type)",
+    "on_disk_readback": "PASS"
+  },
+  "status": "FILE_CYCLE_COMPLETE",
+  "ts": "2026-12-11T17:31:16+0100"
+}

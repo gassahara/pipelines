@@ -1,0 +1,142 @@
+{
+  "file": "js/actors/actorcore.js",
+  "source_sha256": "94e2a39a42fa6116aec5b8fb8c66ff2d166f21887df69b1cd3a73edeae9bef9f",
+  "create": false,
+  "blueprint_operations": [
+    "PLAN-O/actorcore"
+  ],
+  "structural": "none",
+  "file_checks": [
+    {
+      "kind": "occurs",
+      "text": "function makesetregistry(ref, tag) {",
+      "count": 1
+    },
+    {
+      "kind": "occurs",
+      "text": "var RESPONSETYPESET = makesetregistry(",
+      "count": 1
+    },
+    {
+      "kind": "absent",
+      "text": "var CURRENT = POLLERRECIPIENTSREF.current;"
+    }
+  ],
+  "operations": [
+    {
+      "id": "I001",
+      "order": 1,
+      "op": "REPLACE",
+      "expected": "function REGISTERPOLLERRECIPIENT(NAME) {\n  if (typeof NAME !== 'string' || NAME.length === 0) {\n    throw new Error('[REGISTERPOLLERRECIPIENT] NAME must be a non-empty string');\n  }\n  var CURRENT = POLLERRECIPIENTSREF.current;\n  if (CURRENT[NAME] === true) return NAME;\n  var NEXT = {};\n  Object.keys(CURRENT).forEach(function (K) { NEXT[K] = CURRENT[K]; });\n  NEXT[NAME] = true;\n  POLLERRECIPIENTSREF.current = Object.freeze(NEXT);\n  return NAME;\n}\nfunction UNREGISTERPOLLERRECIPIENT(NAME) {\n  if (typeof NAME !== 'string' || NAME.length === 0) return false;\n  var CURRENT = POLLERRECIPIENTSREF.current;\n  if (CURRENT[NAME] !== true) return false;\n  var NEXT = {};\n  Object.keys(CURRENT).forEach(function (K) { if (K !== NAME) NEXT[K] = CURRENT[K]; });\n  POLLERRECIPIENTSREF.current = Object.freeze(NEXT);\n  return true;\n}\n",
+      "replacement": "var POLLERRECIPIENTSET = makesetregistry(POLLERRECIPIENTSREF, 'REGISTERPOLLERRECIPIENT');\nfunction REGISTERPOLLERRECIPIENT(NAME) { return POLLERRECIPIENTSET.REGISTER(NAME); }\nfunction UNREGISTERPOLLERRECIPIENT(NAME) { return POLLERRECIPIENTSET.UNREGISTER(NAME); }\n",
+      "proposal_ref": "P5",
+      "plan_ref": "PLAN-O/actorcore",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "var CURRENT = POLLERRECIPIENTSREF.current;"
+        },
+        {
+          "kind": "occurs",
+          "text": "POLLERRECIPIENTSET.REGISTER(NAME)",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "I002",
+      "order": 2,
+      "op": "REPLACE",
+      "expected": "function REGISTERBROADCASTRECIPIENT(NAME) {\n  if (typeof NAME !== 'string' || NAME.length === 0) {\n    throw new Error('[REGISTERBROADCASTRECIPIENT] NAME must be a non-empty string');\n  }\n  var CURRENT = BROADCASTRECIPIENTSREF.current;\n  if (CURRENT[NAME] === true) return NAME;\n  var NEXT = {};\n  Object.keys(CURRENT).forEach(function (K) { NEXT[K] = CURRENT[K]; });\n  NEXT[NAME] = true;\n  BROADCASTRECIPIENTSREF.current = Object.freeze(NEXT);\n  return NAME;\n}\nfunction UNREGISTERBROADCASTRECIPIENT(NAME) {\n  if (typeof NAME !== 'string' || NAME.length === 0) return false;\n  var CURRENT = BROADCASTRECIPIENTSREF.current;\n  if (CURRENT[NAME] !== true) return false;\n  var NEXT = {};\n  Object.keys(CURRENT).forEach(function (K) { if (K !== NAME) NEXT[K] = CURRENT[K]; });\n  BROADCASTRECIPIENTSREF.current = Object.freeze(NEXT);\n  return true;\n}\n",
+      "replacement": "var BROADCASTRECIPIENTSET = makesetregistry(BROADCASTRECIPIENTSREF, 'REGISTERBROADCASTRECIPIENT');\nfunction REGISTERBROADCASTRECIPIENT(NAME) { return BROADCASTRECIPIENTSET.REGISTER(NAME); }\nfunction UNREGISTERBROADCASTRECIPIENT(NAME) { return BROADCASTRECIPIENTSET.UNREGISTER(NAME); }\n",
+      "proposal_ref": "P5",
+      "plan_ref": "PLAN-O/actorcore",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "var CURRENT = BROADCASTRECIPIENTSREF.current;"
+        },
+        {
+          "kind": "occurs",
+          "text": "BROADCASTRECIPIENTSET.REGISTER(NAME)",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "I003",
+      "order": 3,
+      "op": "REPLACE",
+      "expected": "function REGISTERSUPPRESSIBLETYPE(TYPE) {\n  if (typeof TYPE !== 'string' || TYPE.length === 0) {\n    throw new Error('[REGISTERSUPPRESSIBLETYPE] TYPE must be a non-empty string');\n  }\n  var CURRENT = SUPPRESSIBLETYPESREF.current;\n  if (CURRENT[TYPE] === true) return TYPE;\n  var NEXT = {};\n  Object.keys(CURRENT).forEach(function (K) { NEXT[K] = CURRENT[K]; });\n  NEXT[TYPE] = true;\n  SUPPRESSIBLETYPESREF.current = Object.freeze(NEXT);\n  return TYPE;\n}\nfunction UNREGISTERSUPPRESSIBLETYPE(TYPE) {\n  if (typeof TYPE !== 'string' || TYPE.length === 0) return false;\n  var CURRENT = SUPPRESSIBLETYPESREF.current;\n  if (CURRENT[TYPE] !== true) return false;\n  var NEXT = {};\n  Object.keys(CURRENT).forEach(function (K) { if (K !== TYPE) NEXT[K] = CURRENT[K]; });\n  SUPPRESSIBLETYPESREF.current = Object.freeze(NEXT);\n  return true;\n}\n",
+      "replacement": "var SUPPRESSIBLETYPESET = makesetregistry(SUPPRESSIBLETYPESREF, 'REGISTERSUPPRESSIBLETYPE');\nfunction REGISTERSUPPRESSIBLETYPE(TYPE) { return SUPPRESSIBLETYPESET.REGISTER(TYPE); }\nfunction UNREGISTERSUPPRESSIBLETYPE(TYPE) { return SUPPRESSIBLETYPESET.UNREGISTER(TYPE); }\n",
+      "proposal_ref": "P5",
+      "plan_ref": "PLAN-O/actorcore",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "var CURRENT = SUPPRESSIBLETYPESREF.current;"
+        },
+        {
+          "kind": "occurs",
+          "text": "SUPPRESSIBLETYPESET.REGISTER(TYPE)",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "I004",
+      "order": 4,
+      "op": "REPLACE",
+      "expected": "function REGISTERBATCHABLETYPE(TYPE) {\n  if (typeof TYPE !== 'string' || TYPE.length === 0) {\n    throw new Error('[REGISTERBATCHABLETYPE] TYPE must be a non-empty string');\n  }\n  var CURRENT = BATCHABLETYPESREF.current;\n  if (CURRENT[TYPE] === true) return TYPE;\n  var NEXT = {};\n  Object.keys(CURRENT).forEach(function (K) { NEXT[K] = CURRENT[K]; });\n  NEXT[TYPE] = true;\n  BATCHABLETYPESREF.current = Object.freeze(NEXT);\n  return TYPE;\n}\nfunction UNREGISTERBATCHABLETYPE(TYPE) {\n  if (typeof TYPE !== 'string' || TYPE.length === 0) return false;\n  var CURRENT = BATCHABLETYPESREF.current;\n  if (CURRENT[TYPE] !== true) return false;\n  var NEXT = {};\n  Object.keys(CURRENT).forEach(function (K) { if (K !== TYPE) NEXT[K] = CURRENT[K]; });\n  BATCHABLETYPESREF.current = Object.freeze(NEXT);\n  return true;\n}\n",
+      "replacement": "var BATCHABLETYPESET = makesetregistry(BATCHABLETYPESREF, 'REGISTERBATCHABLETYPE');\nfunction REGISTERBATCHABLETYPE(TYPE) { return BATCHABLETYPESET.REGISTER(TYPE); }\nfunction UNREGISTERBATCHABLETYPE(TYPE) { return BATCHABLETYPESET.UNREGISTER(TYPE); }\n",
+      "proposal_ref": "P5",
+      "plan_ref": "PLAN-O/actorcore",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "var CURRENT = BATCHABLETYPESREF.current;"
+        },
+        {
+          "kind": "occurs",
+          "text": "BATCHABLETYPESET.REGISTER(TYPE)",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "I005",
+      "order": 5,
+      "op": "REPLACE",
+      "expected": "function REGISTERRESPONSETYPE(TYPE) {\n  if (typeof TYPE !== 'string' || TYPE.length === 0) {\n    throw new Error('[REGISTERRESPONSETYPE] TYPE must be a non-empty string');\n  }\n  var CURRENT = RESPONSETYPESREF.current;\n  if (CURRENT[TYPE] === true) return TYPE;\n  var NEXT = {};\n  Object.keys(CURRENT).forEach(function (K) { NEXT[K] = CURRENT[K]; });\n  NEXT[TYPE] = true;\n  RESPONSETYPESREF.current = Object.freeze(NEXT);\n  return TYPE;\n}\n\nfunction UNREGISTERRESPONSETYPE(TYPE) {\n  if (typeof TYPE !== 'string' || TYPE.length === 0) return false;\n  var CURRENT = RESPONSETYPESREF.current;\n  if (CURRENT[TYPE] !== true) return false;\n  var NEXT = {};\n  Object.keys(CURRENT).forEach(function (K) { if (K !== TYPE) NEXT[K] = CURRENT[K]; });\n  RESPONSETYPESREF.current = Object.freeze(NEXT);\n  return true;\n}\n",
+      "replacement": "var RESPONSETYPESET = makesetregistry(RESPONSETYPESREF, 'REGISTERRESPONSETYPE');\nfunction REGISTERRESPONSETYPE(TYPE) { return RESPONSETYPESET.REGISTER(TYPE); }\nfunction UNREGISTERRESPONSETYPE(TYPE) { return RESPONSETYPESET.UNREGISTER(TYPE); }\n",
+      "proposal_ref": "P5",
+      "plan_ref": "PLAN-O/actorcore",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "var CURRENT = RESPONSETYPESREF.current;"
+        },
+        {
+          "kind": "occurs",
+          "text": "RESPONSETYPESET.REGISTER(TYPE)",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "I006",
+      "order": 6,
+      "op": "APPEND",
+      "insert": "\n\nfunction makesetregistry(ref, tag) {\n  function register(name) {\n    if (typeof name !== 'string' || name.length === 0) {\n      throw new Error('[' + tag + '] NAME must be a non-empty string');\n    }\n    var current = ref.current;\n    if (current[name] === true) return name;\n    var next = {};\n    Object.keys(current).forEach(function (k) { next[k] = current[k]; });\n    next[name] = true;\n    ref.current = Object.freeze(next);\n    return name;\n  }\n  function unregister(name) {\n    if (typeof name !== 'string' || name.length === 0) return false;\n    var current = ref.current;\n    if (current[name] !== true) return false;\n    var next = {};\n    Object.keys(current).forEach(function (k) { if (k !== name) next[k] = current[k]; });\n    ref.current = Object.freeze(next);\n    return true;\n  }\n  return { REGISTER: register, UNREGISTER: unregister };\n}\n\nfunction makeactorfacade(ACTORNAME, HANDLEINSTANCEFN) {\n  return {\n    SUBMIT: function (ACTION) { return HANDLEINSTANCEFN().SUBMIT(ACTION); },\n    EXPECT: function (ID, INTERVAL, TIMEOUT) { return HANDLEINSTANCEFN().EXPECT(ID, INTERVAL, TIMEOUT); },\n    GETACTIONRESULT: function (ID) { return HANDLEINSTANCEFN().GETACTIONRESULT(ID); }\n  };\n}\n",
+      "proposal_ref": "P4",
+      "plan_ref": "PLAN-O/actorcore",
+      "post": [
+        {
+          "kind": "occurs",
+          "text": "function makeactorfacade(ACTORNAME, HANDLEINSTANCEFN) {",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

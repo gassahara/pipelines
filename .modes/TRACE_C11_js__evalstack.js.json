@@ -1,0 +1,28 @@
+{
+  "file": "js/evalstack.js",
+  "cycle": "C11",
+  "evidence": "EXTERNALLY-EXECUTED: apply_instructions.py",
+  "inst": ".modes/INST_evalstack_r5.json",
+  "sha256_before": "9b64209052fde514212fb127f078d01b76239a92d5e3afce54def9c19fa3f69b",
+  "sha256_after": "9b64209052fde514212fb127f078d01b76239a92d5e3afce54def9c19fa3f69b",
+  "bytes_before": 7572,
+  "bytes_after": 7572,
+  "operations": [
+    {
+      "id": "I001",
+      "op": "REPLACE",
+      "status": "PASS",
+      "idx": 0,
+      "delta": 0
+    }
+  ],
+  "verification": {
+    "all_instructions_applied": true,
+    "no_unauthorised_operation": true,
+    "file_checks": "PASS",
+    "structural_integrity": "SKIPPED (no parser for this file type)",
+    "on_disk_readback": "PASS"
+  },
+  "status": "FILE_CYCLE_COMPLETE",
+  "ts": "2026-12-11T17:31:17+0100"
+}

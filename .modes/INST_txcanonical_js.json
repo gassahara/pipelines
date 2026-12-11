@@ -1,0 +1,247 @@
+{
+  "file": "js/nodes/txcanonical.js",
+  "source_sha256": "28be6a39346987265ec73a2e73d0eb49c9ca21bb1fa808d693bb6588e3afa33e",
+  "create": false,
+  "blueprint_operations": [
+    "PLAN-G/txcanonical"
+  ],
+  "structural": "none",
+  "file_checks": [
+    {
+      "kind": "absent",
+      "text": "// O-28 / D-36, D-39, D-40 (I36) \u2014 raised; revised at I37 C1: O-32, O-33, O-34, O-44 / D-56, D-57, D-58, D-69."
+    },
+    {
+      "kind": "absent",
+      "text": "// the member the canonical block composes; kept for the callers that need one name"
+    },
+    {
+      "kind": "absent",
+      "text": "// ---- the language (I56 / P-69) ------------------------------------------"
+    },
+    {
+      "kind": "absent",
+      "text": "// I58 \u2014 the classifier returns entries, so the projection must know one: a pair is a dl."
+    },
+    {
+      "kind": "absent",
+      "text": "// ---- the family question -------------------------------------------------"
+    },
+    {
+      "kind": "absent",
+      "text": "// The family predicate. It answers \"is this a canonical value?\" and nothing else."
+    },
+    {
+      "kind": "absent",
+      "text": "// ---- the member questions ------------------------------------------------"
+    },
+    {
+      "kind": "absent",
+      "text": "// kept for callers that want the tree verdict with the old name"
+    },
+    {
+      "kind": "absent",
+      "text": "// a fragment: a non-empty array of elements \u2014 exactly what txelem()'s children accept, so it can"
+    },
+    {
+      "kind": "absent",
+      "text": "// a record is only a record against DECLARED fields: without a field list there is no shape to check,"
+    },
+    {
+      "kind": "absent",
+      "text": "// a name is validated by the predicate its PRODUCER uses \u2014 INV-3: no second heuristic in the framework"
+    },
+    {
+      "kind": "absent",
+      "text": "// The member predicate. Family first, then the shape rule of the named member."
+    },
+    {
+      "kind": "absent",
+      "text": "// I38 / P-09 / D-78, D-79: THE BRIDGE. The read-side AST (`yjhtmlparse`: {tag, children}) is not a"
+    }
+  ],
+  "operations": [
+    {
+      "id": "I001",
+      "order": 1,
+      "op": "DELETE",
+      "expected": "// O-28 / D-36, D-39, D-40 (I36) \u2014 raised; revised at I37 C1: O-32, O-33, O-34, O-44 / D-56, D-57, D-58, D-69.\n//\n// RAISED, not invented: frontend/docs/AST-RENDERER.md \u00a70 already defines a canonical as\n// \"any plain JS value derived from the AST by a canonizer\". This file declares that sentence in the\n// framework, names the members inside the family, and decides membership in code.\n//\n// Two predicates, deliberately separate (INV-1):\n//   iscanonical(v)                     \u2014 the FAMILY question: is v a plain canonical value?\n//   iscanonicalmember(v, member, fields) \u2014 the MEMBER question: does v have that member's shape?\n// The block's output is a member (tx-tree@1); a caller that needs a tree asks for the tree.\n//\n// No regular expressions: every test below is a typeof/array/number check.\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-G/txcanonical",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "// O-28 / D-36, D-39, D-40 (I36) \u2014 raised; revised at I37 C1: O-32, O-33, O-34, O-44 / D-56, D-57, D-58, D-69."
+        }
+      ]
+    },
+    {
+      "id": "I002",
+      "order": 2,
+      "op": "DELETE",
+      "expected": "    // the member the canonical block composes; kept for the callers that need one name\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-G/txcanonical",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "// the member the canonical block composes; kept for the callers that need one name"
+        }
+      ]
+    },
+    {
+      "id": "I003",
+      "order": 3,
+      "op": "DELETE",
+      "expected": "// ---- the language (I56 / P-69) ------------------------------------------\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-G/txcanonical",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "// ---- the language (I56 / P-69) ------------------------------------------"
+        }
+      ]
+    },
+    {
+      "id": "I004",
+      "order": 4,
+      "op": "DELETE",
+      "expected": "    // I58 \u2014 the classifier returns entries, so the projection must know one: a pair is a dl.\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-G/txcanonical",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "// I58 \u2014 the classifier returns entries, so the projection must know one: a pair is a dl."
+        }
+      ]
+    },
+    {
+      "id": "I005",
+      "order": 5,
+      "op": "DELETE",
+      "expected": "// ---- the family question -------------------------------------------------\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-G/txcanonical",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "// ---- the family question -------------------------------------------------"
+        }
+      ]
+    },
+    {
+      "id": "I006",
+      "order": 6,
+      "op": "DELETE",
+      "expected": "// The family predicate. It answers \"is this a canonical value?\" and nothing else.\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-G/txcanonical",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "// The family predicate. It answers \"is this a canonical value?\" and nothing else."
+        }
+      ]
+    },
+    {
+      "id": "I007",
+      "order": 7,
+      "op": "DELETE",
+      "expected": "// ---- the member questions ------------------------------------------------\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-G/txcanonical",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "// ---- the member questions ------------------------------------------------"
+        }
+      ]
+    },
+    {
+      "id": "I008",
+      "order": 8,
+      "op": "DELETE",
+      "expected": "// kept for callers that want the tree verdict with the old name\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-G/txcanonical",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "// kept for callers that want the tree verdict with the old name"
+        }
+      ]
+    },
+    {
+      "id": "I009",
+      "order": 9,
+      "op": "DELETE",
+      "expected": "// a fragment: a non-empty array of elements \u2014 exactly what txelem()'s children accept, so it can\n// always be wrapped in a root without change. A text entry is not a fragment.\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-G/txcanonical",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "// a fragment: a non-empty array of elements \u2014 exactly what txelem()'s children accept, so it can"
+        }
+      ]
+    },
+    {
+      "id": "I010",
+      "order": 10,
+      "op": "DELETE",
+      "expected": "// a record is only a record against DECLARED fields: without a field list there is no shape to check,\n// and an undeclared key carrying a value is not silently part of it.\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-G/txcanonical",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "// a record is only a record against DECLARED fields: without a field list there is no shape to check,"
+        }
+      ]
+    },
+    {
+      "id": "I011",
+      "order": 11,
+      "op": "DELETE",
+      "expected": "// a name is validated by the predicate its PRODUCER uses \u2014 INV-3: no second heuristic in the framework\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-G/txcanonical",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "// a name is validated by the predicate its PRODUCER uses \u2014 INV-3: no second heuristic in the framework"
+        }
+      ]
+    },
+    {
+      "id": "I012",
+      "order": 12,
+      "op": "DELETE",
+      "expected": "// The member predicate. Family first, then the shape rule of the named member.\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-G/txcanonical",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "// The member predicate. Family first, then the shape rule of the named member."
+        }
+      ]
+    },
+    {
+      "id": "I013",
+      "order": 13,
+      "op": "DELETE",
+      "expected": "// I38 / P-09 / D-78, D-79: THE BRIDGE. The read-side AST (`yjhtmlparse`: {tag, children}) is not a\n// canonical and never becomes one in place; this function makes the crossing, once, in the framework.\n// It refuses everything that is not a read-side list, by name, so a caller cannot accidentally hand it a\n// canonical and get a second, silently different copy.\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-G/txcanonical",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "// I38 / P-09 / D-78, D-79: THE BRIDGE. The read-side AST (`yjhtmlparse`: {tag, children}) is not a"
+        }
+      ]
+    }
+  ]
+}

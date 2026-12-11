@@ -1,0 +1,28 @@
+{
+  "file": "js/messageregistry.js",
+  "cycle": "C22",
+  "evidence": "EXTERNALLY-EXECUTED: apply_instructions.py",
+  "inst": ".modes/INST_messageregistry_v2.json",
+  "sha256_before": "19e0849afb719a0b050873ab6797f32ab7623cdb5873155dd0cfa866424ecd5f",
+  "sha256_after": "19e0849afb719a0b050873ab6797f32ab7623cdb5873155dd0cfa866424ecd5f",
+  "bytes_before": 8505,
+  "bytes_after": 8505,
+  "operations": [
+    {
+      "id": "I001",
+      "op": "REPLACE",
+      "status": "PASS",
+      "idx": 0,
+      "delta": 0
+    }
+  ],
+  "verification": {
+    "all_instructions_applied": true,
+    "no_unauthorised_operation": true,
+    "file_checks": "PASS",
+    "structural_integrity": "SKIPPED (no parser for this file type)",
+    "on_disk_readback": "PASS"
+  },
+  "status": "FILE_CYCLE_COMPLETE",
+  "ts": "2026-12-11T17:00:22+0100"
+}

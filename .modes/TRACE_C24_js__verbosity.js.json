@@ -1,0 +1,28 @@
+{
+  "file": "js/verbosity.js",
+  "cycle": "C24",
+  "evidence": "EXTERNALLY-EXECUTED: apply_instructions.py",
+  "inst": ".modes/INST_verbosity_js.json",
+  "sha256_before": "a0a6b4bf9436396077dc317f3836385975aa342b8b8145b94e5e0aa1a77b3aee",
+  "sha256_after": "fb3bd9cfc30b5e844d2c3c705a97667c3bf354a1c0b24b5f62e46e9b000a6ec4",
+  "bytes_before": 3704,
+  "bytes_after": 3483,
+  "operations": [
+    {
+      "id": "I001",
+      "op": "REPLACE",
+      "status": "PASS",
+      "idx": 2297,
+      "delta": -221
+    }
+  ],
+  "verification": {
+    "all_instructions_applied": true,
+    "no_unauthorised_operation": true,
+    "file_checks": "PASS",
+    "structural_integrity": "SKIPPED (no parser for this file type)",
+    "on_disk_readback": "PASS"
+  },
+  "status": "FILE_CYCLE_COMPLETE",
+  "ts": "2026-12-11T16:14:20+0100"
+}

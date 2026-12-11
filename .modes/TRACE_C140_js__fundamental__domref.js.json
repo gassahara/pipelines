@@ -1,0 +1,28 @@
+{
+  "file": "js/fundamental/domref.js",
+  "cycle": "C140",
+  "evidence": "EXTERNALLY-EXECUTED: apply_instructions.py",
+  "inst": ".modes/INST_fundamental_domref_v2.json",
+  "sha256_before": "c151e8c0e8aa00a8b183d0cc832d1ca60464358e5776546080022527883ed300",
+  "sha256_after": "c151e8c0e8aa00a8b183d0cc832d1ca60464358e5776546080022527883ed300",
+  "bytes_before": 2152,
+  "bytes_after": 2152,
+  "operations": [
+    {
+      "id": "I001",
+      "op": "REPLACE",
+      "status": "PASS",
+      "idx": 0,
+      "delta": 0
+    }
+  ],
+  "verification": {
+    "all_instructions_applied": true,
+    "no_unauthorised_operation": true,
+    "file_checks": "PASS",
+    "structural_integrity": "SKIPPED (no parser for this file type)",
+    "on_disk_readback": "PASS"
+  },
+  "status": "FILE_CYCLE_COMPLETE",
+  "ts": "2026-12-11T17:04:49+0100"
+}

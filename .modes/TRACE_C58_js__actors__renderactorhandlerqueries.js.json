@@ -1,0 +1,35 @@
+{
+  "file": "js/actors/renderactorhandlerqueries.js",
+  "cycle": "C58",
+  "evidence": "EXTERNALLY-EXECUTED: apply_instructions.py",
+  "inst": ".modes/INST_queries_js.json",
+  "sha256_before": "b07a58a0d0648bed7f2a56d87298425d72b11fec5cbfa3ba4cf4d0047488f614",
+  "sha256_after": "257f5bd66d2e313aa3facfdef86edbfc089c81cf408b2d35c2a146b6d14b5dd4",
+  "bytes_before": 5530,
+  "bytes_after": 5650,
+  "operations": [
+    {
+      "id": "I001",
+      "op": "SUBSTITUTE",
+      "status": "PASS",
+      "idx": null,
+      "delta": 100
+    },
+    {
+      "id": "I002",
+      "op": "SUBSTITUTE",
+      "status": "PASS",
+      "idx": null,
+      "delta": 20
+    }
+  ],
+  "verification": {
+    "all_instructions_applied": true,
+    "no_unauthorised_operation": true,
+    "file_checks": "PASS",
+    "structural_integrity": "SKIPPED (no parser for this file type)",
+    "on_disk_readback": "PASS"
+  },
+  "status": "FILE_CYCLE_COMPLETE",
+  "ts": "2026-12-11T17:02:02+0100"
+}

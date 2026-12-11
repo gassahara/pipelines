@@ -1,0 +1,28 @@
+{
+  "file": "js/factory/parser.js",
+  "cycle": "C95",
+  "evidence": "EXTERNALLY-EXECUTED: apply_instructions.py",
+  "inst": ".modes/INST_factory_parser_r5.json",
+  "sha256_before": "d43e828176dc670485257f967abdb02bf7687195dabd5d04166ca61ef59d2b72",
+  "sha256_after": "d43e828176dc670485257f967abdb02bf7687195dabd5d04166ca61ef59d2b72",
+  "bytes_before": 32444,
+  "bytes_after": 32444,
+  "operations": [
+    {
+      "id": "I001",
+      "op": "REPLACE",
+      "status": "PASS",
+      "idx": 11,
+      "delta": 0
+    }
+  ],
+  "verification": {
+    "all_instructions_applied": true,
+    "no_unauthorised_operation": true,
+    "file_checks": "PASS",
+    "structural_integrity": "SKIPPED (no parser for this file type)",
+    "on_disk_readback": "PASS"
+  },
+  "status": "FILE_CYCLE_COMPLETE",
+  "ts": "2026-12-11T17:32:40+0100"
+}

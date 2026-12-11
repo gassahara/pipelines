@@ -1,0 +1,105 @@
+{
+  "file": "js/nodes/txprojection.js",
+  "cycle": "C112",
+  "evidence": "EXTERNALLY-EXECUTED: apply_instructions.py",
+  "inst": ".modes/INST_txprojection_js.json",
+  "sha256_before": "797fd1f9de169f666612d9249e28b3acacead6a8dc45b8c6cec30e164097152c",
+  "sha256_after": "b2de8a2f2b627096e8eaa7f3b12b05d36ea5f56e3a6ab6462e1cb823c1d3c2a8",
+  "bytes_before": 10897,
+  "bytes_after": 8512,
+  "operations": [
+    {
+      "id": "I001",
+      "op": "DELETE",
+      "status": "PASS",
+      "idx": 0,
+      "delta": -843
+    },
+    {
+      "id": "I002",
+      "op": "DELETE",
+      "status": "PASS",
+      "idx": 354,
+      "delta": -95
+    },
+    {
+      "id": "I003",
+      "op": "DELETE",
+      "status": "PASS",
+      "idx": 799,
+      "delta": -181
+    },
+    {
+      "id": "I004",
+      "op": "DELETE",
+      "status": "PASS",
+      "idx": 1448,
+      "delta": -208
+    },
+    {
+      "id": "I005",
+      "op": "DELETE",
+      "status": "PASS",
+      "idx": 2143,
+      "delta": -76
+    },
+    {
+      "id": "I006",
+      "op": "DELETE",
+      "status": "PASS",
+      "idx": 2398,
+      "delta": -91
+    },
+    {
+      "id": "I007",
+      "op": "DELETE",
+      "status": "PASS",
+      "idx": 4517,
+      "delta": -77
+    },
+    {
+      "id": "I008",
+      "op": "DELETE",
+      "status": "PASS",
+      "idx": 4706,
+      "delta": -101
+    },
+    {
+      "id": "I009",
+      "op": "DELETE",
+      "status": "PASS",
+      "idx": 5678,
+      "delta": -76
+    },
+    {
+      "id": "I010",
+      "op": "DELETE",
+      "status": "PASS",
+      "idx": 5859,
+      "delta": -225
+    },
+    {
+      "id": "I011",
+      "op": "DELETE",
+      "status": "PASS",
+      "idx": 7150,
+      "delta": -310
+    },
+    {
+      "id": "I012",
+      "op": "DELETE",
+      "status": "PASS",
+      "idx": 8202,
+      "delta": -87
+    }
+  ],
+  "verification": {
+    "all_instructions_applied": true,
+    "no_unauthorised_operation": true,
+    "file_checks": "PASS",
+    "structural_integrity": "SKIPPED (no parser for this file type)",
+    "on_disk_readback": "PASS"
+  },
+  "status": "FILE_CYCLE_COMPLETE",
+  "ts": "2026-12-11T16:30:50+0100"
+}

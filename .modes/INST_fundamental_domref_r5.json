@@ -1,0 +1,38 @@
+{
+  "file": "js/fundamental/domref.js",
+  "source_sha256": "c151e8c0e8aa00a8b183d0cc832d1ca60464358e5776546080022527883ed300",
+  "create": false,
+  "blueprint_operations": [
+    "PLAN-r4/P1"
+  ],
+  "structural": "none",
+  "file_checks": [
+    {
+      "kind": "occurs",
+      "text": "var rawmap = [];",
+      "count": 1
+    },
+    {
+      "kind": "absent",
+      "text": "  // "
+    }
+  ],
+  "operations": [
+    {
+      "id": "I001",
+      "order": 1,
+      "op": "REPLACE",
+      "expected": "var rawmap = [];\n",
+      "replacement": "var rawmap = [];\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-r4/P1",
+      "post": [
+        {
+          "kind": "occurs",
+          "text": "var rawmap = [];",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

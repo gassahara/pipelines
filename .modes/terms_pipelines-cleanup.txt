@@ -1,0 +1,28 @@
+comment token -> <comment-kind>
+source position -> <delete-run>
+comment run -> <delete-run>
+blank hole -> <collapse>
+blank collapse -> <collapse>
+file ceiling -> <ceiling>
+file floor -> <floor>
+concern -> <boundary>
+audience/owner -> <merge>
+merge direction -> <merge>
+row index -> <rowref>
+load order -> <insert-row>
+provides -> <edit-provides>
+contract name -> <nameref>
+tool function -> <tool>
+named wrapper -> <wrapper>
+family -> <family>
+guard prologue -> <guard>
+missing-target shape -> <misskind>
+convergence loop -> <loopop>
+trampoline -> <alias>
+tentative-kind layer -> <delete-ranges>
+reachability closure -> <delete-ranges>
+orphan revision -> <delete-file>
+drift -> <audit>
+declared behaviour change -> <declare-bh>
+ES5 discipline -> <audit>
+lexer-driven -> <delete-run>

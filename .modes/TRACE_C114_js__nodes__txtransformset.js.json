@@ -1,0 +1,42 @@
+{
+  "file": "js/nodes/txtransformset.js",
+  "cycle": "C114",
+  "evidence": "EXTERNALLY-EXECUTED: apply_instructions.py",
+  "inst": ".modes/INST_txtransformset_js.json",
+  "sha256_before": "686d460aa1e4266288a507d7793929cdc468b448bd9ecf44c63c56deabd396fd",
+  "sha256_after": "0c148530f0879e2a9634c08eeed9b3fa785e577d9e1386b729a85eed01ef7cbc",
+  "bytes_before": 4007,
+  "bytes_after": 3074,
+  "operations": [
+    {
+      "id": "I001",
+      "op": "DELETE",
+      "status": "PASS",
+      "idx": 0,
+      "delta": -578
+    },
+    {
+      "id": "I002",
+      "op": "DELETE",
+      "status": "PASS",
+      "idx": 2420,
+      "delta": -98
+    },
+    {
+      "id": "I003",
+      "op": "DELETE",
+      "status": "PASS",
+      "idx": 2658,
+      "delta": -251
+    }
+  ],
+  "verification": {
+    "all_instructions_applied": true,
+    "no_unauthorised_operation": true,
+    "file_checks": "PASS",
+    "structural_integrity": "SKIPPED (no parser for this file type)",
+    "on_disk_readback": "PASS"
+  },
+  "status": "FILE_CYCLE_COMPLETE",
+  "ts": "2026-12-11T16:30:51+0100"
+}

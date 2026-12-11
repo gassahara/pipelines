@@ -1,0 +1,41 @@
+{
+  "file": "js/typesystem.js",
+  "source_sha256": "7f06d9f9c70fbb50cc3fd810d2636683a0510870855e0b323861711ae4d46255",
+  "create": false,
+  "blueprint_operations": [
+    "PLAN-r3/verify"
+  ],
+  "structural": "none",
+  "file_checks": [
+    {
+      "kind": "occurs",
+      "text": "function extractstagesblocks(pipeline) {",
+      "count": 1
+    },
+    {
+      "kind": "absent",
+      "text": "  // "
+    }
+  ],
+  "operations": [
+    {
+      "id": "I001",
+      "order": 1,
+      "op": "REPLACE",
+      "expected": "function extractstagesblocks(pipeline) {\n",
+      "replacement": "function extractstagesblocks(pipeline) {\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-r3/verify",
+      "post": [
+        {
+          "kind": "occurs",
+          "text": "function extractstagesblocks(pipeline) {",
+          "count": 1
+        }
+      ]
+    }
+  ],
+  "proposals": [
+    "P1"
+  ]
+}

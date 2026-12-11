@@ -1,0 +1,42 @@
+{
+  "file": "js/factory/writertransformers.js",
+  "cycle": "C97",
+  "evidence": "EXTERNALLY-EXECUTED: apply_instructions.py",
+  "inst": ".modes/INST_writertransformers_js.json",
+  "sha256_before": "4d0120927f4f0bf29ee1a757fe9d8b4691cdc128200d5ad9f7ce1f9b10eaef50",
+  "sha256_after": "4018eac76dce88101c121854e55312a1790d2025083dba6910ab12cea4228782",
+  "bytes_before": 29117,
+  "bytes_after": 28435,
+  "operations": [
+    {
+      "id": "I001",
+      "op": "REPLACE",
+      "status": "PASS",
+      "idx": 15,
+      "delta": -306
+    },
+    {
+      "id": "I002",
+      "op": "REPLACE",
+      "status": "PASS",
+      "idx": 1574,
+      "delta": -78
+    },
+    {
+      "id": "I003",
+      "op": "DELETE",
+      "status": "PASS",
+      "idx": 21853,
+      "delta": -296
+    }
+  ],
+  "verification": {
+    "all_instructions_applied": true,
+    "no_unauthorised_operation": true,
+    "file_checks": "PASS",
+    "structural_integrity": "SKIPPED (no parser for this file type)",
+    "on_disk_readback": "PASS"
+  },
+  "status": "FILE_CYCLE_COMPLETE",
+  "ts": "2026-12-11T16:30:10+0100"
+}

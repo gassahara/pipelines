@@ -1,0 +1,76 @@
+{
+  "file": "js/actors/apiactor.js",
+  "source_sha256": "d27f423ca18bd2a2b7983bcf18d6780c1241ca7292d81a387c99d83e19b05989",
+  "create": false,
+  "blueprint_operations": [
+    "PLAN-5/apiactor"
+  ],
+  "structural": "none",
+  "file_checks": [
+    {
+      "kind": "occurs",
+      "text": "function makeenqueue(ACTION, PAYLOAD) {",
+      "count": 1
+    },
+    {
+      "kind": "occurs",
+      "text": "function ENQUEUEAPI(ROUTE, METHOD, PAYLOAD, OPTIONS, RESPONSESPEC) {",
+      "count": 1
+    },
+    {
+      "kind": "occurs",
+      "text": "function ENQUEUEFETCH(ENDPOINT, METHOD, PAYLOAD, OPTIONS, RESPONSESPEC) {",
+      "count": 1
+    }
+  ],
+  "operations": [
+    {
+      "id": "I001",
+      "order": 1,
+      "op": "INSERT_BEFORE",
+      "anchor": "function ENQUEUEAPI(",
+      "insert": "function makeenqueue(ACTION, PAYLOAD) {\n  var TAG = GENERATETAG();\n  SENDINSTRUCTION(ACTION.actor, ACTION.verb, PAYLOAD, TAG, 'system', ACTION.responsespec);\n}\n\n",
+      "proposal_ref": "P5",
+      "plan_ref": "PLAN-5/apiactor",
+      "post": [
+        {
+          "kind": "occurs",
+          "text": "function makeenqueue(ACTION, PAYLOAD) {",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "I002",
+      "order": 2,
+      "op": "REPLACE",
+      "expected": "function ENQUEUEAPI(ROUTE, METHOD, PAYLOAD, OPTIONS, RESPONSESPEC) {\n  var TAG = GENERATETAG();\n  SENDINSTRUCTION('APIACTOR', 'API', {\n    ROUTE: ROUTE,\n    ROUTER: (OPTIONS && OPTIONS.ROUTER) || '',\n    METHOD: METHOD,\n    PAYLOAD: PAYLOAD || {},\n    TOKEN: (OPTIONS && OPTIONS.TOKEN) || ''\n  }, TAG, 'system', RESPONSESPEC);\n}\n",
+      "replacement": "function ENQUEUEAPI(ROUTE, METHOD, PAYLOAD, OPTIONS, RESPONSESPEC) {\n  makeenqueue({\n    actor: 'APIACTOR',\n    verb: 'API',\n    responsespec: RESPONSESPEC\n  }, {\n    ROUTE: ROUTE,\n    ROUTER: (OPTIONS && OPTIONS.ROUTER) || '',\n    METHOD: METHOD,\n    PAYLOAD: PAYLOAD || {},\n    TOKEN: (OPTIONS && OPTIONS.TOKEN) || ''\n  });\n}\n",
+      "proposal_ref": "P5",
+      "plan_ref": "PLAN-5/apiactor",
+      "post": [
+        {
+          "kind": "occurs",
+          "text": "makeenqueue({\n    actor: 'APIACTOR',\n    verb: 'API',",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "I003",
+      "order": 3,
+      "op": "REPLACE",
+      "expected": "function ENQUEUEFETCH(ENDPOINT, METHOD, PAYLOAD, OPTIONS, RESPONSESPEC) {\n  var TAG = GENERATETAG();\n  SENDINSTRUCTION('APIACTOR', 'FETCH', {\n    ENDPOINT: ENDPOINT,\n    METHOD: METHOD,\n    PAYLOAD: PAYLOAD || {},\n    TOKEN: (OPTIONS && OPTIONS.TOKEN) || ''\n  }, TAG, 'system', RESPONSESPEC);\n}\n",
+      "replacement": "function ENQUEUEFETCH(ENDPOINT, METHOD, PAYLOAD, OPTIONS, RESPONSESPEC) {\n  makeenqueue({\n    actor: 'APIACTOR',\n    verb: 'FETCH',\n    responsespec: RESPONSESPEC\n  }, {\n    ENDPOINT: ENDPOINT,\n    METHOD: METHOD,\n    PAYLOAD: PAYLOAD || {},\n    TOKEN: (OPTIONS && OPTIONS.TOKEN) || ''\n  });\n}\n",
+      "proposal_ref": "P5",
+      "plan_ref": "PLAN-5/apiactor",
+      "post": [
+        {
+          "kind": "occurs",
+          "text": "verb: 'FETCH',",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

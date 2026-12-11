@@ -1,0 +1,265 @@
+{
+  "file": "js/nodes/txentry.js",
+  "source_sha256": "d23a8477e56d0294cf37daeaf137217b5b4a6c2371b253850adafed35866286e",
+  "create": false,
+  "blueprint_operations": [
+    "PLAN-G/txentry"
+  ],
+  "structural": "none",
+  "file_checks": [
+    {
+      "kind": "absent",
+      "text": "// I54 / P-56 \u2014 one entry. Every input kind becomes a canonical tree here, at the top, and the map reapplies"
+    },
+    {
+      "kind": "absent",
+      "text": "// I58 / P-79, P-80, P-81 \u2014 the grammar decides membership. A document is the tx language declared in"
+    },
+    {
+      "kind": "absent",
+      "text": "// I59 / P-86, P-88 \u2014 CONTRACT: txclassifyvalue classifies the characters it is given and does NOT decode. An"
+    },
+    {
+      "kind": "absent",
+      "text": "// one scan with a position; the emitted text is never rescanned, so `&amp;quot;` becomes `&quot;` (one level) and"
+    },
+    {
+      "kind": "absent",
+      "text": "// a bare run: non-empty after trim, no structural character. A colon IS allowed here (D-7): inside a"
+    },
+    {
+      "kind": "absent",
+      "text": "// D-6: a key ends at the entry's first colon and may not contain structure or a colon of its own."
+    },
+    {
+      "kind": "absent",
+      "text": "// a node from one run: quoted scalar, number, bare scalar, or a document that consumes the run whole."
+    },
+    {
+      "kind": "absent",
+      "text": "// the first well-formed document in a string, scanning at top level only: an opener inside a quoted"
+    },
+    {
+      "kind": "absent",
+      "text": "// D-10, D-11: a span is well formed when the grammar admits it; a document is a BRACKETED well-formed"
+    },
+    {
+      "kind": "absent",
+      "text": "// P-78: three outcomes and no fourth. C1 a document present (label before it, suffix classified"
+    },
+    {
+      "kind": "absent",
+      "text": "// I56 / P-66, P-69 \u2014 the canonical layer: a value becomes a node of the five-kind language, and the language is"
+    },
+    {
+      "kind": "absent",
+      "text": "// ---- the productions (I56 / P-66) ------------------------------------------------------------"
+    },
+    {
+      "kind": "absent",
+      "text": "// The parser's entry: a JSON document descends through the value map; any other string is parsed by the productions"
+    },
+    {
+      "kind": "absent",
+      "text": "// an already-projected tree is canonical: the entry is the identity on it, or it would not be idempotent."
+    }
+  ],
+  "operations": [
+    {
+      "id": "I001",
+      "order": 1,
+      "op": "DELETE",
+      "expected": "// I54 / P-56 \u2014 one entry. Every input kind becomes a canonical tree here, at the top, and the map reapplies\n// itself to what it produced (a payload string is not a leaf: it is a value waiting to be parsed).\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-G/txentry",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "// I54 / P-56 \u2014 one entry. Every input kind becomes a canonical tree here, at the top, and the map reapplies"
+        }
+      ]
+    },
+    {
+      "id": "I002",
+      "order": 2,
+      "op": "DELETE",
+      "expected": "// I58 / P-79, P-80, P-81 \u2014 the grammar decides membership. A document is the tx language declared in\n// txcanonical.js, closed by txjsonend and admitted by txwf. No foreign validity test is consulted here:\n// a span is a document because of its structure, not because some other grammar accepts it.\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-G/txentry",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "// I58 / P-79, P-80, P-81 \u2014 the grammar decides membership. A document is the tx language declared in"
+        }
+      ]
+    },
+    {
+      "id": "I003",
+      "order": 3,
+      "op": "DELETE",
+      "expected": "// I59 / P-86, P-88 \u2014 CONTRACT: txclassifyvalue classifies the characters it is given and does NOT decode. An\n// entity is a representation, not a quoting mark; teaching the language one would make the same document classify\n// differently depending on how it was written. The caller decodes, once, at the html -> text boundary.\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-G/txentry",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "// I59 / P-86, P-88 \u2014 CONTRACT: txclassifyvalue classifies the characters it is given and does NOT decode. An"
+        }
+      ]
+    },
+    {
+      "id": "I004",
+      "order": 4,
+      "op": "DELETE",
+      "expected": "// one scan with a position; the emitted text is never rescanned, so `&amp;quot;` becomes `&quot;` (one level) and\n// never `\"` (two). A chain of replacements cannot make that promise.\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-G/txentry",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "// one scan with a position; the emitted text is never rescanned, so `&amp;quot;` becomes `&quot;` (one level) and"
+        }
+      ]
+    },
+    {
+      "id": "I005",
+      "order": 5,
+      "op": "DELETE",
+      "expected": "// a bare run: non-empty after trim, no structural character. A colon IS allowed here (D-7): inside a\n// document the entry boundary was already decided by the entry's own colon.\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-G/txentry",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "// a bare run: non-empty after trim, no structural character. A colon IS allowed here (D-7): inside a"
+        }
+      ]
+    },
+    {
+      "id": "I006",
+      "order": 6,
+      "op": "DELETE",
+      "expected": "// D-6: a key ends at the entry's first colon and may not contain structure or a colon of its own.\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-G/txentry",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "// D-6: a key ends at the entry's first colon and may not contain structure or a colon of its own."
+        }
+      ]
+    },
+    {
+      "id": "I007",
+      "order": 7,
+      "op": "DELETE",
+      "expected": "// a node from one run: quoted scalar, number, bare scalar, or a document that consumes the run whole.\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-G/txentry",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "// a node from one run: quoted scalar, number, bare scalar, or a document that consumes the run whole."
+        }
+      ]
+    },
+    {
+      "id": "I008",
+      "order": 8,
+      "op": "DELETE",
+      "expected": "// the first well-formed document in a string, scanning at top level only: an opener inside a quoted\n// run is text, not a document.\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-G/txentry",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "// the first well-formed document in a string, scanning at top level only: an opener inside a quoted"
+        }
+      ]
+    },
+    {
+      "id": "I009",
+      "order": 9,
+      "op": "DELETE",
+      "expected": "// D-10, D-11: a span is well formed when the grammar admits it; a document is a BRACKETED well-formed\n// node (a top-level scalar is a node, not a document \u2014 P-78's falsifier depends on it).\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-G/txentry",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "// D-10, D-11: a span is well formed when the grammar admits it; a document is a BRACKETED well-formed"
+        }
+      ]
+    },
+    {
+      "id": "I010",
+      "order": 10,
+      "op": "DELETE",
+      "expected": "// P-78: three outcomes and no fourth. C1 a document present (label before it, suffix classified\n// again), C2 a plain run (one colon may separate), C3 neither \u2014 verbatim text, never split.\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-G/txentry",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "// P-78: three outcomes and no fourth. C1 a document present (label before it, suffix classified"
+        }
+      ]
+    },
+    {
+      "id": "I011",
+      "order": 11,
+      "op": "DELETE",
+      "expected": "// I56 / P-66, P-69 \u2014 the canonical layer: a value becomes a node of the five-kind language, and the language is\n// applied to its own result (a string member that parses is a document, so it is entered again).\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-G/txentry",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "// I56 / P-66, P-69 \u2014 the canonical layer: a value becomes a node of the five-kind language, and the language is"
+        }
+      ]
+    },
+    {
+      "id": "I012",
+      "order": 12,
+      "op": "DELETE",
+      "expected": "// ---- the productions (I56 / P-66) ------------------------------------------------------------\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-G/txentry",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "// ---- the productions (I56 / P-66) ------------------------------------------------------------"
+        }
+      ]
+    },
+    {
+      "id": "I013",
+      "order": 13,
+      "op": "DELETE",
+      "expected": "// The parser's entry: a JSON document descends through the value map; any other string is parsed by the productions\n// and comes back as one node, or as several (a fragment).\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-G/txentry",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "// The parser's entry: a JSON document descends through the value map; any other string is parsed by the productions"
+        }
+      ]
+    },
+    {
+      "id": "I014",
+      "order": 14,
+      "op": "DELETE",
+      "expected": "    // an already-projected tree is canonical: the entry is the identity on it, or it would not be idempotent.\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-G/txentry",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "// an already-projected tree is canonical: the entry is the identity on it, or it would not be idempotent."
+        }
+      ]
+    }
+  ]
+}

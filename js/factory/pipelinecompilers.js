@@ -243,7 +243,7 @@ function walkentries(source, acc, step) {
 }
 
 function cloneobject(obj) {
-  return walkentries(obj || {}, {}, function(acc, k, v) { acc[k] = v; return acc; });
+  return cloneobj(obj || {});
 }
 
 function stripquotes(str) {

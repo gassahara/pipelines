@@ -734,3 +734,12 @@ function MAILCONSUMERSCHEDULE() {
 }
 
 MAILCONSUMERSCHEDULE();
+
+
+function makebehaviour(ACTORNAME) {
+  return function (ENV, MESSAGE) {
+    var OUT = INVOKEHANDLER(ACTORNAME, ENV, MESSAGE);
+    if (OUT.matched !== true) return ENV;
+    return OUT.result;
+  };
+}

@@ -1,0 +1,33 @@
+{
+  "file": "js/actors/worldmapactor.js",
+  "source_sha256": "9fed3df47da3edcb0b4b2d99a183c564d7417dfc21c188d5c3fd3ff9e4188bb0",
+  "create": false,
+  "blueprint_operations": ["PLAN-N/worldmapactor"],
+  "structural": "none",
+  "file_checks": [
+    {"kind": "occurs", "text": "var WORLDMAPBEHAVIOR = makebehaviour('WORLDMAPACTOR');", "count": 1},
+    {"kind": "occurs", "text": "var WORLDMAPFACADE = makeactorfacade('WORLDMAPACTOR'", "count": 1}
+  ],
+  "operations": [
+    {
+      "id": "I001",
+      "order": 1,
+      "op": "REPLACE",
+      "expected": "function WORLDMAPBEHAVIOR(ENV, MESSAGE) {\n  var OUT = INVOKEHANDLER('WORLDMAPACTOR', ENV, MESSAGE);\n  if (OUT.matched !== true) return ENV;\n  return OUT.result;\n}\n",
+      "replacement": "var WORLDMAPBEHAVIOR = makebehaviour('WORLDMAPACTOR');\n",
+      "proposal_ref": "P4",
+      "plan_ref": "PLAN-N/worldmapactor",
+      "post": [{"kind": "occurs", "text": "var WORLDMAPBEHAVIOR = makebehaviour('WORLDMAPACTOR');", "count": 1}]
+    },
+    {
+      "id": "I002",
+      "order": 2,
+      "op": "REPLACE",
+      "expected": "function SUBMIT(ACTION) { return WORLDMAPHANDLEINSTANCE().SUBMIT(ACTION); }\nfunction EXPECT(ID, INTERVAL, TIMEOUT) { return WORLDMAPHANDLEINSTANCE().EXPECT(ID, INTERVAL, TIMEOUT); }\nfunction GETACTIONRESULT(ID) { return WORLDMAPHANDLEINSTANCE().GETACTIONRESULT(ID); }",
+      "replacement": "var WORLDMAPFACADE = makeactorfacade('WORLDMAPACTOR', WORLDMAPHANDLEINSTANCE);\n\nfunction SUBMIT(ACTION) { return WORLDMAPFACADE.SUBMIT(ACTION); }\nfunction EXPECT(ID, INTERVAL, TIMEOUT) { return WORLDMAPFACADE.EXPECT(ID, INTERVAL, TIMEOUT); }\nfunction GETACTIONRESULT(ID) { return WORLDMAPFACADE.GETACTIONRESULT(ID); }",
+      "proposal_ref": "P4",
+      "plan_ref": "PLAN-N/worldmapactor",
+      "post": [{"kind": "occurs", "text": "WORLDMAPFACADE.SUBMIT(ACTION)", "count": 1}]
+    }
+  ]
+}

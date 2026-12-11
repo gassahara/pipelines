@@ -1,0 +1,28 @@
+{
+  "file": "js/bootloader.js",
+  "cycle": "C135",
+  "evidence": "EXTERNALLY-EXECUTED: apply_instructions.py",
+  "inst": ".modes/INST_bootloader_r3.json",
+  "sha256_before": "dd8be3851795914f187493fe4bf2f3f9af17ecec3a85019342a86f2202220acb",
+  "sha256_after": "dd8be3851795914f187493fe4bf2f3f9af17ecec3a85019342a86f2202220acb",
+  "bytes_before": 19323,
+  "bytes_after": 19323,
+  "operations": [
+    {
+      "id": "I001",
+      "op": "REPLACE",
+      "status": "PASS",
+      "idx": 0,
+      "delta": 0
+    }
+  ],
+  "verification": {
+    "all_instructions_applied": true,
+    "no_unauthorised_operation": true,
+    "file_checks": "PASS",
+    "structural_integrity": "SKIPPED (no parser for this file type)",
+    "on_disk_readback": "PASS"
+  },
+  "status": "FILE_CYCLE_COMPLETE",
+  "ts": "2026-12-11T17:23:45+0100"
+}

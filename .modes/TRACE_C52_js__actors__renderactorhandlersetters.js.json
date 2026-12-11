@@ -1,0 +1,49 @@
+{
+  "file": "js/actors/renderactorhandlersetters.js",
+  "cycle": "C52",
+  "evidence": "EXTERNALLY-EXECUTED: apply_instructions.py",
+  "inst": ".modes/INST_setters_js.json",
+  "sha256_before": "b10943f297451c0d3749a34d3140ec85406232cd28b0c666caf3e05b5c14669a",
+  "sha256_after": "15d73e8a5570a8269155aceff4339c83ff43ad9558c7210514181a4da9860e51",
+  "bytes_before": 8092,
+  "bytes_after": 8049,
+  "operations": [
+    {
+      "id": "I001",
+      "op": "INSERT_BEFORE",
+      "status": "PASS",
+      "idx": 4191,
+      "delta": 169
+    },
+    {
+      "id": "I002",
+      "op": "REPLACE",
+      "status": "PASS",
+      "idx": 4360,
+      "delta": -55
+    },
+    {
+      "id": "I003",
+      "op": "REPLACE",
+      "status": "PASS",
+      "idx": 5576,
+      "delta": -108
+    },
+    {
+      "id": "I004",
+      "op": "REPLACE",
+      "status": "PASS",
+      "idx": 6437,
+      "delta": -49
+    }
+  ],
+  "verification": {
+    "all_instructions_applied": true,
+    "no_unauthorised_operation": true,
+    "file_checks": "PASS",
+    "structural_integrity": "SKIPPED (no parser for this file type)",
+    "on_disk_readback": "PASS"
+  },
+  "status": "FILE_CYCLE_COMPLETE",
+  "ts": "2026-12-11T16:25:55+0100"
+}

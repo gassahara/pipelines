@@ -1,0 +1,35 @@
+{
+  "file": "js/factory/colorutils.js",
+  "cycle": "C69",
+  "evidence": "EXTERNALLY-EXECUTED: apply_instructions.py",
+  "inst": ".modes/INST_colorutils_js.json",
+  "sha256_before": "cee108d06b6262a70999ca12bd6a716b5d5d80c60efdc9b1f4260b8435464d12",
+  "sha256_after": "86a6a93b1b16507da8b019f4854baa568987ea62127e4c022a433f0329383aa5",
+  "bytes_before": 20690,
+  "bytes_after": 20509,
+  "operations": [
+    {
+      "id": "I001",
+      "op": "DELETE",
+      "status": "PASS",
+      "idx": 6277,
+      "delta": -130
+    },
+    {
+      "id": "I002",
+      "op": "REPLACE",
+      "status": "PASS",
+      "idx": 7011,
+      "delta": -51
+    }
+  ],
+  "verification": {
+    "all_instructions_applied": true,
+    "no_unauthorised_operation": true,
+    "file_checks": "PASS",
+    "structural_integrity": "SKIPPED (no parser for this file type)",
+    "on_disk_readback": "PASS"
+  },
+  "status": "FILE_CYCLE_COMPLETE",
+  "ts": "2026-12-11T16:28:00+0100"
+}

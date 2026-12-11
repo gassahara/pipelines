@@ -1,0 +1,67 @@
+{
+  "file": "js/nodes/txtransformset.js",
+  "source_sha256": "686d460aa1e4266288a507d7793929cdc468b448bd9ecf44c63c56deabd396fd",
+  "create": false,
+  "blueprint_operations": [
+    "PLAN-G/txtransformset"
+  ],
+  "structural": "none",
+  "file_checks": [
+    {
+      "kind": "absent",
+      "text": "// O-19 / O-22 / O-23 \u2014 the default rule set and the merge rule."
+    },
+    {
+      "kind": "absent",
+      "text": "// an override may switch a default off; a rule that was never there is not invented here"
+    },
+    {
+      "kind": "absent",
+      "text": "// The commands a rule set issues for a tree of this size. `mintextlen` is a lower bound that must"
+    }
+  ],
+  "operations": [
+    {
+      "id": "I001",
+      "order": 1,
+      "op": "DELETE",
+      "expected": "// O-19 / O-22 / O-23 \u2014 the default rule set and the merge rule.\n//\n// D-49 fixes the default set and its order: splitmd, keystrip, pairwrap, retag, lift, group,\n// unwrap \u2014 with group conditional on the text length the classifier measured.\n// D-28 fixes the ownership: the defaults are a FROZEN value behind this accessor, and a block's\n// rules are OVERRIDES merged replace-by-identity on `op`. A block never replaces the set, and a\n// rule that is not overridden keeps its default position.\n//\n// No globals are read here and none are written: the frozen array is the value.\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-G/txtransformset",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "// O-19 / O-22 / O-23 \u2014 the default rule set and the merge rule."
+        }
+      ]
+    },
+    {
+      "id": "I002",
+      "order": 2,
+      "op": "DELETE",
+      "expected": "        // an override may switch a default off; a rule that was never there is not invented here\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-G/txtransformset",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "// an override may switch a default off; a rule that was never there is not invented here"
+        }
+      ]
+    },
+    {
+      "id": "I003",
+      "order": 3,
+      "op": "DELETE",
+      "expected": "// The commands a rule set issues for a tree of this size. `mintextlen` is a lower bound that must\n// be EXCEEDED, so group is skipped at exactly 240 and issued at 241 \u2014 the boundary is stated here\n// once instead of being re-derived by every caller.\n",
+      "proposal_ref": "P1",
+      "plan_ref": "PLAN-G/txtransformset",
+      "post": [
+        {
+          "kind": "absent",
+          "text": "// The commands a rule set issues for a tree of this size. `mintextlen` is a lower bound that must"
+        }
+      ]
+    }
+  ]
+}
