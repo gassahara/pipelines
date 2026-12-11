@@ -1,3 +1,0 @@
-js/actors/actorcore.js            87 decls   754 lines
-js/actors/mailactor.js            52 decls   745 lines
-js/bootloader.js                   8 decls   386 lines
