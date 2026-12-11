@@ -70,7 +70,8 @@ var pipelinesmanifest = [
     'RESPONSETYPESREF', 'GETRESPONSETYPES',
     'REGISTERRESPONSETYPE', 'UNREGISTERRESPONSETYPE',
     'CCCREGISTRYREF', 'GETCCCREGISTRY',
-    'REGISTERCCCHANDLER', 'UNREGISTERCCCHANDLER', 'CCCNOTIFY'
+    'REGISTERCCCHANDLER', 'UNREGISTERCCCHANDLER', 'CCCNOTIFY',
+    'makeactorfacade', 'makebehaviour'
   ] },
   { src: 'factory/layoutdirectives.js', provides: ['createlayoutdirectives'] },
   { src: 'fundamental/domref.js', provides: ['getrawelement', 'createdomref', 'removeref', 'isvaliddomref'] },
@@ -100,7 +101,7 @@ var pipelinesmanifest = [
   { src: 'actors/dbactor.js', provides: [
     'DBBEHAVIOR', 'DBSTORE', 'DBRESTORE', 'DBLIST', 'DBDELETE',
     'STARTDBACTOR', 'SUBMIT', 'EXPECT', 'GETACTIONRESULT',
-    'GENERATEDBTAG', 'SENDDBINSTRUCTION', 'DBLISTPREFIX'
+    'GENERATEDBTAG', 'SENDDBINSTRUCTION', 'DBLISTPREFIX', 'DBFACADE'
   ], exemptFromL1L2: true },
   { src: 'actors/mailactor.js', provides: [
     'GENERATETAG', 'SENDINSTRUCTION', 'SENDRESPONSE',
@@ -111,17 +112,17 @@ var pipelinesmanifest = [
   { src: 'actors/worldmapactor.js', provides: [
     'WORLDMAPBEHAVIOR', 'STARTWORLDMAPACTOR', 'SENDWORLDMAPPATCH',
     'UPDATEWORLDMAPFN', 'OBSERVEWORLDMAP', 'UNOBSERVEWORLDMAP', 'GETWORLDMAP',
-    'SUBMIT', 'EXPECT', 'GETACTIONRESULT'
+    'SUBMIT', 'EXPECT', 'GETACTIONRESULT', 'WORLDMAPFACADE'
   ], owner: 'WORLDMAPACTOR', types: ['UPDATE', 'UPDATEFN', 'OBSERVE', 'UNOBSERVE', 'GETWORLDMAP'] },
   { src: 'actors/apiactor.js', provides: [
     'APIBEHAVIOR', 'ENQUEUEAPI', 'ENQUEUEFETCH',
     'SUBMIT', 'EXPECT', 'GETACTIONRESULT',
-    'APIACTORNAMES'
+    'APIACTORNAMES', 'APIFACADE'
   ], owner: 'APIACTOR', types: ['API', 'FETCH'] },
   { src: 'actors/debugactor.js', provides: [
     'DEBUGBEHAVIOR', 'ENQUEUEDEBUGPING', 'ENQUEUEDEBUGRECOVER',
     'DEBUGACTORSHOWTYPENAME', 'DEBUGACTORNAMES',
-    'SUBMIT', 'EXPECT', 'GETACTIONRESULT'
+    'SUBMIT', 'EXPECT', 'GETACTIONRESULT', 'DEBUGFACADE'
   ], owner: 'DEBUGACTOR', types: ['INITOVERLAY', 'SHOW', 'HIDE', 'RECOVER', 'PING', 'LOGLINE'] },
   { src: 'actors/executionactor.js', provides: [
     'EXECUTIONBEHAVIOR',
@@ -132,7 +133,7 @@ var pipelinesmanifest = [
     'ENQUEUEEXECUTIONREGISTERPIPELINE', 'ENQUEUEEXECUTIONRECOVER', 'ENQUEUEEXECUTIONPING',
     'STARTEXECUTIONACTOR', 'ENSUREEXECUTIONACTORREADY',
     'EXECUTIONACTORSUBMISSIONTYPES', 'EXECUTIONACTORNAMES',
-    'SUBMIT', 'EXPECT', 'GETACTIONRESULT'
+    'SUBMIT', 'EXPECT', 'GETACTIONRESULT', 'EXECUTIONFACADE'
   ], owner: 'EXECUTIONACTOR', types: ['PIPELINELOADED', 'ENVUPDATED', 'GETSTATUS', 'EXECUTEELEMENT',
     'AWAITTASK', 'GETTASKS', 'GETTASKSTATUS', 'CANCELTASK', 'STOPTASK', 'CCCABORT',
     'CCCCONTINUE', 'CCCRETRY', 'TASKSETTLED', 'RECOVER', 'REGISTERPIPELINE', 'PING'] },
@@ -188,7 +189,7 @@ var pipelinesmanifest = [
     'ENQUEUEGETVIEWPORT', 'ENQUEUEGETSCREEN', 'ENQUEUEMATCHMEDIA',
     'STARTRENDERACTOR', 'EXPECTELEMENT',
     'SUBMIT', 'EXPECT', 'GETACTIONRESULT',
-    'RENDERACTORNAMES'
+    'RENDERACTORNAMES', 'RENDERFACADE'
   ], owner: 'RENDERACTOR', types: [
     'RENDER', 'CLEAR', 'HTML', 'REMOVE', 'SETSTYLES', 'SETATTR', 'TOGGLECLASS',
     'CRYPTO', 'GEOLOCATION', 'PERSISTENCE', 'CREATEELEMENT', 'CREATECONTAINER',
@@ -275,7 +276,7 @@ var pipelinesmanifest = [
     'ENQUEUEHYPERVISORMARKBOOT', 'ENQUEUEHYPERVISORPING',
     'ENQUEUEHYPERVISORACTIVATEACTORS',
     'STARTHYPERVISORACTOR',
-    'SUBMIT', 'EXPECT', 'GETACTIONRESULT'
+    'SUBMIT', 'EXPECT', 'GETACTIONRESULT', 'HYPERVISORFACADE'
   ], owner: 'HYPERVISORACTOR', types: [
     'LOAD', 'SAVE', 'GETENV', 'SETENV', 'GETLATESTENV',
     'GETRENDERHTML', 'SETRENDERHTML',
@@ -360,7 +361,7 @@ function runpipelineboot(loadprogram, report, manifest) {
   loadnext();
 }
 
-var pipelinesbase = "FRAMEWORK/js/"; 
+var pipelinesbase = "js/"; 
 function bootpipeline(ondone, options) {
   var DEFERREDMAILBOXCONFIG = (options && options.mailboxconfig) || null;
   function loadscript(entry, done) {

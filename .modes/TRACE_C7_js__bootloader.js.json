@@ -1,0 +1,28 @@
+{
+  "file": "js/bootloader.js",
+  "cycle": "C7",
+  "evidence": "EXTERNALLY-EXECUTED: apply_instructions.py",
+  "inst": ".modes/INST_bootloader_v7.json",
+  "sha256_before": "69a1d033f56725c88271dba7b1f7f7e4c8643e10f1758cac7b933c438f1a9dbe",
+  "sha256_after": "6840e3c3277d4a2d39fa18aff539cb0f6fd5d31330753c1175a92d77ff71a9f6",
+  "bytes_before": 19476,
+  "bytes_after": 19466,
+  "operations": [
+    {
+      "id": "I001",
+      "op": "SUBSTITUTE",
+      "status": "PASS",
+      "idx": null,
+      "delta": -10
+    }
+  ],
+  "verification": {
+    "all_instructions_applied": true,
+    "no_unauthorised_operation": true,
+    "file_checks": "PASS",
+    "structural_integrity": "SKIPPED (no parser for this file type)",
+    "on_disk_readback": "PASS"
+  },
+  "status": "FILE_CYCLE_COMPLETE",
+  "ts": "2026-12-11T19:53:21+0100"
+}

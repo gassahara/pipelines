@@ -1,4 +1,0 @@
-js/actors/apiactor.js                          23 decls   207 lines
-js/actors/executionactor.js                    72 decls   689 lines
-js/actors/renderactorcorrections.js            12 decls   192 lines
-js/factory/pipelinecompilers.js                29 decls   439 lines

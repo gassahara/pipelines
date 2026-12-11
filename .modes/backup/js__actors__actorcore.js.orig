@@ -481,108 +481,36 @@ function SETSCRIPTLOADTIMEOUT(MS) {
 var POLLERRECIPIENTSREF = { current: Object.freeze({ BLOCKCOMPILER: true }) };
 
 function GETPOLLERRECIPIENTS() { return POLLERRECIPIENTSREF.current; }
-function REGISTERPOLLERRECIPIENT(NAME) {
-  if (typeof NAME !== 'string' || NAME.length === 0) {
-    throw new Error('[REGISTERPOLLERRECIPIENT] NAME must be a non-empty string');
-  }
-  var CURRENT = POLLERRECIPIENTSREF.current;
-  if (CURRENT[NAME] === true) return NAME;
-  var NEXT = {};
-  Object.keys(CURRENT).forEach(function (K) { NEXT[K] = CURRENT[K]; });
-  NEXT[NAME] = true;
-  POLLERRECIPIENTSREF.current = Object.freeze(NEXT);
-  return NAME;
-}
-function UNREGISTERPOLLERRECIPIENT(NAME) {
-  if (typeof NAME !== 'string' || NAME.length === 0) return false;
-  var CURRENT = POLLERRECIPIENTSREF.current;
-  if (CURRENT[NAME] !== true) return false;
-  var NEXT = {};
-  Object.keys(CURRENT).forEach(function (K) { if (K !== NAME) NEXT[K] = CURRENT[K]; });
-  POLLERRECIPIENTSREF.current = Object.freeze(NEXT);
-  return true;
-}
+var POLLERRECIPIENTSET = makesetregistry(POLLERRECIPIENTSREF, 'REGISTERPOLLERRECIPIENT');
+function REGISTERPOLLERRECIPIENT(NAME) { return POLLERRECIPIENTSET.REGISTER(NAME); }
+function UNREGISTERPOLLERRECIPIENT(NAME) { return POLLERRECIPIENTSET.UNREGISTER(NAME); }
 
 
 
 var BROADCASTRECIPIENTSREF = { current: Object.freeze({ BROADCAST: true }) };
 
 function GETBROADCASTRECIPIENTS() { return BROADCASTRECIPIENTSREF.current; }
-function REGISTERBROADCASTRECIPIENT(NAME) {
-  if (typeof NAME !== 'string' || NAME.length === 0) {
-    throw new Error('[REGISTERBROADCASTRECIPIENT] NAME must be a non-empty string');
-  }
-  var CURRENT = BROADCASTRECIPIENTSREF.current;
-  if (CURRENT[NAME] === true) return NAME;
-  var NEXT = {};
-  Object.keys(CURRENT).forEach(function (K) { NEXT[K] = CURRENT[K]; });
-  NEXT[NAME] = true;
-  BROADCASTRECIPIENTSREF.current = Object.freeze(NEXT);
-  return NAME;
-}
-function UNREGISTERBROADCASTRECIPIENT(NAME) {
-  if (typeof NAME !== 'string' || NAME.length === 0) return false;
-  var CURRENT = BROADCASTRECIPIENTSREF.current;
-  if (CURRENT[NAME] !== true) return false;
-  var NEXT = {};
-  Object.keys(CURRENT).forEach(function (K) { if (K !== NAME) NEXT[K] = CURRENT[K]; });
-  BROADCASTRECIPIENTSREF.current = Object.freeze(NEXT);
-  return true;
-}
+var BROADCASTRECIPIENTSET = makesetregistry(BROADCASTRECIPIENTSREF, 'REGISTERBROADCASTRECIPIENT');
+function REGISTERBROADCASTRECIPIENT(NAME) { return BROADCASTRECIPIENTSET.REGISTER(NAME); }
+function UNREGISTERBROADCASTRECIPIENT(NAME) { return BROADCASTRECIPIENTSET.UNREGISTER(NAME); }
 
 
 
 var SUPPRESSIBLETYPESREF = { current: Object.freeze({}) };
 
 function GETSUPPRESSIBLETYPES() { return SUPPRESSIBLETYPESREF.current; }
-function REGISTERSUPPRESSIBLETYPE(TYPE) {
-  if (typeof TYPE !== 'string' || TYPE.length === 0) {
-    throw new Error('[REGISTERSUPPRESSIBLETYPE] TYPE must be a non-empty string');
-  }
-  var CURRENT = SUPPRESSIBLETYPESREF.current;
-  if (CURRENT[TYPE] === true) return TYPE;
-  var NEXT = {};
-  Object.keys(CURRENT).forEach(function (K) { NEXT[K] = CURRENT[K]; });
-  NEXT[TYPE] = true;
-  SUPPRESSIBLETYPESREF.current = Object.freeze(NEXT);
-  return TYPE;
-}
-function UNREGISTERSUPPRESSIBLETYPE(TYPE) {
-  if (typeof TYPE !== 'string' || TYPE.length === 0) return false;
-  var CURRENT = SUPPRESSIBLETYPESREF.current;
-  if (CURRENT[TYPE] !== true) return false;
-  var NEXT = {};
-  Object.keys(CURRENT).forEach(function (K) { if (K !== TYPE) NEXT[K] = CURRENT[K]; });
-  SUPPRESSIBLETYPESREF.current = Object.freeze(NEXT);
-  return true;
-}
+var SUPPRESSIBLETYPESET = makesetregistry(SUPPRESSIBLETYPESREF, 'REGISTERSUPPRESSIBLETYPE');
+function REGISTERSUPPRESSIBLETYPE(TYPE) { return SUPPRESSIBLETYPESET.REGISTER(TYPE); }
+function UNREGISTERSUPPRESSIBLETYPE(TYPE) { return SUPPRESSIBLETYPESET.UNREGISTER(TYPE); }
 
 
 
 var BATCHABLETYPESREF = { current: Object.freeze({}) };
 
 function GETBATCHABLETYPES() { return BATCHABLETYPESREF.current; }
-function REGISTERBATCHABLETYPE(TYPE) {
-  if (typeof TYPE !== 'string' || TYPE.length === 0) {
-    throw new Error('[REGISTERBATCHABLETYPE] TYPE must be a non-empty string');
-  }
-  var CURRENT = BATCHABLETYPESREF.current;
-  if (CURRENT[TYPE] === true) return TYPE;
-  var NEXT = {};
-  Object.keys(CURRENT).forEach(function (K) { NEXT[K] = CURRENT[K]; });
-  NEXT[TYPE] = true;
-  BATCHABLETYPESREF.current = Object.freeze(NEXT);
-  return TYPE;
-}
-function UNREGISTERBATCHABLETYPE(TYPE) {
-  if (typeof TYPE !== 'string' || TYPE.length === 0) return false;
-  var CURRENT = BATCHABLETYPESREF.current;
-  if (CURRENT[TYPE] !== true) return false;
-  var NEXT = {};
-  Object.keys(CURRENT).forEach(function (K) { if (K !== TYPE) NEXT[K] = CURRENT[K]; });
-  BATCHABLETYPESREF.current = Object.freeze(NEXT);
-  return true;
-}
+var BATCHABLETYPESET = makesetregistry(BATCHABLETYPESREF, 'REGISTERBATCHABLETYPE');
+function REGISTERBATCHABLETYPE(TYPE) { return BATCHABLETYPESET.REGISTER(TYPE); }
+function UNREGISTERBATCHABLETYPE(TYPE) { return BATCHABLETYPESET.UNREGISTER(TYPE); }
 
 
 
@@ -674,28 +602,9 @@ var RESPONSETYPESREF = { current: Object.freeze({}) };
 
 function GETRESPONSETYPES() { return RESPONSETYPESREF.current; }
 
-function REGISTERRESPONSETYPE(TYPE) {
-  if (typeof TYPE !== 'string' || TYPE.length === 0) {
-    throw new Error('[REGISTERRESPONSETYPE] TYPE must be a non-empty string');
-  }
-  var CURRENT = RESPONSETYPESREF.current;
-  if (CURRENT[TYPE] === true) return TYPE;
-  var NEXT = {};
-  Object.keys(CURRENT).forEach(function (K) { NEXT[K] = CURRENT[K]; });
-  NEXT[TYPE] = true;
-  RESPONSETYPESREF.current = Object.freeze(NEXT);
-  return TYPE;
-}
-
-function UNREGISTERRESPONSETYPE(TYPE) {
-  if (typeof TYPE !== 'string' || TYPE.length === 0) return false;
-  var CURRENT = RESPONSETYPESREF.current;
-  if (CURRENT[TYPE] !== true) return false;
-  var NEXT = {};
-  Object.keys(CURRENT).forEach(function (K) { if (K !== TYPE) NEXT[K] = CURRENT[K]; });
-  RESPONSETYPESREF.current = Object.freeze(NEXT);
-  return true;
-}
+var RESPONSETYPESET = makesetregistry(RESPONSETYPESREF, 'REGISTERRESPONSETYPE');
+function REGISTERRESPONSETYPE(TYPE) { return RESPONSETYPESET.REGISTER(TYPE); }
+function UNREGISTERRESPONSETYPE(TYPE) { return RESPONSETYPESET.UNREGISTER(TYPE); }
 
 
 
@@ -809,3 +718,37 @@ function FLUSHALLBATCHES() {
 
 
 
+
+
+function makesetregistry(ref, tag) {
+  function register(name) {
+    if (typeof name !== 'string' || name.length === 0) {
+      throw new Error('[' + tag + '] NAME must be a non-empty string');
+    }
+    var current = ref.current;
+    if (current[name] === true) return name;
+    var next = {};
+    Object.keys(current).forEach(function (k) { next[k] = current[k]; });
+    next[name] = true;
+    ref.current = Object.freeze(next);
+    return name;
+  }
+  function unregister(name) {
+    if (typeof name !== 'string' || name.length === 0) return false;
+    var current = ref.current;
+    if (current[name] !== true) return false;
+    var next = {};
+    Object.keys(current).forEach(function (k) { if (k !== name) next[k] = current[k]; });
+    ref.current = Object.freeze(next);
+    return true;
+  }
+  return { REGISTER: register, UNREGISTER: unregister };
+}
+
+function makeactorfacade(ACTORNAME, HANDLEINSTANCEFN) {
+  return {
+    SUBMIT: function (ACTION) { return HANDLEINSTANCEFN().SUBMIT(ACTION); },
+    EXPECT: function (ID, INTERVAL, TIMEOUT) { return HANDLEINSTANCEFN().EXPECT(ID, INTERVAL, TIMEOUT); },
+    GETACTIONRESULT: function (ID) { return HANDLEINSTANCEFN().GETACTIONRESULT(ID); }
+  };
+}

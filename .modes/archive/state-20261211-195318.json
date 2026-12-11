@@ -1,0 +1,536 @@
+{
+  "schema": 1,
+  "scope_id": "pipelines-cleanup-v6",
+  "created": "2026-12-11T19:51:00+0100",
+  "run": 13,
+  "seq": 8,
+  "mode": "EXECUTION",
+  "prev_mode": "INSTRUCTIONS",
+  "meta": null,
+  "active_file": null,
+  "query_verification": "PASS",
+  "query_note": "P9/P10 materialisation",
+  "proposals": {
+    "P9": {
+      "status": "FROZEN",
+      "note": ""
+    },
+    "P10": {
+      "status": "FROZEN",
+      "note": ""
+    }
+  },
+  "freeze": {
+    "established": true,
+    "artefact_hashes": {
+      ".modes/ANALYSIS_pipelines-cleanup_amendment20.md": "6b36fce13faff9c2545d062e780431d5758dc92b3ac99e6743bc2c7c00d24d46",
+      ".modes/FORMAL_pipelines-cleanup_19.md": "d387bedb935c5db41cee54b77fdcf060d67770b9811ee5045dbcbd0926c02d31",
+      ".modes/PROOF_pipelines-cleanup_19.md": "16f5223469b6483e0c329efe1066734f0db0dd1b8cb14e52975fe9c4cac0290f",
+      ".modes/REASONED_pipelines-cleanup_19.md": "a2f23dd72974dc197f73ac35673ae351326c795029d7ad5a244bda63aa92aaf0"
+    },
+    "ts": "2026-12-11T19:51:02+0100"
+  },
+  "current": {
+    "ANALYSIS": [
+      {
+        "path": ".modes/ANALYSIS_pipelines-cleanup_amendment20.md",
+        "sha256": "6b36fce13faff9c2545d062e780431d5758dc92b3ac99e6743bc2c7c00d24d46",
+        "run": 1,
+        "ts": "2026-12-11T19:51:01+0100",
+        "file": null,
+        "proposals": []
+      }
+    ],
+    "FORMAL": [
+      {
+        "path": ".modes/FORMAL_pipelines-cleanup_19.md",
+        "sha256": "d387bedb935c5db41cee54b77fdcf060d67770b9811ee5045dbcbd0926c02d31",
+        "run": 2,
+        "ts": "2026-12-11T19:51:01+0100",
+        "file": null,
+        "proposals": []
+      }
+    ],
+    "PROOF": [
+      {
+        "path": ".modes/PROOF_pipelines-cleanup_19.md",
+        "sha256": "16f5223469b6483e0c329efe1066734f0db0dd1b8cb14e52975fe9c4cac0290f",
+        "run": 3,
+        "ts": "2026-12-11T19:51:01+0100",
+        "file": null,
+        "proposals": []
+      }
+    ],
+    "REASONED": [
+      {
+        "path": ".modes/REASONED_pipelines-cleanup_19.md",
+        "sha256": "a2f23dd72974dc197f73ac35673ae351326c795029d7ad5a244bda63aa92aaf0",
+        "run": 4,
+        "ts": "2026-12-11T19:51:01+0100",
+        "file": null,
+        "proposals": []
+      }
+    ],
+    "PLAN": [
+      {
+        "path": ".modes/PLAN_r6_p9_p10.md",
+        "sha256": "8caeddbae23f7b7ebf7495e774da8584f8dee1e1eae76634a321ed18bd88824c",
+        "run": 5,
+        "ts": "2026-12-11T19:51:02+0100",
+        "file": null,
+        "proposals": []
+      }
+    ],
+    "INST": [
+      {
+        "path": ".modes/INST_actorcore_v6.json",
+        "sha256": "7d208c539a569b375e28156d488ddf4dba403e340e26742db287e6917b39e081",
+        "run": 5,
+        "ts": "2026-12-11T19:51:02+0100",
+        "file": "js/actors/actorcore.js",
+        "proposals": []
+      },
+      {
+        "path": ".modes/INST_mailactor_v6.json",
+        "sha256": "18495ff4aa3c141abe040429255055c27866c1613a720afa0f848b167715d308",
+        "run": 7,
+        "ts": "2026-12-11T19:51:03+0100",
+        "file": "js/actors/mailactor.js",
+        "proposals": []
+      },
+      {
+        "path": ".modes/INST_bootloader_v6.json",
+        "sha256": "37b56e1705682a1149ca7f6a8de6465ece4b4f609060b55ebc69982385673865",
+        "run": 11,
+        "ts": "2026-12-11T19:51:50+0100",
+        "file": "js/bootloader.js",
+        "proposals": []
+      }
+    ],
+    "TRACE": [
+      {
+        "path": ".modes/TRACE_C7_js__actors__actorcore.js.json",
+        "sha256": "2911c4ac2fc82e9a59fc3bd8d4a4731557533a0eb844075efa76472303f4209e",
+        "run": 7,
+        "ts": "2026-12-11T19:51:03+0100",
+        "file": "js/actors/actorcore.js",
+        "proposals": []
+      },
+      {
+        "path": ".modes/TRACE_C9_js__actors__mailactor.js.json",
+        "sha256": "e8a7b5b3925ff33fee6e7d479797eb3c5ae51479cf7c7ce889e4c6d578df44d8",
+        "run": 9,
+        "ts": "2026-12-11T19:51:03+0100",
+        "file": "js/actors/mailactor.js",
+        "proposals": []
+      },
+      {
+        "path": ".modes/TRACE_C13_js__bootloader.js.json",
+        "sha256": "9403f057afb23386c27757d81f301767fe46ac58b93b8aec6035cb90f3846d8e",
+        "run": 13,
+        "ts": "2026-12-11T19:51:50+0100",
+        "file": "js/bootloader.js",
+        "proposals": []
+      }
+    ]
+  },
+  "files": {
+    "js/actors/actorcore.js": {
+      "status": "COMPLETE",
+      "inst": ".modes/INST_actorcore_v6.json",
+      "sha_before": "6c72885207d334ed58a31399b2f16cf4751165e7af7e358347ab248b10fe74ce",
+      "sha_after": "787a6c474f051aa96bcd7b78df85d3a189af41e9e192d7f695b6d9640d44570f",
+      "trace": ".modes/TRACE_C7_js__actors__actorcore.js.json",
+      "applied": [
+        "I001"
+      ],
+      "n_ops": 1,
+      "proposals": [
+        "P9"
+      ],
+      "seq": 1,
+      "verification": "PASS",
+      "tier": "S0",
+      "reason": "in-scope: P9/P10 from REASONED 19",
+      "from": null,
+      "to": null,
+      "impact": null
+    },
+    "js/actors/mailactor.js": {
+      "status": "COMPLETE",
+      "inst": ".modes/INST_mailactor_v6.json",
+      "sha_before": "60f4771fc6b4342bed47d9a558f57da3d27fc3d95aab8cae133373ce1c229528",
+      "sha_after": "cbfc6bed6c3fd8f7fb3864b652a33d7460eb9e978f31adfa5e0ae8af75893748",
+      "trace": ".modes/TRACE_C9_js__actors__mailactor.js.json",
+      "applied": [
+        "I001"
+      ],
+      "n_ops": 1,
+      "proposals": [
+        "P9"
+      ],
+      "seq": 2,
+      "verification": "PASS",
+      "tier": "S0",
+      "reason": "in-scope: P9/P10 from REASONED 19",
+      "from": null,
+      "to": null,
+      "impact": null
+    },
+    "js/bootloader.js": {
+      "status": "COMPLETE",
+      "inst": ".modes/INST_bootloader_v6.json",
+      "sha_before": "dd8be3851795914f187493fe4bf2f3f9af17ecec3a85019342a86f2202220acb",
+      "sha_after": "69a1d033f56725c88271dba7b1f7f7e4c8643e10f1758cac7b933c438f1a9dbe",
+      "trace": ".modes/TRACE_C13_js__bootloader.js.json",
+      "applied": [
+        "I001",
+        "I002",
+        "I003",
+        "I004",
+        "I005",
+        "I006",
+        "I007",
+        "I008"
+      ],
+      "n_ops": 8,
+      "proposals": [
+        "P10"
+      ],
+      "seq": 3,
+      "verification": "PASS",
+      "tier": "S0",
+      "reason": "in-scope: P9/P10 from REASONED 19",
+      "from": null,
+      "to": null,
+      "impact": null
+    }
+  },
+  "order": [
+    "js/actors/actorcore.js",
+    "js/actors/mailactor.js",
+    "js/bootloader.js"
+  ],
+  "deviations": [],
+  "history": [
+    {
+      "event": "query-verify",
+      "result": "PASS",
+      "note": "P9/P10 materialisation",
+      "ts": "2026-12-11T19:51:00+0100",
+      "run": 0
+    },
+    {
+      "event": "enter",
+      "frm": null,
+      "to": "ANALYSIS",
+      "directive": "materialise P9 and P10",
+      "deviation": null,
+      "file": null,
+      "files": null,
+      "ts": "2026-12-11T19:51:00+0100",
+      "run": 1
+    },
+    {
+      "event": "scope-add",
+      "file": "js/actors/actorcore.js",
+      "tier": "S0",
+      "reason": "in-scope: P9/P10 from REASONED 19",
+      "ts": "2026-12-11T19:51:00+0100",
+      "run": 1
+    },
+    {
+      "event": "scope-add",
+      "file": "js/actors/mailactor.js",
+      "tier": "S0",
+      "reason": "in-scope: P9/P10 from REASONED 19",
+      "ts": "2026-12-11T19:51:00+0100",
+      "run": 1
+    },
+    {
+      "event": "scope-add",
+      "file": "js/bootloader.js",
+      "tier": "S0",
+      "reason": "in-scope: P9/P10 from REASONED 19",
+      "ts": "2026-12-11T19:51:00+0100",
+      "run": 1
+    },
+    {
+      "event": "proposal-add",
+      "ids": [
+        "P9",
+        "P10"
+      ],
+      "status": null,
+      "ts": "2026-12-11T19:51:01+0100",
+      "run": 1
+    },
+    {
+      "event": "artefact",
+      "kind": "ANALYSIS",
+      "path": ".modes/ANALYSIS_pipelines-cleanup_amendment20.md",
+      "ts": "2026-12-11T19:51:01+0100",
+      "run": 1
+    },
+    {
+      "event": "enter",
+      "frm": "ANALYSIS",
+      "to": "FORMALIZATION",
+      "directive": "formalise P9/P10",
+      "deviation": null,
+      "file": null,
+      "files": null,
+      "ts": "2026-12-11T19:51:01+0100",
+      "run": 2
+    },
+    {
+      "event": "artefact",
+      "kind": "FORMAL",
+      "path": ".modes/FORMAL_pipelines-cleanup_19.md",
+      "ts": "2026-12-11T19:51:01+0100",
+      "run": 2
+    },
+    {
+      "event": "proposal-set",
+      "ids": [
+        "P9",
+        "P10"
+      ],
+      "status": "FORMALIZED",
+      "ts": "2026-12-11T19:51:01+0100",
+      "run": 2
+    },
+    {
+      "event": "enter",
+      "frm": "FORMALIZATION",
+      "to": "PROOF-GENERATION",
+      "directive": "discharge O1-O7",
+      "deviation": null,
+      "file": null,
+      "files": null,
+      "ts": "2026-12-11T19:51:01+0100",
+      "run": 3
+    },
+    {
+      "event": "artefact",
+      "kind": "PROOF",
+      "path": ".modes/PROOF_pipelines-cleanup_19.md",
+      "ts": "2026-12-11T19:51:01+0100",
+      "run": 3
+    },
+    {
+      "event": "enter",
+      "frm": "PROOF-GENERATION",
+      "to": "REASONER",
+      "directive": "judge P9/P10",
+      "deviation": null,
+      "file": null,
+      "files": null,
+      "ts": "2026-12-11T19:51:01+0100",
+      "run": 4
+    },
+    {
+      "event": "artefact",
+      "kind": "REASONED",
+      "path": ".modes/REASONED_pipelines-cleanup_19.md",
+      "ts": "2026-12-11T19:51:01+0100",
+      "run": 4
+    },
+    {
+      "event": "proposal-set",
+      "ids": [
+        "P9",
+        "P10"
+      ],
+      "status": "PROVEN",
+      "ts": "2026-12-11T19:51:02+0100",
+      "run": 4
+    },
+    {
+      "event": "freeze",
+      "ids": [
+        "P9",
+        "P10"
+      ],
+      "ts": "2026-12-11T19:51:02+0100",
+      "run": 4
+    },
+    {
+      "event": "enter",
+      "frm": "REASONER",
+      "to": "BLUEPRINTS",
+      "directive": "plan the three cycles",
+      "deviation": null,
+      "file": null,
+      "files": null,
+      "ts": "2026-12-11T19:51:02+0100",
+      "run": 5
+    },
+    {
+      "event": "scope-order",
+      "order": [
+        "js/actors/actorcore.js",
+        "js/actors/mailactor.js",
+        "js/bootloader.js"
+      ],
+      "ts": "2026-12-11T19:51:02+0100",
+      "run": 5
+    },
+    {
+      "event": "artefact",
+      "kind": "PLAN",
+      "path": ".modes/PLAN_r6_p9_p10.md",
+      "ts": "2026-12-11T19:51:02+0100",
+      "run": 5
+    },
+    {
+      "event": "artefact",
+      "kind": "INST",
+      "path": ".modes/INST_actorcore_v6.json",
+      "ts": "2026-12-11T19:51:02+0100",
+      "run": 5
+    },
+    {
+      "event": "enter",
+      "frm": "BLUEPRINTS",
+      "to": "INSTRUCTIONS",
+      "directive": "continue",
+      "deviation": null,
+      "file": "js/actors/actorcore.js",
+      "files": null,
+      "ts": "2026-12-11T19:51:02+0100",
+      "run": 6
+    },
+    {
+      "event": "enter",
+      "frm": "INSTRUCTIONS",
+      "to": "EXECUTION",
+      "directive": "continue",
+      "deviation": null,
+      "file": "js/actors/actorcore.js",
+      "files": null,
+      "ts": "2026-12-11T19:51:02+0100",
+      "run": 7
+    },
+    {
+      "event": "file-cycle-complete",
+      "file": "js/actors/actorcore.js",
+      "sha_after": "787a6c474f051aa96bcd7b78df85d3a189af41e9e192d7f695b6d9640d44570f",
+      "ts": "2026-12-11T19:51:03+0100",
+      "run": 7
+    },
+    {
+      "event": "artefact",
+      "kind": "INST",
+      "path": ".modes/INST_mailactor_v6.json",
+      "ts": "2026-12-11T19:51:03+0100",
+      "run": 7
+    },
+    {
+      "event": "enter",
+      "frm": "EXECUTION",
+      "to": "INSTRUCTIONS",
+      "directive": "continue",
+      "deviation": null,
+      "file": "js/actors/mailactor.js",
+      "files": null,
+      "ts": "2026-12-11T19:51:03+0100",
+      "run": 8
+    },
+    {
+      "event": "enter",
+      "frm": "INSTRUCTIONS",
+      "to": "EXECUTION",
+      "directive": "continue",
+      "deviation": null,
+      "file": "js/actors/mailactor.js",
+      "files": null,
+      "ts": "2026-12-11T19:51:03+0100",
+      "run": 9
+    },
+    {
+      "event": "file-cycle-complete",
+      "file": "js/actors/mailactor.js",
+      "sha_after": "cbfc6bed6c3fd8f7fb3864b652a33d7460eb9e978f31adfa5e0ae8af75893748",
+      "ts": "2026-12-11T19:51:03+0100",
+      "run": 9
+    },
+    {
+      "event": "artefact",
+      "kind": "INST",
+      "path": ".modes/INST_bootloader_v6.json",
+      "ts": "2026-12-11T19:51:03+0100",
+      "run": 9
+    },
+    {
+      "event": "enter",
+      "frm": "EXECUTION",
+      "to": "INSTRUCTIONS",
+      "directive": "continue",
+      "deviation": null,
+      "file": "js/bootloader.js",
+      "files": null,
+      "ts": "2026-12-11T19:51:03+0100",
+      "run": 10
+    },
+    {
+      "event": "enter",
+      "frm": "INSTRUCTIONS",
+      "to": "EXECUTION",
+      "directive": "continue",
+      "deviation": null,
+      "file": "js/bootloader.js",
+      "files": null,
+      "ts": "2026-12-11T19:51:03+0100",
+      "run": 11
+    },
+    {
+      "event": "artefact",
+      "kind": "INST",
+      "path": ".modes/INST_bootloader_v6.json",
+      "ts": "2026-12-11T19:51:50+0100",
+      "run": 11
+    },
+    {
+      "event": "enter",
+      "frm": "EXECUTION",
+      "to": "INSTRUCTIONS",
+      "directive": "continue",
+      "deviation": null,
+      "file": "js/bootloader.js",
+      "files": null,
+      "ts": "2026-12-11T19:51:50+0100",
+      "run": 12
+    },
+    {
+      "event": "enter",
+      "frm": "INSTRUCTIONS",
+      "to": "EXECUTION",
+      "directive": "continue",
+      "deviation": null,
+      "file": "js/bootloader.js",
+      "files": null,
+      "ts": "2026-12-11T19:51:50+0100",
+      "run": 13
+    },
+    {
+      "event": "file-cycle-complete",
+      "file": "js/bootloader.js",
+      "sha_after": "69a1d033f56725c88271dba7b1f7f7e4c8643e10f1758cac7b933c438f1a9dbe",
+      "ts": "2026-12-11T19:51:50+0100",
+      "run": 13
+    },
+    {
+      "event": "verify-cross",
+      "status": "PASS",
+      "ts": "2026-12-11T19:52:47+0100",
+      "run": 13
+    }
+  ],
+  "cross": {
+    "status": "PASS",
+    "ts": "2026-12-11T19:52:47+0100",
+    "seq": 8
+  },
+  "release": "ALLOWED"
+}

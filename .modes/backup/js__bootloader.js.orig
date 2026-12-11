@@ -2,9 +2,6 @@ var pipelinesmanifest = [
   { src: 'factory/mailboxconfig.js', provides: [
     'MAILBOXCONFIG', 'mailboxresolve', 'bootloadermailboxconfig', 'appinitmailboxconfig'
   ] },
-  { src: 'factory/tuning/limits.js', provides: [
-    'fnmaxsourcechars'
-  ] },
   { src: 'factory/contract.js', provides: ['makecontract'] },
   { src: 'factory/tokenscanner.js', provides: [
     'isidentifierstart', 'isidentifierpart'
@@ -39,7 +36,6 @@ var pipelinesmanifest = [
     'pushframe', 'popframe', 'peekframe', 'snapshotstack', 'restorestack',
     'currentcontinuation', 'chaincontinuations', 'getcurrentcallerid'
   ] },
-  { src: 'factory/callwithstack.js', provides: ['callwithstack'] },
 
   { src: 'factory/colorutils.js', provides: ['colorcore', 'colorharmony', 'colorcontrast', 'colorpalettes'] },
 
@@ -140,22 +136,28 @@ var pipelinesmanifest = [
   ], owner: 'EXECUTIONACTOR', types: ['PIPELINELOADED', 'ENVUPDATED', 'GETSTATUS', 'EXECUTEELEMENT',
     'AWAITTASK', 'GETTASKS', 'GETTASKSTATUS', 'CANCELTASK', 'STOPTASK', 'CCCABORT',
     'CCCCONTINUE', 'CCCRETRY', 'TASKSETTLED', 'RECOVER', 'REGISTERPIPELINE', 'PING'] },
-  { src: 'context.js', provides: ['createinitialworldmap', 'updateworldmap', 'select'] },
 
   { src: 'actors/renderactorprimitives.js',
     source: 'actors/renderactor.js',
     provides: [
       'VALIDATEDOMQUERYCOMMAND', 'DOMQUERYCOMMANDREGISTRY'
     ] },
-  { src: 'actors/renderactormetrics.js',
-    source: 'actors/renderactor.js',
-    provides: [] },
   { src: 'actors/renderactorevents.js',
     source: 'actors/renderactor.js',
     provides: [] },
   { src: 'actors/renderactorstyle.js',
     source: 'actors/renderactor.js',
     provides: ['sasplitwhitespace'] },
+  { src: 'actors/renderactorcorrections.js',
+    source: 'actors/renderactor.js',
+    provides: [
+      'LCCORRECTIONMAXITER', 'LCGETCANDIDATEELEMENTS',
+      'LCCHECKSPACINGDOC', 'LCCORRECTSPACINGDOC',
+      'LCCHECKOVERLAPDOC', 'LCCORRECTOVERLAPDOC',
+      'LCCHECKSCROLLABILITYDOC', 'LCCORRECTSCROLLABILITYDOC',
+      'LCCHECKCONTROLLEDOVERLAYDOC', 'LCCORRECTCONTROLLEDOVERLAYDOC',
+      'LCCHECKOVERFLOWDOC', 'LCCORRECTOVERFLOWDOC'
+    ] },
   { src: 'actors/renderactorhandlerqueries.js',
     source: 'actors/renderactor.js',
     provides: [] },
@@ -214,7 +216,6 @@ var pipelinesmanifest = [
   { src: 'blocks/txblocks.js', provides: ['TXVERBS', 'TXNORMAL', 'txapplydeep', 'txclassify', 'txclassifychildren', 'txenvfor', 'txenvwalk', 'txenvmap', 'txkindof', 'txislist', 'txstartsmarkerx', 'txmdheading', 'txmdlines', 'txstructuredkey', 'txruncommand', 'txruncommands', 'txplanfor', 'txispairtag', 'txallpairchildren', 'txassertnormal', 'txassertnormalnode', 'txstartsheading', 'txisheadingtag', 'txnpath', 'txwalk', 'txwalkchildren'] },
   { src: 'nodes/txconvert.js', provides: ['TXCONVERTMAXPASSES', 'txshapecanon', 'txsamecanonical', 'txconvertdeep', 'txconvert'] },
   { src: 'nodes/txprojection.js', provides: ['TXFIELDVOCAB', 'gettxfieldvocab', 'txinlist', 'txfieldwhy', 'txlabelnormal', 'txsignificant', 'txfirstwhere', 'txisheading', 'txpairvalue', 'txlistitems', 'txlistfromtree', 'txheadingvalue', 'txlisttexts', 'txclonefield', 'mergeyjrules', 'txpicktext', 'recordfromtree'] },
-    { src: 'nodes/txtypes.js', provides: ['TXTYPES', 'txtypeschema', 'txtypewhy', 'txtypevalidate', 'txtypecheck'] },
 { src: 'blocks/ruleblocks.js', provides: ['YJRULEEFFECTS', 'YJRULEStages', 'yjrulestage', 'yjtruletagalias', 'yjtrulecheck', 'yjtruletable', 'yjrulestagetable'] },
   { src: 'factory/pipelinecompilers.js',
     source: 'factory/blockcompiler.js',
@@ -229,6 +230,17 @@ var pipelinesmanifest = [
     source: 'factory/blockcompiler.js',
     provides: [
       'buildblockproperties', 'wrapblockresult'
+    ] },
+  { src: 'factory/blockcompilersblocks.js',
+    source: 'factory/blockcompiler.js',
+    provides: [
+      'buildtheoriesdebug_full', 'createblockcompilers'
+    ] },
+  { src: 'factory/blockcompilerstheory.js',
+    source: 'factory/blockcompiler.js',
+    provides: [
+      'buildtheoriesdebug', 'removenodefromast', 'countnodes',
+      'runregionfixpoint', 'runnamefixpoint'
     ] },
   { src: 'factory/pipelineorchestration.js',
     source: 'factory/blockcompiler.js',
@@ -280,9 +292,6 @@ function getroot() {
 }
 
 function checkexistence(entry) {
-  // `provides` is a ONE-DIRECTIONAL post-load claim: after this row loads, these names exist. It is not an
-  // export inventory — the runtime never resolves block `deps` from it (that is buildblockproperties, which
-  // reads the global scope and throws on a missing name). See docs/USAGE.md, "What the manifest provides means".
   var root = getroot();
   var missing = [];
   entry.provides.forEach(function(name) {

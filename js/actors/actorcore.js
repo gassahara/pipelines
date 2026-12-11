@@ -752,3 +752,10 @@ function makeactorfacade(ACTORNAME, HANDLEINSTANCEFN) {
     GETACTIONRESULT: function (ID) { return HANDLEINSTANCEFN().GETACTIONRESULT(ID); }
   };
 }
+function makebehaviour(ACTORNAME) {
+  return function (ENV, MESSAGE) {
+    var OUT = INVOKEHANDLER(ACTORNAME, ENV, MESSAGE);
+    if (OUT.matched !== true) return ENV;
+    return OUT.result;
+  };
+}

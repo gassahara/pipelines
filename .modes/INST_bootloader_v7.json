@@ -1,0 +1,33 @@
+{
+  "file": "js/bootloader.js",
+  "source_sha256": "69a1d033f56725c88271dba7b1f7f7e4c8643e10f1758cac7b933c438f1a9dbe",
+  "create": false,
+  "blueprint_operations": [
+    "PLAN-7/base"
+  ],
+  "structural": "none",
+  "file_checks": [
+    {
+      "kind": "occurs",
+      "text": "var pipelinesbase = \"js/\";",
+      "count": 1
+    },
+    {
+      "kind": "absent",
+      "text": "FRAMEWORK/js/"
+    }
+  ],
+  "operations": [
+    {
+      "id": "I001",
+      "order": 1,
+      "op": "SUBSTITUTE",
+      "expected": "var pipelinesbase = \"FRAMEWORK/js/\";",
+      "replacement": "var pipelinesbase = \"js/\";",
+      "expected_count": 1,
+      "proposal_ref": "P12",
+      "plan_ref": "PLAN-7/base",
+      "post": []
+    }
+  ]
+}
