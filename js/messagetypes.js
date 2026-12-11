@@ -186,7 +186,7 @@ function REGISTERMESSAGETYPE(TYPEVALUE) {
   var CURRENT = DYNAMICMESSAGETYPESREF.current;
   if (CURRENT[NAME] === undefined) {
     var NEXT = {};
-    Object.keys(CURRENT).forEach(function (K) { NEXT[K] = CURRENT[K]; });
+    copykeys(CURRENT, NEXT);
     NEXT[NAME] = NAME;
     DYNAMICMESSAGETYPESREF.current = Object.freeze(NEXT);
   }

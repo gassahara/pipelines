@@ -172,7 +172,7 @@ function REGISTERBROADCASTTYPE(TYPE) {
   var CURRENT = BROADCASTTYPESREF.current;
   if (CURRENT[TYPE] !== undefined) return TYPE;
   var NEXT = {};
-  Object.keys(CURRENT).forEach(function (K) { NEXT[K] = CURRENT[K]; });
+  copykeys(CURRENT, NEXT);
   NEXT[TYPE] = true;
   BROADCASTTYPESREF.current = Object.freeze(NEXT);
   return TYPE;
@@ -212,7 +212,7 @@ function REGISTERMAILBOXEXEMPT(RECIPIENT) {
   var CURRENT = MAILBOXEXEMPTREF.current;
   if (CURRENT[RECIPIENT] !== undefined) return RECIPIENT;
   var NEXT = {};
-  Object.keys(CURRENT).forEach(function (K) { NEXT[K] = CURRENT[K]; });
+  copykeys(CURRENT, NEXT);
   NEXT[RECIPIENT] = true;
   MAILBOXEXEMPTREF.current = Object.freeze(NEXT);
   return RECIPIENT;

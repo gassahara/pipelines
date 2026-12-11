@@ -296,24 +296,6 @@ function setblockcompilertools(tools) {
 
 
 
-function MATCHESTYPES(VALUE, SPEC) {
-  if (typeof SPEC !== 'string' || SPEC.length === 0) return true;
-  var OPTIONAL = SPEC.charAt(SPEC.length - 1) === '?';
-  var EXPECTED = OPTIONAL ? SPEC.slice(0, -1) : SPEC;
-  if (VALUE === undefined || VALUE === null) return OPTIONAL;
-  if (EXPECTED === 'any') return true;
-  if (EXPECTED === 'array') return Array.isArray(VALUE);
-  if (EXPECTED === 'object') return typeof VALUE === 'object' && VALUE !== null && !Array.isArray(VALUE);
-  return typeof VALUE === EXPECTED;
-}
-
-function DESCRIBEOBSERVED(VALUE) {
-  if (VALUE === null) return 'null';
-  if (VALUE === undefined) return 'undefined';
-  if (Array.isArray(VALUE)) return 'array';
-  return typeof VALUE;
-}
-
 
 
 

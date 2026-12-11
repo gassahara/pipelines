@@ -124,3 +124,9 @@ function logblockdebug(state, prefix, blockid, values) {
   logdebug(state, prefix, blockid + ' ' + serialized);
 }
 
+
+function verbositylevel(OPTIONS) {
+  if (typeof OPTIONS === 'number') return OPTIONS;
+  if (OPTIONS && OPTIONS.VERBOSITY !== undefined) return OPTIONS.VERBOSITY;
+  return OPTIONS && OPTIONS.VERBOSITYLEVEL;
+}

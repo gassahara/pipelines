@@ -22,7 +22,7 @@ function wtisarray(v) {
 }
 
 function wthasown(obj, key) {
-  return Object.prototype.hasOwnProperty.call(obj, key);
+  return hasobj(obj, key);
 }
 
 function wtcloneattrs(attrs) {

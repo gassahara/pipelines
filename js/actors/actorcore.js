@@ -57,7 +57,7 @@ function REGISTERACTORSTATE(ACTORNAME, INITIAL) {
     return CURRENT[ACTORNAME];
   }
   var NEXT = {};
-  Object.keys(CURRENT).forEach(function (K) { NEXT[K] = CURRENT[K]; });
+  copykeys(CURRENT, NEXT);
   NEXT[ACTORNAME] = INITIAL;
   ACTORSTATESREF.current = Object.freeze(NEXT);
   return INITIAL;
@@ -73,7 +73,7 @@ function GETACTORSTATE(ACTORNAME) {
 function SETACTORSTATE(ACTORNAME, ENV) {
   var CURRENT = ACTORSTATESREF.current;
   var NEXT = {};
-  Object.keys(CURRENT).forEach(function (K) { NEXT[K] = CURRENT[K]; });
+  copykeys(CURRENT, NEXT);
   NEXT[ACTORNAME] = ENV;
   ACTORSTATESREF.current = Object.freeze(NEXT);
   return ENV;
@@ -180,7 +180,7 @@ function SETRENDERACTOR(REGISTRY, ACTOR) {
   }
   var CURRENT = REGISTRY.current || Object.freeze({});
   var NEXT = {};
-  Object.keys(CURRENT).forEach(function (K) { NEXT[K] = CURRENT[K]; });
+  copykeys(CURRENT, NEXT);
   NEXT.RENDERACTOR = ACTOR;
   REGISTRY.current = Object.freeze(NEXT);
   return REGISTRY;
@@ -215,7 +215,7 @@ function REGISTERTRIGGER(REGISTRY, KEY, VALUE) {
   }
   var CURRENT = REGISTRY.current;
   var NEXT = {};
-  Object.keys(CURRENT).forEach(function (K) { NEXT[K] = CURRENT[K]; });
+  copykeys(CURRENT, NEXT);
   NEXT[KEY] = VALUE;
   REGISTRY.current = Object.freeze(NEXT);
   return VALUE;
@@ -243,7 +243,7 @@ function REVALIDATEALL(REGISTRY) {
   if (!REGISTRY || typeof REGISTRY !== 'object' || !REGISTRY.current) return {};
   var CURRENT = REGISTRY.current;
   var NEXT = {};
-  Object.keys(CURRENT).forEach(function (K) { NEXT[K] = CURRENT[K]; });
+  copykeys(CURRENT, NEXT);
   REGISTRY.current = Object.freeze(NEXT);
   return NEXT;
 }
@@ -529,7 +529,7 @@ function SETBATCHWINDOW(TYPE, MS) {
   }
   var CURRENT = BATCHWINDOWSREF.current;
   var NEXT = {};
-  Object.keys(CURRENT).forEach(function (K) { NEXT[K] = CURRENT[K]; });
+  copykeys(CURRENT, NEXT);
   NEXT[TYPE] = MS;
   BATCHWINDOWSREF.current = Object.freeze(NEXT);
   return MS;
@@ -546,7 +546,7 @@ function SETVERBOSITYTHRESHOLD(TYPE, LEVEL) {
   }
   var CURRENT = VERBOSITYTHRESHOLDREF.current;
   var NEXT = {};
-  Object.keys(CURRENT).forEach(function (K) { NEXT[K] = CURRENT[K]; });
+  copykeys(CURRENT, NEXT);
   NEXT[TYPE] = LEVEL;
   VERBOSITYTHRESHOLDREF.current = Object.freeze(NEXT);
   return LEVEL;
@@ -633,7 +633,7 @@ function REGISTERCCCHANDLER(TOKEN, HANDLER) {
   }
   var CURRENT = CCCREGISTRYREF.current;
   var NEXT = {};
-  Object.keys(CURRENT).forEach(function (K) { NEXT[K] = CURRENT[K]; });
+  copykeys(CURRENT, NEXT);
   NEXT[TOKEN] = HANDLER;
   CCCREGISTRYREF.current = Object.freeze(NEXT);
   return HANDLER;
@@ -758,4 +758,8 @@ function makebehaviour(ACTORNAME) {
     if (OUT.matched !== true) return ENV;
     return OUT.result;
   };
+}
+
+function copykeys(SRC, DST) {
+  Object.keys(SRC).forEach(function (K) { DST[K] = SRC[K]; });
 }

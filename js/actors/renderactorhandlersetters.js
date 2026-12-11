@@ -172,10 +172,7 @@ function RENDERHANDLER_SETPOSITION(ENV, ARGS) {
 }
 
 function RENDERHANDLER_SETSTYLE(ENV, ARGS) {
-  return WITHELEMENTRETRY(ARGS.ID, null, function(EL) {
-    applystylemap(EL, ARGS.VALUE, 'style');
-  }).then(function() { return { RESPONSE: true }; })
-    .catch(function(ERR) { return { RESPONSE: { ERROR: ERR.message || String(ERR) } }; });
+  return RENDERHANDLER_SETPOSITION(ENV, ARGS);
 }
 
 function RENDERHANDLER_SETVALUE(ENV, ARGS) {

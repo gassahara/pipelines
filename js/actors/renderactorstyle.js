@@ -455,14 +455,14 @@ function SUGETEFFECTIVEBACKGROUND(EL, stylizercore) {
 }
 
 function SUGETRGBHEX(input, sc) {
-    var core = (sc && sc.color && sc.color.core) || (typeof colorcore !== 'undefined' ? colorcore : null);
+    var core = colorcoreof(sc);
     if (!core) return input;
     var rgb = core.hextorgb(input, core);
     return core.rgbtohex(rgb[0], rgb[1], rgb[2], core);
 }
 
 function SUHARMONYSCORE(fg, bg, sc) {
-    var core = (sc && sc.color && sc.color.core) || (typeof colorcore !== 'undefined' ? colorcore : null);
+    var core = colorcoreof(sc);
     if (!core) return 0.7;
     var fghsl = core.rgbtohsl.apply(null, core.hextorgb(fg, core));
     var bghsl = core.rgbtohsl.apply(null, core.hextorgb(bg, core));
@@ -656,7 +656,7 @@ function SUOPTIMIZECONTRAST(root, themestyles, options, sc) {
     var minratio = (options && options.minratio != null) ? options.minratio : 4.5;
     var count = 0;
     var els = Array.prototype.slice.call(root.getElementsByTagName('*'));
-    var core = (sc && sc.color && sc.color.core) || (typeof colorcore !== 'undefined' ? colorcore : null);
+    var core = colorcoreof(sc);
     var contrast = (sc && sc.color && sc.color.contrast) || (typeof colorcontrast !== 'undefined' ? colorcontrast : null);
     var harmony = (sc && sc.color && sc.color.harmony) || (typeof colorharmony !== 'undefined' ? colorharmony : null);
     if (!core || !contrast) return 0;
@@ -679,7 +679,7 @@ function SUOPTIMIZECONTRAST(root, themestyles, options, sc) {
 function SUOPTIMIZEHARMONY(root, themestyles, options, sc) {
     var count = 0;
     var els = Array.prototype.slice.call(root.getElementsByTagName('*'));
-    var core = (sc && sc.color && sc.color.core) || (typeof colorcore !== 'undefined' ? colorcore : null);
+    var core = colorcoreof(sc);
     var harmony = (sc && sc.color && sc.color.harmony) || (typeof colorharmony !== 'undefined' ? colorharmony : null);
     if (!core || !harmony) return 0;
     els.forEach(function(EL) {
@@ -739,7 +739,7 @@ function SUOPTIMIZEBUTTONVISIBILITY(root, sc) {
 function SUVERIFYCONTRAST(root, minratio, sc) {
     if (minratio === undefined) minratio = 4.5;
     var violations = [];
-    var core = (sc && sc.color && sc.color.core) || (typeof colorcore !== 'undefined' ? colorcore : null);
+    var core = colorcoreof(sc);
     var contrast = (sc && sc.color && sc.color.contrast) || (typeof colorcontrast !== 'undefined' ? colorcontrast : null);
     if (!core || !contrast) return violations;
     function walk(EL) {
@@ -794,7 +794,7 @@ function SUVERIFYBUTTONVISIBILITY(root, sc) {
 function SUVERIFYHARMONY(root, options, sc) {
     if (options === undefined) options = {};
     var violations = [];
-    var core = (sc && sc.color && sc.color.core) || (typeof colorcore !== 'undefined' ? colorcore : null);
+    var core = colorcoreof(sc);
     var harmony = (sc && sc.color && sc.color.harmony) || (typeof colorharmony !== 'undefined' ? colorharmony : null);
     if (!core || !harmony) return violations;
     Array.prototype.slice.call(root.getElementsByTagName('*')).forEach(function(EL) {

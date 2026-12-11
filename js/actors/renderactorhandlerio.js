@@ -128,7 +128,7 @@ function RENDERHANDLER_CREATEFROMHTML(ENV, ARGS) {
 
 function RENDERHANDLER_PROPERTY(ENV, ARGS) {
   var EL = requireelement(ARGS.ID, function() { return null; });
-  if (!EL) return { RESPONSE: { ERROR: 'element not found: ' + ARGS.ID } };
+  if (!EL) return FAILEDELEMENT(ARGS.ID);
   var FN = EL[ARGS.NAME];
   if (typeof FN !== 'function') return { RESPONSE: { ERROR: 'property "' + ARGS.NAME + '" is not a function' } };
   try { return { RESPONSE: FN.apply(EL, ARGS.ARGUMENTS || []) }; } catch (E) { return { RESPONSE: { ERROR: E.message } }; }
@@ -305,3 +305,11 @@ REGISTERACTORMESSAGE('RENDERACTOR', LOADINGINDICATORTYPE,
 
 REGISTERACTORMESSAGE('RENDERACTOR', REGISTEREVENTLISTENERTYPE,
 		     RENDERHANDLER_REGISTEREVENTLISTENER);
+
+function FAILEDELEMENT(ID) {
+  return { RESPONSE: { ERROR: 'element not found: ' + ID } };
+}
+
+function SKIPPEDELEMENT(ID) {
+  return { RESPONSE: { APPLIED: false, SKIPPED: 'element not found: ' + ID } };
+}

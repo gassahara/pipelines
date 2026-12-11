@@ -665,3 +665,7 @@ var colorpalettes = {
     return rulesetFn(overrides || {});
   }
 };
+
+function colorcoreof(SC) {
+  return (SC && SC.color && SC.color.core) || (typeof colorcore !== 'undefined' ? colorcore : null);
+}

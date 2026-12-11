@@ -676,7 +676,7 @@ function GETACTIONRESULT(ID) { return EXECUTIONFACADE.GETACTIONRESULT(ID); }
 
 function STARTEXECUTIONACTOR(OPTIONS) {
   if (OPTIONS !== undefined) {
-    var LVL = typeof OPTIONS === 'number' ? OPTIONS : (OPTIONS && OPTIONS.VERBOSITY !== undefined ? OPTIONS.VERBOSITY : (OPTIONS && OPTIONS.VERBOSITYLEVEL));
+    var LVL = verbositylevel(OPTIONS);
     if (LVL !== undefined) { var ENV = GETACTORSTATE('WORLDMAPACTOR'); if (ENV) ENV.VERBOSITY = LVL; }
   }
   return {

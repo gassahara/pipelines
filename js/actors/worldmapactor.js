@@ -229,7 +229,7 @@ REGISTERACTORSTATE('WORLDMAPACTOR', {});
 
 function STARTWORLDMAPACTOR(OPTIONS) {
   if (OPTIONS !== undefined) {
-    var LVL = typeof OPTIONS === 'number' ? OPTIONS : (OPTIONS && OPTIONS.VERBOSITY !== undefined ? OPTIONS.VERBOSITY : (OPTIONS && OPTIONS.VERBOSITYLEVEL));
+    var LVL = verbositylevel(OPTIONS);
     if (LVL !== undefined) {
       WORLDMAPSTATE = { level: LVL };
       var ENVFORVERBOSITY = GETACTORSTATE('WORLDMAPACTOR');
