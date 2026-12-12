@@ -1,0 +1,12 @@
+CONTAINER -> <row>
+PROPOSAL -> <proposal>
+STEP -> <step>
+PASS -> <pass>
+REPORT -> <report>
+KIND -> <kind>
+STAGE -> <stageref>
+STATE -> <state>
+TOTALS -> <totals>
+IDENT -> <ident>
+NAT -> <nat>
+BOOL -> <bool>

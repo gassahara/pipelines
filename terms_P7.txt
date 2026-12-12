@@ -1,0 +1,6 @@
+REGISTRY-LIST -> <list>
+MEMBERSHIP -> <member>
+COMMAND -> <command>
+PROPERTIES -> <props>
+VERDICT -> <verdict>
+REFUSAL -> <reason>

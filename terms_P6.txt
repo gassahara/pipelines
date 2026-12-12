@@ -1,0 +1,9 @@
+AFTER-HOOK -> <hook>
+MESSAGE-TYPE -> <msgtype>
+TRIGGER-TEST -> <trig>
+SUPPRESSION -> <off>
+THENABLE-RESULT -> <result>
+RECORD-INVALIDATION -> <invalidate>
+FIRST-SCHEDULE -> <first>
+SECOND-SCHEDULE -> <second>
+SETTLED-TREE -> <outcome>

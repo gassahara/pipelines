@@ -1,0 +1,8 @@
+CENSUS-ROW -> <row>
+HEADROOM -> <headroom>
+ROLE -> <role>
+PROPOSAL -> <proposal>
+KIND -> <kind>
+DISPATCH-BRANCH -> <branch>
+FOCUS-GUARD -> <guard>
+OUTCOME -> <outcome>

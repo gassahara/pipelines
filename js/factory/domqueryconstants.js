@@ -30,5 +30,5 @@ var domquerysetters = Object.freeze([
 
 var domquerymessages = Object.freeze([
   'gethtml', 'getvalue', 'getstyle', 'getposition', 'getlayout',
-  'sethtml', 'setposition', 'setstyle', 'setvalue', 'setlayout', 'toggleclass', 'property'
+  'sethtml', 'setposition', 'setstyle', 'setvalue', 'setlayout', 'toggleclass', 'property', 'relayout'
 ]);

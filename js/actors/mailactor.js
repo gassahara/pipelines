@@ -141,7 +141,11 @@ function INVOKEHANDLER(ACTORNAME, ENV, MESSAGE) {
     return { matched: false, result: undefined };
   }
   var ARGS = EXTRACTPAYLOAD(ACTORNAME, TYPE, MESSAGE);
-  return { matched: true, result: HANDLER(ENV, ARGS) };
+  var OUT = { matched: true, result: HANDLER(ENV, ARGS) };
+  if (typeof DISPATCHAFTERHOOKS === 'function') {
+    try { DISPATCHAFTERHOOKS(ACTORNAME, ENV, MESSAGE, OUT); } catch (E) { }
+  }
+  return OUT;
 }
 
 

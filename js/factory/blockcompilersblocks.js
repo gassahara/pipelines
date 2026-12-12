@@ -298,6 +298,7 @@ function createblockcompilers(blocktypes, inheritedkeys, options) {
         case 'verifybuttonvisibility':   msgtype = RNAMES.VERIFYBUTTONVISIBILITY; break;
         case 'verifyharmony':            msgtype = RNAMES.VERIFYHARMONY; break;
         case 'checkfocusvisibility':     msgtype = RNAMES.CHECKFOCUSVISIBILITY; break;
+        case 'relayout':                 msgtype = RNAMES.RELAYOUT; break;
         default: throw new Error('[DOMQUERY] unknown COMMAND: ' + cmd);
       }
 

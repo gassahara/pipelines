@@ -31,7 +31,7 @@ var DOMQUERYCOMMANDREGISTRY = {
     'optimizetextvisibility', 'optimizebuttonvisibility',
     'verifycontrast', 'verifytextvisibility', 'verifybuttonvisibility',
     'verifyharmony', 'checkfocusvisibility',
-    'canonical'
+    'canonical', 'palettegenerate', 'relayout'
   ],
   idexempt: ['getviewport', 'getscreen', 'matchmedia'],
   setterreqs: {
@@ -51,7 +51,10 @@ function VALIDATEDOMQUERYCOMMAND(CMD, PROPS) {
     ERRORS.push('requires command.COMMAND');
     return { valid: false, errors: ERRORS };
   }
-  if (DOMQUERYCOMMANDREGISTRY.messages.indexOf(CMD) === -1) {
+  var ACCEPTED = DOMQUERYCOMMANDREGISTRY.messages
+    .concat(DOMQUERYCOMMANDREGISTRY.getters)
+    .concat(DOMQUERYCOMMANDREGISTRY.setters);
+  if (ACCEPTED.indexOf(CMD) === -1) {
     ERRORS.push('unknown COMMAND: ' + CMD);
     return { valid: false, errors: ERRORS };
   }

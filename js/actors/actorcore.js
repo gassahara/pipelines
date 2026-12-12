@@ -48,6 +48,41 @@ function REGISTERACTORHANDLER(ACTORNAME, TYPE, HANDLER) {
 
 var ACTORSTATESREF = { current: Object.freeze({}) };
 
+var ACTORAFTERHOOKSREF = { current: Object.freeze({}) };
+
+function REGISTERACTORAFTERHOOK(ACTORNAME, FN) {
+  if (typeof ACTORNAME !== 'string' || ACTORNAME.length === 0) {
+    throw new Error('[REGISTERACTORAFTERHOOK] ACTORNAME must be a non-empty string');
+  }
+  if (typeof FN !== 'function') {
+    throw new Error('[REGISTERACTORAFTERHOOK] FN must be a function');
+  }
+  var CURRENT = ACTORAFTERHOOKSREF.current;
+  var LIST = Object.prototype.hasOwnProperty.call(CURRENT, ACTORNAME) ? CURRENT[ACTORNAME] : [];
+  var NEXT = {};
+  copykeys(CURRENT, NEXT);
+  NEXT[ACTORNAME] = Object.freeze(LIST.concat([FN]));
+  ACTORAFTERHOOKSREF.current = Object.freeze(NEXT);
+  return FN;
+}
+
+function GETACTORAFTERHOOKS(ACTORNAME) {
+  var CURRENT = ACTORAFTERHOOKSREF.current;
+  return Object.prototype.hasOwnProperty.call(CURRENT, ACTORNAME) ? CURRENT[ACTORNAME] : [];
+}
+
+function DISPATCHAFTERHOOKS(ACTORNAME, ENV, MESSAGE, OUT) {
+  var HOOKS = GETACTORAFTERHOOKS(ACTORNAME);
+  var RESULT = ENV;
+  for (var i = 0; i < HOOKS.length; i += 1) {
+    try {
+      var NEXTENV = HOOKS[i](ENV, MESSAGE, OUT);
+      if (NEXTENV !== undefined) RESULT = NEXTENV;
+    } catch (E) { }
+  }
+  return RESULT;
+}
+
 function REGISTERACTORSTATE(ACTORNAME, INITIAL) {
   if (typeof ACTORNAME !== 'string' || ACTORNAME.length === 0) {
     throw new Error('[REGISTERACTORSTATE] ACTORNAME must be a non-empty string');

@@ -1,0 +1,8 @@
+COMMAND -> <command>
+PROPERTIES -> <properties>
+MESSAGE -> <message>
+RESPONSE -> <response>
+OPTIONS -> <poptions>
+IDENT -> <ident>
+NAT -> <nat>
+BOOL -> <bool>

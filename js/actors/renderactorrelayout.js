@@ -1,0 +1,586 @@
+var RELAYOUTSTATE = { PASS: 0, SCHEDULED: null, INPASS: false, WATCHED: false, LAST: null, LASTROOT: null };
+var RELAYOUTRECORD = { ENTRIES: [] };
+
+var RELAYOUTTRIGGERTYPES = Object.freeze({
+  RENDER: 1, CLEAR: 1, HTML: 1, REMOVE: 1, SETSTYLES: 1, SETATTR: 1, TOGGLECLASS: 1,
+  CREATEELEMENT: 1, CREATECONTAINER: 1, CREATEFROMHTML: 1, SETHTML: 1, SETPOSITION: 1,
+  SETSTYLE: 1, SETVALUE: 1, SETLAYOUT: 1, REWRITESTYLEATTRS: 1, CONSOLIDATESTYLES: 1,
+  PANELAYOUT: 1, CANONICAL: 1, SETACCENT: 1, PALETTEGENERATE: 1,
+  CORRECTOVERFLOW: 1, CORRECTSPACING: 1, CORRECTOVERLAP: 1, CORRECTSCROLLABILITY: 1,
+  CORRECTCONTROLLEDOVERLAY: 1,
+  OPTIMIZECONTRAST: 1, OPTIMIZEHARMONY: 1, OPTIMIZETEXTVISIBILITY: 1, OPTIMIZEBUTTONVISIBILITY: 1,
+  RESTOREBODYHTML: 1, LOADSCRIPT: 1, LOADINGINDICATOR: 1
+});
+
+function RELAYOUTNOW() { return (typeof Date !== 'undefined' && typeof Date.now === 'function') ? Date.now() : 0; }
+
+function RELAYOUTROOT(ROOTORID) {
+  if (ROOTORID && typeof ROOTORID === 'object' && typeof ROOTORID.nodeType === 'number') return ROOTORID;
+  if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return null;
+  var id = (typeof ROOTORID === 'string' && ROOTORID.length > 0) ? ROOTORID : 'body';
+  if (id === 'body') return document.body || null;
+  return document.getElementById(id);
+}
+
+function RELAYOUTTAGID(EL) {
+  if (!EL || !EL.tagName) return '';
+  var tag = String(EL.tagName).toLowerCase();
+  return (EL.id ? tag + '#' + EL.id : tag);
+}
+
+function RELAYOUTKIDS(EL) {
+  var out = [];
+  if (!EL || !EL.children) return out;
+  for (var i = 0; i < EL.children.length; i += 1) out.push(EL.children[i]);
+  return out;
+}
+
+function RELAYOUTNUM(V, FALLBACK) {
+  var N = Number(V);
+  return (typeof N === 'number' && isFinite(N)) ? N : FALLBACK;
+}
+
+function RELAYOUTINLINE(EL, PROP) {
+  if (!EL || !EL.style) return '';
+  var V = EL.style[PROP];
+  return (typeof V === 'string') ? V : '';
+}
+
+function RELAYOUTSNAPSHOT(EL) {
+  if (!EL || !EL.getAttribute) return '';
+  var S = EL.getAttribute('style');
+  return (typeof S === 'string') ? S : '';
+}
+
+function RELAYOUTRESTORE(EL, SNAPSHOT) {
+  if (!EL || !EL.setAttribute) return false;
+  if (SNAPSHOT === '') {
+    if (EL.removeAttribute) EL.removeAttribute('style');
+    return true;
+  }
+  EL.setAttribute('style', SNAPSHOT);
+  return true;
+}
+
+function RELAYOUTRECORDED(ELEMENTID, PROPERTY) {
+  var LIST = RELAYOUTRECORD.ENTRIES;
+  for (var i = LIST.length - 1; i >= 0; i -= 1) {
+    if (LIST[i].ELEMENTID === ELEMENTID && LIST[i].PROPERTY === PROPERTY) return LIST[i];
+  }
+  return null;
+}
+
+function RELAYOUTRECORDWRITE(ELEMENTID, PROPERTY, WRITTEN) {
+  if (!ELEMENTID) return null;
+  RELAYOUTRECORD.ENTRIES.push({ ELEMENTID: ELEMENTID, PROPERTY: PROPERTY, WRITTEN: WRITTEN, PASS: RELAYOUTSTATE.PASS });
+  if (RELAYOUTRECORD.ENTRIES.length > 4000) RELAYOUTRECORD.ENTRIES = RELAYOUTRECORD.ENTRIES.slice(-2000);
+  return true;
+}
+
+function RELAYOUTVIEWPORT() {
+  var DOC = (typeof document !== 'undefined') ? document.documentElement : null;
+  var W = DOC ? RELAYOUTNUM(DOC.clientWidth, 0) : 0;
+  var H = DOC ? RELAYOUTNUM(DOC.clientHeight, 0) : 0;
+  return { VIEWPORTWIDTH: W, VIEWPORTHEIGHT: H };
+}
+
+function RELAYOUTCONTEXT(ROOT) {
+  var VP = RELAYOUTVIEWPORT();
+  var SC = (typeof getstylizercore === 'function') ? getstylizercore() : null;
+  var SCR = (typeof window !== 'undefined' && window.screen) ? window.screen : {};
+  var SPACING = null;
+  var PANEMAXWIDTH = null;
+  if (SC && typeof SC.computebasespacing === 'function') { try { SPACING = SC.computebasespacing(VP.VIEWPORTWIDTH); } catch (E) { SPACING = null; } }
+  if (SC && typeof SC.computepanemaxwidth === 'function') { try { PANEMAXWIDTH = SC.computepanemaxwidth(VP.VIEWPORTWIDTH, 'app-shell'); } catch (E) { PANEMAXWIDTH = null; } }
+  var DOCEL = (typeof document !== 'undefined') ? document.documentElement : null;
+  var RECT = (ROOT && typeof ROOT.getBoundingClientRect === 'function') ? ROOT.getBoundingClientRect() : { width: 0, height: 0, top: 0, bottom: 0 };
+  return {
+    VIEWPORTWIDTH: VP.VIEWPORTWIDTH, VIEWPORTHEIGHT: VP.VIEWPORTHEIGHT,
+    SCREENWIDTH: RELAYOUTNUM(SCR.width, 0), SCREENHEIGHT: RELAYOUTNUM(SCR.height, 0),
+    AVAILWIDTH: RELAYOUTNUM(SCR.availWidth, 0), AVAILHEIGHT: RELAYOUTNUM(SCR.availHeight, 0),
+    DPR: RELAYOUTNUM((typeof window !== 'undefined' && window.devicePixelRatio) ? window.devicePixelRatio : 1, 1),
+    SCROLLX: RELAYOUTNUM((typeof window !== 'undefined' && window.pageXOffset) ? window.pageXOffset : 0, 0),
+    SCROLLY: RELAYOUTNUM((typeof window !== 'undefined' && window.pageYOffset) ? window.pageYOffset : 0, 0),
+    DOCUMENTWIDTH: DOCEL ? RELAYOUTNUM(DOCEL.scrollWidth, VP.VIEWPORTWIDTH) : VP.VIEWPORTWIDTH,
+    DOCUMENTHEIGHT: DOCEL ? RELAYOUTNUM(DOCEL.scrollHeight, VP.VIEWPORTHEIGHT) : VP.VIEWPORTHEIGHT,
+    ROOTWIDTH: RELAYOUTNUM(RECT.width, 0), ROOTHEIGHT: RELAYOUTNUM(RECT.height, 0),
+    ROOTBOTTOM: RELAYOUTNUM(RECT.bottom, 0),
+    SPACING: SPACING, PANEMAXWIDTH: PANEMAXWIDTH
+  };
+}
+
+function RELAYOUTCENSUS(ROOT) {
+  var OUT = { ELEMENTS: 0, POSITIONED: 0, BUTTONS: 0, TEXT: 0, SCROLLCONTAINERS: 0, IMAGES: 0, DUPLICATEIDS: [], DUPLICATEIDSTOTAL: 0 };
+  if (!ROOT) return OUT;
+  var STACK = [ROOT];
+  var IDS = {};
+  while (STACK.length > 0) {
+    var EL = STACK.pop();
+    if (!EL || EL.nodeType !== 1) continue;
+    OUT.ELEMENTS += 1;
+    var TAG = String(EL.tagName || '').toLowerCase();
+    var S = EL.style || {};
+    if (S.position === 'absolute' || S.position === 'fixed') OUT.POSITIONED += 1;
+    if (TAG === 'button' || EL.getAttribute('role') === 'button' ||
+        (TAG === 'input' && (EL.getAttribute('type') === 'submit' || EL.getAttribute('type') === 'button'))) OUT.BUTTONS += 1;
+    if (TAG === 'img' || TAG === 'svg') OUT.IMAGES += 1;
+    if (S.overflow === 'auto' || S.overflow === 'scroll') OUT.SCROLLCONTAINERS += 1;
+    if (EL.children && EL.children.length === 0 && typeof EL.textContent === 'string' && EL.textContent.length > 0) OUT.TEXT += 1;
+    if (EL.id) {
+      if (IDS[EL.id] === undefined) IDS[EL.id] = 1;
+      else { IDS[EL.id] += 1; if (OUT.DUPLICATEIDS.length < 20 && IDS[EL.id] === 2) OUT.DUPLICATEIDS.push(EL.id); }
+    }
+    var KIDS = RELAYOUTKIDS(EL);
+    for (var i = 0; i < KIDS.length; i += 1) STACK.push(KIDS[i]);
+  }
+  var KEYS = Object.keys(IDS);
+  for (var k = 0; k < KEYS.length; k += 1) { if (IDS[KEYS[k]] > 1) OUT.DUPLICATEIDSTOTAL += 1; }
+  return OUT;
+}
+
+function RELAYOUTPARENTBOX(EL) {
+  var P = EL ? EL.parentElement : null;
+  if (!P) return { W: 0, H: 0 };
+  var CW = RELAYOUTNUM(P.clientWidth, 0);
+  var CH = RELAYOUTNUM(P.clientHeight, 0);
+  var S = P.style || {};
+  var PL = RELAYOUTNUM(parseFloat(S.paddingLeft), 0), PR = RELAYOUTNUM(parseFloat(S.paddingRight), 0);
+  var PT = RELAYOUTNUM(parseFloat(S.paddingTop), 0), PB = RELAYOUTNUM(parseFloat(S.paddingBottom), 0);
+  return { W: Math.max(0, CW - PL - PR), H: Math.max(0, CH - PT - PB) };
+}
+
+function RELAYOUTINTRINSIC(EL, SC) {
+  if (!EL || !EL.getBoundingClientRect) return { W: 0, H: 0 };
+  var R = EL.getBoundingClientRect();
+  var SW = RELAYOUTNUM(EL.scrollWidth, R.width), SH = RELAYOUTNUM(EL.scrollHeight, R.height);
+  return { W: Math.max(RELAYOUTNUM(R.width, 0), SW), H: Math.max(RELAYOUTNUM(R.height, 0), SH) };
+}
+
+function RELAYOUTFIXED(EL) {
+  if (!EL) return false;
+  var W = RELAYOUTINLINE(EL, 'width');
+  var MW = RELAYOUTINLINE(EL, 'maxWidth');
+  var H = RELAYOUTINLINE(EL, 'height');
+  if (W === '' && MW === '' && H === '') return false;
+  if (RELAYOUTRECORDED(EL.id, 'width') !== null) return false;
+  if (RELAYOUTRECORDED(EL.id, 'height') !== null) return false;
+  return true;
+}
+
+function RELAYOUTWRAPPER(EL) {
+  if (!EL || !EL.children || EL.children.length !== 1) return false;
+  if (EL.id) return false;
+  var KID = EL.children[0];
+  return KID && KID.nodeType === 1;
+}
+
+function RELAYOUTSOLE(EL) {
+  var P = EL ? EL.parentElement : null;
+  if (!P) return true;
+  var KIDS = RELAYOUTKIDS(P);
+  var COUNT = 0;
+  for (var i = 0; i < KIDS.length; i += 1) {
+    var S = KIDS[i].style || {};
+    if (S.display === 'none' || S.position === 'absolute' || S.position === 'fixed') continue;
+    if (RELAYOUTWRAPPER(KIDS[i])) continue;
+    COUNT += 1;
+  }
+  return COUNT <= 1;
+}
+
+function RELAYOUTSHARES(EL) {
+  var P = EL ? EL.parentElement : null;
+  if (!P) return false;
+  var D = String(P.style ? P.style.display : '');
+  if (D.indexOf('flex') === -1 && D.indexOf('grid') === -1) return false;
+  return !RELAYOUTSOLE(EL);
+}
+
+function RELAYOUTMEASURE(ROOT, OPTIONS) {
+  var OPTS = OPTIONS || {};
+  var SC = (typeof getstylizercore === 'function') ? getstylizercore() : null;
+  var CTX = RELAYOUTCONTEXT(ROOT);
+  var VW = CTX.VIEWPORTWIDTH, VH = CTX.VIEWPORTHEIGHT;
+  var ROWS = [];
+  var USED = 0;
+  var LASTBOTTOM = 0;
+  var TOP = RELAYOUTKIDS(ROOT);
+  var ORDER = 0;
+  var STACK = [];
+  for (var i = TOP.length - 1; i >= 0; i -= 1) STACK.push({ EL: TOP[i], DEPTH: 0 });
+  while (STACK.length > 0) {
+    var ITEM = STACK.pop();
+    var EL = ITEM.EL;
+    if (!EL || EL.nodeType !== 1) continue;
+    var S = EL.style || {};
+    if (S.display === 'none') continue;
+    var R = (typeof EL.getBoundingClientRect === 'function') ? EL.getBoundingClientRect() : null;
+    if (!R) continue;
+    var W = RELAYOUTNUM(R.width, 0), H = RELAYOUTNUM(R.height, 0);
+    if (W <= 0 || H <= 0) continue;
+    ORDER += 1;
+    var BOX = RELAYOUTPARENTBOX(EL);
+    var INT = RELAYOUTINTRINSIC(EL, SC);
+    var CLIENTH = RELAYOUTNUM(EL.clientHeight, H);
+    var FILL = (CLIENTH > 0) ? Math.round(10000 * Math.min(1, INT.H / CLIENTH)) : 10000;
+    var ROW = {
+      ORDER: ORDER, ELEMENT: RELAYOUTTAGID(EL), EL: EL,
+      WIDTH: Math.round(W), HEIGHT: Math.round(H),
+      MINWIDTH: Math.round(INT.W), MINHEIGHT: Math.round(INT.H),
+      PARENTWIDTH: Math.round(BOX.W), PARENTHEIGHT: Math.round(BOX.H),
+      HEADROOMX: Math.max(0, Math.round(BOX.W - W)),
+      HEADROOMY: Math.max(0, Math.round(BOX.H - H)),
+      FILL: FILL,
+      GROWABLE: (S.width === '' && S.maxWidth === '') ? true : false,
+      SPANNABLE: (S.gridColumn === '') ? true : false,
+      FIXED: RELAYOUTFIXED(EL),
+      SOLE: RELAYOUTSOLE(EL),
+      SHARES: RELAYOUTSHARES(EL),
+      SCROLLS: (S.overflow === 'auto' || S.overflow === 'scroll')
+    };
+    ROWS.push(ROW);
+    if (ITEM.DEPTH === 0) {
+      var CLIPW = Math.max(0, Math.min(Math.round(W), VW - Math.max(0, Math.round(R.left))));
+      var CLIPH = Math.max(0, Math.min(Math.round(H), VH - Math.max(0, Math.round(R.top))));
+      USED += CLIPW * CLIPH;
+    }
+    if (R.bottom > LASTBOTTOM) LASTBOTTOM = Math.round(R.bottom);
+    if (ITEM.DEPTH < 6) {
+      var KIDS = RELAYOUTKIDS(EL);
+      for (var k = KIDS.length - 1; k >= 0; k -= 1) STACK.push({ EL: KIDS[k], DEPTH: ITEM.DEPTH + 1 });
+    }
+  }
+  var VA = VW * VH;
+  var BOTTOMGAP = Math.max(0, VH - LASTBOTTOM) * VW;
+  var EMPTY = 0;
+  for (var r = 0; r < ROWS.length; r += 1) { if (ROWS[r].FILL < RELAYOUTNUM(OPTS.minfill, 5000)) EMPTY += 1; }
+  return {
+    ROWS: ROWS,
+    TOTALS: {
+      VIEWPORTAREA: VA, USEDAREA: USED,
+      UTILISATION: (VA > 0) ? Math.round(10000 * Math.min(1, USED / VA)) : 0,
+      DEADSPACE: Math.max(0, VA - USED), BOTTOMGAP: BOTTOMGAP, EMPTYCOLUMNS: EMPTY
+    }
+  };
+}
+
+function RELAYOUTLADDER() {
+  var ROWS = [];
+  ROWS.push({ NAME: 'overflow', CORRECT: (typeof LCCORRECTOVERFLOWDOC === 'function') ? LCCORRECTOVERFLOWDOC : null });
+  ROWS.push({ NAME: 'overlay', CORRECT: (typeof LCCORRECTCONTROLLEDOVERLAYDOC === 'function') ? LCCORRECTCONTROLLEDOVERLAYDOC : null });
+  ROWS.push({ NAME: 'overlap', CORRECT: (typeof LCCORRECTOVERLAPDOC === 'function') ? LCCORRECTOVERLAPDOC : null });
+  ROWS.push({ NAME: 'spacing', CORRECT: (typeof LCCORRECTSPACINGDOC === 'function') ? LCCORRECTSPACINGDOC : null });
+  ROWS.push({ NAME: 'scrollability', CORRECT: (typeof LCCORRECTSCROLLABILITYDOC === 'function') ? LCCORRECTSCROLLABILITYDOC : null });
+  ROWS.push({ NAME: 'legibility', CORRECT: null });
+  ROWS.push({ NAME: 'focus', CORRECT: null });
+  return ROWS;
+}
+
+function RELAYOUTAPPLYROW(NAME, ROOT, CTX, OPTS, SC) {
+  if (NAME === 'overflow') {
+    if (!CTX.SPACING) return { NAME: NAME, APPLIED: 0, CONVERGED: false, ITERATIONS: 0, SKIPPED: 'spacing-model-unavailable' };
+    var OF = LCCORRECTOVERFLOWDOC(ROOT, CTX.VIEWPORTWIDTH, {}, SC);
+    return { NAME: NAME, APPLIED: RELAYOUTNUM(OF && OF.applied, 0), CONVERGED: !!(OF && OF.converged), ITERATIONS: 1 };
+  }
+  if (NAME === 'spacing') {
+    var SP = LCCORRECTSPACINGDOC(ROOT, RELAYOUTNUM(OPTS.mingap, 12), SC);
+    return { NAME: NAME, APPLIED: RELAYOUTNUM(SP && SP.applied, 0), CONVERGED: !!(SP && SP.converged), ITERATIONS: 1 };
+  }
+  if (NAME === 'overlap') {
+    var OV = LCCORRECTOVERLAPDOC(ROOT);
+    return { NAME: NAME, APPLIED: RELAYOUTNUM(OV && OV.applied, 0), CONVERGED: !!(OV && OV.converged), ITERATIONS: 1 };
+  }
+  if (NAME === 'overlay') {
+    var OL = LCCORRECTCONTROLLEDOVERLAYDOC(ROOT);
+    return { NAME: NAME, APPLIED: RELAYOUTNUM(OL && OL.applied, 0), CONVERGED: !!(OL && OL.converged), ITERATIONS: 1 };
+  }
+  if (NAME === 'scrollability') {
+    var SM = LCCORRECTSCROLLABILITYDOC(ROOT);
+    return { NAME: NAME, APPLIED: RELAYOUTNUM(SM && SM.applied, 0), CONVERGED: !!(SM && SM.converged), ITERATIONS: 1 };
+  }
+  if (NAME === 'legibility') {
+    if (typeof SUOPTIMIZECONTRAST !== 'function') return { NAME: NAME, APPLIED: 0, CONVERGED: false, ITERATIONS: 0, SKIPPED: 'legibility-helpers-unavailable' };
+    if (OPTS.correctlegibility !== true) return { NAME: NAME, APPLIED: 0, CONVERGED: false, ITERATIONS: 0, SKIPPED: 'report-only' };
+    var LC = SUOPTIMIZECONTRAST(ROOT, {}, { minratio: RELAYOUTNUM(OPTS.minratio, 4.5) }, SC);
+    return { NAME: NAME, APPLIED: RELAYOUTNUM(LC, 0), CONVERGED: true, ITERATIONS: 1 };
+  }
+  if (NAME === 'focus') {
+    if (typeof SUCHECKFOCUSVISIBILITY !== 'function') return { NAME: NAME, APPLIED: 0, CONVERGED: false, ITERATIONS: 0, SKIPPED: 'focus-helper-unavailable' };
+    var V = SUCHECKFOCUSVISIBILITY(ROOT, SC);
+    return { NAME: NAME, APPLIED: 0, CONVERGED: true, ITERATIONS: 1, FOCUSVIOLATIONS: (V && typeof V.length === 'number') ? V.length : 0 };
+  }
+  return { NAME: NAME, APPLIED: 0, CONVERGED: false, ITERATIONS: 0, SKIPPED: 'unknown-stage' };
+}
+
+function RELAYOUTVIOLATIONCOUNT(ROOT, SC, OPTS) {
+  var N = 0;
+  if (typeof LCCHECKOVERFLOWDOC === 'function') { try { N += LCCHECKOVERFLOWDOC(ROOT, RELAYOUTVIEWPORT().VIEWPORTWIDTH, {}, SC).length; } catch (E) { } }
+  if (typeof LCCHECKOVERLAPDOC === 'function') { try { N += LCCHECKOVERLAPDOC(ROOT).length; } catch (E) { } }
+  if (typeof LCCHECKSPACINGDOC === 'function') { try { N += LCCHECKSPACINGDOC(ROOT, RELAYOUTNUM(OPTS.mingap, 12), SC).length; } catch (E) { } }
+  return N;
+}
+
+function RELAYOUTPROPOSALS(MEASURED, OPTS) {
+  var OUT = [];
+  var ROWS = MEASURED.ROWS;
+  for (var i = 0; i < ROWS.length; i += 1) {
+    var R = ROWS[i];
+    if (!R.EL || !R.EL.id) { continue; }
+    if (R.FIXED) continue;
+    if (R.HEADROOMX > 0 && R.HEADROOMY > 0) { OUT.push({ KIND: 'extend', ROW: R, FROM: R.HEIGHT, TO: Math.min(R.PARENTHEIGHT, R.MINHEIGHT + RELAYOUTNUM(OPTS.slack, 24)) }); }
+    if (R.HEADROOMX > 0) { OUT.push({ KIND: 'stretch', ROW: R, FROM: R.WIDTH, TO: R.PARENTWIDTH }); }
+    if (R.HEADROOMX > 0 && R.SOLE !== true && R.SHARES === false) {
+      OUT.push({ KIND: 'reorganise', ROW: R, FROM: R.ORDER, TO: 0 });
+    }
+  }
+  var ENTRIES = RELAYOUTRECORD.ENTRIES;
+  for (var j = ENTRIES.length - 1; j >= 0; j -= 1) {
+    var E = ENTRIES[j];
+    if (!E.ELEMENTID) continue;
+    var EL = RELAYOUTROOT(E.ELEMENTID);
+    if (!EL || EL.nodeType !== 1) continue;
+    var BOX = RELAYOUTPARENTBOX(EL);
+    var CUR = RELAYOUTNUM((EL.getBoundingClientRect ? EL.getBoundingClientRect().width : 0), 0);
+    if (E.PROPERTY === 'width' && BOX.W > 0 && CUR > BOX.W) {
+      var SHRINKROW = { ELEMENT: RELAYOUTTAGID(EL), EL: EL, WIDTH: Math.round(CUR), PARENTWIDTH: Math.round(BOX.W), MINWIDTH: 0 };
+      OUT.push({ KIND: 'shrink', ROW: SHRINKROW, FROM: Math.round(CUR), TO: Math.round(BOX.W) });
+      OUT.push({ KIND: 'reflow', ROW: SHRINKROW, FROM: Math.round(CUR), TO: Math.round(BOX.W) });
+    }
+  }
+  return OUT;
+}
+
+function RELAYOUTAPPLYFIT(PROP, OPTS, SC, ROOT) {
+  var R = PROP.ROW;
+  var EL = R.EL;
+  if (!EL || !EL.style) return { KIND: PROP.KIND, ELEMENT: R.ELEMENT, FROM: PROP.FROM, TO: PROP.TO, GAIN: 0, KEPT: false, REASON: 'element-absent' };
+  var SNAPSHOT = RELAYOUTSNAPSHOT(EL);
+  var BEFORE = RELAYOUTMEASURE(ROOT, OPTS).TOTALS.UTILISATION;
+  var VIOLBEFORE = RELAYOUTVIOLATIONCOUNT(ROOT, SC, OPTS);
+  var PROPERTY = 'width';
+  if (PROP.KIND === 'extend') { PROPERTY = 'height'; }
+  if (PROP.KIND === 'shrink') { PROPERTY = 'width'; }
+  if (PROP.KIND === 'reflow') { PROPERTY = 'width'; }
+  if (PROP.KIND === 'stretch') {
+    if (R.SHARES) EL.style.flexGrow = '1';
+    else EL.style.width = (PROP.TO > 0) ? PROP.TO + 'px' : '100%';
+  } else if (PROP.KIND === 'extend') {
+    EL.style.height = (PROP.TO > 0) ? PROP.TO + 'px' : 'auto';
+  } else if (PROP.KIND === 'shrink' || PROP.KIND === 'reflow') {
+    EL.style.width = (PROP.TO > 0) ? PROP.TO + 'px' : 'auto';
+  } else if (PROP.KIND === 'reorganise') {
+    var PARENT = EL.parentElement;
+    var PREVSIB = EL.previousElementSibling;
+    if (!PARENT || PARENT.children.length < 2) { return { KIND: PROP.KIND, ELEMENT: R.ELEMENT, FROM: PROP.FROM, TO: PROP.TO, GAIN: 0, KEPT: false, REASON: 'no-siblings' }; }
+    if (typeof document !== 'undefined' && EL === document.activeElement) { return { KIND: PROP.KIND, ELEMENT: R.ELEMENT, FROM: PROP.FROM, TO: PROP.TO, GAIN: 0, KEPT: false, REASON: 'focused' }; }
+    if (EL.querySelector && EL.querySelector(':focus, input, select, textarea, button')) { return { KIND: PROP.KIND, ELEMENT: R.ELEMENT, FROM: PROP.FROM, TO: PROP.TO, GAIN: 0, KEPT: false, REASON: 'holds-control' }; }
+    PARENT.insertBefore(EL, PARENT.firstElementChild);
+  }
+  var AFTER = RELAYOUTMEASURE(ROOT, OPTS).TOTALS.UTILISATION;
+  var GAIN = AFTER - BEFORE;
+  var VIOLAFTER = RELAYOUTVIOLATIONCOUNT(ROOT, SC, OPTS);
+  var KEEP = (GAIN >= RELAYOUTNUM(OPTS.mingain, 200)) && (VIOLAFTER <= VIOLBEFORE);
+  if (PROP.KIND === 'shrink') KEEP = (VIOLAFTER <= VIOLBEFORE);
+  if (!KEEP) {
+    if (PROP.KIND === 'reorganise') {
+      var PARENT2 = EL.parentElement || (PREVSIB ? PREVSIB.parentElement : null);
+      if (PARENT2) PARENT2.insertBefore(EL, (PREVSIB && PREVSIB.nextSibling) ? PREVSIB.nextSibling : PARENT2.firstElementChild);
+    }
+    RELAYOUTRESTORE(EL, SNAPSHOT);
+    return { KIND: PROP.KIND, ELEMENT: R.ELEMENT, FROM: PROP.FROM, TO: PROP.TO, GAIN: GAIN, KEPT: false, REASON: (GAIN < RELAYOUTNUM(OPTS.mingain, 200)) ? 'below-mingain' : 'new-violation' };
+  }
+  RELAYOUTRECORDWRITE(EL.id, PROPERTY, RELAYOUTSNAPSHOT(EL));
+  if (EL.id) EL.setAttribute('data-relayout', PROP.KIND);
+  return { KIND: PROP.KIND, ELEMENT: R.ELEMENT, FROM: PROP.FROM, TO: PROP.TO, GAIN: GAIN, KEPT: true,
+    ORDER: (PROP.KIND === 'reorganise') ? { FROM: PROP.FROM, TO: PROP.TO } : null };
+}
+
+function RELAYOUTEMPTYREPORT(ROOTLABEL, TRIGGER) {
+  return {
+    PASS: RELAYOUTSTATE.PASS, ROOT: ROOTLABEL, TRIGGER: TRIGGER, DURATIONMS: 0,
+    CONTEXT: { UTILISATIONBEFORE: 0, UTILISATIONAFTER: 0 },
+    CENSUS: { ELEMENTS: 0, POSITIONED: 0, BUTTONS: 0, TEXT: 0, SCROLLCONTAINERS: 0, IMAGES: 0, DUPLICATEIDS: [], DUPLICATEIDSTOTAL: 0 },
+    FIT: [], FITKEPT: 0, FITROLLEDBACK: 0, FITWITHDRAWN: 0,
+    STAGES: [], APPLIED: { overflow: 0, overlay: 0, overlap: 0, spacing: 0, scrollability: 0, legibility: 0, focus: 0 },
+    APPLIEDTOTAL: 0, CONVERGED: false, ITERATIONS: 0,
+    WRITTEN: [], WRITTENTOTAL: 0,
+    REMAINING: [], REMAININGTOTAL: 0, WARNINGS: []
+  };
+}
+
+function RELAYOUTPASS(ROOTORID, OPTIONS) {
+  var OPTS = OPTIONS || {};
+  var START = RELAYOUTNOW();
+  if (RELAYOUTSTATE.INPASS === true) {
+    var R0 = RELAYOUTEMPTYREPORT(String(ROOTORID || ''), String(OPTS.trigger || 'direct'));
+    R0.REMAINING = [{ KIND: 'reentry', ELEMENT: String(ROOTORID || ''), DETAIL: 'reentry refused' }];
+    R0.REMAININGTOTAL = 1;
+    R0.WARNINGS = ['reentry refused'];
+    return R0;
+  }
+  RELAYOUTSTATE.INPASS = true;
+  RELAYOUTSTATE.PASS += 1;
+  try {
+    var ROOT = RELAYOUTROOT(ROOTORID);
+    var REPORT = RELAYOUTEMPTYREPORT((typeof ROOTORID === 'string') ? ROOTORID : 'body', String(OPTS.trigger || 'direct'));
+    REPORT.PASS = RELAYOUTSTATE.PASS;
+    if (!ROOT) {
+      REPORT.REMAINING = [{ KIND: 'root-absent', ELEMENT: String(ROOTORID || ''), DETAIL: 'no element' }];
+      REPORT.REMAININGTOTAL = 1;
+      REPORT.DURATIONMS = RELAYOUTNOW() - START;
+      RELAYOUTSTATE.LAST = REPORT;
+      return REPORT;
+    }
+    RELAYOUTSTATE.LASTROOT = ROOT;
+    var SC = (typeof getstylizercore === 'function') ? getstylizercore() : null;
+    var CTX = RELAYOUTCONTEXT(ROOT);
+    var CENSUS = RELAYOUTCENSUS(ROOT);
+    var MEASURED = RELAYOUTMEASURE(ROOT, OPTS);
+    var UB = MEASURED.TOTALS.UTILISATION;
+    REPORT.CONTEXT = CTX;
+    REPORT.CONTEXT.UTILISATIONBEFORE = UB;
+    REPORT.CONTEXT.UTILISATIONAFTER = UB;
+    REPORT.CENSUS = CENSUS;
+    for (var u = 0; u < MEASURED.ROWS.length; u += 1) {
+      if (!MEASURED.ROWS[u].EL || !MEASURED.ROWS[u].EL.id) REPORT.WARNINGS.push('unaddressable:' + MEASURED.ROWS[u].ELEMENT);
+    }
+    REPORT.CONTEXT.VIEWPORTAREA = MEASURED.TOTALS.VIEWPORTAREA;
+    REPORT.CONTEXT.USEDAREA = MEASURED.TOTALS.USEDAREA;
+    REPORT.CONTEXT.DEADSPACE = MEASURED.TOTALS.DEADSPACE;
+    REPORT.CONTEXT.BOTTOMGAP = MEASURED.TOTALS.BOTTOMGAP;
+    REPORT.CONTEXT.EMPTYCOLUMNS = MEASURED.TOTALS.EMPTYCOLUMNS;
+    if (!CTX.SPACING) REPORT.WARNINGS.push('spacing-model-unavailable');
+    var KINDS = (Object.prototype.toString.call(OPTS.kinds) === '[object Array]') ? OPTS.kinds : null;
+    if (OPTS.correct !== false) {
+      var PROPOSALS = RELAYOUTPROPOSALS(MEASURED, OPTS);
+      for (var p = 0; p < PROPOSALS.length; p += 1) {
+        if (KINDS !== null && KINDS.indexOf(PROPOSALS[p].KIND) === -1) continue;
+        var RESULT = RELAYOUTAPPLYFIT(PROPOSALS[p], OPTS, SC, ROOT);
+        REPORT.FIT.push(RESULT);
+        if (RESULT.KEPT) REPORT.FITKEPT += 1; else REPORT.FITROLLEDBACK += 1;
+      }
+    }
+    var LADDER = RELAYOUTLADDER();
+    var PASSES = Math.max(1, Math.min(4, RELAYOUTNUM(OPTS.passes, 2)));
+    var ROUND = 0;
+    while (ROUND < PASSES) {
+      var ANYAPPLIED = 0;
+      for (var l = 0; l < LADDER.length; l += 1) {
+        var ROW = LADDER[l];
+        if (KINDS !== null && KINDS.indexOf(ROW.NAME) === -1) continue;
+        if (ROW.CORRECT === null) { REPORT.STAGES.push(RELAYOUTAPPLYROW(ROW.NAME, ROOT, CTX, OPTS, SC)); continue; }
+        var STAGE = RELAYOUTAPPLYROW(ROW.NAME, ROOT, CTX, OPTS, SC);
+        REPORT.STAGES.push(STAGE);
+        ANYAPPLIED += STAGE.APPLIED;
+      }
+      ROUND += 1;
+      if (ANYAPPLIED === 0) break;
+    }
+    REPORT.ITERATIONS = ROUND;
+    var APPLIED = { overflow: 0, overlay: 0, overlap: 0, spacing: 0, scrollability: 0, legibility: 0, focus: 0 };
+    var TOTAL = 0;
+    for (var s = 0; s < REPORT.STAGES.length; s += 1) {
+      var ST = REPORT.STAGES[s];
+      if (APPLIED[ST.NAME] === undefined) APPLIED[ST.NAME] = 0;
+      APPLIED[ST.NAME] += RELAYOUTNUM(ST.APPLIED, 0);
+      TOTAL += RELAYOUTNUM(ST.APPLIED, 0);
+      if (ST.SKIPPED) REPORT.WARNINGS.push(ST.NAME + ':' + ST.SKIPPED);
+    }
+    REPORT.APPLIED = APPLIED;
+    REPORT.APPLIEDTOTAL = TOTAL;
+    var REMEASURED = RELAYOUTMEASURE(ROOT, OPTS);
+    REPORT.CONTEXT.UTILISATIONAFTER = REMEASURED.TOTALS.UTILISATION;
+    REPORT.CONVERGED = (RELAYOUTVIOLATIONCOUNT(ROOT, SC, OPTS) === 0);
+    var WCOUNT = 0;
+    for (var w = 0; w < RELAYOUTRECORD.ENTRIES.length; w += 1) {
+      var REC = RELAYOUTRECORD.ENTRIES[w];
+      if (REC.PASS !== RELAYOUTSTATE.PASS) continue;
+      if (REPORT.WRITTEN.length < 200) REPORT.WRITTEN.push({ ELEMENT: REC.ELEMENTID, PROPERTY: REC.PROPERTY, VALUE: REC.WRITTEN });
+      WCOUNT += 1;
+    }
+    REPORT.WRITTENTOTAL = WCOUNT;
+    if (!REPORT.CONVERGED) {
+      REPORT.REMAINING = [{ KIND: 'violations', ELEMENT: REPORT.ROOT, DETAIL: 'guard reports violations after the pass' }];
+      REPORT.REMAININGTOTAL = 1;
+    }
+    REPORT.DURATIONMS = RELAYOUTNOW() - START;
+    RELAYOUTSTATE.LAST = REPORT;
+    return REPORT;
+  } finally {
+    RELAYOUTSTATE.INPASS = false;
+  }
+}
+
+function RELAYOUTSCHEDULE(ROOTORID, OPTIONS) {
+  var OPTS = OPTIONS || {};
+  if (RELAYOUTSTATE.SCHEDULED !== null) return RELAYOUTSTATE.SCHEDULED;
+  var TOKEN = 'relayout-' + RELAYOUTSTATE.PASS + '-' + RELAYOUTNOW();
+  RELAYOUTSTATE.SCHEDULED = TOKEN;
+  var TARGET = ROOTORID;
+  var RUN = function () {
+    if (RELAYOUTSTATE.SCHEDULED !== TOKEN) return;
+    RELAYOUTSTATE.SCHEDULED = null;
+    RELAYOUTPASS(TARGET, OPTS);
+  };
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(RUN);
+  else setTimeout(RUN, 0);
+  return TOKEN;
+}
+
+function RELAYOUTLAST() { return RELAYOUTSTATE.LAST; }
+
+function RENDERRELAYOUTAFTER(ENV, MESSAGE, OUT) {
+  if (!MESSAGE || typeof MESSAGE !== 'object') return ENV;
+  var TYPE = String(MESSAGE.TYPE || '');
+  if (RELAYOUTTRIGGERTYPES[TYPE] !== 1) return ENV;
+  if (MESSAGE.RELAYOUT === 'off') return ENV;
+  var REPLACESROOT = { HTML: 1, SETHTML: 1, RESTOREBODYHTML: 1, CLEAR: 1, REMOVE: 1 };
+  if (REPLACESROOT[TYPE] === 1) RELAYOUTRECORD.ENTRIES = [];
+  var OPTS = { trigger: TYPE };
+  if (MESSAGE.RELAYOUTOPTIONS && typeof MESSAGE.RELAYOUTOPTIONS === 'object') OPTS = MESSAGE.RELAYOUTOPTIONS;
+  OPTS.trigger = TYPE;
+  RELAYOUTSCHEDULE(MESSAGE.ID || 'body', OPTS);
+  if (OUT && OUT.result && typeof OUT.result.then === 'function') {
+    OUT.result.then(function () { RELAYOUTSCHEDULE(MESSAGE.ID || 'body', OPTS); },
+      function () { RELAYOUTSCHEDULE(MESSAGE.ID || 'body', OPTS); });
+  }
+  return ENV;
+}
+
+function RENDERRELAYOUTWATCH() {
+  if (RELAYOUTSTATE.WATCHED === true) return true;
+  if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return false;
+  RELAYOUTSTATE.WATCHED = true;
+  var LASTW = RELAYOUTVIEWPORT().VIEWPORTWIDTH;
+  var ONCHANGE = function () {
+    var NOWW = RELAYOUTVIEWPORT().VIEWPORTWIDTH;
+    if (Math.abs(NOWW - LASTW) < 8) return;
+    LASTW = NOWW;
+    RELAYOUTSCHEDULE(RELAYOUTSTATE.LASTROOT || 'body', { trigger: 'viewport' });
+  };
+  window.addEventListener('resize', ONCHANGE);
+  window.addEventListener('orientationchange', ONCHANGE);
+  return true;
+}
+
+var RELAYOUTTYPE = messagetype('RELAYOUT', {
+  ID: stringtype(),
+  OPTIONS: optionaltype(objecttype())
+});
+
+function RENDERHANDLER_RELAYOUT(ENV, ARGS) {
+  var ROOT = requireelement(ARGS.ID, function () { return null; });
+  if (!ROOT) return SKIPPEDELEMENT(ARGS.ID);
+  var OPTS = ARGS.OPTIONS || {};
+  OPTS.trigger = 'RELAYOUT';
+  var R = RELAYOUTPASS(ROOT, OPTS);
+  return { RESPONSE: {
+    APPLIED: R.APPLIEDTOTAL, CONVERGED: R.CONVERGED, ITERATIONS: R.ITERATIONS,
+    CONTEXT: R.CONTEXT, CENSUS: R.CENSUS, STAGES: R.STAGES, FIT: R.FIT,
+    REMAINING: R.REMAINING, REMAININGTOTAL: R.REMAININGTOTAL,
+    WRITTENTOTAL: R.WRITTENTOTAL, WARNINGS: R.WARNINGS
+  } };
+}
+
+REGISTERMESSAGETYPE(RELAYOUTTYPE);
+REGISTERACTORMESSAGE('RENDERACTOR', RELAYOUTTYPE, RENDERHANDLER_RELAYOUT);

@@ -180,6 +180,15 @@ var pipelinesmanifest = [
   { src: 'actors/renderactorhandlercanonical.js',
     source: 'actors/renderactor.js',
     provides: ['RENDERHANDLER_CANONICAL', 'yjcanonicalmember', 'yjcanonicalfrommd', 'yjcanonicaljsonnode'] },
+  { src: 'actors/renderactorrelayout.js',
+    source: 'actors/renderactor.js',
+    provides: [
+      'RELAYOUTSTATE', 'RELAYOUTRECORD', 'RELAYOUTTRIGGERTYPES',
+      'RELAYOUTCONTEXT', 'RELAYOUTCENSUS', 'RELAYOUTMEASURE',
+      'RELAYOUTPASS', 'RELAYOUTSCHEDULE', 'RELAYOUTLAST',
+      'RELAYOUTTYPE', 'RENDERHANDLER_RELAYOUT',
+      'RENDERRELAYOUTAFTER', 'RENDERRELAYOUTWATCH'
+    ] },
   { src: 'actors/renderactor.js', provides: [
     'RENDERBEHAVIOR',
     'ENQUEUERENDER', 'ENQUEUECLEAR', 'ENQUEUEHTML', 'ENQUEUEREMOVE',
@@ -208,7 +217,7 @@ var pipelinesmanifest = [
     'OPTIMIZETEXTVISIBILITY', 'OPTIMIZEBUTTONVISIBILITY',
     'VERIFYCONTRAST', 'VERIFYTEXTVISIBILITY', 'VERIFYBUTTONVISIBILITY',
     'VERIFYHARMONY', 'CHECKFOCUSVISIBILITY',
-    'LOADSCRIPT', 'LOADINGINDICATOR'
+    'LOADSCRIPT', 'LOADINGINDICATOR', 'RELAYOUT'
   ] },
 
   { src: 'frameworkblocks.js', provides: ['registerframeworkblock', 'frameworkblock', 'frameworkblockids', 'frameworkblockfn', 'yjnodekind', 'yjtagof', 'yjattrsof', 'yjtextof', 'yjsubnodes'] },

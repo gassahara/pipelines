@@ -1,0 +1,10 @@
+STATE -> <state>
+TRANSITION -> <transition>
+REPORT -> <report>
+TOKEN -> <token>
+COUNTER -> <counter>
+SCHED -> <sched>
+LATCH -> <latch>
+REASON -> <reason>
+NAT -> <nat>
+BOOL -> <bool>
