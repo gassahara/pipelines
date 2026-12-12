@@ -1,9 +1,0 @@
-PASS -> <report>
-FIT -> <fit>
-STAGE -> <stage>
-WRITTEN -> <written>
-REMAINING -> <remaining>
-KIND -> <kind>
-IDENT -> <ident>
-NAT -> <nat>
-BOOL -> <bool>

@@ -1,8 +1,0 @@
-WRITE -> <write>
-REPLACEMENT -> <replace>
-RECORD-PRUNE -> <prune>
-RECORD-ENTRY -> <entry>
-FIXED-MARKING -> <fixed>
-ADDRESS -> <address>
-PROPERTY -> <property>
-AUTHORED-VALUE -> <value>

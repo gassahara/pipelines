@@ -1,7 +1,0 @@
-HOOK -> <hookcall>
-TRIGGERSET -> <triggerset>
-DECISION -> <decision>
-REASON -> <reason>
-TOKEN -> <token>
-IDENT -> <ident>
-NAT -> <nat>

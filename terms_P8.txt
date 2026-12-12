@@ -1,5 +1,0 @@
-CYCLE -> <cycle>
-PREIMAGE -> <pick>
-INVENTORY -> <compare>
-DELTA -> <delta>
-FALLBACK -> <pick>

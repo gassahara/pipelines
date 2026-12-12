@@ -1,6 +1,0 @@
-ENTRY -> <entry>
-PIN -> <pin>
-RESOLUTION -> <resolution>
-DISTRIBUTION -> <distribution>
-MEASUREMENT -> <measurement>
-DENOMINATOR -> <area>

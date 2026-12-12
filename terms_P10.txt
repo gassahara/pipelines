@@ -1,7 +1,0 @@
-MEASURE-WALK -> <walk>
-COUNT-RULE -> <rule>
-CLIPPED-UNION -> <accumulate>
-ACCUMULATOR -> <used>
-TOTALS -> <totals>
-UTILISATION -> <util>
-DEAD-SPACE -> <deadspace>

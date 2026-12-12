@@ -1,6 +1,0 @@
-MEASURE-ROOT -> <root>
-APPLYFIT-CALL -> <call>
-ARITY -> <arity>
-BEFORE-SCORE -> <before>
-AFTER-SCORE -> <after>
-GUARD-COUNT -> <guard>
