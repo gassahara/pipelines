@@ -71,7 +71,7 @@ function LCCHECKSPACINGDOC(root, mingap, stylizercore) {
     return walk(root, []);
 }
 
-function LCCORRECTSPACINGDOC(ROOT, MINGAP, STYLIZERCORE) {
+function LCCORRECTSPACINGDOC(ROOT, MINGAP, STYLIZERCORE, VIEWPORT) {
     if (MINGAP === undefined) MINGAP = 12;
     return convergeloop(ROOT,
         function(R) { return LCCHECKSPACINGDOC(R, MINGAP, STYLIZERCORE); },
@@ -93,7 +93,7 @@ function LCCHECKOVERLAPDOC(root) {
     }, []);
 }
 
-function LCCORRECTOVERLAPDOC(ROOT) {
+function LCCORRECTOVERLAPDOC(ROOT, VIEWPORT) {
     return convergeloop(ROOT,
         function(R) { return LCCHECKOVERLAPDOC(R); },
         function(V) { return V.elementbref; },
@@ -107,7 +107,7 @@ function LCCHECKSCROLLABILITYDOC(root) {
     }).map(function(EL) { return { element: EL.tagName + (EL.id ? '#' + EL.id : ''), elementref: EL }; });
 }
 
-function LCCORRECTSCROLLABILITYDOC(ROOT) {
+function LCCORRECTSCROLLABILITYDOC(ROOT, VIEWPORT) {
     return convergeloop(ROOT,
         function(R) { return LCCHECKSCROLLABILITYDOC(R); },
         function(V) { return V.elementref; },
@@ -121,14 +121,14 @@ function LCCHECKCONTROLLEDOVERLAYDOC(root) {
     }).map(function(EL) { return { element: EL.tagName + (EL.id ? '#' + EL.id : ''), elementref: EL }; });
 }
 
-function LCCORRECTCONTROLLEDOVERLAYDOC(ROOT) {
+function LCCORRECTCONTROLLEDOVERLAYDOC(ROOT, VIEWPORT) {
     return convergeloop(ROOT,
         function(R) { return LCCHECKCONTROLLEDOVERLAYDOC(R); },
         function(V) { return V.elementref; },
         function(V) { var EL = V.elementref; if (!EL) return false; EL.style.zIndex = '10'; return true; });
 }
 
-function LCCHECKOVERFLOWDOC(root, viewportwidth, containerwidths, stylizercore) {
+function LCCHECKOVERFLOWDOC(root, viewport, containerwidths, stylizercore) {
     function isinsidescrollwrapper(EL) {
         function climb(parent) { if (!parent) return false; var s = parent.style || {}; if (parent.tagName.toLowerCase() === 'div' && (s.width || s.maxWidth) && s.overflow === 'scroll') return true; return climb(parent.parentElement); }
         return climb(EL.parentElement);
@@ -136,7 +136,9 @@ function LCCHECKOVERFLOWDOC(root, viewportwidth, containerwidths, stylizercore) 
     var buildmapfn = (stylizercore && stylizercore.buildlayoutpropertymap) ? stylizercore.buildlayoutpropertymap : SUBUILDLAYOUTPROPERTYMAP;
     var getpropsfn = (stylizercore && stylizercore.getpropsfrommap) ? stylizercore.getpropsfrommap : SUGETPROPSFROMMAP;
     var computefn = (stylizercore && stylizercore.computeintrinsicsize) ? stylizercore.computeintrinsicsize : SUCOMPUTEINTRINSICSIZE;
-    var propertymap = buildmapfn(root, viewportwidth, undefined, stylizercore);
+    var propertymap;
+    try { propertymap = buildmapfn(root, viewport, undefined, stylizercore); }
+    catch (err) { if (stylizercore && stylizercore.warn) { stylizercore.warn('[checkoverflowdoc] Failed to build the property map:', err); } return []; }
     return LCGETCANDIDATEELEMENTS(root, stylizercore)
         .filter(function(EL) { return !isinsidescrollwrapper(EL); })
         .filter(function(EL) {
@@ -147,9 +149,9 @@ function LCCHECKOVERFLOWDOC(root, viewportwidth, containerwidths, stylizercore) 
         });
 }
 
-function LCCORRECTOVERFLOWDOC(ROOT, VIEWPORTWIDTH, CONTAINERWIDTHS, STYLIZERCORE) {
+function LCCORRECTOVERFLOWDOC(ROOT, VIEWPORT, CONTAINERWIDTHS, STYLIZERCORE) {
     return convergeloop(ROOT,
-        function(R) { return LCCHECKOVERFLOWDOC(R, VIEWPORTWIDTH, CONTAINERWIDTHS, STYLIZERCORE); },
+        function(R) { return LCCHECKOVERFLOWDOC(R, VIEWPORT, CONTAINERWIDTHS, STYLIZERCORE); },
         function(EL) { return EL; },
         function(EL) {
             if (LCISINTENTIONALCLIP(EL)) return false;

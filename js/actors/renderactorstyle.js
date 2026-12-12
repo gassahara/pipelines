@@ -301,12 +301,28 @@ function axisfromrule(rule) {
 function SUBUILDLAYOUTPROPERTYMAP(rootel, viewportwidth, inheritedfontsize, stylizercore) {
     if (inheritedfontsize === undefined) inheritedfontsize = SUDETECTFONTSIZE(rootel);
     var sc = stylizercore || (typeof stylizercore !== 'undefined' ? stylizercore : null);
+    var VIEWPORT = { WIDTH: 0, HEIGHT: 0 };
+    if (viewportwidth && typeof viewportwidth === 'object') {
+        VIEWPORT.WIDTH = (typeof viewportwidth.WIDTH === 'number') ? viewportwidth.WIDTH : 0;
+        VIEWPORT.HEIGHT = (typeof viewportwidth.HEIGHT === 'number') ? viewportwidth.HEIGHT : 0;
+    } else if (typeof viewportwidth === 'number' && viewportwidth > 0) {
+        VIEWPORT.WIDTH = viewportwidth;
+    }
+    if (!VIEWPORT.WIDTH && typeof document !== 'undefined' && document.documentElement) {
+        VIEWPORT.WIDTH = document.documentElement.clientWidth;
+    }
+    if (!VIEWPORT.HEIGHT && typeof document !== 'undefined' && document.documentElement) {
+        VIEWPORT.HEIGHT = document.documentElement.clientHeight;
+    }
     function walk(EL, parentavailablewidth, parentfontsize, acc) {
         var style = EL.style || {};
         var props = { fontsize: parentfontsize, width: null, maxwidth: null, minwidth: null, height: null, margintop: 0, marginbottom: 0, marginleft: 0, marginright: 0, paddingtop: 0, paddingbottom: 0, paddingleft: 0, paddingright: 0, bordertopwidth: 0, borderbottomwidth: 0, borderleftwidth: 0, borderrightwidth: 0, availablewidth: parentavailablewidth };
         var propnames = ['fontsize','width','maxwidth','minwidth','height','margintop','marginbottom','marginleft','marginright','paddingtop','paddingbottom','paddingleft','paddingright','bordertopwidth','borderbottomwidth','borderleftwidth','borderrightwidth'];
         propnames.forEach(function(prop) {
-            if (style[prop] && sc && sc.parselength) props[prop] = sc.parselength(style[prop], prop === 'fontsize' ? parentfontsize : parentavailablewidth);
+            if (style[prop] && sc && sc.parselength) {
+                var V = sc.parselength(style[prop], prop === 'fontsize' ? parentfontsize : parentavailablewidth, VIEWPORT);
+                if (isFinite(V)) props[prop] = V;
+            }
         });
         if (style.margin && sc && sc.parseshorthandlengths) {
             var sh = sc.parseshorthandlengths(style.margin, parentavailablewidth, sc);

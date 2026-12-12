@@ -1,0 +1,5 @@
+CATALOGUE-ROW -> <catalogue-row>
+REGISTRY-LIST -> <registry-list>
+AUTHORITY-CLAIM -> <authority-claim>
+CLAIM-CHECKABILITY -> <claim-checkability>
+COMMAND -> <command>

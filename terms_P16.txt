@@ -1,0 +1,5 @@
+PATH -> <path>
+READINESS -> <readiness>
+DECISION -> <decision>
+SCHEDULED-PASS -> <token>
+BOOT-WRITE -> <readiness>

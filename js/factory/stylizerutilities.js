@@ -96,12 +96,22 @@ var stylizercore = {
     return scan(0, '', []);
   },
 
-  parselength: function(value, referencepx) {
+  parselength: function(value, referencepx, viewport) {
     if (referencepx === undefined) referencepx = 16;
 
     var keywordlengths = {
       auto: 1, medium: 1.3, large: 1.5, small: 0.7, tiny: 0.5
     };
+
+    function vpwidth(vp) {
+      if (typeof vp === 'number') return vp;
+      if (vp && typeof vp.WIDTH === 'number') return vp.WIDTH;
+      return 0;
+    }
+    function vpheight(vp) {
+      if (vp && typeof vp.HEIGHT === 'number') return vp.HEIGHT;
+      return vpwidth(vp);
+    }
 
     var lengthfactors = {
       px: 1, '': 1,
@@ -113,7 +123,11 @@ var stylizercore = {
       in: function(n) { return n * 96; },
       cm: function(n) { return n * (96 / 2.54); },
       mm: function(n) { return n * (96 / 25.4); },
-      q: function(n) { return n * (96 / 101.6); }
+      q: function(n) { return n * (96 / 101.6); },
+      vw: function(n, ref, vp) { return (n * vpwidth(vp)) / 100; },
+      vh: function(n, ref, vp) { return (n * vpheight(vp)) / 100; },
+      vmin: function(n, ref, vp) { return (n * Math.min(vpwidth(vp), vpheight(vp))) / 100; },
+      vmax: function(n, ref, vp) { return (n * Math.max(vpwidth(vp), vpheight(vp))) / 100; }
     };
 
     if (typeof value === 'number') return value;
@@ -135,10 +149,10 @@ var stylizercore = {
 
     var factor = lengthfactors[unit];
     if (factor === undefined) {
-      throw new Error('[parselength] Unknown unit: ' + unit);
+      return NaN;
     }
 
-    return typeof factor === 'function' ? factor(num, referencepx) : num * factor;
+    return typeof factor === 'function' ? factor(num, referencepx, viewport) : num * factor;
   },
 
   computebasespacing: function(viewportwidth, basefontsize) {
@@ -197,6 +211,7 @@ var stylizercore = {
     var b = tokens[2] !== undefined ? stylizercore.parselength(tokens[2], referencepx) : t;
     var l = tokens[3] !== undefined ? stylizercore.parselength(tokens[3], referencepx) : r;
 
+    if (!isFinite(t) || !isFinite(r) || !isFinite(b) || !isFinite(l)) return null;
     return { top: t, right: r, bottom: b, left: l };
   }
 };

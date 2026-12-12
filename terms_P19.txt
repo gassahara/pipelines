@@ -1,0 +1,4 @@
+SECTION -> <section>
+SECTION-NUMBER -> <section-number>
+HOOK-CLAUSE -> <hook-clause>
+INVARIANT -> <invariant>

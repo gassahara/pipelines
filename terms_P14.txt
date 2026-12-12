@@ -1,0 +1,5 @@
+MAP-BUILD -> <map-build>
+INPUT-SOURCE -> <input-source>
+GUARD-PLACEMENT -> <guard-placement>
+CANDIDATE-LIST -> <candidate-list>
+STAGE-TOTAL -> <candidate-list>

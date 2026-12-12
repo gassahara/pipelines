@@ -1,0 +1,4 @@
+VOCABULARY -> <vocabulary>
+TABLE-ROW -> <table-row>
+PROVIDED-NAME -> <provided-name>
+CITATION -> <citation>

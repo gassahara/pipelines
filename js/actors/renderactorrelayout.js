@@ -196,10 +196,10 @@ function RELAYOUTSHARES(EL) {
   return !RELAYOUTSOLE(EL);
 }
 
-function RELAYOUTMEASURE(ROOT, OPTIONS) {
+function RELAYOUTMEASURE(ROOT, OPTIONS, CTXPIN) {
   var OPTS = OPTIONS || {};
   var SC = (typeof getstylizercore === 'function') ? getstylizercore() : null;
-  var CTX = RELAYOUTCONTEXT(ROOT);
+  var CTX = CTXPIN || RELAYOUTCONTEXT(ROOT);
   var VW = CTX.VIEWPORTWIDTH, VH = CTX.VIEWPORTHEIGHT;
   var ROWS = [];
   var USED = 0;
@@ -277,25 +277,36 @@ function RELAYOUTLADDER() {
 }
 
 function RELAYOUTAPPLYROW(NAME, ROOT, CTX, OPTS, SC) {
+  var VP = { WIDTH: CTX.VIEWPORTWIDTH, HEIGHT: CTX.VIEWPORTHEIGHT };
   if (NAME === 'overflow') {
     if (!CTX.SPACING) return { NAME: NAME, APPLIED: 0, CONVERGED: false, ITERATIONS: 0, SKIPPED: 'spacing-model-unavailable' };
-    var OF = LCCORRECTOVERFLOWDOC(ROOT, CTX.VIEWPORTWIDTH, {}, SC);
+    var OF;
+    try { OF = LCCORRECTOVERFLOWDOC(ROOT, VP, {}, SC); }
+    catch (E) { return { NAME: NAME, APPLIED: 0, CONVERGED: false, ITERATIONS: 0, SKIPPED: 'stage-error:' + (E && E.message ? E.message : String(E)) }; }
     return { NAME: NAME, APPLIED: RELAYOUTNUM(OF && OF.applied, 0), CONVERGED: !!(OF && OF.converged), ITERATIONS: 1 };
   }
   if (NAME === 'spacing') {
-    var SP = LCCORRECTSPACINGDOC(ROOT, RELAYOUTNUM(OPTS.mingap, 12), SC);
+    var SP;
+    try { SP = LCCORRECTSPACINGDOC(ROOT, RELAYOUTNUM(OPTS.mingap, 12), SC, VP); }
+    catch (E) { return { NAME: NAME, APPLIED: 0, CONVERGED: false, ITERATIONS: 0, SKIPPED: 'stage-error:' + (E && E.message ? E.message : String(E)) }; }
     return { NAME: NAME, APPLIED: RELAYOUTNUM(SP && SP.applied, 0), CONVERGED: !!(SP && SP.converged), ITERATIONS: 1 };
   }
   if (NAME === 'overlap') {
-    var OV = LCCORRECTOVERLAPDOC(ROOT);
+    var OV;
+    try { OV = LCCORRECTOVERLAPDOC(ROOT, VP); }
+    catch (E) { return { NAME: NAME, APPLIED: 0, CONVERGED: false, ITERATIONS: 0, SKIPPED: 'stage-error:' + (E && E.message ? E.message : String(E)) }; }
     return { NAME: NAME, APPLIED: RELAYOUTNUM(OV && OV.applied, 0), CONVERGED: !!(OV && OV.converged), ITERATIONS: 1 };
   }
   if (NAME === 'overlay') {
-    var OL = LCCORRECTCONTROLLEDOVERLAYDOC(ROOT);
+    var OL;
+    try { OL = LCCORRECTCONTROLLEDOVERLAYDOC(ROOT, VP); }
+    catch (E) { return { NAME: NAME, APPLIED: 0, CONVERGED: false, ITERATIONS: 0, SKIPPED: 'stage-error:' + (E && E.message ? E.message : String(E)) }; }
     return { NAME: NAME, APPLIED: RELAYOUTNUM(OL && OL.applied, 0), CONVERGED: !!(OL && OL.converged), ITERATIONS: 1 };
   }
   if (NAME === 'scrollability') {
-    var SM = LCCORRECTSCROLLABILITYDOC(ROOT);
+    var SM;
+    try { SM = LCCORRECTSCROLLABILITYDOC(ROOT, VP); }
+    catch (E) { return { NAME: NAME, APPLIED: 0, CONVERGED: false, ITERATIONS: 0, SKIPPED: 'stage-error:' + (E && E.message ? E.message : String(E)) }; }
     return { NAME: NAME, APPLIED: RELAYOUTNUM(SM && SM.applied, 0), CONVERGED: !!(SM && SM.converged), ITERATIONS: 1 };
   }
   if (NAME === 'legibility') {
@@ -312,9 +323,9 @@ function RELAYOUTAPPLYROW(NAME, ROOT, CTX, OPTS, SC) {
   return { NAME: NAME, APPLIED: 0, CONVERGED: false, ITERATIONS: 0, SKIPPED: 'unknown-stage' };
 }
 
-function RELAYOUTVIOLATIONCOUNT(ROOT, SC, OPTS) {
+function RELAYOUTVIOLATIONCOUNT(ROOT, SC, OPTS, CTXPIN) {
   var N = 0;
-  if (typeof LCCHECKOVERFLOWDOC === 'function') { try { N += LCCHECKOVERFLOWDOC(ROOT, RELAYOUTVIEWPORT().VIEWPORTWIDTH, {}, SC).length; } catch (E) { } }
+  if (typeof LCCHECKOVERFLOWDOC === 'function') { try { N += LCCHECKOVERFLOWDOC(ROOT, (CTXPIN ? CTXPIN.VIEWPORTWIDTH : RELAYOUTVIEWPORT().VIEWPORTWIDTH), {}, SC).length; } catch (E) { } }
   if (typeof LCCHECKOVERLAPDOC === 'function') { try { N += LCCHECKOVERLAPDOC(ROOT).length; } catch (E) { } }
   if (typeof LCCHECKSPACINGDOC === 'function') { try { N += LCCHECKSPACINGDOC(ROOT, RELAYOUTNUM(OPTS.mingap, 12), SC).length; } catch (E) { } }
   return N;
@@ -350,13 +361,13 @@ function RELAYOUTPROPOSALS(MEASURED, OPTS) {
   return OUT;
 }
 
-function RELAYOUTAPPLYFIT(PROP, OPTS, SC, ROOT) {
+function RELAYOUTAPPLYFIT(PROP, OPTS, SC, ROOT, CTX) {
   var R = PROP.ROW;
   var EL = R.EL;
   if (!EL || !EL.style) return { KIND: PROP.KIND, ELEMENT: R.ELEMENT, FROM: PROP.FROM, TO: PROP.TO, GAIN: 0, KEPT: false, REASON: 'element-absent' };
   var SNAPSHOT = RELAYOUTSNAPSHOT(EL);
-  var BEFORE = RELAYOUTMEASURE(ROOT, OPTS).TOTALS.UTILISATION;
-  var VIOLBEFORE = RELAYOUTVIOLATIONCOUNT(ROOT, SC, OPTS);
+  var BEFORE = RELAYOUTMEASURE(ROOT, OPTS, CTX).TOTALS.UTILISATION;
+  var VIOLBEFORE = RELAYOUTVIOLATIONCOUNT(ROOT, SC, OPTS, CTX);
   var PROPERTY = 'width';
   if (PROP.KIND === 'extend') { PROPERTY = 'height'; }
   if (PROP.KIND === 'shrink') { PROPERTY = 'width'; }
@@ -376,9 +387,9 @@ function RELAYOUTAPPLYFIT(PROP, OPTS, SC, ROOT) {
     if (EL.querySelector && EL.querySelector(':focus, input, select, textarea, button')) { return { KIND: PROP.KIND, ELEMENT: R.ELEMENT, FROM: PROP.FROM, TO: PROP.TO, GAIN: 0, KEPT: false, REASON: 'holds-control' }; }
     PARENT.insertBefore(EL, PARENT.firstElementChild);
   }
-  var AFTER = RELAYOUTMEASURE(ROOT, OPTS).TOTALS.UTILISATION;
+  var AFTER = RELAYOUTMEASURE(ROOT, OPTS, CTX).TOTALS.UTILISATION;
   var GAIN = AFTER - BEFORE;
-  var VIOLAFTER = RELAYOUTVIOLATIONCOUNT(ROOT, SC, OPTS);
+  var VIOLAFTER = RELAYOUTVIOLATIONCOUNT(ROOT, SC, OPTS, CTX);
   var KEEP = (GAIN >= RELAYOUTNUM(OPTS.mingain, 200)) && (VIOLAFTER <= VIOLBEFORE);
   if (PROP.KIND === 'shrink') KEEP = (VIOLAFTER <= VIOLBEFORE);
   if (!KEEP) {
@@ -408,7 +419,22 @@ function RELAYOUTEMPTYREPORT(ROOTLABEL, TRIGGER) {
   };
 }
 
-function RELAYOUTPASS(ROOTORID, OPTIONS) {
+function RELAYOUTCONTEXTFROMPIN(PIN, ROOT) {
+  var W = RELAYOUTNUM(PIN && PIN.WIDTH, 0);
+  var H = RELAYOUTNUM(PIN && PIN.HEIGHT, W);
+  var RECT = (ROOT && ROOT.getBoundingClientRect) ? ROOT.getBoundingClientRect() : { width: 0, height: 0 };
+  return {
+    VIEWPORTWIDTH: W, VIEWPORTHEIGHT: H,
+    SCREENWIDTH: W, SCREENHEIGHT: H, AVAILWIDTH: W, AVAILHEIGHT: H,
+    DPR: 1, SCROLLX: 0, SCROLLY: 0,
+    DOCUMENTWIDTH: W, DOCUMENTHEIGHT: H,
+    ROOTWIDTH: RELAYOUTNUM(RECT.width, 0), ROOTHEIGHT: RELAYOUTNUM(RECT.height, 0),
+    ROOTBOTTOM: RELAYOUTNUM(RECT.bottom, 0),
+    SPACING: null, PANEMAXWIDTH: null, PINNED: true
+  };
+}
+
+function RELAYOUTPASS(ROOTORID, OPTIONS, CTXPIN) {
   var OPTS = OPTIONS || {};
   var START = RELAYOUTNOW();
   if (RELAYOUTSTATE.INPASS === true) {
@@ -433,7 +459,7 @@ function RELAYOUTPASS(ROOTORID, OPTIONS) {
     }
     RELAYOUTSTATE.LASTROOT = ROOT;
     var SC = (typeof getstylizercore === 'function') ? getstylizercore() : null;
-    var CTX = RELAYOUTCONTEXT(ROOT);
+    var CTX = CTXPIN || RELAYOUTCONTEXT(ROOT);
     var CENSUS = RELAYOUTCENSUS(ROOT);
     var MEASURED = RELAYOUTMEASURE(ROOT, OPTS);
     var UB = MEASURED.TOTALS.UTILISATION;
@@ -455,7 +481,7 @@ function RELAYOUTPASS(ROOTORID, OPTIONS) {
       var PROPOSALS = RELAYOUTPROPOSALS(MEASURED, OPTS);
       for (var p = 0; p < PROPOSALS.length; p += 1) {
         if (KINDS !== null && KINDS.indexOf(PROPOSALS[p].KIND) === -1) continue;
-        var RESULT = RELAYOUTAPPLYFIT(PROPOSALS[p], OPTS, SC, ROOT);
+        var RESULT = RELAYOUTAPPLYFIT(PROPOSALS[p], OPTS, SC, ROOT, CTX);
         REPORT.FIT.push(RESULT);
         if (RESULT.KEPT) REPORT.FITKEPT += 1; else REPORT.FITROLLEDBACK += 1;
       }
@@ -520,7 +546,8 @@ function RELAYOUTSCHEDULE(ROOTORID, OPTIONS) {
   var RUN = function () {
     if (RELAYOUTSTATE.SCHEDULED !== TOKEN) return;
     RELAYOUTSTATE.SCHEDULED = null;
-    RELAYOUTPASS(TARGET, OPTS);
+    try { RELAYOUTPASS(TARGET, OPTS); }
+    catch (E) { RELAYOUTSTATE.LAST = { PASS: RELAYOUTSTATE.PASS, ROOT: String(TARGET), ERROR: String(E && E.message ? E.message : E) }; }
   };
   if (typeof requestAnimationFrame === 'function') requestAnimationFrame(RUN);
   else setTimeout(RUN, 0);
@@ -536,6 +563,7 @@ function RENDERRELAYOUTAFTER(ENV, MESSAGE, OUT) {
   if (MESSAGE.RELAYOUT === 'off') return ENV;
   var REPLACESROOT = { HTML: 1, SETHTML: 1, RESTOREBODYHTML: 1, CLEAR: 1, REMOVE: 1 };
   if (REPLACESROOT[TYPE] === 1) RELAYOUTRECORD.ENTRIES = [];
+  if (typeof document !== 'undefined' && document && document.readyState === 'loading') return ENV;
   var OPTS = { trigger: TYPE };
   if (MESSAGE.RELAYOUTOPTIONS && typeof MESSAGE.RELAYOUTOPTIONS === 'object') OPTS = MESSAGE.RELAYOUTOPTIONS;
   OPTS.trigger = TYPE;
@@ -565,7 +593,8 @@ function RENDERRELAYOUTWATCH() {
 
 var RELAYOUTTYPE = messagetype('RELAYOUT', {
   ID: stringtype(),
-  OPTIONS: optionaltype(objecttype())
+  OPTIONS: optionaltype(objecttype()),
+  VIEWPORT: optionaltype(objecttype())
 });
 
 function RENDERHANDLER_RELAYOUT(ENV, ARGS) {
@@ -573,7 +602,8 @@ function RENDERHANDLER_RELAYOUT(ENV, ARGS) {
   if (!ROOT) return SKIPPEDELEMENT(ARGS.ID);
   var OPTS = ARGS.OPTIONS || {};
   OPTS.trigger = 'RELAYOUT';
-  var R = RELAYOUTPASS(ROOT, OPTS);
+  var PINNED = (ARGS.VIEWPORT && typeof ARGS.VIEWPORT === 'object') ? RELAYOUTCONTEXTFROMPIN(ARGS.VIEWPORT, ROOT) : null;
+  var R = RELAYOUTPASS(ROOT, OPTS, PINNED);
   return { RESPONSE: {
     APPLIED: R.APPLIEDTOTAL, CONVERGED: R.CONVERGED, ITERATIONS: R.ITERATIONS,
     CONTEXT: R.CONTEXT, CENSUS: R.CENSUS, STAGES: R.STAGES, FIT: R.FIT,
