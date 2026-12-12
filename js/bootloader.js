@@ -24,7 +24,9 @@ var pipelinesmanifest = [
   ] },
   { src: 'messagetypes.js', provides: [
     'DYNAMICMESSAGETYPESREF', 'GETDYNAMICMESSAGETYPES',
-    'REGISTERMESSAGETYPE', 'UNREGISTERMESSAGETYPE', 'MESSAGETYPEEXISTS'
+    'REGISTERMESSAGETYPE', 'UNREGISTERMESSAGETYPE', 'MESSAGETYPEEXISTS',
+    'messagetype', 'stringtype', 'numbertype', 'booleantype', 'objecttype', 'arraytype',
+    'functiontype', 'anytype', 'optionaltype', 'defaultedtype'
   ] },
   { src: 'verbosity.js', provides: [
     'createverbosityconstants', 'getverbosity', 'setverbosity',
@@ -221,15 +223,6 @@ var pipelinesmanifest = [
     'PANELBUILD', 'PANEBUILD', 'MODALFORM'
   ] },
 
-  { src: 'factory/blockcompilerscontainers.js', provides: [
-      'CONTAINERRESOLVEPROPERTY', 'CONTAINEROUTBOUND', 'CONTAINERSEND', 'CONTAINERCOMPILER',
-      'compilepanelcontainerblock', 'compilepanecontainerblock', 'compilemodalformblock'
-    ] },
-  { src: 'actors/renderactorhandlercontainers.js',
-    provides: [
-      'PANELBUILDTYPE', 'PANEBUILDTYPE', 'MODALFORMTYPE',
-      'RENDERHANDLER_PANELBUILD', 'RENDERHANDLER_PANEBUILD', 'RENDERHANDLER_MODALFORM'
-    ] },
   { src: 'frameworkblocks.js', provides: ['registerframeworkblock', 'frameworkblock', 'frameworkblockids', 'frameworkblockfn', 'yjnodekind', 'yjtagof', 'yjattrsof', 'yjtextof', 'yjsubnodes'] },
   { src: 'nodes/txnode.js', provides: ['TXSHAPEDESC', 'TXBLOCKS', 'txregister', 'txnodekind', 'txtext', 'txelem', 'txkids', 'txattrs', 'txtag', 'txtextof', 'txcopy', 'txfreeze', 'txmarked', 'txmark', 'txshapedescok'] },
   { src: 'nodes/txcanonical.js', provides: ['TXCANONICALVERSION', 'TXCANONICAL', 'getcanonicaldefinition', 'getmemberdef', 'txjsonplainwhy', 'isplaincanonical', 'iscanonical', 'iscanonicalmember', 'txelement', 'txistree', 'txcanonicalwhy', 'txisfragment', 'txispairs', 'txisnames', 'txisrecord', 'txcanonicalisefragment'] },
@@ -282,8 +275,28 @@ var pipelinesmanifest = [
     ] },
   { src: 'factory/blockcompiler.js', provides: [
     'createblockcompilerconstants',
-    'blockcompilerstate'
+    'blockcompilerstate',
+    'blockcompilerextensionsref',
+    'getblockcompilerextensions',
+    'registerblockcompilerextension',
+    'unregisterblockcompilerextension',
+    'makecompilerconstants',
+    'compileblock',
+    'blockcompilertools',
+    'frontendbase'
   ] },
+  { src: 'factory/blockcompilerscontainers.js',
+    requires: ['registerblockcompilerextension'],
+    provides: [
+      'CONTAINERRESOLVEPROPERTY', 'CONTAINEROUTBOUND', 'CONTAINERSEND', 'CONTAINERCOMPILER',
+      'compilepanelcontainerblock', 'compilepanecontainerblock', 'compilemodalformblock'
+    ] },
+  { src: 'actors/renderactorhandlercontainers.js',
+    requires: ['messagetype', 'stringtype', 'objecttype', 'arraytype', 'booleantype', 'anytype', 'optionaltype', 'REGISTERMESSAGETYPE', 'REGISTERACTORMESSAGE'],
+    provides: [
+      'PANELBUILDTYPE', 'PANEBUILDTYPE', 'MODALFORMTYPE',
+      'RENDERHANDLER_PANELBUILD', 'RENDERHANDLER_PANEBUILD', 'RENDERHANDLER_MODALFORM'
+    ] },
 
   { src: 'actors/hypervisoractor.js', provides: [
     'HYPERVISORBEHAVIOR',
@@ -342,6 +355,33 @@ function checkstateregistration(entry) {
   return { ok: state !== undefined, missing: state === undefined ? 'WORLDMAPACTOR' : null };
 }
 
+var BOOTLOADERHOSTGLOBALS = Object.freeze({
+  document: true, window: true, globalThis: true, console: true, navigator: true,
+  Math: true, JSON: true, Object: true, Array: true, String: true, Number: true,
+  Boolean: true, Promise: true, Date: true, RegExp: true, Error: true,
+  parseInt: true, parseFloat: true, isNaN: true, isFinite: true,
+  setTimeout: true, setInterval: true, clearTimeout: true, clearInterval: true,
+  requestAnimationFrame: true, CustomEvent: true, MutationObserver: true
+});
+
+function checkrequirements(list) {
+  var PROVIDED = {};
+  var FAILURES = [];
+  (list || []).forEach(function (entry) {
+    var REQUIRED = entry.requires || [];
+    var HOSTDECLARED = REQUIRED.filter(function (name) {
+      return BOOTLOADERHOSTGLOBALS[name] === true;
+    });
+    if (HOSTDECLARED.length > 0) FAILURES.push({ src: entry.src, hostrequires: HOSTDECLARED });
+    var MISSING = REQUIRED.filter(function (name) {
+      return BOOTLOADERHOSTGLOBALS[name] !== true && PROVIDED[name] !== true;
+    });
+    if (MISSING.length > 0) FAILURES.push({ src: entry.src, missingrequires: MISSING });
+    (entry.provides || []).forEach(function (name) { PROVIDED[name] = true; });
+  });
+  return FAILURES;
+}
+
 function runpipelineboot(loadprogram, report, manifest) {
   var list = manifest || pipelinesmanifest;
   var index = 0;
@@ -359,9 +399,11 @@ function runpipelineboot(loadprogram, report, manifest) {
         if (!st.ok) regfailures.push({ src: entry.src, missingstate: st.missing });
       }
     });
+    var reqfailures = checkrequirements(entries);
     var allfailures = loadfailures
       .concat(existencefailures)
-      .concat(regfailures);
+      .concat(regfailures)
+      .concat(reqfailures);
     if (allfailures.length) report({ ok: false, failures: allfailures, loaded: index });
     else report({ ok: true, failures: [], loaded: index });
   }
