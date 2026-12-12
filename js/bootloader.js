@@ -217,9 +217,19 @@ var pipelinesmanifest = [
     'OPTIMIZETEXTVISIBILITY', 'OPTIMIZEBUTTONVISIBILITY',
     'VERIFYCONTRAST', 'VERIFYTEXTVISIBILITY', 'VERIFYBUTTONVISIBILITY',
     'VERIFYHARMONY', 'CHECKFOCUSVISIBILITY',
-    'LOADSCRIPT', 'LOADINGINDICATOR', 'RELAYOUT'
+    'LOADSCRIPT', 'LOADINGINDICATOR', 'RELAYOUT',
+    'PANELBUILD', 'PANEBUILD', 'MODALFORM'
   ] },
 
+  { src: 'factory/blockcompilerscontainers.js', provides: [
+      'CONTAINERRESOLVEPROPERTY', 'CONTAINEROUTBOUND', 'CONTAINERSEND', 'CONTAINERCOMPILER',
+      'compilepanelcontainerblock', 'compilepanecontainerblock', 'compilemodalformblock'
+    ] },
+  { src: 'actors/renderactorhandlercontainers.js',
+    provides: [
+      'PANELBUILDTYPE', 'PANEBUILDTYPE', 'MODALFORMTYPE',
+      'RENDERHANDLER_PANELBUILD', 'RENDERHANDLER_PANEBUILD', 'RENDERHANDLER_MODALFORM'
+    ] },
   { src: 'frameworkblocks.js', provides: ['registerframeworkblock', 'frameworkblock', 'frameworkblockids', 'frameworkblockfn', 'yjnodekind', 'yjtagof', 'yjattrsof', 'yjtextof', 'yjsubnodes'] },
   { src: 'nodes/txnode.js', provides: ['TXSHAPEDESC', 'TXBLOCKS', 'txregister', 'txnodekind', 'txtext', 'txelem', 'txkids', 'txattrs', 'txtag', 'txtextof', 'txcopy', 'txfreeze', 'txmarked', 'txmark', 'txshapedescok'] },
   { src: 'nodes/txcanonical.js', provides: ['TXCANONICALVERSION', 'TXCANONICAL', 'getcanonicaldefinition', 'getmemberdef', 'txjsonplainwhy', 'isplaincanonical', 'iscanonical', 'iscanonicalmember', 'txelement', 'txistree', 'txcanonicalwhy', 'txisfragment', 'txispairs', 'txisnames', 'txisrecord', 'txcanonicalisefragment'] },

@@ -84,6 +84,22 @@ requirements.
 | correctscrollability | id; opt options | `{ APPLIED, CONVERGED }` |
 | correctcontrolledoverlay | id; opt options | `{ APPLIED, CONVERGED }` |
 | consolidatestyles | id; opt safeprops | `{ APPLIED }` |
+| relayout | id; opt options, viewport | `{ APPLIED, CONVERGED, ITERATIONS, CONTEXT, CENSUS, STAGES, FIT, REMAINING, REMAININGTOTAL, WRITTENTOTAL, WARNINGS }` |
+
+## 5b. The relayout pass
+
+The pass is **scheduled**, not run inline: `REGISTERACTORAFTERHOOK('RENDERACTOR',
+RENDERRELAYOUTAFTER)` (`js/actors/renderactor.js`) schedules one pass after any message whose type is
+in `RELAYOUTTRIGGERTYPES` (`js/actors/renderactorrelayout.js:4-13`), and the schedule fires on the next
+animation frame (`RELAYOUTSCHEDULE`, `:540-555`). Consequences a caller must know:
+
+- a pass measured from a construction sees every construction completed in the same turn;
+- it acts only on elements that carry an `id`; an element without one is reported `unaddressable`;
+- it skips elements with a fixed inline width/height, and it refuses `reorganise` for a focused
+element, one whose subtree holds a control, or one with no siblings;
+- a proposed change is kept only when the utilisation gain reaches `mingain` and no new violation
+appears; otherwise the element's style is restored and the change is reported rolled back;
+- `OPTIONS` accepts `kinds`, `mingain`, `slack`, `passes`, `correct`.
 
 ## 6. `rewritestyleattrs`
 
@@ -130,3 +146,28 @@ responses as in the sources.
   `matchmedia`.
 - I-2. Every response is `{ RESPONSE: … }` or a rejection.
 - I-3. The RENDERACTOR env-slice sentinel is rejected defensively.
+
+## 11. Container construction messages
+
+`PANELBUILD`, `PANEBUILD` and `MODALFORM` are **not** domquery commands. They are message types bound to
+RENDERACTOR by block types of their own, so a `domquery` block naming one is refused as
+`unknown COMMAND`. Their block types are `panelcontainer`, `panecontainer` and `modalform`
+(`PIPELINE-AUTHORING` §3).
+
+| message | fields | reply |
+|---|---|---|
+| PANELBUILD | `ID`, opt `SHAPE`, `HEIGHT`, `SPEC`, `TRANSFORMERS`, `VIEWPORT`, `OPTIONS` | `{ APPLIED, PANELID, SHAPE, ROLE, MAXWIDTH, GAP, HEIGHT, REPORT, TOKEN }` |
+| PANEBUILD | `ID`, opt `SPEC`, `PANELID`, `SIBLINGID`, `EXPECTFOLLOWING`, `SHAPE`, `HEIGHT`, `TRANSFORMERS`, `VIEWPORT`, `OPTIONS` | `{ APPLIED, PANEID, PANELID, SHAPE, ROLE, MAXWIDTH, GAP, HEIGHT, GROW, KIND, CONTEXT, CONTENT, SIBLINGID, REPORT, TOKEN, TRANSFORMERS }` |
+| MODALFORM | `ID`, opt `SPEC`, `OPEN`, `CLOSEON`, `BACKDROP`, `TRANSFORMERS`, `VIEWPORT` | `{ APPLIED, MODALID, BACKDROPID, CLOSEID, FORMID, STATUSID, PARTS, OBJECT, RULES, TRANSFORMERS }` |
+
+Naming: every element name is derived from the block id — `-panel`, `-pane`, `-host`, `-backdrop`,
+`-close`, `-form`, `-status`, plus `-field-<n>` per form field. No caller writes one of these names;
+the block returns them, and the env carries them.
+
+Exactly one of `REPORT` and `TOKEN` is produced: `REPORT` when the pass ran inline (`OPTIONS.immediate`),
+`TOKEN` when it was scheduled. `TRANSFORMERS` reports `applied` or `refused`; a refused set is not
+applied and the parts it would have altered are left as built.
+
+`CLOSEON` defaults to the complete set — `['close','backdrop','escape']` — and each path leaves one
+state: the host hidden with `aria-hidden="true"`, focus restored, and a bubbling `modalclose`
+CustomEvent dispatched on the host so a pipeline may react through an ordinary EVENT stage.

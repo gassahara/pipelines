@@ -37,6 +37,9 @@ Helpers: `makelib`, `makeprogram`, `makestage`, `makeblock`,
 | crypto, wait, executionquery | effect | various |
 | loader | polling driver | iterative fix-point |
 | captureerror | composite | wraps a block |
+| panelcontainer | construction | sends `PANELBUILD`; outputs `panelid`, `panelobject`, `panellayout` |
+| panecontainer | construction | sends `PANEBUILD`; outputs `paneid`, `paneobject`, `panecontext`, `panecontent`, `panelayout` |
+| modalform | construction | sends `MODALFORM`; outputs `formid`, `formobject`, `modalparts` |
 
 ## 4. Block declaration
 
@@ -45,6 +48,14 @@ Helpers: `makelib`, `makeprogram`, `makestage`, `makeblock`,
         outputs: { '<name>': '<type>', … },
         deps:    [ '<global name>', … ]
     })
+
+## 4b. Construction types
+
+A construction type declares `behaviour: null` and carries its work in `command.properties` — the
+same shape `domquery` uses. Its compiler resolves each property through `compilepathaccessor` when the
+value names an env key, sends one message to RENDERACTOR, and binds the reply into the declared output
+keys. The block returns both the element ids it created and the constructed object, so the id addresses
+the id-addressed commands while the object feeds stylizer and transformation blocks without a lookup.
 
 ## 5. The `deps` discipline
 
@@ -75,6 +86,11 @@ the `window` source for window-scoped stages.
 `compileblock` runs the type's analyser before compiling: KLEISLI purity
 for `fn`/`writer`; free-identifier completeness; dep-usage scan.
 See `ANALYSERS.md`.
+
+Scope of that gate: `createblockanalyzers` defines analysers for `fn` and `writer` only
+(`js/factory/fnblock.js:564-579`), and `compileblock` runs one only `if (analyzer)`. A new block type
+therefore compiles with its `compilers` registration alone; registering an analyser is a separate,
+optional choice.
 
 ## 7. KLEISLI purity
 

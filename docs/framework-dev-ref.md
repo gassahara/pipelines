@@ -11,6 +11,29 @@ This document describes the internal construction of the FRAMEWORK
 package. It is the reference for anyone editing the framework, extending
 it, or understanding a runtime traceback.
 
+## F-0. File-map corrections
+
+Three statements below name the wrong file. Verified against `js/bootloader.js` (the manifest) and the
+sources, not against the prose:
+
+- `pipeline()`, `makelib`, `makeprogram`, `makestage`, `makeblock`, `appendlib`, `appendprogram`,
+  `appendstage`, `appendblock`, `appendpipelineelement` and `createpersistentelementwrapper` live in
+  **`js/factory/pipelinecompilers.js`** (manifest row: `{ src: 'factory/pipelinecompilers.js',
+  source: 'factory/blockcompiler.js', provides: [...] }`), not in `js/factory/blockcompiler.js`.
+- `js/factory/blockcompiler.js` as it stands holds `createblockcompilerconstants`,
+  `blockcompilerstate`, `blockcompilerextensionsref`, the extension registry
+  (`registerblockcompilerextension` / `unregisterblockcompilerextension`), `makecompilerconstants` and
+  `compileblock`.
+- `createblockanalyzers` lives in **`js/factory/fnblock.js:564-579`** and defines analysers for
+  `fn` and `writer` only; `compileblock` runs one only `if (analyzer)`.
+
+A caveat that has cost real time: several `src` files in this tree are currently 1-byte placeholders
+whose content sits in `.fuse_hidden*` inodes beside them (`factory/pipelinecompilers.js`,
+`factory/pipelinecompiler.js`, `context.js`, `actors/renderactormetrics.js`, `nodes/txtypes.js`, and
+several empty directories). A directory listing therefore understates the tree, and **the manifest is
+the authority for what a `src` provides** — read it before concluding a symbol does not exist.
+
+
 ---
 
 ## F-1. PIPELINES
