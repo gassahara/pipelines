@@ -3,6 +3,10 @@ function rangemap(count, fn) {
   return Array.apply(null, new Array(count)).map(function(unused, i) { return fn(i); });
 }
 
+function ishexdigit(ch) {
+  return (ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f') || (ch >= 'A' && ch <= 'F');
+}
+
 
 
 

@@ -340,10 +340,10 @@ function validatedomqueryblock(block) {
   var command = block.command || {};
   var cmd = command.COMMAND;
   var props = command.properties || {};
-  if (typeof validatedomquerycommand !== 'function') {
+  if (typeof VALIDATEDOMQUERYCOMMAND !== 'function') {
     return ['DOMQUERY: block "' + block.id + '" validator unavailable'];
   }
-  var result = validatedomquerycommand(cmd, props);
+  var result = VALIDATEDOMQUERYCOMMAND(cmd, props);
   if (result.valid) return [];
   return result.errors.map(function(e) {
     return 'DOMQUERY: block "' + block.id + '" ' + e;

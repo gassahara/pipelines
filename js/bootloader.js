@@ -73,6 +73,9 @@ var pipelinesmanifest = [
     'REGISTERCCCHANDLER', 'UNREGISTERCCCHANDLER', 'CCCNOTIFY',
     'makeactorfacade', 'makebehaviour'
   ] },
+  { src: 'messageregistry.js', provides: [
+    'MESSAGETYPES', 'MAILBOXFILTERTYPES', 'MESSAGEREGISTRY'
+  ] },
   { src: 'factory/layoutdirectives.js', provides: ['createlayoutdirectives'] },
   { src: 'fundamental/domref.js', provides: ['getrawelement', 'createdomref', 'removeref', 'isvaliddomref'] },
   { src: 'typesystem.js', provides: [

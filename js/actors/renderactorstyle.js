@@ -442,7 +442,6 @@ function SUESTIMATERECURSIVEBOUNDS(NODE, stylizercore) {
 }
 
 function SUGETEFFECTIVEBACKGROUND(EL, stylizercore) {
-    function ishexdigit(ch) { return (ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f') || (ch >= 'A' && ch <= 'F'); }
     function findhexcolor(str) {
         function scanhex(j, count) { if (j < str.length && ishexdigit(str.charAt(j))) return scanhex(j + 1, count + 1); return { j: j, count: count }; }
         function scan(i) { if (i >= str.length) return null; if (str.charAt(i) === '#') { var res = scanhex(i + 1, 0); if (res.count === 3 || res.count === 6) return str.slice(i, res.j); } return scan(i + 1); }

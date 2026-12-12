@@ -148,47 +148,6 @@ var MAILBOXFILTERTYPES = Object.freeze({
 
 
 
-var DYNAMICMESSAGETYPESREF = { current: Object.freeze({}) };
-
-function GETDYNAMICMESSAGETYPES() {
-  return DYNAMICMESSAGETYPESREF.current;
-}
-
-function MESSAGETYPEEXISTS(TYPE) {
-  if (typeof TYPE !== 'string' || TYPE.length === 0) return false;
-  if (MESSAGETYPES[TYPE] !== undefined) return true;
-  var DYNAMIC = DYNAMICMESSAGETYPESREF.current;
-  if (DYNAMIC && DYNAMIC[TYPE] !== undefined) return true;
-  return false;
-}
-
-function REGISTERMESSAGETYPE(TYPE) {
-  if (typeof TYPE !== 'string' || TYPE.length === 0) {
-    throw new Error('[REGISTERMESSAGETYPE] TYPE must be a non-empty string');
-  }
-  if (MESSAGETYPES[TYPE] !== undefined) return TYPE;
-  var CURRENT = DYNAMICMESSAGETYPESREF.current;
-  if (CURRENT[TYPE] !== undefined) return TYPE;
-  var NEXT = {};
-  copykeys(CURRENT, NEXT);
-  NEXT[TYPE] = TYPE;
-  DYNAMICMESSAGETYPESREF.current = Object.freeze(NEXT);
-  return TYPE;
-}
-
-function UNREGISTERMESSAGETYPE(TYPE) {
-  if (typeof TYPE !== 'string' || TYPE.length === 0) return false;
-  if (MESSAGETYPES[TYPE] !== undefined) return false;
-  var CURRENT = DYNAMICMESSAGETYPESREF.current;
-  if (CURRENT[TYPE] === undefined) return false;
-  var NEXT = {};
-  Object.keys(CURRENT).forEach(function (K) {
-    if (K !== TYPE) NEXT[K] = CURRENT[K];
-  });
-  DYNAMICMESSAGETYPESREF.current = Object.freeze(NEXT);
-  return true;
-}
-
 var MESSAGEREGISTRYSTORE = {};
 
 var MESSAGEREGISTRY = {
