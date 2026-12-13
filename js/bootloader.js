@@ -174,7 +174,7 @@ var pipelinesmanifest = [
     requires: ['messagetype', 'stringtype', 'numbertype', 'booleantype', 'objecttype', 'arraytype', 'anytype', 'optionaltype', 'REGISTERMESSAGETYPE', 'REGISTERACTORMESSAGE'],
     provides: [
       'ELEMENTCENSUSTYPE', 'SUCENSUSRECORD', 'SUCENSUSOFFSETPARENT', 'SUCENSUSANCESTORS',
-      'SUCENSUSSIBLINGS', 'SUCENSUSRESOLVE', 'RENDERHANDLER_ELEMENTCENSUS'
+      'SUCENSUSSIBLINGS', 'SUCENSUSCHILDREN', 'SUCENSUSRESOLVE', 'RENDERHANDLER_ELEMENTCENSUS'
     ] },
   { src: 'actors/renderactorhandlersetters.js',
     source: 'actors/renderactor.js',
@@ -336,6 +336,30 @@ var pipelinesmanifest = [
     provides: [
       'LAYOUTMAXPASSES', 'LAYOUTRESOLVESUBJECT', 'LAYOUTRULEIDS', 'LAYOUTSEND', 'LAYOUTCENSUSOF',
       'LAYOUTBIND', 'LAYOUTSTEP', 'compilelayoutrectifyblock'
+    ] },
+  { src: 'factory/asciidesign.js',
+    provides: [
+      'ASCIIWALLFAMILIES', 'ASCIIWALLS', 'ASCIIDEFAULTS', 'asciicharat', 'asciigrid', 'asciiiswall',
+      'asciiisword', 'asciihasalnum', 'asciiallidword', 'asciistriphash', 'asciitokens',
+      'asciikindsof', 'asciikindof', 'asciiwallisblocked', 'asciiframe', 'asciiregion',
+      'asciipartition', 'asciicontainsbox', 'asciidepths', 'asciiringof', 'asciichainof',
+      'asciirectof', 'asciirules', 'asciifail',
+      'asciibounds', 'asciinamematch', 'asciiplan', 'asciibyid', 'asciiplace', 'asciiids'
+    ] },
+  { src: 'factory/asciirelate.js',
+    requires: ['asciitokens'],
+    provides: [
+      'RELDEFAULTS', 'relrules', 'relnode', 'relboxindex', 'relparent', 'relordered', 'relbands',
+      'relgap', 'relwidth', 'relsamewidth', 'relcontainerof', 'relcentre', 'relfraction',
+      'relneighbours', 'relbandfacts', 'relcontainers', 'relrelate'
+    ] },
+  { src: 'factory/blockcompilersascii.js',
+    requires: ['registerblockcompilerextension', 'CONTAINERRESOLVEPROPERTY', 'wrapblockresult',
+      'RENDERACTORNAMES', 'mailboxresolve', 'asciiplan',
+      'asciiplace', 'asciiids', 'relrelate'],
+    provides: [
+      'ASCIIRESOLVESUBJECT', 'ASCIISEND', 'ASCIICENSUSOF', 'ASCIIOBJECTS',
+      'ASCIILAYERS', 'ASCIILAID', 'ASCIIBIND', 'compileasciilayoutblock'
     ] },
   { src: 'actors/renderactorhandlercontainers.js',
     requires: ['messagetype', 'stringtype', 'objecttype', 'arraytype', 'booleantype', 'anytype', 'optionaltype', 'REGISTERMESSAGETYPE', 'REGISTERACTORMESSAGE'],

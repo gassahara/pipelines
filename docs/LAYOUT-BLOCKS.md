@@ -33,11 +33,12 @@ Both blocks converse with RENDERACTOR, and neither one does its work in a single
 | `IDS` | optional | ids whose rects the caller needs — the rules' targets |
 | `ANCESTORS` | optional | ancestor levels to return, default 3 |
 | `SIBLINGS` | optional | return the element siblings in document order |
+| `CHILDREN` | optional | return the element's own children, in document order, as records |
 
 Reply fields: `MEASURED` (boolean), `SUBJECTID`, `CONTENT` (one record), `CONTEXT`
 (`[{ DEPTH, KIND: 'offset-parent'|'ancestor', RECORD }]`), `RELATIONS`
 (`[{ ORDER, KIND: 'sibling'|'resolved', RECORD }]`, `ORDER` = index among element children, the subject
-included), `VIEWPORT`.
+included), `CHILDREN` (`[{ ORDER, KIND: 'child', RECORD }]`, present as `[]` unless asked for), `VIEWPORT`.
 
 A record carries `ID`, `X`, `Y`, `WIDTH`, `HEIGHT`, `TOP`, `RIGHT`, `BOTTOM`, `LEFT`, `Z`, `DISPLAY`,
 `POSITION`, `OFFSETWIDTH`, `OFFSETHEIGHT`, `CLIENTWIDTH`, `CLIENTHEIGHT`, `SCROLLWIDTH`, `SCROLLHEIGHT`.

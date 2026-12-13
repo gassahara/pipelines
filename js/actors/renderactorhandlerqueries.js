@@ -156,7 +156,8 @@ var ELEMENTCENSUSTYPE = messagetype('ELEMENTCENSUS', {
   VALUE: optionaltype(objecttype()),
   IDS: optionaltype(arraytype()),
   ANCESTORS: optionaltype(numbertype()),
-  SIBLINGS: optionaltype(booleantype())
+  SIBLINGS: optionaltype(booleantype()),
+  CHILDREN: optionaltype(booleantype())
 });
 
 REGISTERMESSAGETYPE(ELEMENTCENSUSTYPE);
@@ -215,6 +216,16 @@ function SUCENSUSSIBLINGS(EL) {
   }, []);
 }
 
+function SUCENSUSCHILDREN(EL) {
+  if (!EL) return [];
+  var CHILDREN = Array.prototype.slice.call(EL.children || []);
+  return CHILDREN.reduce(function (ACC, CHILD) {
+    var RECORD = SUCENSUSRECORD(CHILD);
+    if (RECORD === null) return ACC;
+    return ACC.concat([{ ORDER: ACC.length, KIND: 'child', RECORD: RECORD }]);
+  }, []);
+}
+
 function SUCENSUSRESOLVE(IDS) {
   return (Array.isArray(IDS) ? IDS : []).reduce(function (ACC, ID) {
     if (typeof ID !== 'string' || ID.length === 0) return ACC;
@@ -248,6 +259,8 @@ function RENDERHANDLER_ELEMENTCENSUS(ENV, ARGS) {
   var RELATIONS = [];
   if (ELEMENT !== null && ARGS.SIBLINGS === true) RELATIONS = RELATIONS.concat(SUCENSUSSIBLINGS(ELEMENT));
   RELATIONS = RELATIONS.concat(SUCENSUSRESOLVE(ARGS.IDS));
+  var CHILDREN = [];
+  if (ELEMENT !== null && ARGS.CHILDREN === true) CHILDREN = SUCENSUSCHILDREN(ELEMENT);
   var DOC = document.documentElement;
   return {
     RESPONSE: {
@@ -256,6 +269,7 @@ function RENDERHANDLER_ELEMENTCENSUS(ENV, ARGS) {
       CONTENT: SUBJECT,
       CONTEXT: CONTEXT,
       RELATIONS: RELATIONS,
+      CHILDREN: CHILDREN,
       VIEWPORT: { WIDTH: DOC.clientWidth, HEIGHT: DOC.clientHeight }
     }
   };

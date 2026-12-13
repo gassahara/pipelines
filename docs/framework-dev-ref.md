@@ -265,7 +265,7 @@ A block is a value of the shape:
         | 'domquery' | 'crypto' | 'wait' | 'executionquery'
         | 'loader' | 'captureerror' | 'canonical' | 'theory' | 'assertion'
         | 'panelcontainer' | 'panecontainer' | 'modalform'
-        | 'legibilityaudit',
+        | 'legibilityaudit' | 'layoutrectify' | 'asciilayout',
   behaviour: function | undefined,
   inputs: [ name, ... ],
   outputs: { name: type, ... },
@@ -301,6 +301,7 @@ Per-type compilers live in `createblockcompilers` in
 | `modalform` | `compilers.modalform` → `CONTAINERCOMPILER('MODALFORM', …)` | (no behaviour; property→field map) | construction message; see DOMQUERY-COMMANDS §11 |
 | `legibilityaudit` | `compilers.legibilityaudit` → `compilelegibilityauditblock` (in `js/factory/blockcompilerslegibility.js`) | `(env) -> Promise` | rectifies one subject against the 55-row `LEGIBILITYPROFILE`; terminates CONVERGED, UNRECTIFIED, STALLED or EXHAUSTED (bound `LEGIBILITYMAXPASSES` = 8); results are fields of the returned object, never element attributes; scope from `ELEMENTCENSUS` when supplied |
 | `layoutrectify` | `compilers.layoutrectify` → `compilelayoutrectifyblock` (in `js/factory/blockcompilerslayout.js`) | `(env) -> Promise` | rectifies one rect against a layout rule set; asks `ELEMENTCENSUS` first, then one `LAYOUTRECTIFY` per pass; terminates CONVERGED, STALLED or EXHAUSTED (bound `LAYOUTMAXPASSES` = 32); the returned object is never written to the element |
+| `asciilayout` | `compilers.asciilayout` → `compileasciilayoutblock` (in `js/factory/blockcompilersascii.js`) | `(env) -> Promise` | parses a character design, finds the enclosed container each label sits in (a bounded 4-connected flood, never rays), places the caller's objects and returns the relation graph; one `ELEMENTCENSUS` with `CHILDREN:true` for the `id:` form, none of it measured twice; terminates PLACED, PARTIAL or EMPTY; writes nothing. See `ASCII-LAYOUT.md` |
 
 ### Fields
 

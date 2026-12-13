@@ -50,9 +50,11 @@ sits in none of the registry's three arrays, and a `domquery` block naming it is
 | `IDS` | optional | ids whose rects the caller needs |
 | `ANCESTORS` | optional | ancestor levels to return, default 3 |
 | `SIBLINGS` | optional | return the element siblings in document order |
+| `CHILDREN` | optional | return the element's own children, in document order, as records |
 
-Reply: `{ MEASURED, SUBJECTID, CONTENT, CONTEXT, RELATIONS, VIEWPORT }` — records only, because an element
-reference in a payload throws on the mailbox clone.
+Reply: `{ MEASURED, SUBJECTID, CONTENT, CONTEXT, RELATIONS, CHILDREN, VIEWPORT }` — records only, because an
+element reference in a payload throws on the mailbox clone. `CHILDREN` is `[]` unless `CHILDREN: true` was
+asked for; it is what `id:`-form callers use to obtain the object set (`asciilayout`).
 
 ## 4. Mutations
 

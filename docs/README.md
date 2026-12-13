@@ -16,6 +16,7 @@
 | `ACTOR-MODEL.md` | dispatch, mailbox, broadcast, event isolation, cancellation |
 | `BLOCK-DISCIPLINE.md` | code requirements and style per block type |
 | `LAYOUT-BLOCKS.md` | `layoutrectify` and `legibilityaudit`; the census protocol; the rule schema |
+| `ASCII-LAYOUT.md` | `asciilayout`: the design grammar, enclosure by connectivity, the plan, the relation set |
 | `ACTOR-DISCIPLINE.md` | authoring an actor: registration, state, handlers, style |
 | `CONSUMER-DISCIPLINE.md` | authoring a consumer: lifecycle, shapes, style |
 | `framework-dev-ref.md` | internal construction: pipelines, stages, blocks, messages, actors, element compilation |
