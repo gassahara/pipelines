@@ -51,6 +51,7 @@ function LEGIBILITYAUDITBIND(RESPONSE) {
       conforms: audit.conforms === true,
       converged: false,
       stalled: false,
+      scope: (audit.scope === undefined ? null : audit.scope),
       passes: audit.pass === undefined ? 0 : audit.pass,
       applied: audit.applied === undefined ? 0 : audit.applied,
       violations: audit.violations || [],
@@ -62,16 +63,33 @@ function LEGIBILITYAUDITBIND(RESPONSE) {
   };
 }
 
-function LEGIBILITYSEND(SUBJECT, PROPS, PASS) {
+function LEGIBILITYSEND(SUBJECT, PROPS, PASS, CENSUS) {
   var RNAMES = RENDERACTORNAMES();
   var payload = {
     OPTIONS: (PROPS.options === undefined ? {} : PROPS.options),
     PASS: PASS,
-    CORRECT: (PROPS.correct === undefined ? true : PROPS.correct === true)
+    CORRECT: (PROPS.correct === undefined ? true : PROPS.correct === true),
+    CENSUS: CENSUS
   };
   if (SUBJECT.FORM === 'element') payload.ID = SUBJECT.SUBJECT;
   else payload.VALUE = SUBJECT.SUBJECT;
   return sendandawait('RENDERACTOR', RNAMES.LEGIBILITYAUDIT, payload, mailboxresolve('mailboxwaittimeout'), RNAMES.DOMRESULT);
+}
+
+function LEGIBILITYCENSUSOF(SUBJECT) {
+  var PAYLOAD = { ANCESTORS: 3, SIBLINGS: false };
+  if (SUBJECT.FORM === 'element') PAYLOAD.ID = SUBJECT.SUBJECT;
+  else PAYLOAD.VALUE = SUBJECT.SUBJECT;
+  return sendandawait('RENDERACTOR', RENDERACTORNAMES().ELEMENTCENSUS, PAYLOAD,
+    mailboxresolve('mailboxwaittimeout'), RENDERACTORNAMES().DOMRESULT)
+    .then(function (RESPONSE) {
+      if (RESPONSE && typeof RESPONSE === 'object' && RESPONSE.ERROR !== undefined) {
+        var FAILED = new Error('[LEGIBILITY] ELEMENTCENSUS failed: ' + String(RESPONSE.ERROR));
+        FAILED.diagnostic = { KIND: 'legibility-census-failed', RESPONSE: RESPONSE };
+        throw FAILED;
+      }
+      return RESPONSE;
+    });
 }
 
 function LEGIBILITYSTEP(SUBJECT, PROPS, STATE) {
@@ -81,28 +99,32 @@ function LEGIBILITYSTEP(SUBJECT, PROPS, STATE) {
     exhausted.auditreport.termination = 'EXHAUSTED';
     return Promise.resolve(exhausted);
   }
-  return LEGIBILITYSEND(SUBJECT, PROPS, STATE.PASS).then(function(RESPONSE) {
-    var bound = LEGIBILITYAUDITBIND(RESPONSE);
-    if (bound.auditreport.conforms === true) {
-      bound.auditreport.converged = true;
-      bound.auditreport.passes = STATE.PASS;
-      bound.auditreport.termination = 'CONVERGED';
-      return bound;
-    }
-    if (PROPS.correct === false) {
-      bound.auditreport.converged = false;
-      bound.auditreport.passes = STATE.PASS;
-      bound.auditreport.termination = 'UNRECTIFIED';
-      return bound;
-    }
-    if (bound.auditreport.applied === 0) {
-      bound.auditreport.converged = false;
-      bound.auditreport.stalled = true;
-      bound.auditreport.passes = STATE.PASS;
-      bound.auditreport.termination = 'STALLED';
-      return bound;
-    }
-    return LEGIBILITYSTEP(SUBJECT, PROPS, { PASS: STATE.PASS + 1, RESPONSE: RESPONSE });
+  var censuspending = STATE.CENSUS ? Promise.resolve(STATE.CENSUS) : LEGIBILITYCENSUSOF(SUBJECT);
+  return censuspending.then(function(CENSUS) {
+    return LEGIBILITYSEND(SUBJECT, PROPS, STATE.PASS, CENSUS).then(function(RESPONSE) {
+      var bound = LEGIBILITYAUDITBIND(RESPONSE);
+      var nextcensus = (bound.auditreport.applied > 0) ? null : CENSUS;
+      if (bound.auditreport.conforms === true) {
+        bound.auditreport.converged = true;
+        bound.auditreport.passes = STATE.PASS;
+        bound.auditreport.termination = 'CONVERGED';
+        return bound;
+      }
+      if (PROPS.correct === false) {
+        bound.auditreport.converged = false;
+        bound.auditreport.passes = STATE.PASS;
+        bound.auditreport.termination = 'UNRECTIFIED';
+        return bound;
+      }
+      if (bound.auditreport.applied === 0) {
+        bound.auditreport.converged = false;
+        bound.auditreport.stalled = true;
+        bound.auditreport.passes = STATE.PASS;
+        bound.auditreport.termination = 'STALLED';
+        return bound;
+      }
+      return LEGIBILITYSTEP(SUBJECT, PROPS, { PASS: STATE.PASS + 1, RESPONSE: RESPONSE, CENSUS: nextcensus });
+    });
   });
 }
 
@@ -116,7 +138,7 @@ function compilelegibilityauditblock(MERGED, ID, SIG, INHERITEDPROPERTIES) {
       subjecterror.diagnostic = { KIND: 'legibility-subject', BLOCKID: ID, FORM: subject.FORM };
       throw subjecterror;
     }
-    return LEGIBILITYSTEP(subject, PROPS, { PASS: 0, RESPONSE: null }).then(function(RESULT) {
+    return LEGIBILITYSTEP(subject, PROPS, { PASS: 0, RESPONSE: null, CENSUS: null }).then(function(RESULT) {
       return wrapblockresult(RESULT, SIG);
     });
   };

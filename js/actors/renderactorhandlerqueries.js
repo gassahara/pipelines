@@ -150,3 +150,115 @@ REGISTERACTORMESSAGE('RENDERACTOR', GETBODYHTMLTYPE,
 
 REGISTERACTORMESSAGE('RENDERACTOR', GETELEMENTSTYPE,
 		     RENDERHANDLER_GETELEMENTS);
+
+var ELEMENTCENSUSTYPE = messagetype('ELEMENTCENSUS', {
+  ID: optionaltype(stringtype()),
+  VALUE: optionaltype(objecttype()),
+  IDS: optionaltype(arraytype()),
+  ANCESTORS: optionaltype(numbertype()),
+  SIBLINGS: optionaltype(booleantype())
+});
+
+REGISTERMESSAGETYPE(ELEMENTCENSUSTYPE);
+
+function SUCENSUSRECORD(EL) {
+  if (!EL || typeof EL.getBoundingClientRect !== 'function') return null;
+  var RECT = EL.getBoundingClientRect();
+  var Z = 0;
+  var DISPLAY = '';
+  var POSITION = '';
+  if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
+    var COMPUTED = window.getComputedStyle(EL);
+    if (COMPUTED) {
+      var ZVALUE = parseFloat(COMPUTED.zIndex);
+      if (isFinite(ZVALUE)) Z = ZVALUE;
+      DISPLAY = String(COMPUTED.display || '');
+      POSITION = String(COMPUTED.position || '');
+    }
+  }
+  return {
+    ID: EL.id ? String(EL.id) : null,
+    X: RECT.x, Y: RECT.y,
+    WIDTH: RECT.width, HEIGHT: RECT.height,
+    TOP: RECT.top, RIGHT: RECT.right, BOTTOM: RECT.bottom, LEFT: RECT.left,
+    Z: Z, DISPLAY: DISPLAY, POSITION: POSITION,
+    OFFSETWIDTH: EL.offsetWidth, OFFSETHEIGHT: EL.offsetHeight,
+    CLIENTWIDTH: EL.clientWidth, CLIENTHEIGHT: EL.clientHeight,
+    SCROLLWIDTH: EL.scrollWidth, SCROLLHEIGHT: EL.scrollHeight
+  };
+}
+
+function SUCENSUSOFFSETPARENT(EL) {
+  var PARENT = (EL && EL.offsetParent) ? EL.offsetParent : null;
+  if (!PARENT) return null;
+  var RECORD = SUCENSUSRECORD(PARENT);
+  if (RECORD === null) return null;
+  return { DEPTH: 0, KIND: 'offset-parent', RECORD: RECORD };
+}
+
+function SUCENSUSANCESTORS(EL, LEVELS, DEPTH, ACC) {
+  if (!EL || DEPTH > LEVELS) return ACC;
+  var PARENT = EL.parentElement;
+  if (!PARENT) return ACC;
+  var RECORD = SUCENSUSRECORD(PARENT);
+  if (RECORD === null) return ACC;
+  return SUCENSUSANCESTORS(PARENT, LEVELS, DEPTH + 1, ACC.concat([{ DEPTH: DEPTH, KIND: 'ancestor', RECORD: RECORD }]));
+}
+
+function SUCENSUSSIBLINGS(EL) {
+  if (!EL || !EL.parentElement) return [];
+  var CHILDREN = Array.prototype.slice.call(EL.parentElement.children || []);
+  return CHILDREN.reduce(function (ACC, CHILD) {
+    var RECORD = SUCENSUSRECORD(CHILD);
+    if (RECORD === null) return ACC;
+    return ACC.concat([{ ORDER: ACC.length, KIND: 'sibling', RECORD: RECORD }]);
+  }, []);
+}
+
+function SUCENSUSRESOLVE(IDS) {
+  return (Array.isArray(IDS) ? IDS : []).reduce(function (ACC, ID) {
+    if (typeof ID !== 'string' || ID.length === 0) return ACC;
+    var EL = requireelement(ID, function () { return null; });
+    var RECORD = EL ? SUCENSUSRECORD(EL) : null;
+    if (RECORD === null) return ACC;
+    return ACC.concat([{ ORDER: null, KIND: 'resolved', RECORD: RECORD }]);
+  }, []);
+}
+
+function RENDERHANDLER_ELEMENTCENSUS(ENV, ARGS) {
+  var ELEMENT = null;
+  var SUBJECT = null;
+  if (ARGS.VALUE !== undefined && ARGS.VALUE !== null && typeof ARGS.VALUE === 'object') {
+    SUBJECT = ARGS.VALUE;
+  } else if (typeof ARGS.ID === 'string' && ARGS.ID.length > 0) {
+    ELEMENT = requireelement(ARGS.ID, function () { return null; });
+    if (!ELEMENT) return FAILEDELEMENT(ARGS.ID);
+    SUBJECT = SUCENSUSRECORD(ELEMENT);
+    if (SUBJECT === null) return FAILEDELEMENT(ARGS.ID);
+  } else {
+    return { RESPONSE: { ERROR: 'element census requires a VALUE object or an ID' } };
+  }
+  var LEVELS = (typeof ARGS.ANCESTORS === 'number' && ARGS.ANCESTORS >= 0) ? ARGS.ANCESTORS : 3;
+  var CONTEXT = [];
+  if (ELEMENT !== null) {
+    var OFFSETPARENT = SUCENSUSOFFSETPARENT(ELEMENT);
+    if (OFFSETPARENT !== null) CONTEXT = CONTEXT.concat([OFFSETPARENT]);
+    CONTEXT = CONTEXT.concat(SUCENSUSANCESTORS(ELEMENT, LEVELS, 1, []));
+  }
+  var RELATIONS = [];
+  if (ELEMENT !== null && ARGS.SIBLINGS === true) RELATIONS = RELATIONS.concat(SUCENSUSSIBLINGS(ELEMENT));
+  RELATIONS = RELATIONS.concat(SUCENSUSRESOLVE(ARGS.IDS));
+  var DOC = document.documentElement;
+  return {
+    RESPONSE: {
+      MEASURED: ELEMENT !== null,
+      SUBJECTID: (SUBJECT.ID === undefined ? null : SUBJECT.ID),
+      CONTENT: SUBJECT,
+      CONTEXT: CONTEXT,
+      RELATIONS: RELATIONS,
+      VIEWPORT: { WIDTH: DOC.clientWidth, HEIGHT: DOC.clientHeight }
+    }
+  };
+}
+
+REGISTERACTORMESSAGE('RENDERACTOR', ELEMENTCENSUSTYPE, RENDERHANDLER_ELEMENTCENSUS);

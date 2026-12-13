@@ -37,6 +37,8 @@ Helpers: `makelib`, `makeprogram`, `makestage`, `makeblock`,
 | crypto, wait, executionquery | effect | various |
 | loader | polling driver | iterative fix-point |
 | captureerror | composite | wraps a block |
+| layoutrectify | pure + RENDERACTOR | `command: { properties: { id \| value, rules } }`; asks `ELEMENTCENSUS`, then one `LAYOUTRECTIFY` per pass | returns the rectified object, never writes it; see `LAYOUT-BLOCKS.md` |
+| legibilityaudit | pure + RENDERACTOR | `command: { properties: { fn \| value \| id, options, correct } }`; `ELEMENTCENSUS` supplies the scope | rectifies one subject against `LEGIBILITYPROFILE`; see `LAYOUT-BLOCKS.md` §7 |
 | canonical | pure | returns `{ values: [...] }`; handed to RENDERACTOR |
 | theory | effect | theory evaluation over declared inputs; reads `command.COMMAND` / `command.properties` |
 | assertion | contract | per-field contract assertions from `makecontract(...)` |

@@ -4,7 +4,8 @@ var LEGIBILITYAUDITTYPE = messagetype('LEGIBILITYAUDIT', {
   VALUE: optionaltype(anytype()),
   OPTIONS: optionaltype(objecttype()),
   PASS: optionaltype(numbertype()),
-  CORRECT: optionaltype(booleantype())
+  CORRECT: optionaltype(booleantype()),
+  CENSUS: optionaltype(objecttype())
 });
 
 REGISTERMESSAGETYPE(LEGIBILITYAUDITTYPE);
@@ -758,8 +759,12 @@ function RENDERHANDLER_LEGIBILITYAUDIT(ENV, ARGS) {
     return { RESPONSE: { ERROR: 'unknown legibility profile: ' + profile } };
   }
   var SC = getstylizercore();
+  var CENSUS = (ARGS.CENSUS && typeof ARGS.CENSUS === 'object') ? ARGS.CENSUS : null;
   var ROOT = null;
-  if (ARGS.VALUE !== undefined && ARGS.VALUE !== null && typeof ARGS.VALUE === 'object') {
+  if (CENSUS !== null && typeof CENSUS.SUBJECTID === 'string' && CENSUS.SUBJECTID.length > 0) {
+    ROOT = requireelement(CENSUS.SUBJECTID, function() { return null; });
+    if (!ROOT) return FAILEDELEMENT(CENSUS.SUBJECTID);
+  } else if (ARGS.VALUE !== undefined && ARGS.VALUE !== null && typeof ARGS.VALUE === 'object') {
     ROOT = LEGIBILITYOBJECTROOT(ARGS.VALUE, SC);
   } else if (typeof ARGS.ID === 'string' && ARGS.ID.length > 0) {
     ROOT = requireelement(ARGS.ID, function() { return null; });
@@ -795,6 +800,11 @@ function RENDERHANDLER_LEGIBILITYAUDIT(ENV, ARGS) {
     termination: null
   };
   report.families = LEGIBILITYFAMILYVERDICTS(report, profile);
+  report.scope = {
+    root: (ROOT.id ? String(ROOT.id) : 'anonymous-root'),
+    elements: LEGIBILITYELEMENTS(ROOT).length,
+    census: (CENSUS === null ? null : { subjectid: CENSUS.SUBJECTID, relations: CENSUS.RELATIONS })
+  };
   var semantics = SULEGIBILITYSEMANTICS(ROOT, violations);
   return {
     RESPONSE: {

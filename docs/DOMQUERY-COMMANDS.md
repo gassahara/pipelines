@@ -37,6 +37,23 @@ requirements.
 | matchmedia | query | `{ MATCHES }` |
 | getelements | id; opt tagname, limit | `{ DESCRIPTORS }` |
 
+## 3b. The census message, not a command
+
+`ELEMENTCENSUS` is a RENDERACTOR **message**, not a DOMQUERY command: it declares no `command.COMMAND`,
+sits in none of the registry's three arrays, and a `domquery` block naming it is refused with
+`[DOMQUERY] unknown COMMAND`. It is reached by a block compiler (`layoutrectify`, `legibilityaudit`).
+
+| field | required | meaning |
+|---|---|---|
+| `ID` | one of ID/VALUE | the element to measure |
+| `VALUE` | one of ID/VALUE | an object supplied by the caller; `MEASURED` is false |
+| `IDS` | optional | ids whose rects the caller needs |
+| `ANCESTORS` | optional | ancestor levels to return, default 3 |
+| `SIBLINGS` | optional | return the element siblings in document order |
+
+Reply: `{ MEASURED, SUBJECTID, CONTENT, CONTEXT, RELATIONS, VIEWPORT }` — records only, because an element
+reference in a payload throws on the mailbox clone.
+
 ## 4. Mutations
 
 | Command | Required | Behaviour |

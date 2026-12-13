@@ -171,13 +171,23 @@ var pipelinesmanifest = [
     ] },
   { src: 'actors/renderactorhandlerqueries.js',
     source: 'actors/renderactor.js',
-    provides: [] },
+    requires: ['messagetype', 'stringtype', 'numbertype', 'booleantype', 'objecttype', 'arraytype', 'anytype', 'optionaltype', 'REGISTERMESSAGETYPE', 'REGISTERACTORMESSAGE'],
+    provides: [
+      'ELEMENTCENSUSTYPE', 'SUCENSUSRECORD', 'SUCENSUSOFFSETPARENT', 'SUCENSUSANCESTORS',
+      'SUCENSUSSIBLINGS', 'SUCENSUSRESOLVE', 'RENDERHANDLER_ELEMENTCENSUS'
+    ] },
   { src: 'actors/renderactorhandlersetters.js',
     source: 'actors/renderactor.js',
     provides: ['RENDERHANDLER_HTML'] },
   { src: 'actors/renderactorhandlerlayout.js',
     source: 'actors/renderactor.js',
-    provides: [] },
+    requires: ['messagetype', 'stringtype', 'numbertype', 'booleantype', 'objecttype', 'arraytype', 'anytype', 'optionaltype', 'REGISTERMESSAGETYPE', 'REGISTERACTORMESSAGE'],
+    provides: [
+      'LAYOUTRECTIFYTYPE', 'LAYOUTRECORDSOFCENSUS', 'LAYOUTRESOLVEIDS', 'LAYOUTRESOLVERULES',
+      'LAYOUTRULEDEFAULTS', 'LAYOUTRELATIONS', 'LAYOUTRECTKEYS', 'layoutrules', 'layoutrectread',
+      'layoutrectwrite', 'layoutviolationsof', 'layoutpassonce', 'layoutrectsame',
+      'RENDERHANDLER_LAYOUTRECTIFY'
+    ] },
   { src: 'actors/renderactorhandlertheme.js',
     source: 'actors/renderactor.js',
     provides: [] },
@@ -244,7 +254,7 @@ var pipelinesmanifest = [
     'VERIFYHARMONY', 'CHECKFOCUSVISIBILITY',
     'LEGIBILITYAUDIT',
     'LOADSCRIPT', 'LOADINGINDICATOR', 'RELAYOUT',
-    'PANELBUILD', 'PANEBUILD', 'MODALFORM'
+    'PANELBUILD', 'PANEBUILD', 'MODALFORM', 'ELEMENTCENSUS', 'LAYOUTRECTIFY'
   ] },
 
   { src: 'frameworkblocks.js', provides: ['registerframeworkblock', 'frameworkblock', 'frameworkblockids', 'frameworkblockfn', 'yjnodekind', 'yjtagof', 'yjattrsof', 'yjtextof', 'yjsubnodes'] },
@@ -319,7 +329,13 @@ var pipelinesmanifest = [
     requires: ['registerblockcompilerextension'],
     provides: [
       'LEGIBILITYMAXPASSES', 'LEGIBILITYRESOLVESUBJECT', 'LEGIBILITYAUDITBIND',
-      'LEGIBILITYSEND', 'LEGIBILITYSTEP', 'compilelegibilityauditblock'
+      'LEGIBILITYCENSUSOF', 'LEGIBILITYSEND', 'LEGIBILITYSTEP', 'compilelegibilityauditblock'
+    ] },
+  { src: 'factory/blockcompilerslayout.js',
+    requires: ['registerblockcompilerextension', 'CONTAINERRESOLVEPROPERTY'],
+    provides: [
+      'LAYOUTMAXPASSES', 'LAYOUTRESOLVESUBJECT', 'LAYOUTRULEIDS', 'LAYOUTSEND', 'LAYOUTCENSUSOF',
+      'LAYOUTBIND', 'LAYOUTSTEP', 'compilelayoutrectifyblock'
     ] },
   { src: 'actors/renderactorhandlercontainers.js',
     requires: ['messagetype', 'stringtype', 'objecttype', 'arraytype', 'booleantype', 'anytype', 'optionaltype', 'REGISTERMESSAGETYPE', 'REGISTERACTORMESSAGE'],

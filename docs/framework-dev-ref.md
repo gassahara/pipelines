@@ -299,7 +299,8 @@ Per-type compilers live in `createblockcompilers` in
 | `panelcontainer` | `compilers.panelcontainer` → `CONTAINERCOMPILER('PANELBUILD', …)` | (no behaviour; property→field map) | construction message; see DOMQUERY-COMMANDS §11 |
 | `panecontainer` | `compilers.panecontainer` → `CONTAINERCOMPILER('PANEBUILD', …)` | (no behaviour; property→field map) | construction message; see DOMQUERY-COMMANDS §11 |
 | `modalform` | `compilers.modalform` → `CONTAINERCOMPILER('MODALFORM', …)` | (no behaviour; property→field map) | construction message; see DOMQUERY-COMMANDS §11 |
-| `legibilityaudit` | `compilers.legibilityaudit` → `compilelegibilityauditblock` (in `js/factory/blockcompilerslegibility.js`) | `(env) -> Promise` | rectifies one subject against the 55-row `LEGIBILITYPROFILE`; terminates CONVERGED, UNRECTIFIED, STALLED or EXHAUSTED (bound `LEGIBILITYMAXPASSES` = 8); results are fields of the returned object, never element attributes |
+| `legibilityaudit` | `compilers.legibilityaudit` → `compilelegibilityauditblock` (in `js/factory/blockcompilerslegibility.js`) | `(env) -> Promise` | rectifies one subject against the 55-row `LEGIBILITYPROFILE`; terminates CONVERGED, UNRECTIFIED, STALLED or EXHAUSTED (bound `LEGIBILITYMAXPASSES` = 8); results are fields of the returned object, never element attributes; scope from `ELEMENTCENSUS` when supplied |
+| `layoutrectify` | `compilers.layoutrectify` → `compilelayoutrectifyblock` (in `js/factory/blockcompilerslayout.js`) | `(env) -> Promise` | rectifies one rect against a layout rule set; asks `ELEMENTCENSUS` first, then one `LAYOUTRECTIFY` per pass; terminates CONVERGED, STALLED or EXHAUSTED (bound `LAYOUTMAXPASSES` = 32); the returned object is never written to the element |
 
 ### Fields
 
@@ -359,6 +360,14 @@ entry per message name (e.g. `EVENTTRIGGERED: 'EVENTTRIGGERED'`,
 `LEGIBILITYAUDIT` is a member of the same object and of the render
 actor's types; its reply is the only one audited against a table
 (`LEGIBILITYPROFILE`) and the only one that rectifies its subject.
+
+### The census vocabulary
+
+`ELEMENTCENSUS` and `LAYOUTRECTIFY` are RENDERACTOR messages reached only through a block compiler:
+`ELEMENTCENSUS` (handler `RENDERHANDLER_ELEMENTCENSUS`, `js/actors/renderactorhandlerqueries.js`) answers
+`CONTENT`, `CONTEXT` and `RELATIONS` as plain records; `LAYOUTRECTIFY` (handler
+`RENDERHANDLER_LAYOUTRECTIFY`, `js/actors/renderactorhandlerlayout.js`) applies one pass of a rule set
+against the census it is handed and answers the rectified object. Neither is a `domquery` command.
 
 `MAILBOXFILTERTYPES` — the subset of types that can satisfy a
 `WAITFORMAILBOX` expectation (responses: `RESPONSE`, `APIRESULT`,
