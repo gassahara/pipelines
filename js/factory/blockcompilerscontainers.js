@@ -137,6 +137,7 @@ function CONTAINEROUT(KIND, ID, OBJECT, NAME, REPLY) {
   var R = (REPLY && typeof REPLY === 'object') ? REPLY : {};
   OUT[NAME] = OBJECT;
   OUT[KIND + 'id'] = ID;
+  OUT[KIND + 'element'] = (typeof R.PANEID === 'string') ? R.PANEID : ((R.PARTS && typeof R.PARTS.panel === 'string') ? R.PARTS.panel : ((typeof R.PANELID === 'string') ? R.PANELID : ((R.PARTS && typeof R.PARTS.host === 'string') ? R.PARTS.host : null)));
   OUT[KIND + 'object'] = OBJECT;
   OUT[KIND + 'layout'] = OBJECT.layout !== null ? OBJECT.layout : CONTAINERLAYOUTOF(R);
   if (KIND === 'pane') {

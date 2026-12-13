@@ -726,3 +726,168 @@ Examples after this pass: **62**.
   `renderactorhandlercontainers.js:790-810` assigns.
 - No example asserts a layout winner without a width; each carries the width it was measured at.
 - The settle-reason table names all eight reasons, and each appears in `reflectiveobject.js` as a literal.
+
+---
+
+## 17 INSTRUMENT VIOLATION — a pattern scan and a directory listing inside ANALYSIS
+
+Recorded before anything else in this pass, because a pass that keeps its findings and hides its method certifies
+nothing.
+
+### 17.1 The rule, and why it is the rule
+
+`semantic-modes.md` §1.1: **the instrument ban covers content search, not only counting, and its most tempting case is
+the one it forbids.** "A pattern scan over the corpus is not an ANALYSIS instrument in any role — not to locate a site,
+not to confirm one, not to count occurrences — and it is most attractive exactly when the claim under test is an
+*absence*." The same paragraph bars `wc`, `ls` "and every other census command", and fixes the sanctioned instrument:
+reads, whole or in declared spans, with a `path:line` citation for every occurrence asserted.
+
+The reason is not ceremony. A scan's **pattern is chosen by the analyst**, so a scan built to demonstrate absence
+returns an absence: the frame becomes the conclusion, and no reader of the artefact can tell a fact about the tree from
+a fact about the query. A census command also certifies nothing about *whether the file was opened* — the count is
+evidence that a matcher ran, never that a human or model read the line the claim rests on. A read that quotes the line
+can be checked; a hit count cannot.
+
+**A-2 — pattern scan `txnode|nodes/` over the repository.** Violation: content search, used both to locate the manifest
+row and to answer an existence question.
+**A-3 — directory listing of `js/nodes` through the read tool.** Violation of the same sentence: a listing is `ls`, and
+the eight names it printed are census figures.
+
+### 17.2 Void list — every scan run inside a semantic pass, and what it carried
+
+| scan | pass | claim it carried | disposition |
+|---|---|---|---|
+| `.project(` | ANALYSIS-REASONER r1 | "only one real usage of `project()`" (§12.1) | figure **void**; re-derived below |
+| `function MAILACTORVALIDATE` | ANALYSIS-REASONER r1 | location plus 30 lines of context (§12.1) | **void**; re-read at `mailactor.js:50-83` |
+| `PINNED` | ANALYSIS-REASONER r1 | "13 occurrences, all reply-side" (§12.3, T-15a) | figure **void**; re-derived below |
+| `debugformatter` | ANALYSIS r2 | row 12 and its provides (§16.1 F-20) | **void**; re-read at `bootloader.js:95-96` |
+
+**Re-derivation by reading, this pass:**
+
+- `project()` — `mailactor.js:115-126` defines `EXTRACTPAYLOAD`, whose `:119` is `var PROJECTED = ENTRYTYPE.project(MESSAGE);`;
+  `mailactor.js:143` is `var ARGS = EXTRACTPAYLOAD(ACTORNAME, TYPE, MESSAGE);` inside `INVOKEHANDLER`. Two reads, one
+  call site, and the earlier claim stands on evidence rather than on a hit count.
+- `PINNED` — `renderactorhandlercontainers.js:759, 763, 777, 781, 802` write it into a **reply**;
+  `reflectiveobject.js:164-167` reads `REPLY.LAYOUT.pinned` and never sends a top-level `PINNED`;
+  `renderactorrelayout.js:427-435` carries `PINNED: true` as a member of a **context literal**, and `:606-607` binds a
+  local of that name. Three reads, no request, claim stands.
+- `debugformatter.js` — `bootloader.js:96` is `{ src: 'debugformatter.js', provides: ['formatdebugtrace'] }`, between
+  `factory/stylizerutilities.js` (`:95`) and `utils.js` (`:97`).
+
+The claims survive; the figures that carried them do not, and the difference is the point.
+
+### 17.3 The question this pass was asked — does `nodes/txnode.js` exist?
+
+**It exists.** `js/nodes/txnode.js:1` is `var TXBLOCKS = Object.freeze([`, the file is **95 lines / 2 941 bytes**, and
+its first name is the first name the manifest claims for it.
+
+```
+bootloader.js:273  { src: 'nodes/txnode.js', provides: ['TXSHAPEDESC', 'TXBLOCKS', 'txregister', … ] }
+```
+
+So the manifest row is intact and the file is present, with the same leading symbol. The request that failed was
+`https://gassahara.github.io/pipelines/js/nodes/txnode.js` → `NS_ERROR_DOM_NETWORK_ERR`.
+
+**F-22 — no payload means transport, not absence.** A GitHub Pages miss returns an HTML body with a 404 status; the
+browser reported a network-level failure with **no payload at all**, which is a connection error (reset, blocked
+request, offline moment), not a file that is not there. F-23 — that is the same class as the `debugformatter.js` failure
+the user has correctly discarded, and it arrived minutes later against the same origin: one origin, two dead fetches,
+both files present on disk.
+
+**F-24 — the two failures together make P-16 and P-17 the right proposals and make any code change wrong.** Neither
+failure has a code cause to fix; both are unreadable in the current report, which is the defect worth repairing.
+
+### 17.4 What this pass did not do
+
+No write to source. No execution. No further scans. The remaining browser-side question — is the origin reachable at
+all from the page's context — is a network check the operator holds, not an analysis instrument.
+
+
+---
+
+## 16 RUNTIME FINDING — `boot failed after 74 programs: debugformatter.js` (run 2)
+
+A single entry failed to fetch. The report cannot say why, and that is the more serious of the two facts.
+
+### 16.1 What the trace proves
+
+```
+[bootloader] boot failed after 74 programs: [{"src":"debugformatter.js","error":{}}]
+  bootpipeline            bootloader.js:591
+    aggregate             bootloader.js:550
+      loadnext            bootloader.js:555
+```
+
+**F-18 — this is a fetch failure, not a code failure.** `loadfailures` is filled only on the `err` branch of
+`loadscript` (`:557-559`), and the only producer of that error is `s.onerror` (`:584`) —
+`s.onerror = function() { done(new Error('failed to load ' + entry.src)); }`. A parse error or a thrown top-level
+statement fires `window.onerror` after `s.onload`, which would have been recorded as a successful load. So
+`debugformatter.js` did not execute and did not fail to execute: the browser could not retrieve it.
+
+**F-19 — `debugformatter.js` cannot throw on load.** The file is twelve blank lines and one function declaration
+(`formatdebugtrace`, `:13-63`). There is no top-level statement to fail. Even a hypothetical syntax error would have
+loaded and then errored separately, per F-18.
+
+**F-20 — it is manifest row 12, not a late row.** `bootloader.js:96` lists it as
+`{ src: 'debugformatter.js', provides: ['formatdebugtrace'] }`, immediately after `factory/stylizerutilities.js` and
+before `utils.js`. Every program before and after it loaded, including the 74th. Nothing this cycle touched can make the
+twelfth request fail.
+
+**F-21 — the report destroyed its own evidence.** `JSON.stringify(result.failures)` (`:591`) serialises an `Error` as
+`{}`, because `message`, `stack` and `name` are non-enumerable. The line therefore says *that* something failed and
+nothing about what. `result.loaded` is `index` at aggregation (`:551`), which is the number of programs **attempted**,
+not the number that loaded — hence "after 74 programs" is compatible with one failure, ninety-nine, or all.
+
+### 16.2 Ranked causes, and the one check that separates them
+
+| rank | cause | signature |
+|---|---|---|
+| 1 | transient fetch failure (HTTP/2 reset, CDN blip, offline moment) | one entry, arbitrary position, succeeds on reload |
+| 2 | the deployed tree lacks the file (publish drift — syncs here are manual) | Network tab shows 404; reload fails identically |
+| 3 | base-path mismatch would hit every entry, so it is excluded | — |
+
+Both live causes are separated by one reload and one Network-tab status code on `js/debugformatter.js`. Analysis cannot
+settle it without the browser, and guessing would be the mistake this cycle already made once.
+
+**Operational risk worth stating.** The manifest now references 74 programs, one of them new
+(`actors/renderactorhandlerpanelmeasure.js`). If the published tree is behind the working tree, the *next* boot will
+fail on that row instead — with the same unreadable `{}`. That failure and this one are indistinguishable in the
+current report, which is exactly why the next proposal exists.
+
+### 16.3 Proposals
+
+**P-16 — the report must carry the evidence.**
+`error` is serialised through a replacer that expands an `Error` to `{ name, message, stack }`; the loop reports
+`{ attempted, loaded, failed }` instead of a single `loaded` number; and the failing entry carries the **resolved URL**
+(`s.src`), so a base-path problem is visible in the console line rather than inferred from a stack.
+
+```
+[bootloader] boot failed: attempted 74, loaded 73, failed 1
+  [{"src":"debugformatter.js","url":"https://…/js/debugformatter.js",
+    "error":{"name":"Error","message":"failed to load debugformatter.js","stack":"…"}}]
+```
+
+**P-17 — one retry separates transient from absent.** On `s.onerror`, retry the same path once with a cache-busting
+query (`?r=1`) before recording the failure. Transient failures then disappear from the report entirely; a genuine 404
+fails twice and is reported with both attempts. The cost is one extra request in the failure case, and no request at all
+in the normal case.
+
+**P-18 — a manifest row that no program provides is a boot-time claim, so check the claim.** The existence check
+(`checkexistence:473-480`) verifies what a program *provided*; nothing verifies that the file it named *exists* beyond
+attempting it. Under P-16 the URL is printed, which is the honest minimum; a full pre-flight HEAD sweep of 74 URLs is
+not worth 74 requests on every boot and is explicitly rejected.
+
+### 16.4 What this finding does not change
+
+- No proposal from §12-§15 is invalidated: F-18/F-19/F-20 all place the failure outside the executed code.
+- The `replyonlytype` work is verified by the contract probe in the previous pass and remains untouched by this.
+- The settle contract, the ranked array and the reply fields are still unexercised in a browser — this run never
+  reached them.
+
+### 16.5 Acceptance for the next execution pass
+
+| check | acceptance |
+|---|---|
+| P-16 | a forced fetch failure prints `{name, message, stack}` and the resolved URL, and the counts add up (`attempted = loaded + failed`) |
+| P-17 | a 404 prints two attempts; a transient failure prints none |
+| P-20 | the reload after publishing reaches `ACTIVATEACTORS` with 74/74 loaded, or names the row that did not |

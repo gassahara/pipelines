@@ -582,11 +582,18 @@ function PANELGUARD(TARGET, FORCE) {
   };
 }
 
-function PANELROOT(ID) {
-  var DIRECT = document.getElementById(String(ID));
-  if (DIRECT) return String(ID);
-  var PANELID = CONTAINERSUFFIX(ID, '-panel');
-  if (document.getElementById(PANELID) !== null) return PANELID;
+var CONTAINERROOTFORMS = Object.freeze({
+  panel: Object.freeze(['-panel']),
+  pane: Object.freeze(['-pane', '-panel'])
+});
+function PANELROOT(ID, KIND) {
+  var FORMS = CONTAINERROOTFORMS[String(KIND || '')] || CONTAINERROOTFORMS.panel;
+  var INDEX = -1;
+  while (INDEX < FORMS.length) {
+    var CANDIDATE = (INDEX < 0) ? String(ID) : CONTAINERSUFFIX(ID, FORMS[INDEX]);
+    if (document.getElementById(CANDIDATE) !== null) return CANDIDATE;
+    INDEX = INDEX + 1;
+  }
   return String(ID);
 }
 
@@ -601,9 +608,9 @@ REGISTERMESSAGETYPE(PANELMEASURETYPE);
 
 function RENDERHANDLER_PANELMEASURE(ENV, ARGS) {
   var ID = String(ARGS.ID);
-  var PANELID = PANELROOT(ID);
+  var PANELID = PANELROOT(ID, ARGS.KIND);
   if (document.getElementById(PANELID) === null) {
-    return { RESPONSE: { ERROR: '[PANEL] measure target absent: ' + ID, PHASE: 'absent' } };
+    return { RESPONSE: { ERROR: '[PANEL] measure target absent: ' + ID + ' (kind ' + String(ARGS.KIND || '') + ', forms ' + (CONTAINERROOTFORMS[String(ARGS.KIND || '')] || CONTAINERROOTFORMS.panel).join('/') + ')', PHASE: 'absent' } };
   }
   var DECISION = PANELDECISIONOF(PANELID, { RESERVE: ARGS.RESERVE === true });
   var OUT = PANELRESPONSEOF(PANELID, DECISION);
@@ -656,7 +663,7 @@ function RENDERHANDLER_PANELEDIT(ENV, ARGS) {
   var ID = String(ARGS.ID);
   var ACTION = String(ARGS.ACTION);
   if (ACTION === 'MEASURE') return RENDERHANDLER_PANELMEASURE(ENV, ARGS);
-  var PANELID = PANELROOT(ID);
+  var PANELID = PANELROOT(ID, ARGS.KIND);
   if (ACTION === 'INSERT') {
     var ENTRY = (ARGS.ENTRY && typeof ARGS.ENTRY === 'object') ? String(ARGS.ENTRY.id) : String(ARGS.ENTRY);
     var TARGET = document.getElementById(ENTRY);
@@ -989,3 +996,4 @@ function RENDERHANDLER_MODALFORM(ENV, ARGS) {
 REGISTERACTORMESSAGE('RENDERACTOR', PANELBUILDTYPE, RENDERHANDLER_PANELBUILD);
 REGISTERACTORMESSAGE('RENDERACTOR', PANEBUILDTYPE, RENDERHANDLER_PANEBUILD);
 REGISTERACTORMESSAGE('RENDERACTOR', MODALFORMTYPE, RENDERHANDLER_MODALFORM);
+var CONTAINERROOTKINDS = Object.freeze(Object.keys(CONTAINERROOTFORMS));
