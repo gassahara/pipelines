@@ -600,6 +600,22 @@ Five invariants the construction depends on:
 4. Removal refuses when the subtree holds a registered live surface, and `force` records what it destroyed.
 5. `objectname` is bound once per pipeline, refused on collision, exactly as `startname` is.
 
+## Panel heuristics: versions and gates
+
+`PANELREVISION` is `h3`. It moves whenever the score tables, the position weights or the tie-break change, and it
+travels into `layout.heuristicrevision`, so a layout complaint can be answered by naming the revision it was produced
+under. The `h3` change: position classes (`abovefold`, `straddling`, `belowfold`, `passed`, `unknown`) contribute at
+most one point per candidate, `available` is reported as a count (or `null` when nothing was measurable), and hidden
+children are excluded from the content model rather than counted as zero-area panes.
+
+The tie-break is three keys, in this order: **score descending, column count ascending, name order**. The middle key
+is not decoration — `stack` has one column and therefore wins any three-way score tie before the name order is
+consulted.
+
+Two gates guard the message namespace, asymmetrically: `REGISTERMESSAGETYPE` is identity-strict and throws on a
+different object under an existing name; `REGISTERACTORMESSAGE` overwrites silently. The first stops a boot, the
+second changes every caller of a command. See `BLOCK-DISCIPLINE.md` for the census that keeps both quiet.
+
 ---
 
 *End of FRAMEWORK — DEV REFERENCE.*

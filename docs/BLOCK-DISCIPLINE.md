@@ -152,3 +152,28 @@ Same compiler rule, stated for the container family:
 - Removal refuses when the subtree holds a live surface, and `force` is the only way past it.
 
 The authoring surface is `PANEL-BLOCKS.md`; the object contract is `REFLECTIVE-OBJECTS.md`.
+
+## The message namespace is shared property
+
+Two registries guard names, and they do not guard the same way:
+
+- `REGISTERMESSAGETYPE` compares **object identity**: registering the same type object twice is a silent no-op, and
+  registering a *different* object under a name that already exists throws. This is the loud gate.
+- `REGISTERACTORMESSAGE` overwrites without a check. A second handler for the same `(actor, name)` replaces the first
+  silently, and every caller of that command starts talking to a handler it was not written for. This is the dangerous
+  gate, and it fails quietly.
+
+So: a name may be declared once, in one file, and registered by one handler. A new block family may add commands, but
+it may not re-use a name and it may not re-implement a command whose semantics already exist — check the census
+first, and read the commands it will sit beside.
+
+**E37** — the census that catches it, four lines of intent:
+
+```
+messagetype('GETLAYOUT', …)   renderactorhandlerqueries.js:13
+messagetype('GETLAYOUT', …)   renderactorhandlercontainers.js:489   ← the second one throws at load
+```
+
+The failure mode is worth stating plainly: the throw happened *before* the containers file's handler registration, so
+the load stopped instead of hijacking. Had only the handler been duplicated, the page would have booted and every
+`GETLAYOUT` caller in the framework would have silently received a panel record instead of element metrics.

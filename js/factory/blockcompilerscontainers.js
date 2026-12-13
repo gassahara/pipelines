@@ -99,8 +99,7 @@ function CONTAINERSENDER(ID, KIND) {
   return function (BODY) {
     var ACTION = (BODY && BODY.ACTION) ? BODY.ACTION : 'REFLECT';
     var MESSAGE = 'PANELEDIT';
-    if (ACTION === 'GETLAYOUT') MESSAGE = 'GETLAYOUT';
-    if (ACTION === 'MEASURE') MESSAGE = 'PANELMEASURE';
+    if (ACTION === 'MEASURE' || ACTION === 'GETLAYOUT') MESSAGE = 'PANELMEASURE';
     var PAYLOAD = { ID: ID, KIND: KIND, ACTION: ACTION };
     Object.keys(BODY || {}).forEach(function (KEY) {
       if (KEY === 'ACTION' || KEY === 'ID' || KEY === 'KIND') return;

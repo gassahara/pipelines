@@ -248,3 +248,12 @@ Two modal shapes now exist and must not be conflated:
 | survives close | no | yes, hidden and reopenable |
 
 An animation modal *exits*; a modal panel *hides*. The first is a verb-shaped outcome, the second is a shell.
+
+## 12 What an animation assumes about its host
+
+An animation placed inside a panel settles against a surface the panel has already settled: a panel's build does not
+return until its own convergence stops, so by the time an animation block compiles, the width it measures is final for
+that round. If the panel's settle reason was a non-convergence (`EXHAUSTED`, `INFEASIBLE`, `GUARDHELD`), the animation
+inherits a legal but unsettled width — it builds, and it records that fact rather than refusing. A panel that later
+re-applies a layout changes the width under the animation, and the animation's recorded signature is then stale:
+re-open it with `relayout`, exactly as a pane is refreshed with `reflect()`.

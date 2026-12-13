@@ -180,6 +180,7 @@ function REFLECTIVECONVERGE(OBJECT, OPTIONS) {
   var PREVIOUSNAME = null;
   var APPLIEDNAME = null;
   var PINNEDNAME = null;
+  var AVAILABLE = null;
 
   function record(NAME, COLW, SCORE, REASON) {
     REFLECTIVEHISTORY(OBJECT, {
@@ -195,6 +196,7 @@ function REFLECTIVECONVERGE(OBJECT, OPTIONS) {
   function stop(REASON) {
     SETTLE.converged = (REASON === 'CONVERGED' || REASON === 'UNPINNED');
     SETTLE.reason = REASON;
+    SETTLE.available = AVAILABLE;
     OBJECT.phase = (OBJECT.phase === 'gone') ? 'gone' : 'live';
     OBJECT.settle = SETTLE;
     return SETTLE;
@@ -226,6 +228,7 @@ function REFLECTIVECONVERGE(OBJECT, OPTIONS) {
     ROUNDS = ROUNDS + 1;
     SETTLE.rounds = ROUNDS;
     if (MEASURED.SIGNATURE !== undefined) SETTLE.signature = MEASURED.SIGNATURE;
+    if (MEASURED.AVAILABLE !== undefined) AVAILABLE = MEASURED.AVAILABLE;
     REFLECTIVELATCHFROM(MEASURED, LATCH);
     if (!WINNER) {
       record('stack', 0, 0, 'INFEASIBLE');
@@ -268,6 +271,7 @@ function REFLECTIVECONVERGE(OBJECT, OPTIONS) {
     return REFLECTIVESEND(OBJECT, 'MEASURE', { RESERVE: true }).then(function (MEASURED) {
       if (MEASURED.ERROR !== undefined) return stop('ERROR');
       var WINNER = REFLECTIVEWINNER(MEASURED);
+      if (MEASURED.AVAILABLE !== undefined) AVAILABLE = MEASURED.AVAILABLE;
       REFLECTIVELATCHFROM(MEASURED, LATCH);
       if (!WINNER) {
         ROUNDS = ROUNDS + 1;
@@ -395,7 +399,10 @@ function REFLECTIVEOBJECT(KIND, ID, SEND, SEED) {
   if (REFLECTIVEHAS(KIND, 'reflect')) {
     OBJECT.reflect = function (FLAGS) {
       if (OBJECT.phase === 'gone') return Promise.resolve({ phase: 'gone', sent: false });
-      return REFLECTIVESEND(OBJECT, 'GETLAYOUT', { RESERVE: (FLAGS && FLAGS.reserve === false) ? false : true });
+      return REFLECTIVESEND(OBJECT, 'MEASURE', { RESERVE: (FLAGS && FLAGS.reserve === false) ? false : true }).then(function (REPLY) {
+        if (OBJECT.layout && REPLY && REPLY.AVAILABLE !== undefined) OBJECT.layout.available = REPLY.AVAILABLE;
+        return REPLY;
+      });
     };
   }
   if (REFLECTIVEHAS(KIND, 'settle')) {

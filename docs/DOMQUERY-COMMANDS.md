@@ -257,8 +257,9 @@ The container family's post-build protocol. Sent by the object's verbs (`REFLECT
 | message | purpose | reply |
 |---|---|---|
 | `PANELEDIT { ACTION: INSERT \| REMOVE \| REMOVETAG \| OPTIONS \| LAYOUT }` | one mutation, never a rebuild | `LAYOUT`, `OPTIONS`, `CONTENT`, `CONTEXT`, `CHANGED`, `DESTROYED`, `SIGNATURE`, `APPLIED` |
-| `PANELMEASURE { ID, RESERVE }` | measure and decide, **write nothing** | the same record with `APPLIED: false` |
-| `GETLAYOUT { ID, RESERVE }` | legacy alias of `PANELMEASURE` | as `PANELMEASURE` |
+| `PANELMEASURE { ID, RESERVE }` | measure and decide, **write nothing** | the panel record, `OPTIONS`, `LAYOUT`, `AVAILABLE`, `POSITION`, `APPLIED: false` |
+| `GETLAYOUT { ID }` | **element metrics** — `OFFSETWIDTH`, `CLIENTWIDTH`, `SCROLLHEIGHT` — and nothing to do with panels | the raw numbers |
+| `PANELAYOUT { ID, SHAPE, VIEWPORT, HEIGHT, FORCE }` | shape a panel as a page column; refuses on a surface a panel already owns | `APPLIED`, `MAXWIDTH`, `SHAPE`, `ROLE`, or `SKIPPED: 'panel-managed:<id>'` |
 | `MODALPANEL { ACTION: OPEN \| CLOSE \| BUILD }` | the content modal's lifecycle | ids, `PHASE`, `BACKDROPID` |
 
 `INSERT` with `REPLACE: true` removes the resident and adds the new node **inside one dispatch** — one verb, one

@@ -51,7 +51,8 @@ var PANELAYOUTTYPE = messagetype('PANELAYOUT', {
   ID: stringtype(),
   SHAPE: stringtype(),
   VIEWPORT: objecttype(),
-  HEIGHT: optionaltype(anytype())
+  HEIGHT: optionaltype(anytype()),
+  FORCE: optionaltype(booleantype())
 });
 
 REGISTERMESSAGETYPE(CHECKOVERFLOWTYPE);
@@ -183,6 +184,9 @@ function RENDERHANDLER_CONSOLIDATESTYLES(ENV, ARGS) {
 function RENDERHANDLER_PANELAYOUT(ENV, ARGS) {
   var EL = requireelement(ARGS.ID, function() { return null; });
   if (!EL) return { RESPONSE: { APPLIED: false, SKIPPED: 'element not found: ' + ARGS.ID } };
+  if (EL.getAttribute('data-panel-layout') !== null && ARGS.FORCE !== true) {
+    return { RESPONSE: { APPLIED: false, SKIPPED: 'panel-managed:' + ARGS.ID } };
+  }
   var SC = getstylizercore();
   if (!SC || typeof SC.computepanemaxwidth !== 'function') return { RESPONSE: { ERROR: 'stylizercore.computepanemaxwidth unavailable' } };
   var VIEWPORT = ARGS.VIEWPORT || {};

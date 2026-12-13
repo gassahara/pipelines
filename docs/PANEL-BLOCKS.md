@@ -316,3 +316,104 @@ not converge again.
 
 **E30 — a pane after its panel.** `panecontainer "note" { objectname: 'note' panel: 'board' }` compiled after
 `board`: `note.context.panelreason` carries the panel's reason, which is how a reader confirms the ordering held.
+
+## 15b Two cases that moved with `h3`
+
+Position now contributes, so two worked numbers changed. Both columns are kept, because a reader comparing a live page
+with this document needs to know which revision produced which number.
+
+| case | `h2` | `h3`, above the fold | `h3`, below the fold |
+|---|---|---|---|
+| dashboard, wide, mixed, five children | `grid-2` 12 | `grid-2` **13** | `split` **11** (tie with `grid-2`, `PANELORDER` decides) |
+| dashboard, medium, mixed, five children | `grid-2` 10 | `grid-2` **11** | `stack` **9** (three-way tie, fewest columns wins) |
+| drawing panel, medium (`MINW 340`, `MAXW 500`) | `stack` 7 (tie with `split`, fewest columns) | `split` **7** | `stack` **8** |
+| 300 px narrow | `stack`, `INFEASIBLE` | unchanged | unchanged |
+
+The `h2` column is what the earlier examples were written against. Nothing was silently renumbered: the two rows that
+differ say so, and the reason is the position term, not a change of taste.
+
+## 16 What the panel knows about its surroundings
+
+A panel is placed, not floating. Position enters the score, and it enters it in five classes, because the interesting
+case is the panel that is half in view:
+
+| class | condition | what it means |
+|---|---|---|
+| `abovefold` | visible, and at least half the panel is still ahead of the reader | density helps |
+| `straddling` | visible, top half already scrolled past | geometry decides, position contributes nothing |
+| `belowfold` | not visible, still below the viewport | the reader arrives by scrolling; one reading path helps |
+| `passed` | scrolled past entirely | no contribution |
+| `unknown` | no viewport measured | no contribution |
+
+The contributions are bounded to one point and applied **after** the hard filter, so position reorders near-ties and
+can never make an infeasible layout feasible:
+
+| candidate | abovefold | belowfold |
+|---|---|---|
+| `stack` | −1 | +1 |
+| `split` | 0 | +1 |
+| `grid-2`, `grid-3` | +1 | −1 |
+| `sidebar` | −1 | 0 |
+
+Position is banded like width: a change of class is held until it clears one spacing unit of the threshold, so
+scrolling 40 px does not flip a layout.
+
+**E38** — dashboard at wide width (`W = 1000`), mixed content, five children, above the fold: `grid-2` `13`,
+`split` `10`, winner `grid-2`.
+**E39** — the same panel below the fold: `grid-2` `11`, `split` `11`, tie, both two columns, and `PANELORDER` gives
+`split`. At `W = 800` instead, the same content ties three ways at `9` and `stack` wins on fewest columns — the reason
+`COLS` precedes `ORDER` in the tie-break, and the reason these examples quote their width.
+**E40** — straddling: both contributions 0, and the ranking is identical to the `h2` one.
+
+## 17 Content that is not a pane
+
+The panel holds anything. A child without `data-pane-minwidth` is measured rather than assumed:
+
+| field | source |
+|---|---|
+| intrinsic width/height | the child's own `scrollWidth`/`scrollHeight` |
+| minimum width | `data-pane-minwidth` if declared; else the intrinsic width clamped to `[200, 480]`, or 260 for a child holding controls |
+| text, images, buttons | counted inside the child's subtree |
+
+A child that measures `0 × 0` is **hidden** — not rendered, or collapsed by an ancestor. It is counted in `hidden` and
+never in `total`, so an image panel whose images have not loaded cannot claim a content model.
+
+**E41** — a panel holding an image (`540 × 320`) and a table (`620` wide): `kind` is `mixed`, `dominance` is real, and
+`grid-2` is chosen — where `h2` saw an empty panel.
+**E42** — the same image carrying `data-pane-minwidth="480"`: the declared value wins over the measurement, and the
+minimum is 480 rather than the clamped intrinsic.
+**E46** — three unloaded previews and nothing else: `count 0`, `hidden 3`, `measured false`, and
+`settle.available` is **null** — not `5`, which would be a lie, and not `0`, which would read as "nothing fits".
+
+## 18 How many layouts are available
+
+`settle.available` is the count of candidates that pass the filter, and it is not always five. For a minimum width
+`m > 0` and gap `g`:
+
+```
+available ≥ 3  ⟺  W ≥ 2·m + g
+```
+
+because `stack`, `split` and `grid-2` clear `m` exactly at that width; `grid-3` needs `3·m + 2g`, and `sidebar` needs
+its narrow side to clear the minimum of everything that is not dominant.
+
+**E43** — measured at `m = 320`, `g = 16`: `W = 656` gives `available: 3`; `W = 640` gives `1` (only `stack`
+survives, because `grid-3` and `sidebar` want more room than the two-column case does); `W = 300` gives `0` with
+`reason: 'INFEASIBLE'` and `stack` applied.
+**E44** — `layout.available` and `settle.available` agree after a build, and `reflect()` refreshes the first without
+touching the second.
+
+## 19 Reading a panel, in order
+
+1. `settle.reason` — complete, authoritative.
+2. `settle.available` — how many layouts you were choosing between.
+3. `layout.heuristicrevision` — `h3`; the numbers in this page are `h3` numbers, and §15 carries the `h2` column for
+   the two cases that moved.
+4. `settle.history` — advisory, capped at 8, may be truncated.
+5. `reflect()` — a fresh `MEASURE` when you think the page moved under you. It sends `PANELMEASURE`, never
+   `GETLAYOUT`: that command means element metrics and belongs to blocks that are not panels.
+
+**E45** — the cost: five children, three unmeasured, one walk each per measurement, twelve measurements per build
+worst case. The walk is read-only, so it cannot move `W` and cannot feed the loop it measures.
+**E47** — the band: `PT` at `VH − 1` then `VH + 1` keeps `abovefold` while the change stays inside one spacing unit,
+so the layout does not flip on a 2 px scroll.

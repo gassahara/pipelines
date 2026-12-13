@@ -1,4 +1,4 @@
-var PANELREVISION = 'h2';
+var PANELREVISION = 'h3';
 
 var PANELSPACINGDEFAULT = 16;
 
@@ -68,6 +68,43 @@ function PANELSTEPCLASS(RAW, MEMORY, SP) {
   return { CLASS: RAW, COUNT: 0, CHANGED: true };
 }
 
+var PANELPOSWEIGHT = Object.freeze({
+  'stack': Object.freeze({ abovefold: -1, straddling: 0, belowfold: 1, passed: 0, unknown: 0 }),
+  'split': Object.freeze({ abovefold: 0, straddling: 0, belowfold: 1, passed: 0, unknown: 0 }),
+  'grid-2': Object.freeze({ abovefold: 1, straddling: 0, belowfold: -1, passed: 0, unknown: 0 }),
+  'grid-3': Object.freeze({ abovefold: 1, straddling: 0, belowfold: -1, passed: 0, unknown: 0 }),
+  'sidebar': Object.freeze({ abovefold: -1, straddling: 0, belowfold: 0, passed: 0, unknown: 0 })
+});
+
+function PANELPOSOF(MEASURE, MEMORY) {
+  var M = (MEASURE && typeof MEASURE === 'object') ? MEASURE : {};
+  var SP = PANELSPACING(M.SP);
+  var VH = (typeof M.VH === 'number' && isFinite(M.VH)) ? M.VH : 0;
+  var H = (typeof M.H === 'number' && isFinite(M.H)) ? M.H : 0;
+  var PT = (typeof M.PT === 'number' && isFinite(M.PT)) ? M.PT : 0;
+  if (VH <= 0) return 'unknown';
+  var PB = (typeof M.PB === 'number' && isFinite(M.PB) && M.PB !== 0) ? M.PB : (PT + H);
+  var VISIBLE = (PB > 0 && PT < VH);
+  var RAW = 'unknown';
+  if (VISIBLE) RAW = (PT >= -(H / 2)) ? 'abovefold' : 'straddling';
+  else RAW = (PB <= 0) ? 'passed' : 'belowfold';
+  var MEM = (MEMORY && MEMORY.POSITION) ? MEMORY.POSITION : null;
+  var PREVIOUS = (MEM && typeof MEM.CLASS === 'string') ? MEM.CLASS : null;
+  if (PREVIOUS !== null && PREVIOUS !== RAW) {
+    var BOUNDARY = VISIBLE ? -(H / 2) : VH;
+    if (PANELINBAND(PT, BOUNDARY, SP)) RAW = PREVIOUS;
+  }
+  return RAW;
+}
+
+function PANELPOS(NAME, CLASSES) {
+  var POSITION = (CLASSES && typeof CLASSES.POSITION === 'string') ? CLASSES.POSITION : 'unknown';
+  var TABLE = PANELPOSWEIGHT[NAME];
+  if (!TABLE) return 0;
+  var VALUE = TABLE[POSITION];
+  return (typeof VALUE === 'number') ? VALUE : 0;
+}
+
 function PANELCLASSIFY(MEASURE, MEMORY) {
   var M = (MEASURE && typeof MEASURE === 'object') ? MEASURE : {};
   var SP = PANELSPACING(M.SP);
@@ -78,15 +115,15 @@ function PANELCLASSIFY(MEASURE, MEMORY) {
   var WIDTH = PANELSTEPCLASS(WIDTHRAW, WIDTHMEM, SP);
   var HEIGHT = PANELSTEPCLASS(HEIGHTRAW, HEIGHTMEM, SP);
   var N = (typeof M.N === 'number' && isFinite(M.N)) ? M.N : 0;
-  var PB = (typeof M.PB === 'number' && isFinite(M.PB)) ? M.PB : 0;
-  var VH = (typeof M.VH === 'number' && isFinite(M.VH)) ? M.VH : 0;
+  var POSITION = PANELPOSOF(M, MEMORY);
   return {
     WIDTH: WIDTH.CLASS,
     HEIGHT: HEIGHT.CLASS,
     WIDTHMEMORY: { CLASS: WIDTH.CLASS, COUNT: WIDTH.COUNT },
     HEIGHTMEMORY: { CLASS: HEIGHT.CLASS, COUNT: HEIGHT.COUNT },
     CHANGED: (WIDTH.CHANGED === true || HEIGHT.CHANGED === true),
-    POSITION: (VH > 0 && PB > 0 && PB <= VH) ? 'abovefold' : 'belowfold',
+    POSITION: POSITION,
+    POSITIONMEMORY: { CLASS: POSITION, COUNT: 0 },
     SIBLINGS: N === 0 ? 'empty' : (N <= 3 ? 'few' : 'many'),
     SPACING: SP,
     SPACINGFALLBACK: !(typeof M.SP === 'number' && isFinite(M.SP) && M.SP > 0)
@@ -273,6 +310,8 @@ function PANELPRE(NAME, CLASSES, CONTENT) {
     if (CONTENT.KIND === 'mixed') add('mixed', -1);
     if (CLASSES.SIBLINGS === 'many') add('many', -2);
   }
+  var POSPOINTS = PANELPOS(NAME, CLASSES);
+  if (POSPOINTS !== 0) add('position/' + ((CLASSES && CLASSES.POSITION) ? CLASSES.POSITION : 'unknown'), POSPOINTS);
   return { SCORE: SCORE, CONTRIB: CONTRIB };
 }
 
@@ -341,7 +380,7 @@ function PANELRANK(CONTENT, CLASSES, LATCH, W, G) {
     if (A.COLS !== B.COLS) return A.COLS - B.COLS;
     return A.ORDER - B.ORDER;
   });
-  return { OPTIONS: OPTIONS, FEASIBLE: FEASIBLE, WINNER: FEASIBLE.length > 0 ? FEASIBLE[0] : null };
+  return { OPTIONS: OPTIONS, FEASIBLE: FEASIBLE, AVAILABLE: FEASIBLE.length, WINNER: FEASIBLE.length > 0 ? FEASIBLE[0] : null };
 }
 
 function PANELPROJECTION(MEASURE) {
@@ -367,12 +406,15 @@ function PANELDECIDE(MEASURE, PANES, LATCH, MEMORY, W, G) {
   var WIDTH = (typeof W === 'number' && isFinite(W)) ? W : (typeof MEASURE.W === 'number' ? MEASURE.W : 0);
   var GAP = (typeof G === 'number' && isFinite(G)) ? G : CLASSES.SPACING;
   var RANKED = PANELRANK(CONTENT, CLASSES, LATCH, WIDTH, GAP);
+  var MEASURED = !(MEASURE && MEASURE.MEASURED === false);
   return {
     REVISION: PANELREVISION,
     CLASSES: CLASSES,
     CONTENT: CONTENT,
     OPTIONS: RANKED.OPTIONS,
     FEASIBLE: RANKED.FEASIBLE,
+    AVAILABLE: MEASURED ? RANKED.AVAILABLE : null,
+    MEASURED: MEASURED,
     WINNER: RANKED.WINNER,
     SIGNATURE: PANELSIGNATURE(MEASURE),
     PROJECTION: PANELPROJECTION(MEASURE),

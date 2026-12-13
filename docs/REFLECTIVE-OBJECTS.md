@@ -94,3 +94,18 @@ different: the restored copy has the fields but not the verbs, because sanitisat
 If a verb needs a measurement to answer, the measurement is a message, not a computation. If a decision needs
 arithmetic, the arithmetic lives in the handler where the measurement lives. If a block compiler starts to compute
 anything about the surface, it has found a missing reply field — not a reason to read the DOM.
+
+## 11 What a panel object carries
+
+Two fields in this contract are easy to overlook and hard to reconstruct from a log:
+
+- `settle.available` — how many candidates passed the hard filter. `3` means the width cleared `2·minw + gap`; `0`
+  means nothing fitted and `stack` was applied; `null` means nothing measurable was on the surface, so the number
+  would have been a lie either way.
+- `layout.heuristicrevision` — `h3`. Quote it with any layout complaint: the score tables, the position weights and
+  the tie-break (`score ↓, columns ↑, order ↑`) all moved between revisions, so a number without a revision is not a
+  fact about anything.
+
+`reflect()` is a `MEASURE`. It sends `PANELMEASURE`, never `GETLAYOUT`: that command returns element metrics and
+belongs to blocks that are not panels. A refreshed `reflect()` updates `layout.available` and leaves `settle` alone —
+the settle is the record of a convergence, and a read is not a convergence.

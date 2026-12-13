@@ -38,10 +38,8 @@ var GETPROGRAMTYPE = messagetype('GETPROGRAM', {
   PROGRAMKEY: stringtype()
 });
 var MARKBOOTTYPE = messagetype('MARKBOOT', {
+  BOOT: optionaltype(booleantype()),
   BOOLEAN: optionaltype(booleantype())
-});
-var MARKBOOTTYPE = messagetype('MARKBOOT', {
-  BOOT: booleantype()
 });
 
 
@@ -261,7 +259,7 @@ function HYPERVISORBEHAVIORGETPROGRAM(ENV, ARGS) {
 function HYPERVISORBEHAVIORMARKBOOT(ENV, ARGS) {
   var NEXTENV = ENSUREHYPERVISORSLICE(ENV);
   var HYPERSLICE = NEXTENV.hypervisor;
-  HYPERSLICE.BOOT = ARGS.BOOT !== false;
+  HYPERSLICE.BOOT = (ARGS.BOOT === false || ARGS.BOOLEAN === false) ? false : true;
   PUBLISHHYPERSLICE(HYPERSLICE);
   return NEXTENV;
 }
