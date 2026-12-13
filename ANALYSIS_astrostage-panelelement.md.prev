@@ -1,0 +1,580 @@
+# ANALYSIS — astrostage / missing required output "panelelement"
+
+SCOPE: `astrostage-panelelement`
+PASS: first pass for this scope. No predecessor artefact was opened, and proposal ids start at **P1 for this scope**.
+MODE: ANALYSIS — analysis object is read-only this cycle; the only write is this artefact at the repository root.
+OCCASION: `[BLOCKCOMPILER] Element failed: astrostage Error: missing required output "panelelement" from block result`,
+stack `scan` → `mapoutputs` (`js/factory/fnblock.js:298`), `wrapper` (`js/factory/pipelinecompilers.js:390`),
+`runnext`/`orchestratestage`/`runstage`/`orchestratepipeline`/`run` (`js/factory/pipelineorchestration.js:452-546`),
+`astroprogram` (`pipelines/astro-program.js:935`).
+
+---
+
+## 1. REQUIREMENTS
+
+R1. A block that declares `outputs` must have those outputs bound into the run env, under exactly the declared
+key spellings, at the moment its element completes.
+
+R2. When a declared output cannot be bound, the failure must name the element, the missing key, the complete
+declared key set and the observed key set, and must reach the recovery machinery as a `diagnostic` object
+(matching the shape `mapoutputs` already uses for a shape violation, `js/factory/fnblock.js:303-312`).
+
+R3. The documented contract in `docs/PIPELINE-AUTHORING.md` §7 must be true of the code that enforces it: the
+document defines what an author may rely on, and it is currently stronger than the code in one clause and weaker
+in another (see ISSUE 2).
+
+R4. The distinction between the two output seams must be stated as a rule, not left to be inferred:
+the PIPELINE element seam wraps a single declared output; the BLOCK element seam does not (see ISSUE 3).
+
+R5. The boot of the frontend program must reach activation with the `astrostage` element completing; today the
+stage aborts at `js/factory/pipelineorchestration.js:457-460` and the pipeline stops.
+
+## 2. CONSTRAINTS
+
+C1. No source writes in this mode. This artefact is the only write; it lands at the repository root.
+C2. No regex, no `search_files`/`grep`/`rg`, no directory listing, no `wc` — the semantic-mode instrument ban.
+Every claim below rests on a whole-file read or a declared span, and each carries `path:line`.
+C3. ES5 style in the framework (`docs/PIPELINE-AUTHORING.md:127-129`): `var`, `function`, no arrows, no template
+literals; iteration by `forEach`/`map`/`reduce` or recursion.
+C4. No comments in source (framework house rule); a fact that needs saying is written into the documentation.
+C5. Files stay under 1000 lines; `js/factory/fnblock.js` is 619 lines, `js/factory/pipelinecompilers.js` is 421
+lines, so both have headroom for the surgical edits proposed here.
+C6. A block's declared output **type token** is documentation at the block seam
+(`docs/PIPELINE-AUTHORING.md:120-123`); the same document claims it is a check at the pipeline seam
+(`:115-119`), and the code agrees with the pipeline claim (`js/factory/pipelineorchestration.js:182` passes the
+type table) and with the block claim (`js/factory/pipelinecompilers.js:390` passes none). Both must stay true
+or both must change; this analysis preserves the asymmetry and documents it.
+C7. No case conversion may ever derive an output key from a reply field. `mapoutputs` compares exact keys
+(`js/factory/fnblock.js:296-299`); `panelelement` and `PANELELEMENT` are different symbols.
+
+## 3. ISSUES
+
+### ISSUE 1 — the missing-key failure carries no diagnostic (framework, certain)
+
+`mapoutputs` throws a bare `Error` for an absent declared key:
+
+```
+297|    if (rawresult[key] === undefined) {
+298|      throw new Error('missing required output "' + key + '" from block result');
+299|    }
+```
+`js/factory/fnblock.js:297-299`
+
+Fourteen lines below, its sibling check for a *type* violation builds a full diagnostic before throwing:
+
+```
+303|        var shapeErr = new Error('[RESPONSE-SHAPE-VIOLATION] output "' + key +
+304|          '" expected ' + SPEC + ', observed ' + DESCRIBEOBSERVED(rawresult[key]));
+305|        shapeErr.diagnostic = {
+306|          KIND: 'response-shape-violation',
+307|          KEY: key,
+308|          EXPECTED: SPEC,
+309|          OBSERVED: DESCRIBEOBSERVED(rawresult[key]),
+310|          VALUE: rawresult[key]
+311|        };
+```
+`js/factory/fnblock.js:303-312`
+
+The wrapper downstream can only add what it knows — pipeline, stage path, element id — and cannot add the two
+lists that decide the repair:
+
+```
+400|          if (err.diagnostic.PIPELINEID === undefined) err.diagnostic.PIPELINEID = pipelinename;
+401|          if (err.diagnostic.STAGEPATH === undefined) err.diagnostic.STAGEPATH = stagepath;
+402|          if (err.diagnostic.ELEMENTID === undefined) err.diagnostic.ELEMENTID = elementid;
+```
+`js/factory/pipelinecompilers.js:400-402`
+
+Observed consequence: the console line names one key (`panelelement`) and nothing else. It does not say which
+keys the block declared, does not say which keys the block actually returned, and does not say the element.
+Diagnosing the failure therefore required reading three files; with the diagnostic it requires reading one line.
+
+### ISSUE 2 — the documented block contract is not the enforced block contract (framework, certain — NARROWED)
+
+`docs/PIPELINE-AUTHORING.md` §7 states:
+
+```
+115|Declared output shapes are enforced where the value enters the env, and that
+116|seam is the PIPELINE element: its declared `outputs` map is handed to
+117|`mapoutputs` as the type table, so a value that violates its declaration
+118|raises `[RESPONSE-SHAPE-VIOLATION]` naming the key, the expected shape and the
+119|observed type. For a block, the declared keys are extracted from the return
+120|value and written to the env, and undeclared keys are dropped — the type token
+121|is documentation, not a check.
+```
+`docs/PIPELINE-AUTHORING.md:115-121`
+
+Sentence 2 is false in its operative clause. "The declared keys are extracted from the return value and written
+to the env" describes a projection that tolerates absence. The code does not project; it demands:
+
+```
+294|  function scan(index, acc) {
+295|    if (index >= outputkeys.length) return acc;
+296|    var key = outputkeys[index];
+297|    if (rawresult[key] === undefined) {
+298|      throw new Error('missing required output "' + key + '" from block result');
+```
+`js/factory/fnblock.js:294-299`, called for every block element at `js/factory/pipelinecompilers.js:389-391`
+
+Verdict on the predecessor statement: **NARROWED**. "Undeclared keys are dropped" is true (the accumulator is
+seeded `{}` and only declared keys are copied, `:315`); "the declared keys are extracted ... and written" is true
+only when every declared key is present. The clause that would warn an author — that absence is fatal — is the
+clause that is missing, and it is missing in the one sentence an author reads before declaring a builder's
+outputs.
+
+### ISSUE 3 — two seams, two rules, and the block seam's rule is stated nowhere (framework, certain)
+
+The PIPELINE element seam wraps, then type-checks:
+
+```
+180|      return run(childstate, childoptions).then(function(result) {
+181|        var wrapped = wrapblockresult(result, { outputs: el.outputs || {} });
+182|        var mapped = mapoutputs(wrapped, Object.keys(el.outputs || {}), el.outputs);
+183|        Object.keys(mapped).forEach(function(k) { parentenv[k] = mapped[k]; });
+```
+`js/factory/pipelineorchestration.js:180-183`
+
+`wrapblockresult` binds a single declared output to the whole response:
+
+```
+130|function wrapblockresult(response, sig) {
+131|  var outputkeys = Object.keys(sig.outputs || {});
+132|  if (outputkeys.length === 0) return {};
+133|  if (outputkeys.length === 1) {
+134|    var wrapped = {};
+135|    wrapped[outputkeys[0]] = response;
+136|    return wrapped;
+137|  }
+138|  return response;
+139|}
+```
+`js/factory/blockcompilers.js:130-139`
+
+The BLOCK element seam does neither:
+
+```
+389|        var outputkeys = Object.keys(blockoutputs || {});
+390|        var mapped = mapoutputs(result, outputkeys);
+391|        Object.keys(mapped).forEach(function(k) { execenv[k] = mapped[k]; });
+```
+`js/factory/pipelinecompilers.js:389-391`
+
+So a block that declares exactly one output has two incompatible obligations depending on which construct carries
+it: as a PIPELINE element (`outputs: { x: 'object' }`) it may return the value itself; as a BLOCK element with the
+same declaration it must return `{ x: value }` or the pipeline dies. Nothing in either document says so. This is
+the ambiguity the failing element landed in, and it is the reason the same declaration can be correct in one
+place and fatal in another.
+
+### ISSUE 4 — the failing block is not in this working tree, so its return shape is a hypothesis, not a finding
+
+The error names `pipelines/astro-program.js:935` as the caller of `run`, and the element id `astrostage`. Neither
+`astro-program.js`, nor `appinit.js`, nor a `pipelines/` subdirectory exists in
+`/mnt/ntfs_nvme0n1p3/gassa/comp/shared-functions/pipelines/`: the following candidate paths were opened and
+returned `File not found` —
+
+- `…/shared-functions/pipelines/pipelines/astro-program.js`
+- `…/shared-functions/pipelines/astro-program.js`
+- `…/shared-functions/pipelines/appinit.js`
+- `…/shared-functions/pipelines/pipelines/docs/README.md`
+- `…/shared-functions/appinit.js`
+- `…/shared-functions/pipelines/ARCHITECTURE.md`
+- `/mnt/ntfs_nvme0n1p3/gassa/comp/m-orac/pipelines/astro-program.js`
+
+This tree is the framework half only: `docs/README.md:3-5` names the FRONTEND project as `./pipelines/` and
+`./appinit.js` "consumed" by `./js/`, and the deployment the stack names (`http://localhost:3000/appinit.js`,
+`http://localhost:3000/pipelines/astro-program.js`) has both at the server root — a root this checkout does not
+hold.
+
+**What is established from the log alone** (and it is enough to exclude one candidate): `mapoutputs` throws the
+missing-key error only after its object guard passes (`js/factory/fnblock.js:284-286`), so the executor's
+`result` **is** a non-array object and does **not** carry the key `panelelement`. The block therefore returned a
+record whose keys are not the declared keys. Two shapes are consistent with that and nothing in this tree
+separates them:
+
+- H1 — the behaviour returned message-style keys (uppercase, e.g. `PANELEMENT`/`PANELID`) or a differently named
+  pair while the declaration says `panelelement`;
+- H2 — the behaviour returned a bare value (the element/panel object itself) and declared one output, i.e. the
+  shape that would have worked at the PIPELINE seam via `wrapblockresult` (ISSUE 3).
+
+The two are decided by one read: the `astrostage` `makeblock(...)` call and its behaviour's `return` literal in
+`pipelines/astro-program.js`. That read is **owed**, and no proposal below pretends to it.
+
+## 4. DEPENDENCIES
+
+```
+D1  js/factory/fnblock.js#mapoutputs
+      --from js/factory/pipelinecompilers.js:390 (element seam)
+      --from js/factory/pipelineorchestration.js:182 (pipeline seam)
+      --impact both seams call it; the diagnostic it throws is the only failure text either seam can emit,
+               and neither caller can reconstruct the declared/observed key sets from its own locals alone
+D2  js/factory/pipelinecompilers.js#createpersistentelementwrapper
+      --from js/factory/pipelineorchestration.js:117-125#processelement
+      --impact the wrapper is the single writer of block outputs into the run env (`:391`); there is no other
+               enforcement point in the tree (see §ISSUE 3 read of the executor path below)
+D3  js/actors/executionactor.js#RUNELEMENTTASK
+      --from js/factory/pipelinecompilers.js:349 (mailbox exchange)
+      --impact the actor forwards SIGNATURE.OUTPUTS into the execution context (`:616`) but enforces nothing;
+               the executor's RESULT is returned untouched (`:631-633`). Output enforcement is therefore
+               pipeline-side only, and a claim of a second write path would be false
+D4  docs/PIPELINE-AUTHORING.md§7
+      --from js/factory/fnblock.js:294-319 and js/factory/pipelinecompilers.js:389-391
+      --impact the section states the block seam's rule; it must follow the source, never lead it
+D5  js/frameworkblocks.js#registerframeworkblock
+      --from js/factory/fnblock.js:509-511 (frameworkblockids whitelist)
+      --impact framework blocks are `fn`-typed primitives declaring type-token outputs (`:118-131`); they are
+               evidence of the declaration convention (`{ kind: 'string' }`), not evidence of a wrap at this seam
+```
+
+## 5. AFFECTED FILES
+
+Whole-file reads (numbers pasted from each `read_file` report):
+
+| path | lines | bytes | how read |
+|---|---|---|---|
+| `js/factory/fnblock.js` | 619 | 20161 | partially — spans 240-399, 400-619 |
+| `js/factory/pipelinecompilers.js` | 421 | 14482 | whole |
+| `js/factory/blockcompiler.js` | 149 | 5608 | whole |
+| `js/factory/blockcompilers.js` | 481 | 17248 | partially — span 1-170 |
+| `js/factory/pipelineorchestration.js` | 561 | 19587 | partially — spans 60-299, 300-559 |
+| `js/actors/executionactor.js` | 689 | 27214 | whole (spans 1-120, 121-240, 240-539, 540-689) |
+| `js/frameworkblocks.js` | 131 | 3532 | whole |
+| `js/bootloader.js` | 595 | 31597 | partially — spans 1-120, 121-320 |
+| `docs/PIPELINE-AUTHORING.md` | 175 | 9187 | whole |
+| `docs/README.md` | 45 | 2596 | whole |
+
+Read partially — the unread spans, and why they do not carry a claim made here:
+
+| path | read | not read | note |
+|---|---|---|---|
+| `js/factory/fnblock.js` | 240-619 | 1-239 | the tokenizer, `containsidentifier`, `creatednaserializerconstants`, `validaterevivablefunctionblock`; none is named by a proposal |
+| `js/factory/blockcompilers.js` | 1-170 | 171-481 | `makecaptureerror` family onwards; `wrapblockresult` (:130-139) and `buildblockproperties` (:9-78) are inside the read |
+| `js/factory/pipelineorchestration.js` | 60-559 | 1-59, 560-561 | the load path helpers and the final `compile`; the two seams (:117-125, :180-185) and the stage loop (:418-465) are inside the read |
+| `js/bootloader.js` | 1-320 | 321-595 | the manifest rows for the block-compiler family (:282-315) are inside the read; later rows are not claimed |
+
+Governing documents read whole: `docs/PIPELINE-AUTHORING.md`, `docs/README.md`. Authority documents read:
+`references/MODES-v16.1.md` §0-§2 (lines 1-160 of 2916, 49880 bytes), `modes-governance` SKILL.md (spans of 1104
+lines / 102068 bytes), `references/semantic-modes.md`, `references/mode-contract.md`.
+
+## 6. WORK ITEMS
+
+W1 — **Owed read (blocking the frontend repair).** Open `pipelines/astro-program.js` at the `astrostage`
+`makeblock(...)` declaration and at its behaviour's `return` statement; record the declared `outputs` map
+verbatim and the returned literal verbatim. Decides H1 vs H2 (ISSUE 4). Blocker: the file is not in this
+working tree; the path does not resolve from `/mnt/ntfs_nvme0n1p3/gassa/comp/shared-functions/pipelines/`.
+Anchors for the read when the tree is available: `makeblock(` with id `'astrostage'`, and the `outputs:`
+object inside that call; the caller line is `astro-program.js:935` per the stack.
+
+W2 — Repair `astrostage` per the outcome of W1:
+ - if H1: rename the returned keys to the declared spellings, or add the explicit binder in the block's compiler
+   (`{ panelelement: R.PANELEMENT, ... }`, every declared key bound once) — never by case conversion (C7);
+ - if H2: return `{ panelelement: <value> }` from the behaviour, because the block seam does not wrap (ISSUE 3,
+   P2's invariant I-4).
+W2 cannot be specified as a literal until W1 is read; it is recorded here as a work item, not as a proposal.
+
+W3 — Land P1 in `js/factory/fnblock.js` (diagnostic), run the five gates on that file.
+
+W4 — Land P2 in `docs/PIPELINE-AUTHORING.md` §7 and §9 in its own cycle, after W3, restating the declaration as
+materialised.
+
+W5 — Boot the frontend program and confirm the stage advances past `astrostage` and the pipeline reaches its
+next stage / activation. Gate: console free of `missing required output` for this element (class-B row A6).
+
+## 7. PROPOSALS
+
+### P1 — `mapoutputs` gives the missing-key failure a diagnostic
+
+**PROBLEM.** A missing declared output is reported as one key name in a bare `Error`
+(`js/factory/fnblock.js:297-299`). The declared set and the observed set — the two facts that name the repair —
+are both in scope at the throw and are both discarded. Its sibling check fourteen lines below throws with
+`KIND`, `KEY`, `EXPECTED`, `OBSERVED`, `VALUE` (`:305-311`), so the tree already has the shape; the missing-key
+branch simply never adopted it. Consequence observed this cycle: the only trace of the failure was the console
+line quoted at the head of this artefact, and the diagnosis required reading three files.
+
+**RATIONALE.** No semantics move: the same condition throws, the same message string is emitted, the same call
+sites behave identically. Only the `diagnostic` payload grows, and it grows into the shape the neighbouring
+branch already emits, so downstream consumers that read `diagnostic.KIND` need no change and the recovery
+machinery (`js/factory/pipelineorchestration.js:233-243`, `buildrecoveryerrorstate`) keeps reading the fields it
+already reads. A diagnostic that names the two sets converts a wrong-key report into a wrong-key *diff*.
+
+**INTENDED CHANGE.** In `js/factory/fnblock.js`, inside `mapoutputs`'s `scan`, replace exactly
+
+```
+    if (rawresult[key] === undefined) {
+      throw new Error('missing required output "' + key + '" from block result');
+    }
+```
+
+with exactly
+
+```
+    if (rawresult[key] === undefined) {
+      var misserr = new Error('missing required output "' + key + '" from block result');
+      misserr.diagnostic = {
+        KIND: 'missing-output',
+        KEY: key,
+        DECLARED: outputkeys.slice(),
+        OBSERVED: Object.keys(rawresult)
+      };
+      throw misserr;
+    }
+```
+
+Nothing else in the function changes. `outputkeys` is already in scope (`js/factory/fnblock.js:283-288`), so the
+declaration set is available without a new parameter; `rawresult` is the object the caller passed, so the
+observed set is available the same way.
+
+Mechanism interface, stated whole:
+
+| item | value |
+|---|---|
+| mechanism | `mapoutputs(rawresult, outputkeys, outputtypes)` |
+| home | `js/factory/fnblock.js` (whole: 619 lines, 20161 bytes); declared in the manifest row `factory/fnblock.js` (`js/bootloader.js:12-17`) |
+| parameters | `rawresult: object` required, non-array; `outputkeys: string[]` required; `outputtypes: object\|null` optional, default `null` (absent ⇒ no type check) |
+| returns | `object` — a **new** accumulator carrying exactly the declared keys, each `!== undefined`, copied in declaration order |
+| precondition | `rawresult` is a non-array object and `outputkeys` is an array; otherwise the two existing guards throw (`:284-289`) |
+| postcondition | every declared key is present on the returned object; `rawresult` is not mutated; no undeclared key is copied |
+| failure — non-object | `Error('mapoutputs: rawresult must be an object')`, no diagnostic (unchanged) |
+| failure — non-array | `Error('mapoutputs: outputkeys must be an array')`, no diagnostic (unchanged) |
+| failure — absent key | `Error('missing required output "<KEY>" from block result')` **with** `diagnostic = { KIND: 'missing-output', KEY, DECLARED: string[], OBSERVED: string[] }` (new payload; message unchanged) |
+| failure — type mismatch | `Error('[RESPONSE-SHAPE-VIOLATION] output "<KEY>" expected <SPEC>, observed <TYPE>')` with `diagnostic = { KIND: 'response-shape-violation', KEY, EXPECTED, OBSERVED, VALUE }` (unchanged; only reachable when `outputtypes` is supplied — i.e. at `js/factory/pipelineorchestration.js:182`, never at `js/factory/pipelinecompilers.js:390`) |
+| consumers | `js/factory/pipelinecompilers.js:390` (block seam, 2 args), `js/factory/pipelineorchestration.js:182` (pipeline seam, 3 args). Both are inside this pass's read; no third call site is claimed |
+
+**AFFECTED FILES.** `js/factory/fnblock.js` (lines 297-299 of a 619-line file); `docs/PIPELINE-AUTHORING.md` §7
+(the clause that must name the new diagnostic — carried by P2's edit, same document, same cycle).
+
+**AFFECTED SECTIONS.** `fnblock.js` → `mapoutputs`/`scan`; `docs/PIPELINE-AUTHORING.md` → §7 "Declared output
+shapes" paragraph.
+
+**RELEVANT TERMS.** declared output, output key set, observed key set, output map, projection, diagnostic,
+`KIND`, element seam, pipeline seam, response-shape violation, missing-output.
+
+**ACCEPTANCE CRITERIA.**
+A1. `js/factory/fnblock.js` lines 294-320, read whole, contain the literal `misserr.diagnostic = {` and the
+token `'missing-output'` exactly once each (read the span; count by reading, not by matching).
+A2. The message literal `'missing required output "' + key + '" from block result'` still occurs exactly once in
+the file and is byte-identical to the pre-change text.
+A3. `node --check js/factory/fnblock.js` exits 0 (EXECUTION gate; the parse gate cannot be skipped for JS —
+`structural: auto` reports SKIPPED).
+A4. Top-level declaration inventory of `fnblock.js` is unchanged: `misserr` is a function-local `var`, and the
+manifest row `provides` (`js/bootloader.js:12-17`) still lists the same nine names.
+A5. No new identifier is introduced that the analyser gate would demand be declared: the added names are
+`misserr`, `.diagnostic`, `KIND`, `KEY`, `DECLARED`, `OBSERVED` — object fields and one local.
+A6. Class-B (decided at EXECUTION, not now): the boot log for the failing element carries
+`DIAGNOSTIC.OBSERVED` and `DIAGNOSTIC.DECLARED` when a block misses an output. Gate: boot to `ACTIVATEACTORS`.
+
+### P2 — the block seam's rule is written down, and the block return value is declared to be its output map
+
+**PROBLEM.** `docs/PIPELINE-AUTHORING.md:115-121` describes the block seam as a projection that tolerates an
+absent key, while `js/factory/fnblock.js:296-299` — reached for every block element through
+`js/factory/pipelinecompilers.js:389-391` — throws on it (ISSUE 2). The same section never states the boundary
+P1/ISSUE 3 exposes: `wrapblockresult` (`js/factory/blockcompilers.js:130-139`) is applied at the PIPELINE seam
+(`js/factory/pipelineorchestration.js:181`) and at no other seam, so "declare one output and return the value"
+is legal for a PIPELINE element and fatal for a BLOCK element. An author reading §7 today cannot derive either
+fact, and the failure they get instead is a one-key message (ISSUE 1).
+
+**RATIONALE.** The code's strictness is the behaviour this tree depends on: a block that silently binds nothing
+lets a downstream block fail on `[BLOCK_INPUT_UNDEFINED]` (`js/factory/fnblock.js:325-345`) far from the cause,
+which is strictly worse than a loud stop at the producing element. So the document is the side that is wrong,
+and it is wrong in the direction that costs an author a debugging cycle. Making the rule explicit also fixes
+the second, worse ambiguity: without a stated rule, the only way to learn that the wrap does not apply to blocks
+is to lose a boot to it.
+
+**INTENDED CHANGE.** In `docs/PIPELINE-AUTHORING.md` §7, replace exactly this sentence
+
+```
+For a block, the declared keys are extracted from the return
+value and written to the env, and undeclared keys are dropped — the type token
+is documentation, not a check.
+```
+
+with exactly these two paragraphs
+
+```
+For a block, the value the behaviour returns *is* its output map: every declared
+key must be present on it, and the declared keys are copied out in declaration
+order into the env while undeclared keys are dropped. A declared key that is
+absent raises `missing required output "<key>" from block result` with a
+`missing-output` diagnostic naming `KEY`, the complete `DECLARED` key set and the
+`OBSERVED` key set. The type token is documentation, not a check: no
+`[RESPONSE-SHAPE-VIOLATION]` is raised at this seam.
+
+The single-output wrap belongs to the PIPELINE element and to no other seam:
+`wrapblockresult` (`js/factory/blockcompilers.js`) binds a child pipeline's whole
+env to the one declared key, and `processpipelineelement`
+(`js/factory/pipelineorchestration.js`) applies it before `mapoutputs`. A block is
+never wrapped, so a block that wants to publish one value returns
+`{ '<key>': value }` with the key spelled exactly as declared — never a case
+variant of it.
+```
+
+and in §9 append one invariant line after `I-3`:
+
+```
+- I-4. A block's return value is its output map: every declared output key is present, spelled exactly as declared.
+```
+
+**AFFECTED FILES.** `docs/PIPELINE-AUTHORING.md` (175 lines, 9187 bytes) — §7 and §9 only.
+
+**AFFECTED SECTIONS.** §7 "Declared output shapes" (second paragraph onward); §9 "Invariants" (append one row).
+
+**RELEVANT TERMS.** block seam, pipeline seam, output map, declared output, output key set, observed key set,
+single-output wrap, `wrapblockresult`, binding, case variant, invariant.
+
+**ACCEPTANCE CRITERIA.**
+A7. §7 contains the two new paragraphs byte-for-byte, and the sentence they replace occurs zero times.
+A8. §7 no longer contains the string `extracted from the return` anywhere.
+A9. §9 carries `I-4` exactly once and the list is still a single markdown list with `I-1`, `I-2`, `I-3`, `I-4`
+(a note inserted into a list must be a list item, not a paragraph between rows).
+A10. Every symbol the new text names exists where the text says: `wrapblockresult` in
+`js/factory/blockcompilers.js:130`; `processpipelineelement` in `js/factory/pipelineorchestration.js:140`;
+`mapoutputs` in `js/factory/fnblock.js:283`. Check by reading each named line after the edit.
+A11. No path or symbol in the new text names a construct this artefact did not read.
+A12. §7's remaining claim about the PIPELINE seam (`[RESPONSE-SHAPE-VIOLATION]`, type table) still matches
+`js/factory/pipelineorchestration.js:182` — the edit must not weaken the half that is already true.
+
+### P3 — the frontend `astrostage` element (BLOCKED: not specifiable from this tree)
+
+**PROBLEM.** The element named by the failure is declared in `pipelines/astro-program.js`, which this working
+tree does not contain (ISSUE 4, W1). Its declared `outputs` map and its behaviour's return literal are the two
+facts that decide whether the repair is a rename or a wrap-shaped return, and neither is readable here.
+
+**RATIONALE.** A proposal whose INTENDED CHANGE cannot quote the text it replaces is a gap for the instruction
+writer to fill, and the instruction writer is forbidden from filling gaps. Stating it now would invent the
+literal and, worse, would fix the wrong side: if H2 is true, `astrostage` is conformant for the PIPELINE seam
+and the missing piece is the wrap at the block seam — a framework decision this artefact deliberately does
+**not** take (see the decision below), in which case W2's literal changes shape entirely.
+
+**INTENDED CHANGE.** Not authorable. Held at W1/W2 with both branches stated: H1 → return the declared
+spellings or bind them explicitly in the compiler; H2 → return `{ panelelement: <value> }`.
+
+**DECISION RECORDED (so the next pass inherits it rather than re-deriving it).** This analysis does **not**
+propose adding `wrapblockresult` to the block seam. Reasons: (a) `wrapblockresult`'s single-output branch binds
+the *whole* response to the key (`js/factory/blockcompilers.js:133-137`), which for a block that already returns
+`{ panelelement: … }` would bind the record instead of the value — a silent substitution of a working binding;
+(b) guarding it on "the key is absent" is expressible, but it would make the block seam accept two return shapes
+where the pipeline seam exists to accept an env, and the two contracts would then be indistinguishable in the
+document; (c) the tree's own declaration convention is a keyed map (`js/frameworkblocks.js:118-131`), and the
+analyser/`fn` contract surface (`[FN_CONTRACT]`, `js/factory/blockcompilers.js:55-75`) already treats a block's
+declaration as a total contract. If a later pass wants seam parity anyway, it must carry a census of every
+in-tree block declaring exactly one output, because that census is the population the change would alter.
+
+**AFFECTED FILES.** `pipelines/astro-program.js` (unresolved path; not in this tree).
+
+**RELEVANT TERMS.** block element, block id, behaviour, return literal, binder, declared output, wrap.
+
+**ACCEPTANCE CRITERIA.**
+A13. The read of W1 is recorded with the declared map and the return literal quoted verbatim, and a line number
+for each.
+A14. The resulting literal is stated as a substitution (text replaced → text replacing), with no case conversion
+(C7).
+A15. Class-B: after the repair the element completes and the stage advances (`js/factory/pipelineorchestration.js:452-456`).
+
+## 8. TERM INVENTORY
+
+| term | definition (as used in this artefact) | encoded at |
+|---|---|---|
+| declared output | a key/value pair in a block's or element's `outputs` object; the key is an env name, the value a type token | `js/factory/blockcompiler.js:147-148`; `docs/PIPELINE-AUTHORING.md:52-56` |
+| output key set | `Object.keys(outputs)` of the element being executed | `js/factory/pipelinecompilers.js:389`; `js/factory/pipelineorchestration.js:182` |
+| observed key set | `Object.keys(<what the executor returned>)` after carrier unwrapping | `js/factory/pipelinecompilers.js:356-359`; `js/factory/fnblock.js:284` guard |
+| output map | the object a block's behaviour returns, from which declared keys are projected | `js/factory/fnblock.js:294-318`; P2 invariant I-4 |
+| projection | copying the declared keys and dropping every other key into a fresh accumulator | `js/factory/fnblock.js:315` |
+| block element | an element whose `element` field is `'BLOCK'`, executed through `processelement` → `createpersistentelementwrapper` | `js/factory/pipelineorchestration.js:442-443,117-125` |
+| pipeline element | an element whose `element` field is `'PIPELINE'`, executed through `processpipelineelement` | `js/factory/pipelineorchestration.js:144-190` |
+| element seam | the point where an executed element's answer is turned into env bindings — `js/factory/pipelinecompilers.js:389-391` for blocks | ISSUE 3 |
+| pipeline seam | the same point for PIPELINE elements — wrap, then type-check, then bind | `js/factory/pipelineorchestration.js:180-183` |
+| single-output wrap | binding the entire response to the one declared key | `js/factory/blockcompilers.js:130-139` |
+| binding | writing a mapped value into the env (`execenv[k] = …`, `parentenv[k] = …`) | `js/factory/pipelinecompilers.js:391`; `js/factory/pipelineorchestration.js:183` |
+| diagnostic | a plain object attached to a thrown `Error` as `.diagnostic`, read by the recovery path | `js/factory/fnblock.js:303-312`; `js/factory/pipelineorchestration.js:233-243` |
+| recovery state | the five-key summary (`BLOCKID`, `ELEMENTID`, `PIPELINEID`, `STAGEPATH`, `KIND`, `MESSAGE`) a failed element produces | `js/factory/pipelineorchestration.js:233-243` |
+| carrier unwrapping | reducing a mailbox answer to the executor's own result through `RESULT`/`result`/`PAYLOAD` | `js/factory/pipelinecompilers.js:356-359` |
+| type token | the declared value in an `outputs` map (`string`, `object`, `array`, `any`, optional `?`) | `js/factory/fnblock.js:265-274`; `docs/PIPELINE-AUTHORING.md:122-123` |
+| shape violation | the `[RESPONSE-SHAPE-VIOLATION]` refusal raised only where a type table is supplied | `js/factory/fnblock.js:300-313` |
+| binder | an explicit key-to-reply-field map in a block type's compiler | referenced by `docs/PIPELINE-AUTHORING.md:60-64`; **not read in this pass** |
+| activator / activation | the boot message the pipeline must reach for a successful start | named by the workspace gate convention; not read in this pass |
+
+Undefined-term check: `binder` and `activation` carry no in-pass line. They are not premises of any proposal —
+P3's branch text names the binder as an option and cannot be authored anyway — and both are recorded as owed
+reads rather than silently assumed.
+
+## 9. ACCEPTANCE CRITERIA (artefact-level)
+
+AC1. P1's literal is stated as a substitution and every name it uses is in scope at the insertion point
+(`outputkeys` at `js/factory/fnblock.js:283-288`, `rawresult` as the parameter).
+AC2. P2's replacement text names only symbols that exist at the cited lines, checked after the edit (A10).
+AC3. No proposal renames or re-cases `panelelement` or any output key (C7).
+AC4. Every acceptance criterion above is mechanical: a span read, a `node --check` exit code, a literal-presence
+count read by hand, or a boot observation. Class-A rows (A1-A5, A7-A12, A13-A14) are decided now or at
+EXECUTION by reading the artefact/file; class-B rows (A6, A15) are decided only by a boot and are **not**
+claimable as satisfied by this artefact.
+AC5. The artefact states the one fact it could not read (ISSUE 4) and does not convert a hypothesis into a
+finding. Both branches remain live until W1.
+
+## 10. REFERENCE INDEX
+
+```
+js/factory/fnblock.js:284-289            mapoutputs guard clauses (object, array)
+js/factory/fnblock.js:294-318            scan: the projection loop
+js/factory/fnblock.js:297-299            the missing-key throw (P1 target)
+js/factory/fnblock.js:300-313            the shape-violation throw and its diagnostic
+js/factory/fnblock.js:265-274            MATCHESTYPES / type-token grammar
+js/factory/fnblock.js:325-345            assertdefinedinputs, [BLOCK_INPUT_UNDEFINED]
+js/factory/fnblock.js:585-619            compilefnblock: returns the behaviour result unwrapped
+js/factory/fnblock.js:546-579            createblockanalyzer / createblockanalyzers
+js/factory/blockcompiler.js:121-148      compileblock: blockio assembly and compiler dispatch
+js/factory/blockcompilers.js:9-78        buildblockproperties, [FN_CONTRACT] checks
+js/factory/blockcompilers.js:130-139     wrapblockresult (single-output wrap; multi-output passthrough)
+js/factory/pipelinecompilers.js:314-421  createpersistentelementwrapper (the block seam)
+js/factory/pipelinecompilers.js:356-359  carrier unwrapping
+js/factory/pipelinecompilers.js:389-391  mapoutputs call and env binding (P1/P2 subject)
+js/factory/pipelinecompilers.js:395-415  catch: diagnostic stamping and timeout branch
+js/factory/pipelineorchestration.js:117-125  processelement
+js/factory/pipelineorchestration.js:140-190  processpipelineelement (pipeline seam: wrap + types)
+js/factory/pipelineorchestration.js:233-243  buildrecoveryerrorstate
+js/factory/pipelineorchestration.js:418-465  orchestratestage / runnext (the failing frame)
+js/factory/pipelineorchestration.js:522-552  orchestratepipeline / run
+js/actors/executionactor.js:612-638         RUNELEMENTTASK (executor invocation; no output enforcement)
+js/actors/executionactor.js:566-610         SETTLETASK (RESULT/ERROR shape returned to the pipeline)
+js/frameworkblocks.js:118-131               framework block declarations (keyed output maps)
+js/bootloader.js:12-17                      manifest row factory/fnblock.js (provides)
+js/bootloader.js:282-315                    manifest rows for the block-compiler family
+docs/PIPELINE-AUTHORING.md:110-123          §7 declared output shapes (P2 target)
+docs/PIPELINE-AUTHORING.md:131-135          §9 invariants I-1..I-3 (I-4 appended)
+docs/README.md:3-27                         document set and ownership boundary
+```
+
+## 11. FILE CYCLE ORDER
+
+```
+1  js/factory/fnblock.js            P1            source cycle; gates: syntax, declaration inventory, call census
+2  docs/PIPELINE-AUTHORING.md       P2 (+P1 doc row)  after (1); restates the declaration, so it follows it
+3  pipelines/astro-program.js       P3 / W2       BLOCKED — unread path; cannot be ordered until W1 resolves
+4  boot verification                A6, A15       after (3); class-B rows close here or not at all
+```
+
+Ordering rationale: the document restates the declaration, so it lands after the file that holds it (a table or
+paragraph written from the proposal and never reconciled with the source is the drift the doc gate exists to
+catch). The frontend cycle cannot be placed: a file whose path does not resolve has no position in a roster, and
+inventing one would put an instruction against a file nobody opened.
+
+## 12. ITERATION RECORD (ANALYSIS, this pass)
+
+```
+ITERATION NUMBER      1
+ACTIVE WORK ITEM      diagnose `missing required output "panelelement"`; specify the framework-side repairs
+AFFECTED FILE REFS    js/factory/fnblock.js; js/factory/pipelinecompilers.js; js/factory/pipelineorchestration.js;
+                      js/actors/executionactor.js; js/frameworkblocks.js; docs/PIPELINE-AUTHORING.md
+PROPOSAL REFERENCES   P1, P2; P3 blocked
+TERM INVENTORY        §8, 18 terms, 2 marked owed
+BNF REFERENCES        none in this mode
+FOL REFERENCES        none in this mode
+PRECEDENTS            blockreturnedobject(fnblock.js:284) ∧ keyabsent(fnblock.js:297) ∧
+                      seamiswrapper(pipelinecompilers.js:390)
+POSTCEDENTS           diagnosticcarrriesDeclaredObserved(P1) ∧ docstatesAbsenceFatal(P2)
+PROOF OBLIGATIONS     deferred to FORMALIZATION (class-A: literal presence/absence; class-B: boot)
+EVALUATED EXPRESSIONS the throw is reachable only for an object result lacking a declared key — evaluated by
+                      reading the guard (:284-286) before the throw (:297)
+RESULT                findings 1-3 established; finding 4 (astrostage's shape) UNDECIDABLE in this tree
+COUNTEREXAMPLE OR     the deciding read (astro-program.js) is absent; hypothesis H1/H2 unresolved
+MISSING EVIDENCE
+NEXT ITERATION        W1 (or FORMALIZATION of P1/P2 if the frontend tree stays unavailable)
+```

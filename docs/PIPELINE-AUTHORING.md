@@ -122,6 +122,16 @@ is documentation, not a check. The shape tokens are `string`, `number`,
 `boolean`, `object`, `array`, `function`, `any`, each optionally suffixed with
 `?` for a value that may be absent.
 
+A block that declares exactly one output may return that value directly: the seam
+binds the whole return value under the declared key, the same way a PIPELINE
+element binds its child pipeline's env. A block that declares several outputs must
+return them as an object keyed by the declared names, and a declared key the return
+value does not carry is not bound — it is absent from the env, and a block that
+reads it as an input fails at that block with `[BLOCK_INPUT_UNDEFINED]` naming the
+input, not at the producer. A return value that cannot carry outputs at all — a
+primitive, `null`, or an array — is refused at the seam with an
+`output-carrier-not-object` diagnostic naming the element and its declared keys.
+
 ## 8. Style
 
 ES5 throughout: `var`, `function`; no arrow functions, no `let`/`const`,

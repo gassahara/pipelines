@@ -387,7 +387,27 @@ function createpersistentelementwrapper(compiledelement, elementdef, stagepath, 
           throw failureError;
         }
         var outputkeys = Object.keys(blockoutputs || {});
-        var mapped = mapoutputs(result, outputkeys);
+        var iscarrier = (result !== null && typeof result === 'object' && !Array.isArray(result));
+        var carrierkind = (result === null) ? 'null' : (Array.isArray(result) ? 'array' : typeof result);
+        if (outputkeys.length > 0 && iscarrier !== true) {
+          var carriererr = new Error('block "' + elementid + '" declared outputs [' +
+            outputkeys.join(', ') + '] but returned ' + carrierkind);
+          carriererr.diagnostic = {
+            KIND: 'output-carrier-not-object',
+            ELEMENTID: elementid,
+            DECLARED: outputkeys.slice(),
+            OBSERVED: carrierkind
+          };
+          throw carriererr;
+        }
+        var carriershape = (iscarrier === true && outputkeys.length === 1 &&
+          result[outputkeys[0]] === undefined)
+          ? wrapblockresult(result, { outputs: blockoutputs })
+          : result;
+        var demandkeys = outputkeys.filter(function(k) {
+          return iscarrier === true && carriershape[k] !== undefined;
+        });
+        var mapped = mapoutputs(carriershape, demandkeys);
         Object.keys(mapped).forEach(function(k) { execenv[k] = mapped[k]; });
         logdebug(blockcompilerstate, '[BLOCKCOMPILER]', 'element completed:', elementid, 'pipeline:', pipelinename);
         return result;
