@@ -14,6 +14,50 @@ var PANELBASES = Object.freeze({
   'sidebar': Object.freeze({ narrow: 2, medium: 5, wide: 6 })
 });
 
+var PANELLABELS = Object.freeze({
+  'stack': Object.freeze({ title: 'Stack', description: 'one column; a single reading path, best below the fold and in narrow panels' }),
+  'split': Object.freeze({ title: 'Split', description: 'two equal columns; best for drawings and short lists at medium and wide widths' }),
+  'grid-2': Object.freeze({ title: 'Grid 2', description: 'two equal columns, dense; best for tabular or mixed content above the fold' }),
+  'grid-3': Object.freeze({ title: 'Grid 3', description: 'three columns; only for tabular content in a wide panel' }),
+  'sidebar': Object.freeze({ title: 'Sidebar', description: 'a dominant pane beside a narrow side column; needs the dominant child at an edge' })
+});
+
+var PANELALIASES = Object.freeze({
+  'stack': 'stack', 'split': 'split', 'grid-2': 'grid-2', 'grid-3': 'grid-3', 'sidebar': 'sidebar',
+  'grid2': 'grid-2', 'grid3': 'grid-3', 'grid 2': 'grid-2', 'grid 3': 'grid-3',
+  'two-column': 'split', 'three-column': 'grid-3', 'column': 'stack', 'single': 'stack'
+});
+
+function PANELCANONICAL(NAME) {
+  if (typeof NAME !== 'string') return null;
+  var KEY = NAME.toLowerCase().trim();
+  if (Object.prototype.hasOwnProperty.call(PANELALIASES, KEY)) return PANELALIASES[KEY];
+  return null;
+}
+
+function PANELRANKSORT(A, B) {
+  if (A.AVAILABLE !== B.AVAILABLE) return A.AVAILABLE ? -1 : 1;
+  if (A.AVAILABLE === true) {
+    if (B.SCORE !== A.SCORE) return B.SCORE - A.SCORE;
+    if (A.COLS !== B.COLS) return A.COLS - B.COLS;
+  }
+  return A.ORDER - B.ORDER;
+}
+
+function PANELRANKS(OPTIONS) {
+  var LIST = Array.isArray(OPTIONS) ? OPTIONS.slice().sort(PANELRANKSORT) : [];
+  var SEEN = 0;
+  LIST.forEach(function (ENTRY) {
+    if (ENTRY.AVAILABLE === true) {
+      SEEN = SEEN + 1;
+      ENTRY.RANK = SEEN;
+    } else {
+      ENTRY.RANK = null;
+    }
+  });
+  return LIST;
+}
+
 function PANELBOUNDARYWIDTH(W) {
   if (W < 520) return 'narrow';
   if (W < 880) return 'medium';
@@ -374,13 +418,15 @@ function PANELRANK(CONTENT, CLASSES, LATCH, W, G) {
     });
     INDEX = INDEX + 1;
   }
-  var FEASIBLE = OPTIONS.filter(function (ENTRY) { return ENTRY.FEASIBLE === true; });
-  FEASIBLE.sort(function (A, B) {
-    if (B.SCORE !== A.SCORE) return B.SCORE - A.SCORE;
-    if (A.COLS !== B.COLS) return A.COLS - B.COLS;
-    return A.ORDER - B.ORDER;
+  var ANNOTATED = OPTIONS.map(function (ENTRY) {
+    ENTRY.AVAILABLE = (ENTRY.FEASIBLE === true);
+    ENTRY.TITLE = (PANELLABELS[ENTRY.NAME]) ? PANELLABELS[ENTRY.NAME].title : ENTRY.NAME;
+    ENTRY.DESCRIPTION = (PANELLABELS[ENTRY.NAME]) ? PANELLABELS[ENTRY.NAME].description : '';
+    return ENTRY;
   });
-  return { OPTIONS: OPTIONS, FEASIBLE: FEASIBLE, AVAILABLE: FEASIBLE.length, WINNER: FEASIBLE.length > 0 ? FEASIBLE[0] : null };
+  var SORTED = PANELRANKS(ANNOTATED);
+  var FEASIBLE = SORTED.filter(function (ENTRY) { return ENTRY.AVAILABLE === true; });
+  return { OPTIONS: SORTED, FEASIBLE: FEASIBLE, AVAILABLE: FEASIBLE.length, WINNER: FEASIBLE.length > 0 ? FEASIBLE[0] : null };
 }
 
 function PANELPROJECTION(MEASURE) {

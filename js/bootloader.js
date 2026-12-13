@@ -307,7 +307,7 @@ var pipelinesmanifest = [
   { src: 'factory/pipelineorchestration.js',
     source: 'factory/blockcompiler.js',
     provides: [
-      'run', 'compile',
+      'run', 'compile', 'sendandawait', 'wrapcompiledfn',
       'orchestratepipeline', 'loadpipelineresources',
       'resolvenextelement', 'orchestratestage',
       'processelement', 'processpipelineelement', 'registereventstage',
@@ -334,11 +334,18 @@ var pipelinesmanifest = [
   { src: 'factory/panelheuristics.js',
     provides: [
       'PANELREVISION', 'PANELSPACINGDEFAULT', 'PANELORDER', 'PANELCOLUMNS', 'PANELBASES',
+      'PANELLABELS', 'PANELALIASES', 'PANELCANONICAL', 'PANELRANKSORT', 'PANELRANKS',
       'PANELBOUNDARYWIDTH', 'PANELBOUNDARYHEIGHT', 'PANELSPACING', 'PANELINBAND',
       'PANELBANDEDWIDTH', 'PANELBANDEDHEIGHT', 'PANELSTEPCLASS', 'PANELCLASSIFY',
       'PANELAREA', 'PANELKINDOF', 'PANELDOMINANTID', 'PANELEDGE', 'PANELCONTENT',
       'PANELGEOM', 'PANELHARD', 'PANELPRE', 'PANELPOST', 'PANELRAGGED', 'PANELRANK',
       'PANELPROJECTION', 'PANELSIGNATURE', 'PANELDECIDE'
+    ] },
+  { src: 'actors/renderactorhandlerpanelmeasure.js',
+    source: 'actors/renderactor.js',
+    provides: [
+      'PANELPANEENTRY', 'PANELPANESOF', 'PANELMEASUREOF', 'PANELLAYOUTNAMED',
+      'PANELLAYOUTOF', 'PANELDECISIONOF', 'PANELAPPLYNAMED', 'PANELAPPLY'
     ] },
   { src: 'factory/reflectiveobject.js',
     requires: [],
@@ -350,7 +357,7 @@ var pipelinesmanifest = [
       'REFLECTIVESTATE', 'REFLECTIVECONVERGE', 'REFLECTIVEDESCRIBE', 'REFLECTIVEOBJECT'
     ] },
   { src: 'factory/blockcompilerscontainers.js',
-    requires: ['registerblockcompilerextension', 'REFLECTIVEOBJECT', 'PANELDECIDE'],
+    requires: ['registerblockcompilerextension', 'REFLECTIVEOBJECT', 'PANELDECIDE', 'PANELCANONICAL', 'PANELORDER'],
     provides: [
       'CONTAINERRESOLVEPROPERTY', 'CONTAINEROUTBOUND', 'CONTAINEROPTION', 'CONTAINERPAYLOAD',
       'CONTAINERSEND', 'CONTAINERLAYOUTOF', 'CONTAINEROBJECTNAME', 'CONTAINERSENDER',

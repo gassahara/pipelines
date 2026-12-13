@@ -256,7 +256,7 @@ The container family's post-build protocol. Sent by the object's verbs (`REFLECT
 
 | message | purpose | reply |
 |---|---|---|
-| `PANELEDIT { ACTION: INSERT \| REMOVE \| REMOVETAG \| OPTIONS \| LAYOUT }` | one mutation, never a rebuild | `LAYOUT`, `OPTIONS`, `CONTENT`, `CONTEXT`, `CHANGED`, `DESTROYED`, `SIGNATURE`, `APPLIED` |
+| `PANELEDIT { ACTION: INSERT \| REMOVE \| REMOVETAG \| OPTIONS \| LAYOUT }` | one mutation, never a rebuild | `LAYOUT`, `OPTIONS`, `CONTENT`, `CONTEXT`, `CHANGED`, `DESTROYED`, `SIGNATURE`, `APPLIED`, `APPLIEDFEASIBLE`, `PINNED`, `REASON` |
 | `PANELMEASURE { ID, RESERVE }` | measure and decide, **write nothing** | the panel record, `OPTIONS`, `LAYOUT`, `AVAILABLE`, `POSITION`, `APPLIED: false` |
 | `GETLAYOUT { ID }` | **element metrics** — `OFFSETWIDTH`, `CLIENTWIDTH`, `SCROLLHEIGHT` — and nothing to do with panels | the raw numbers |
 | `PANELAYOUT { ID, SHAPE, VIEWPORT, HEIGHT, FORCE }` | shape a panel as a page column; refuses on a surface a panel already owns | `APPLIED`, `MAXWIDTH`, `SHAPE`, `ROLE`, or `SKIPPED: 'panel-managed:<id>'` |

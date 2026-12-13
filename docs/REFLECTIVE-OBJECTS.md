@@ -20,13 +20,13 @@ absent, so `typeof x.insert === 'function'` is a truthful test.
 | member | panel | pane | modalpanel | animation |
 |---|---|---|---|---|
 | `id`, `kind`, `parts` | ✓ | ✓ | ✓ | ✓ |
-| `layout`, `options`, `content`, `context`, `settle` | ✓ | ✓ | ✓ | `settle` only |
+| `layout`, `options`, `content`, `context`, `settle`, `latch` | ✓ | ✓ | ✓ | `settle` only |
 | `phase`, `revision`, `lastresult` | ✓ | ✓ | ✓ | ✓ |
 | `describe()` | ✓ | ✓ | ✓ | ✓ |
 | `insert` | ✓ | ✓ (single slot) | ✓ | — |
 | `remove`, `removeByTag` | ✓ | ✓ | ✓ | ✓ |
 | `relayout`, `reflect`, `settleNow` | ✓ | ✓ | ✓ | `relayout` (retarget) |
-| `setOptions`, `getOptions` | ✓ | ✓ | ✓ | — |
+| `setOptions`, `getOptions`, `setLayout` | ✓ | ✓ | ✓ | — |
 | `open`, `close` | — | — | ✓ | — |
 
 ## 3 Verbs are one message
@@ -39,8 +39,12 @@ measures and decides.
 ## 4 `describe()`
 
 `describe()` composes the reflective fields into one plain record: ids, layout, options, content, context, settle,
-`lastresult`, `objectrevision` and `layout.heuristicrevision`. It contains no function and no DOM node, so it can
-be logged, passed to a `fn`, or written by a `writer` without a single lookup.
+`latch`, `lastresult`, `objectrevision` and `layout.heuristicrevision`. It contains no function and no DOM node, so it
+can be logged, passed to a `fn`, or written by a `writer` without a single lookup.
+
+`latch` is the record of first-sight verdicts for the current convergence: one entry per candidate, `{FEASIBLE, REASON}`,
+cleared when a generation restarts. It is what makes a `GUARDHELD` restart answerable — the reason alone says a guard
+held, the latch says which candidate and why it was believed feasible when it stopped being so.
 
 ## 5 `lastresult`
 

@@ -9,9 +9,9 @@ var REFLECTIVEDEADLINEMS = 600;
 var REFLECTIVEHISTORYCAP = 8;
 
 var REFLECTIVECAPS = Object.freeze({
-  panel: Object.freeze(['insert', 'remove', 'removeByTag', 'relayout', 'setOptions', 'getOptions', 'reflect', 'settle', 'describe']),
-  pane: Object.freeze(['insert', 'remove', 'removeByTag', 'relayout', 'setOptions', 'getOptions', 'reflect', 'settle', 'describe']),
-  modalpanel: Object.freeze(['insert', 'remove', 'removeByTag', 'relayout', 'setOptions', 'getOptions', 'reflect', 'settle', 'describe', 'open', 'close']),
+  panel: Object.freeze(['insert', 'remove', 'removeByTag', 'relayout', 'setOptions', 'getOptions', 'setLayout', 'reflect', 'settle', 'describe']),
+  pane: Object.freeze(['insert', 'remove', 'removeByTag', 'relayout', 'setOptions', 'getOptions', 'setLayout', 'reflect', 'settle', 'describe']),
+  modalpanel: Object.freeze(['insert', 'remove', 'removeByTag', 'relayout', 'setOptions', 'getOptions', 'setLayout', 'reflect', 'settle', 'describe', 'open', 'close']),
   modal: Object.freeze(['remove', 'removeByTag', 'relayout', 'reflect', 'settle', 'describe']),
   animation: Object.freeze(['remove', 'removeByTag', 'relayout', 'reflect', 'settle', 'describe'])
 });
@@ -124,9 +124,11 @@ function REFLECTIVESTATE(OBJECT) {
     converged: false,
     reason: null,
     signature: null,
+    available: null,
     history: []
   };
   OBJECT.settle = SETTLE;
+  if (!OBJECT.latch) OBJECT.latch = {};
   OBJECT.phase = 'settling';
   return SETTLE;
 }
@@ -142,23 +144,21 @@ function REFLECTIVEDEADLINE() {
 }
 
 function REFLECTIVEWINNER(REPLY) {
-  var LIST = (REPLY && Array.isArray(REPLY.OPTIONS)) ? REPLY.OPTIONS : [];
-  var INDEX = 0;
-  while (INDEX < LIST.length) {
-    if (LIST[INDEX].FEASIBLE === true) return LIST[INDEX];
-    INDEX = INDEX + 1;
-  }
-  return null;
+  var LAYOUT = (REPLY && REPLY.LAYOUT) ? REPLY.LAYOUT : null;
+  if (!LAYOUT || typeof LAYOUT.name !== 'string') return null;
+  return { NAME: LAYOUT.name, SCORE: LAYOUT.score, COLW: LAYOUT.columnwidth, FEASIBLE: true };
 }
 
-function REFLECTIVELATCHFROM(REPLY, LATCH) {
+function REFLECTIVELATCH(OBJECT, REPLY, LATCH) {
+  var STORE = (LATCH && typeof LATCH === 'object') ? LATCH : ((OBJECT && OBJECT.latch) ? OBJECT.latch : {});
   var LIST = (REPLY && Array.isArray(REPLY.OPTIONS)) ? REPLY.OPTIONS : [];
   LIST.forEach(function (ENTRY) {
-    if (!Object.prototype.hasOwnProperty.call(LATCH, ENTRY.NAME)) {
-      LATCH[ENTRY.NAME] = { FEASIBLE: ENTRY.FEASIBLE, REASON: ENTRY.REASON };
+    if (!Object.prototype.hasOwnProperty.call(STORE, ENTRY.NAME)) {
+      STORE[ENTRY.NAME] = { FEASIBLE: ENTRY.FEASIBLE, REASON: ENTRY.REASON };
     }
   });
-  return LATCH;
+  if (OBJECT) OBJECT.latch = STORE;
+  return STORE;
 }
 
 function REFLECTIVEPINNED(REPLY) {
@@ -229,7 +229,7 @@ function REFLECTIVECONVERGE(OBJECT, OPTIONS) {
     SETTLE.rounds = ROUNDS;
     if (MEASURED.SIGNATURE !== undefined) SETTLE.signature = MEASURED.SIGNATURE;
     if (MEASURED.AVAILABLE !== undefined) AVAILABLE = MEASURED.AVAILABLE;
-    REFLECTIVELATCHFROM(MEASURED, LATCH);
+    REFLECTIVELATCH(OBJECT, MEASURED, LATCH);
     if (!WINNER) {
       record('stack', 0, 0, 'INFEASIBLE');
       return apply('stack', true).then(function () { return stop('INFEASIBLE'); });
@@ -272,7 +272,7 @@ function REFLECTIVECONVERGE(OBJECT, OPTIONS) {
       if (MEASURED.ERROR !== undefined) return stop('ERROR');
       var WINNER = REFLECTIVEWINNER(MEASURED);
       if (MEASURED.AVAILABLE !== undefined) AVAILABLE = MEASURED.AVAILABLE;
-      REFLECTIVELATCHFROM(MEASURED, LATCH);
+      REFLECTIVELATCH(OBJECT, MEASURED, LATCH);
       if (!WINNER) {
         ROUNDS = ROUNDS + 1;
         SETTLE.rounds = ROUNDS;
@@ -312,6 +312,7 @@ function REFLECTIVEDESCRIBE(OBJECT) {
     content: CONTENT,
     context: CONTEXT,
     settle: SETTLE,
+    latch: OBJECT.latch || {},
     lastresult: OBJECT.lastresult || null,
     heuristicrevision: (LAYOUT && LAYOUT.heuristicrevision) ? LAYOUT.heuristicrevision : null
   };
@@ -327,6 +328,7 @@ function REFLECTIVEOBJECT(KIND, ID, SEND, SEED) {
     content: null,
     context: null,
     settle: null,
+    latch: {},
     phase: 'idle',
     revision: 0,
     lastresult: null,
@@ -366,12 +368,15 @@ function REFLECTIVEOBJECT(KIND, ID, SEND, SEED) {
     OBJECT.relayout = function (OPTIONS) {
       if (OBJECT.phase === 'gone') return Promise.resolve({ phase: 'gone', sent: false });
       var OPT = (OPTIONS && typeof OPTIONS === 'object') ? OPTIONS : {};
-      if (typeof OPT.name === 'string') {
-        return REFLECTIVESEND(OBJECT, 'OPTIONS', { NAME: OPT.name, PINNED: true }).then(function () {
-          return REFLECTIVECONVERGE(OBJECT, OPT);
-        });
-      }
       return REFLECTIVECONVERGE(OBJECT, OPT);
+    };
+  }
+  if (REFLECTIVEHAS(KIND, 'setLayout')) {
+    OBJECT.setLayout = function (NAME, OPTIONS) {
+      if (OBJECT.phase === 'gone') return Promise.resolve({ phase: 'gone', sent: false });
+      var BODY = { NAME: String(NAME) };
+      if (OPTIONS && OPTIONS.force === true) BODY.FORCE = true;
+      return REFLECTIVESEND(OBJECT, 'LAYOUT', BODY);
     };
   }
   if (REFLECTIVEHAS(KIND, 'setOptions')) {
@@ -408,7 +413,6 @@ function REFLECTIVEOBJECT(KIND, ID, SEND, SEED) {
   if (REFLECTIVEHAS(KIND, 'settle')) {
     OBJECT.settle = null;
     OBJECT.settleNow = function (OPTIONS) { return REFLECTIVECONVERGE(OBJECT, OPTIONS); };
-    OBJECT.settle = null;
   }
   if (REFLECTIVEHAS(KIND, 'open')) {
     OBJECT.open = function (OPTIONS) {

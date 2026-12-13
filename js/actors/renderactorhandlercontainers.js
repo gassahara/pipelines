@@ -546,157 +546,6 @@ function PANELCHILDOF(PANELID) {
   return OUT;
 }
 
-function PANELPANEENTRY(PANEID) {
-  var PANE = document.getElementById(PANEID);
-  if (!PANE) return null;
-  var CONTENT = CONTAINERCONTENT(PANE);
-  var INTRINSICW = CONTAINERNUM(CONTENT.INTRINSIC.W, 0);
-  var INTRINSICH = CONTAINERNUM(CONTENT.INTRINSIC.H, 0);
-  if (INTRINSICW <= 0 && INTRINSICH <= 0) return { HIDDEN: true, ID: PANEID };
-  var DECLARED = CONTAINERNUM(PANE.getAttribute('data-pane-minwidth'), 0);
-  var MINWIDTH = DECLARED;
-  if (MINWIDTH <= 0) {
-    var GUESS = (CONTAINERNUM(CONTENT.CENSUS.BUTTONS, 0) >= 1) ? 260 : INTRINSICW;
-    if (GUESS > 480) GUESS = 480;
-    if (GUESS < 200) GUESS = 200;
-    MINWIDTH = GUESS;
-  }
-  var SPAN = Math.max(1, Math.floor(CONTAINERNUM(PANE.getAttribute('data-pane-span'), 1)));
-  return {
-    ID: PANEID,
-    INTRINSICW: INTRINSICW,
-    INTRINSICH: INTRINSICH,
-    MINWIDTH: MINWIDTH,
-    TEXT: CONTAINERNUM(CONTENT.CENSUS.TEXT, 0),
-    BUTTONS: CONTAINERNUM(CONTENT.CENSUS.BUTTONS, 0),
-    IMAGES: CONTAINERNUM(CONTENT.CENSUS.IMAGES, 0),
-    SCROLL: CONTAINERNUM(CONTENT.CENSUS.SCROLLCONTAINERS, 0),
-    SPAN: SPAN
-  };
-}
-
-function PANELPANESOF(PANELID) {
-  var PANES = [];
-  var HIDDEN = 0;
-  PANELCHILDOF(PANELID).forEach(function (CHILDID) {
-    var ENTRY = PANELPANEENTRY(CHILDID);
-    if (ENTRY === null) return;
-    if (ENTRY.HIDDEN === true) {
-      HIDDEN = HIDDEN + 1;
-      return;
-    }
-    PANES.push(ENTRY);
-  });
-  return { PANES: PANES, HIDDEN: HIDDEN };
-}
-
-function PANELMEASUREOF(PANELID, RESERVE) {
-  var PANEL = document.getElementById(PANELID);
-  var PARENT = PANEL && PANEL.parentNode ? PANEL.parentNode : null;
-  var CTX = (typeof RELAYOUTCONTEXT === 'function') ? RELAYOUTCONTEXT(document.body || null) : {};
-  var BOX = (typeof RELAYOUTPARENTBOX === 'function' && PANEL) ? RELAYOUTPARENTBOX(PANEL) : { W: 0, H: 0 };
-  var GAP = 0;
-  var REGISTER = CONTAINERPANELS[String(PANELID)];
-  if (REGISTER && typeof REGISTER.GAP === 'number') GAP = REGISTER.GAP;
-  else if (CTX.SPACING && typeof CTX.SPACING.gap === 'number') GAP = CTX.SPACING.gap;
-  var COLLECTED = PANELPANESOF(PANELID);
-  var PANES = COLLECTED.PANES;
-  var MINW = 0;
-  var MAXW = 0;
-  PANES.forEach(function (PANE) {
-    if (PANE.MINWIDTH > MINW) MINW = PANE.MINWIDTH;
-    if (PANE.INTRINSICW > MAXW) MAXW = PANE.INTRINSICW;
-  });
-  var CLIENT = PANEL ? CONTAINERNUM(PANEL.clientWidth, 0) : 0;
-  var RECT = (PANEL && typeof PANEL.getBoundingClientRect === 'function') ? PANEL.getBoundingClientRect() : null;
-  var PT = RECT ? CONTAINERNUM(RECT.top, 0) : 0;
-  var RESERVED = CLIENT;
-  if (RESERVE === true && MAXW > CLIENT && CLIENT > 0) RESERVED = Math.max(0, CLIENT - 15);
-  return {
-    W: RESERVED,
-    H: PANEL ? CONTAINERNUM(PANEL.clientHeight, 0) : 0,
-    PT: PT,
-    PB: CONTAINERNUM(CTX.ROOTBOTTOM, 0),
-    VW: CONTAINERNUM(CTX.VIEWPORTWIDTH, 0),
-    VH: CONTAINERNUM(CTX.VIEWPORTHEIGHT, 0),
-    N: PANES.length,
-    HIDDEN: COLLECTED.HIDDEN,
-    MEASURED: !(PANES.length === 0 && COLLECTED.HIDDEN > 0),
-    SP: GAP,
-    GAP: GAP,
-    MINW: MINW,
-    MAXW: MAXW,
-    PANES: PANES,
-    CHILDREN: PANELCHILDOF(PANELID),
-    PARENT: { W: CONTAINERNUM(BOX.W, 0), H: CONTAINERNUM(BOX.H, 0) },
-    RESERVED: (RESERVED !== CLIENT),
-    PANELID: String(PANELID)
-  };
-}
-
-function PANELLAYOUTOF(DECISION) {
-  var WINNER = DECISION.WINNER;
-  return {
-    name: WINNER.NAME,
-    columns: WINNER.COLS,
-    gap: DECISION.GAP,
-    height: 'auto',
-    spans: DECISION.CONTENT.SPANSUM,
-    pinned: false,
-    reason: WINNER.REASON === null ? 'ranked' : WINNER.REASON,
-    heuristicrevision: DECISION.REVISION,
-    available: (DECISION.AVAILABLE === undefined) ? null : DECISION.AVAILABLE,
-    score: WINNER.SCORE,
-    columnwidth: WINNER.COLW
-  };
-}
-
-function PANELDECISIONOF(PANELID, OPTIONS) {
-  var OPT = (OPTIONS && typeof OPTIONS === 'object') ? OPTIONS : {};
-  var MEASURE = PANELMEASUREOF(PANELID, OPT.RESERVE === true);
-  var DECISION = PANELDECIDE(MEASURE, MEASURE.PANES, OPT.LATCH || {}, OPT.MEMORY || null, MEASURE.W, MEASURE.GAP);
-  DECISION.MEASURE = MEASURE;
-  return DECISION;
-}
-
-function PANELAPPLY(PANELID, DECISION) {
-  var PANEL = document.getElementById(PANELID);
-  if (!PANEL) return false;
-  var WINNER = DECISION.WINNER;
-  var CHILDREN = PANELCHILDOF(PANELID);
-  PANEL.style.display = 'flex';
-  PANEL.style.flexDirection = WINNER.NAME === 'stack' ? 'column' : 'row';
-  PANEL.style.flexWrap = 'wrap';
-  PANEL.style.gap = String(DECISION.GAP) + 'px';
-  PANEL.setAttribute('data-panel-columns', String(WINNER.COLS));
-  PANEL.setAttribute('data-panel-layout', WINNER.NAME);
-  CHILDREN.forEach(function (CHILDID) {
-    var PANE = document.getElementById(CHILDID);
-    if (!PANE) return;
-    var SPAN = Math.max(1, Math.floor(CONTAINERNUM(PANE.getAttribute('data-pane-span'), 1)));
-    if (WINNER.NAME === 'sidebar') {
-      var FIRST = CHILDID === String(DECISION.CONTENT.DOMINANT);
-      PANE.style.width = FIRST ? String(WINNER.COLW) + 'px' : String(WINNER.NARROW) + 'px';
-      PANE.style.flexGrow = FIRST ? '1' : '';
-    } else if (WINNER.COLS <= 1) {
-      PANE.style.width = '';
-      PANE.style.flexGrow = '';
-    } else {
-      var WIDTH = SPAN * WINNER.COLW + (SPAN - 1) * DECISION.GAP;
-      PANE.style.width = String(WIDTH) + 'px';
-      PANE.style.flexGrow = '';
-    }
-  });
-  CONTAINERPANELS[String(PANELID)] = { COLUMNS: WINNER.COLS, GAP: DECISION.GAP };
-  CONTAINEREMIT(PANEL, 'panelayout', {
-    id: String(PANELID),
-    name: WINNER.NAME,
-    columns: WINNER.COLS,
-    reason: WINNER.REASON
-  });
-  return true;
-}
-
 function PANELRESPONSEOF(PANELID, DECISION) {
   var LAYOUT = DECISION.WINNER ? PANELLAYOUTOF(DECISION) : null;
   var PANEL = document.getElementById(PANELID);
@@ -901,30 +750,58 @@ function RENDERHANDLER_PANELEDIT(ENV, ARGS) {
   }
   if (ACTION === 'LAYOUT' || ACTION === 'OPTIONS') {
     var DECISION = PANELDECISIONOF(PANELID, {});
+    var REQUESTED = (ARGS.NAME === undefined) ? null : PANELCANONICAL(String(ARGS.NAME));
+    if (ARGS.NAME !== undefined && REQUESTED === null) {
+      var UNKNOWN = PANELRESPONSEOF(PANELID, DECISION);
+      UNKNOWN.RESPONSE.ACTION = ACTION;
+      UNKNOWN.RESPONSE.APPLIED = false;
+      UNKNOWN.RESPONSE.APPLIEDFEASIBLE = false;
+      UNKNOWN.RESPONSE.PINNED = false;
+      UNKNOWN.RESPONSE.CHANGED = [];
+      UNKNOWN.RESPONSE.DESTROYED = [];
+      UNKNOWN.RESPONSE.OK = true;
+      UNKNOWN.RESPONSE.REASON = 'UNPINNED:unknown "' + String(ARGS.NAME) + '"; expected ' + PANELORDER.join(', ');
+      return { RESPONSE: UNKNOWN.RESPONSE };
+    }
+    var TARGET = DECISION.WINNER;
+    if (REQUESTED !== null) {
+      var NAMED = null;
+      DECISION.OPTIONS.forEach(function (ENTRY) {
+        if (ENTRY.NAME === REQUESTED) NAMED = ENTRY;
+      });
+      if (NAMED !== null && NAMED.FEASIBLE !== true && ARGS.FORCE !== true) {
+        var HELD = PANELRESPONSEOF(PANELID, DECISION);
+        HELD.RESPONSE.ACTION = ACTION;
+        HELD.RESPONSE.APPLIED = false;
+        HELD.RESPONSE.APPLIEDFEASIBLE = false;
+        HELD.RESPONSE.PINNED = false;
+        HELD.RESPONSE.CHANGED = [];
+        HELD.RESPONSE.DESTROYED = [];
+        HELD.RESPONSE.OK = true;
+        HELD.RESPONSE.REASON = 'UNPINNED:' + REQUESTED + ' ' + String(NAMED.REASON);
+        return { RESPONSE: HELD.RESPONSE };
+      }
+      TARGET = NAMED;
+    }
     var APPLIED = false;
     var WRITTEN = DECISION;
     if (ACTION === 'LAYOUT') {
-      if (DECISION.WINNER) APPLIED = PANELAPPLY(PANELID, DECISION);
+      if (TARGET) APPLIED = PANELAPPLYNAMED(PANELID, DECISION, TARGET, ARGS.FORCE === true);
       else APPLIED = PANELFALLBACK(PANELID);
       WRITTEN = PANELDECISIONOF(PANELID, {});
     }
     var LAYRESPONSE = PANELRESPONSEOF(PANELID, WRITTEN);
     LAYRESPONSE.ACTION = ACTION;
     LAYRESPONSE.APPLIED = APPLIED;
-    LAYRESPONSE.FALLBACK = (DECISION.WINNER === null);
+    LAYRESPONSE.APPLIEDFEASIBLE = (TARGET !== null && TARGET.FEASIBLE === true);
+    LAYRESPONSE.FALLBACK = (TARGET === null);
     LAYRESPONSE.CHANGED = [];
     LAYRESPONSE.DESTROYED = [];
     LAYRESPONSE.OK = true;
-    if (ARGS.NAME !== undefined && WRITTEN.WINNER && String(ARGS.NAME) !== WRITTEN.WINNER.NAME) {
-      LAYRESPONSE.PINNED = false;
-      LAYRESPONSE.REASON = 'UNPINNED: pinned "' + String(ARGS.NAME) + '" infeasible at ' + String(WRITTEN.WINNER.COLW) + 'px';
-      LAYRESPONSE.LAYOUT = PANELLAYOUTOF(WRITTEN);
-      LAYRESPONSE.LAYOUT.pinned = false;
-      LAYRESPONSE.LAYOUT.reason = LAYRESPONSE.REASON;
-    } else if (ARGS.NAME !== undefined && WRITTEN.WINNER) {
-      LAYRESPONSE.PINNED = true;
-      LAYRESPONSE.LAYOUT = PANELLAYOUTOF(WRITTEN);
-      LAYRESPONSE.LAYOUT.pinned = true;
+    if (TARGET !== null) {
+      LAYRESPONSE.PINNED = (REQUESTED !== null);
+      LAYRESPONSE.LAYOUT = PANELLAYOUTNAMED(TARGET, DECISION, (REQUESTED !== null) ? 'user' : 'default',
+        (ARGS.FORCE === true && TARGET.FEASIBLE !== true));
     }
     return { RESPONSE: LAYRESPONSE };
   }

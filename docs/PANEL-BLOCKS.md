@@ -417,3 +417,59 @@ touching the second.
 worst case. The walk is read-only, so it cannot move `W` and cannot feed the loop it measures.
 **E47** — the band: `PT` at `VH − 1` then `VH + 1` keeps `abovefold` while the change stays inside one spacing unit,
 so the layout does not flip on a 2 px scroll.
+
+## 20 Choosing a layout
+
+The panel returns the candidate layouts as a ranked array, and a verb to switch to any of them. `options[0]` is the
+layout the build applied; `layout.name` is what is on the screen.
+
+```js
+board.options[0]
+// { name: 'grid-2', title: 'Grid 2', description: 'two equal columns, dense; …',
+//   rank: 1, available: true, reason: null, score: 13, columns: 2, columnwidth: 492,
+//   narrow: null, contrib: [['base/wide', 8], ['mixed', 3], ['many', 2], ['fits', 1],
+//   ['ragged', -1], ['position/abovefold', 1]] }
+```
+
+| candidate | title | described as |
+|---|---|---|
+| `stack` | Stack | one column; a single reading path, best below the fold and in narrow panels |
+| `split` | Split | two equal columns; best for drawings and short lists at medium and wide widths |
+| `grid-2` | Grid 2 | two equal columns, dense; best for tabular or mixed content above the fold |
+| `grid-3` | Grid 3 | three columns; only for tabular content in a wide panel |
+| `sidebar` | Sidebar | a dominant pane beside a narrow side column; needs the dominant child at an edge |
+
+**Order.** Available entries first, by score descending, then fewest columns, then the order above. Unavailable entries
+follow with `rank: null` and their `reason` — they stay in the array so a chooser can show them disabled rather than
+hiding them.
+
+**Names.** Canonical form is lowercase with the arity as its own segment (`grid-2`, never `grid2`). Input aliases are
+accepted and normalised — `grid2`, `GRID-2`, `Grid 2`, `two-column`, `single` — but the array only ever carries
+canonical names. An unknown name is refused with the five canonical ones.
+
+**Switching.** `board.setLayout(name, { force })` sends one `LAYOUT` message and pins the choice; `relayout()` re-converges
+and leaves the pin alone. A refused switch changes nothing and says why:
+
+```
+PINNED false  REASON 'UNPINNED:grid-3 column-below-minimum'
+PINNED false  REASON 'UNPINNED:unknown "columns"; expected stack, split, grid-2, grid-3, sidebar'
+```
+
+`force: true` applies anyway and records `layout.reason = 'forced:<filter reason>'`.
+
+**The pin ladder.** A build sets `source: 'default'`. A switch sets `source: 'user'` and `pinned: true`. A later
+insert that leaves the pinned layout available keeps it, even when it is no longer the highest score. If it becomes
+unavailable, the round reports `settle.reason === 'UNPINNED'`, applies the ranked winner, and clears the pin.
+
+**E48** — `list "choices" { items: 'board.options' }` renders five rows: `Grid 2` first, `Sidebar` disabled with
+`dominant-not-edge`.
+**E49** — `board.setLayout('sidebar')`: `layout.name` is `sidebar`, `layout.source` is `user`, and `options[0]` is
+still `grid-2` — the list recommends, the record reports.
+**E50** — `board.setLayout('grid-3')` at 700 px: refused, nothing applied, `options` unchanged, reason
+`UNPINNED:grid-3 column-below-minimum`.
+**E51** — an insert makes the pinned `sidebar` unavailable: `settle.reason === 'UNPINNED'`, winner applied,
+`layout.pinned === false`.
+**E52** — `board.setLayout('grid2')` resolves to `grid-2`; `board.setLayout('columns')` is refused with the canonical
+list.
+**E53** — `board.describe().latch` after a guard restart: five verdicts, the one that forced the restart visible with
+its reason.
