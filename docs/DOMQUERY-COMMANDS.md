@@ -262,6 +262,14 @@ The container family's post-build protocol. Sent by the object's verbs (`REFLECT
 | `PANELAYOUT { ID, SHAPE, VIEWPORT, HEIGHT, FORCE }` | shape a panel as a page column; refuses on a surface a panel already owns | `APPLIED`, `MAXWIDTH`, `SHAPE`, `ROLE`, or `SKIPPED: 'panel-managed:<id>'` |
 | `MODALPANEL { ACTION: OPEN \| CLOSE \| BUILD }` | the content modal's lifecycle | ids, `PHASE`, `BACKDROPID` |
 
+**`FORCE`.** `FORCE: true` is the only way to apply a candidate the hard filter refused: the ranked winner never needs
+it, the `INFEASIBLE` fallback always does, and `setLayout(name, { force: true })` is the manual form. The reply then
+carries `APPLIEDFEASIBLE: false` and `LAYOUT.reason` beginning `forced:`.
+
+**Reply-only names.** `PINNED`, `FALLBACK`, `APPLIEDFEASIBLE` and `REASON` are declared `replyonlytype` in `PANELEDIT`.
+Sending any of them is refused before dispatch with `reply-only fields: <names>`; a name the type does not know reads
+`undeclared fields: <names>`. `GETTYPESTRUCTURE('PANELEDIT')` prints both sets.
+
 `INSERT` with `REPLACE: true` removes the resident and adds the new node **inside one dispatch** — one verb, one
 message. `REMOVETAG` refuses when the subtree holds a live surface and returns `ENTRIES` (up to three holders)
 and `MATCHED`; `FORCE: true` proceeds and reports `DESTROYED`. `LAYOUT` applies a decision and emits a bubbling

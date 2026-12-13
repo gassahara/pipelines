@@ -616,6 +616,11 @@ Two gates guard the message namespace, asymmetrically: `REGISTERMESSAGETYPE` is 
 different object under an existing name; `REGISTERACTORMESSAGE` overwrites silently. The first stops a boot, the
 second changes every caller of a command. See `BLOCK-DISCIPLINE.md` for the census that keeps both quiet.
 
+Message fields have a direction. A request is validated strictly — an unknown key throws, and so does a key declared
+`replyonlytype` — and then projected to the declared fields; a reply is neither validated nor projected, so every field
+a handler may emit is declared reply-only and `GETTYPESTRUCTURE` reports `required`, `optional` and `replyonly` for the
+type. A field that belongs to the report never travels back as an instruction.
+
 ---
 
 *End of FRAMEWORK — DEV REFERENCE.*

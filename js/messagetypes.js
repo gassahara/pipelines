@@ -57,6 +57,16 @@ function optionaltype(SPEC) {
   return { kind: SPEC.kind, optional: true, defaultvalue: SPEC.defaultvalue };
 }
 
+function replyonlytype(SPEC) {
+  if (!SPEC || typeof SPEC !== 'object' || typeof SPEC.kind !== 'string') {
+    throw new Error('[replyonlytype] SPEC must be a spec object produced by a spec constructor');
+  }
+  if (messagetypevalidkinds[SPEC.kind] !== true) {
+    throw new Error('[replyonlytype] unknown kind: ' + SPEC.kind);
+  }
+  return { kind: SPEC.kind, optional: true, replyonly: true, defaultvalue: SPEC.defaultvalue };
+}
+
 function defaultedtype(SPEC, VALUE) {
   if (!SPEC || typeof SPEC !== 'object' || typeof SPEC.kind !== 'string') {
     throw new Error('[defaultedtype] SPEC must be a spec object produced by a spec constructor');
@@ -87,7 +97,7 @@ function messagetype(NAME, SPEC) {
   var IFACE = {};
   FIELDKEYS.forEach(function (K) {
     var S = SPEC[K];
-    IFACE[K] = { kind: S.kind, optional: S.optional === true, defaultvalue: S.defaultvalue };
+    IFACE[K] = { kind: S.kind, optional: S.optional === true, replyonly: S.replyonly === true, defaultvalue: S.defaultvalue };
   });
 
   function TYPEFN(MESSAGE) {
@@ -106,11 +116,16 @@ function messagetype(NAME, SPEC) {
   TYPEFN.structure = function () {
     var REQUIRED = [];
     var OPTIONAL = [];
+    var REPLYONLY = [];
     FIELDKEYS.forEach(function (K) {
+      if (IFACE[K].replyonly === true) {
+        REPLYONLY.push(K);
+        return;
+      }
       if (IFACE[K].optional === true) OPTIONAL.push(K);
       else REQUIRED.push(K);
     });
-    return { name: NAME, required: REQUIRED, optional: OPTIONAL };
+    return { name: NAME, required: REQUIRED, optional: OPTIONAL, replyonly: REPLYONLY };
   };
 
   TYPEFN.validate = function (MESSAGE) {

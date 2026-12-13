@@ -461,6 +461,76 @@ PINNED false  REASON 'UNPINNED:unknown "columns"; expected stack, split, grid-2,
 insert that leaves the pinned layout available keeps it, even when it is no longer the highest score. If it becomes
 unavailable, the round reports `settle.reason === 'UNPINNED'`, applies the ranked winner, and clears the pin.
 
+### 20.1 The request
+
+A `LAYOUT` request carries exactly `ID`, `KIND`, `ACTION`, `NAME` and `FORCE`. `KIND` and `ACTION` are filled by the
+object's own sender; a caller writes `NAME` and, rarely, `FORCE`. Any other key is refused before the handler runs:
+
+```
+[MAILACTOR] Message validation failed for RENDERACTOR: undeclared fields: FALLBACK
+[MAILACTOR] Message validation failed for RENDERACTOR: reply-only fields: FALLBACK
+```
+
+The first is an unknown name; the second is a name the reply uses. They are worded differently on purpose — one is a
+mistake, the other is a field that belongs to the other direction.
+
+### 20.2 Fallback
+
+When no candidate passes the hard filter the panel does not stay as it was: it applies `stack` and records why.
+
+```
+console.layout
+// { name: 'stack', columns: 1, source: 'default', pinned: false,
+//   reason: 'forced:panel-too-narrow', available: 0, score: null }
+console.settle.reason   // 'INFEASIBLE'
+```
+
+`FORCE` is how the driver asks for this: `stack` is not `FEASIBLE` in an all-infeasible decision, so without `FORCE` the
+handler would decline to apply the very layout the decision chose. `FORCE` is also the manual door — `setLayout(name,
+{ force: true })` applies a candidate the filter refused and records `forced:` in front of the filter's reason.
+
+### 20.3 The reply
+
+| field | meaning |
+|---|---|
+| `OK` | the message was understood |
+| `APPLIED` | something was written to the document this pass |
+| `APPLIEDFEASIBLE` | the applied entry passed the hard filter — `false` when `FORCE` or the fallback applied it |
+| `PINNED` | the applied layout is now the user's choice |
+| `FALLBACK` | no candidate was available at all, so `stack` was applied |
+| `REASON` | why a request was refused, or `null` |
+| `LAYOUT` | the layout actually on the screen, with `name`, `source`, `pinned`, `reason`, `available`, `score` |
+
+The last four are **reply-only**: they may be read from a reply and are refused in a request.
+
+### 20.4 `GUARDHELD`
+
+A verdict that was feasible when it was first measured is latched. If that same candidate is applied and then measured
+infeasible, the pass stops rather than converge on a layout the panel cannot hold:
+
+```
+board.settle.reason        // 'GUARDHELD'
+board.settle.generations   // 2   — one restart, the second pass settles
+board.describe().latch     // { 'grid-2': { FEASIBLE: false, REASON: 'column-below-minimum' }, … }
+```
+
+A generation is restarted at most once, so a panel that keeps losing room still terminates — with `GUARDHELD`, not with
+a silently accepted bad layout.
+
+### 20.5 Settle reasons
+
+| reason | when |
+|---|---|
+| `CONVERGED` | the measured signature and the winner repeated |
+| `CYCLE` | a signature already seen this generation |
+| `EXHAUSTED:round-budget` | five rounds without a stop condition |
+| `EXHAUSTED:deadline` | the 600 ms envelope ran out |
+| `INFEASIBLE` | nothing passed the hard filter; `stack` applied with `FORCE` |
+| `UNPINNED` | the pinned layout stopped being available; the winner was applied instead |
+| `GUARDHELD` | a latched-feasible candidate measured infeasible after being applied |
+| `GONE` | the panel was removed while settling |
+| `ERROR` | the renderer reported a failure |
+
 **E48** — `list "choices" { items: 'board.options' }` renders five rows: `Grid 2` first, `Sidebar` disabled with
 `dominant-not-edge`.
 **E49** — `board.setLayout('sidebar')`: `layout.name` is `sidebar`, `layout.source` is `user`, and `options[0]` is
@@ -473,3 +543,52 @@ still `grid-2` — the list recommends, the record reports.
 list.
 **E53** — `board.describe().latch` after a guard restart: five verdicts, the one that forced the restart visible with
 its reason.
+
+**E54** — the fallback, end to end: `console` at 300 px → `layout.name === 'stack'`, `columns === 1`,
+`layout.reason === 'forced:panel-too-narrow'`, `settle.reason === 'INFEASIBLE'`, `PINNED === false`, and the block still
+returns — the page is not left with an unresolved promise.
+**E55** — the reply, field by field:
+
+```js
+{ OK: true, ACTION: 'LAYOUT', APPLIED: true, APPLIEDFEASIBLE: false,
+  PINNED: false, FALLBACK: true, REASON: null,
+  LAYOUT: { name: 'stack', columns: 1, gap: 16, height: 'auto', spans: 5,
+            pinned: false, source: 'default', reason: 'forced:panel-too-narrow',
+            heuristicrevision: 'h3', available: 0, score: null, columnwidth: 300 } }
+```
+
+**E56** — a switch the filter refuses: `board.setLayout('grid-3')` at 700 px → `APPLIED: false`, `PINNED: false`,
+`REASON: 'UNPINNED:grid-3 column-below-minimum'`, `layout` unchanged at `grid-2`, `options` still five entries.
+**E57** — the same switch, forced: `board.setLayout('grid-3', { force: true })` → `APPLIED: true`,
+`APPLIEDFEASIBLE: false`, `LAYOUT.reason: 'forced:column-below-minimum'` — the panel now holds a layout its own filter
+would not have chosen, and says so in the record.
+**E58** — an unknown name: `board.setLayout('columns')` → `APPLIED: false`, `PINNED: false`,
+`REASON: 'UNPINNED:unknown "columns"; expected stack, split, grid-2, grid-3, sidebar'`. Exactly one message is sent; the
+object does not retry.
+**E59** — an alias: `board.setLayout('two-column')` → `LAYOUT.name === 'split'`, and `board.options` still carries only
+canonical names.
+**E60** — `GUARDHELD`: a pinned `grid-2` whose child grows past the column minimum → `settle.reason === 'GUARDHELD'`,
+`settle.generations === 2`, `settle.converged === false` on the first pass, and the second pass settles with one of the
+ordinary reasons.
+**E61** — the rejection that opened this line of work: sending `FALLBACK` to `PANELEDIT` throws
+`[MAILACTOR] Message validation failed for RENDERACTOR: reply-only fields: FALLBACK`. A name that is not declared at all
+reads `undeclared fields: BOGUS` instead, so the two failures are distinguishable without reading the stack.
+**E62** — `describe()` end to end:
+
+```js
+board.describe()
+// { id: 'panel-7', kind: 'panel', objectrevision: 'r1', revision: 4, phase: 'live',
+//   layout: { name: 'grid-2', source: 'default', pinned: false, reason: 'ranked',
+//             available: 4, score: 13 },
+//   options: [ /* 5 ranked entries */ ],
+//   settle: { rounds: 2, generations: 1, converged: true, reason: 'CONVERGED',
+//             available: 4, history: [ /* ≤ 8 */ ] },
+//   latch: { stack: { FEASIBLE: true, REASON: null }, /* … */ } }
+```
+
+Examples after this pass: **62**.
+
+### 20.6 Reading order
+
+Start with §20 for the array and the verbs, §20.1-§20.3 for the wire, §20.4-§20.5 for what can stop a pass, and
+E48-E62 for one example per sentence above.

@@ -70,11 +70,20 @@ function MAILACTORVALIDATE(ACTORNAME, MESSAGE) {
   }
 
   var UNDECLARED = [];
+  var REPLYONLY = [];
   Object.keys(MESSAGE).forEach(function (K) {
     if (MAILACTORENVELOPEKEYS[K] === true) return;
     if (MESSAGE[K] === undefined) return;
-    if (ENTRYTYPE.iface[K] === undefined) UNDECLARED.push(K);
+    var SPEC = ENTRYTYPE.iface[K];
+    if (SPEC === undefined) {
+      UNDECLARED.push(K);
+      return;
+    }
+    if (SPEC.replyonly === true) REPLYONLY.push(K);
   });
+  if (REPLYONLY.length > 0) {
+    return { valid: false, error: 'reply-only fields: ' + REPLYONLY.join(', '), type: TYPE };
+  }
   if (UNDECLARED.length > 0) {
     return { valid: false, error: 'undeclared fields: ' + UNDECLARED.join(', '), type: TYPE };
   }

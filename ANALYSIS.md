@@ -380,9 +380,349 @@ P-11 → P-8 → P-1, P-2 → P-4 (+ R-9) → P-5, P-6 → P-3 → P-7 → P-9, 
 
 ## 10 NOT VERIFIED
 
-- The page has never loaded with this feature. Every boot statement is about a manifest.
+- The page **has** now loaded: the trace below reaches `CONTAINERBIND` inside a running pipeline, so boot completed with
+  73 programs and both former boot failures are closed in the browser, not only in the manifest. No rendered panel has
+  yet been inspected; "it looks right" is still unverified.
 - `renderactorhandlerlayout.js`, `bootloader.js`, `hypervisoractor.js` were read in parts; "no comments" is asserted
   from the regions seen and must be confirmed during P-11.
 - The 560/590 split is arithmetic on function spans; the acceptance is the read total afterwards.
 - The `h3` tables are measured against `panelheuristics.js` in Node, not against a rendered panel.
-- `R-9`'s closure is specified as a reply field, not implemented.
+- `R-9`'s closure is specified as a reply field; §11 shows the guard it was meant to restore is still dead in code.
+
+---
+
+## 11 RUNTIME FINDING — `undeclared fields: FALLBACK` (run 1)
+
+The first browser run of the panel feature. It is evidence, and it contradicts nothing except the assumption that the
+message contract would hold once the manifest did.
+
+### 11.1 What the trace proves
+
+```
+RUNELEMENTTASK → executor → blockfn(88) → evalstack → blockfn(89)
+  → CONTAINERBIND                     blockcompilerscontainers.js:162
+    → settleNow                       reflectiveobject.js:415
+      → REFLECTIVECONVERGE            reflectiveobject.js:291
+        → step                        reflectiveobject.js:284
+          → apply                     reflectiveobject.js:223
+            → REFLECTIVESEND          reflectiveobject.js:83
+              → CONTAINERSENDER       blockcompilerscontainers.js:108
+                → CONTAINERSEND       blockcompilerscontainers.js:60
+                  → sendandawait      pipelineorchestration.js:25
+                    → SENDINSTRUCTION mailactor.js:553  ← throws
+```
+
+**F-13 — the two boot failures are closed, in the browser.** `sendandawait` executes at
+`pipelineorchestration.js:25` and `REFLECTIVESEND` executes at `reflectiveobject.js:83`; neither is missing, and no
+`missingglobals` entry appears. P-7 and P-8 are confirmed by execution, not by manifest arithmetic. Boot reached 73
+programs and a pipeline is running.
+
+**F-14 — the build path runs the whole convergence before the block returns.** `CONTAINERBIND` calls `settleNow`, so a
+contract error inside convergence does not degrade a panel — it fails the block, and with it the pipeline stage. The
+blast radius of any wrong field is one block, not one layout.
+
+**F-15 — the failing field is bookkeeping, not an instruction.** `apply` sends
+`{ NAME, GENERATION, FALLBACK }` (`reflectiveobject.js:223`). `FALLBACK` records a *decision*: no candidate passed the
+hard filter, so `stack` is being applied as a fallback. The renderer never reads it — it applies `stack` whether or not
+anyone says why. `GENERATION` is the restart counter, likewise a decision fact.
+
+**F-16 — RETRACTED, see R-10 in §13.** The claim that projection and validation contradict each other on requests
+does not survive the proof: `mailactor.js` validates the flat message **then** projects it (`INVOKEHANDLER:143` →
+`EXTRACTPAYLOAD:119`), so the projection never sees an undeclared key and never drops one silently on that path. What is asymmetric is the *reply* direction: replies are neither validated nor projected, so a handler may emit a field no
+type declares and nothing will say so. `FALLBACK` is a request-side field that no type declares, which is a sender
+fault, not a projection contradiction.
+
+**F-17 — `R-9`'s guard is still dead.** `judge` (`reflectiveobject.js:214`) tests
+`WINNER.FEASIBLE !== true`, but `REFLECTIVEWINNER` now returns `FEASIBLE: true` unconditionally (P-3). The condition can
+never be reached, so `GUARDHELD` cannot fire and the latch is written but never read for its purpose.
+
+### 11.2 Resolution — translate the intent, do not delete the field
+
+Deleting `FALLBACK` from the payload would lose the only thing that distinguishes a fallback apply from a ranked one,
+which is exactly the "delete the error line" shortcut this project rejects. The information has a declared home already:
+
+**P-13 — `apply` speaks only the declared request language.**
+The `LAYOUT` request is `{ ID, KIND, ACTION, NAME, FORCE }`. The driver sends `NAME` always, and `FORCE: true` exactly
+when it is applying a candidate the hard filter refused — the `INFEASIBLE` path and a forced pin are the two cases.
+`FALLBACK` and `GENERATION` stop being request fields: fallback is already recorded by `settle.reason === 'INFEASIBLE'`
+and by the reply's `FALLBACK` flag, which the handler computes from the decision (`TARGET === null`) rather than from
+the request. Nothing the driver knows is lost; it is moved from the wire to the record.
+
+Consequence to implement with it: the infeasible branch must send `FORCE: true`, because `stack` is by definition not
+`FEASIBLE` in an all-infeasible decision and the handler would otherwise refuse the fallback it is being asked to apply.
+
+**P-14 — restore the guard on the applied name.** `judge` tests `MEASURED.APPLIEDFEASIBLE === false` against the latch
+instead of `WINNER.FEASIBLE !== true`. `APPLIEDFEASIBLE` is set only on a `LAYOUT` reply, so the guard fires exactly
+where it belongs: a candidate that was applied and then measured infeasible after having been latched feasible.
+
+**P-15 — one rule for unknown fields, stated once.** Request fields are validated strictly against the declared type;
+the projection applies to replies only. Under that rule `PINNED` must not be silently dropped from a `PANELEDIT` reply —
+either it is declared, or it is removed from the reply builder at source. This is the class fix for F-16; without it the
+next added field repeats this failure in a different message.
+
+### 11.3 Acceptance for the next execution pass
+
+| check | acceptance |
+|---|---|
+| P-13 | the traced `LAYOUT` payload keys are a subset of `{ID, KIND, ACTION, NAME, FORCE}` |
+| P-13 | the `INFEASIBLE` path applies `stack`, `layout.reason` begins `forced:`, `settle.reason` is `INFEASIBLE` |
+| P-14 | a latched-feasible candidate that measures infeasible yields `settle.reason === 'GUARDHELD'` and one restart, not a silent acceptance |
+| P-15 | no reply builder emits a field the type neither declares nor projects, and no request carries an undeclared field |
+| all | the pipeline stage reaches its next block instead of failing at `CONTAINERBIND` |
+
+### 11.4 Not verified by this run
+
+The trace names the message and the field, not the panel's appearance. There is still no evidence about drawn geometry,
+`data-panel-layout` attributes in the document, or which of the five candidates a real panel chooses. Those remain
+browser checks, not analysis.
+
+---
+
+## 12 FORMALIZATION — the message contract on the convergence path
+
+### 12.1 The two directions, stated exactly
+
+Let `ENV0` be the envelope keys `{TYPE, SENDER, TAG, RECIPIENT, WAITMODE, RESPONSESPEC, CONTEXT}`
+(`mailactor.js:26-34`).
+
+For a request `m` addressed to actor `A` of type `T`:
+
+```
+validate(A, m) = throw  ⟺  keys(m) \ (ENV0 ∪ T.iface) ≠ ∅            MAILACTORVALIDATE:72-80
+arg   = project(m, T)  =  { k : k ∈ keys(m) ∩ keys(T.iface) }          EXTRACTPAYLOAD:119
+handler(A, T, arg)                                                   INVOKEHANDLER:143-144
+```
+
+The order is validate → project → handler. `T.validate` (`messagetypes.js:116-136`) checks only declared fields for
+presence and kind; the rejection of extra fields is `MAILACTORVALIDATE`'s own loop, not the type's.
+
+For the reply `r` returned by the handler: the mailbox wraps it as a response and delivers it; **no** validate, **no**
+project. Formally `reply_keys(r) ⊆ Σ*` — unconstrained.
+
+`T.project` (`messagetypes.js:159-166`) keeps declared keys only. On the request path it is applied after validation, so
+it is a no-op modulo envelope keys. On the reply path it is not applied at all.
+
+### 12.2 The declared request set for `PANELEDIT`
+
+`renderactorhandlercontainers.js:472-487` declares:
+
+```
+R = { ID, KIND, ACTION, ENTRY, TARGET, TAG, NAME, FORCE, REPLACE, GENERATION, SPAN, POSITION, SIBLINGID, RESERVE }
+```
+
+`FALLBACK ∉ R`, and the driver sends it (`reflectiveobject.js:223`). `GENERATION ∈ R`, which is why the validator
+reported exactly one name: it collects all offenders (`mailactor.js:72-79`) and found one.
+
+### 12.3 Reply fields emitted by the `LAYOUT` branch and by the driver
+
+The handler emits `PINNED`, `FALLBACK`, `APPLIEDFEASIBLE`, `REASON` on the `LAYOUT` reply
+(`renderactorhandlercontainers.js:759, 763, 777, 781, 802`). None is declared, and none needs to be for delivery — but
+declaring them is what makes `structure()` describe the contract a reader can check. No request anywhere in `js/`
+carries `PINNED` (13 occurrences, all reply-side, all in three files, none a send), so excluding it from requests is
+safe today.
+
+### 12.4 P-13 as a function
+
+```
+apply(n, f) = REFLECTIVESEND(OBJECT, 'LAYOUT', f ? { NAME: n, FORCE: true } : { NAME: n })
+```
+
+with `f = true` on the `INFEASIBLE` branch (`reflectiveobject.js:235, 280`) and `f = false` on the ranked branch
+(`:256, :284`).
+
+**T-13 (progress).** After P-13 every driver request satisfies `keys(m) ⊆ R ∪ ENV0`, so `MAILACTORVALIDATE` cannot throw
+on the convergence path. Termination holds on the existing argument, unchanged by this proposal: each `step` either
+applies a different name, which strictly decreases the distance to the fixpoint keyed by `REFLECTIVEKEY`, or measures a
+confirmed signature and stops; `ROUNDS` is bounded by `REFLECTIVEBUDGET = 5`, generations by `REFLECTIVEGENERATIONS = 2`,
+wall time by the clamped deadline, and the fallback branch applies once and stops with `INFEASIBLE`.
+
+**T-13a (fallback reachability).** With `f = true`, the handler's refusal test
+`NAMED.FEASIBLE !== true && ARGS.FORCE !== true` is satisfied on the `FORCE` side for `stack`, so an all-infeasible
+decision applies `stack` instead of being refused. Without `FORCE` the driver would ask the handler to apply a candidate
+its own hard filter refuses, and the handler would correctly decline — a deadlock that P-13 must not create.
+
+### 12.5 P-14 as a predicate
+
+Replace `judge`'s guard (`reflectiveobject.js:214`) with
+
+```
+GUARDHELD  ⟺  MEASURED.APPLIEDFEASIBLE === false  ∧  LATCH[WINNER.NAME].FEASIBLE === true
+```
+
+**T-14 (latch liveness and safety).** `APPLIEDFEASIBLE` is set only on a `LAYOUT` reply (`:802`), so `advance(APPLIED)`
+carries it and `advance(CONFIRMED)` does not; the guard therefore fires only on the pass immediately after an apply,
+never on a bare measure. `LATCH` is written by `REFLECTIVELATCH` from the `OPTIONS` array of a measured reply
+(`:232, :275`), so `LATCH[c].FEASIBLE` records the first verdict for `c` in the current generation. Hence the guard is
+reachable exactly when a candidate believed feasible at first sight is applied and then measured infeasible — the case
+`GUARDHELD` names. Bounded: one restart per generation, two generations.
+
+**T-14a (no silent acceptance).** If the guard does not fire, the loop stops with a reason from
+`{CONVERGED, CYCLE, EXHAUSTED:*, INFEASIBLE, UNPINNED, ERROR}`; there is no path that returns a settled record without a
+reason.
+
+### 12.6 P-15 as a type-system extension
+
+Add `replyonlytype(SPEC)` beside `optionaltype` (`messagetypes.js:40-68`), and a `replyonly` list on the type:
+
+```
+T.replyonly = [k : SPEC[k].replyonly === true]
+T.structure() = { name, required, optional, replyonly }
+MAILACTORVALIDATE:  reject k ∈ replyonly on the request path
+```
+
+`PANELEDIT` declares `PINNED, FALLBACK, APPLIEDFEASIBLE, REASON` as `replyonlytype(...)`.
+
+**T-15 (the asymmetry becomes checkable).** For every declared key, exactly one of: request-side (validated in, projected
+through), reply-only (rejected in, emitted out), or none. The reply path stays unvalidated — deliberately, because a
+reply carries the renderer's report and constraining it would make the type a moving target — but every field a handler
+may emit is now named in one place, so documentation cannot claim a field the type does not carry.
+
+### 12.7 P-15 to the line
+
+The machinery today is seven constructors returning `{kind, optional, defaultvalue}` (`messagetypes.js:42-48`) plus
+`optionaltype` (`:50-58`). P-15 adds one sibling and three one-line carry-throughs:
+
+```js
+function replyonlytype(SPEC) {
+  if (!SPEC || typeof SPEC !== 'object' || typeof SPEC.kind !== 'string') {
+    throw new Error('[replyonlytype] SPEC must be a spec object produced by a spec constructor');
+  }
+  if (messagetypevalidkinds[SPEC.kind] !== true) {
+    throw new Error('[replyonlytype] unknown kind: ' + SPEC.kind);
+  }
+  return { kind: SPEC.kind, optional: true, replyonly: true, defaultvalue: SPEC.defaultvalue };
+}
+```
+
+1. `messagetype`'s IFACE build (`:88-91`) gains `replyonly: S.replyonly === true`.
+2. `TYPEFN.replyonly` is a filtered list of those names; `TYPEFN.structure()` (`:106-114`) returns it as a fourth key,
+   which is additive for every existing consumer of `required`/`optional`.
+3. `MAILACTORVALIDATE` (`:72-80`) gains a second collector beside `UNDECLARED`, reporting
+   `reply-only fields: <names>`. The two causes stay distinguishable in the message, which matters because one is a
+   sender mistake and the other is a contract violation by design.
+
+`PANELEDIT` then declares its four reply fields:
+
+```js
+  PINNED: replyonlytype(booleantype()),
+  FALLBACK: replyonlytype(booleantype()),
+  APPLIEDFEASIBLE: replyonlytype(booleantype()),
+  REASON: replyonlytype(stringtype())
+```
+
+**T-15a (no request regression).** Every key the four request-sending paths use — `NAME`, `FORCE`, `RESERVE`, `ENTRY`,
+`TARGET`, `TAG`, `REPLACE`, `SPAN`, `POSITION`, `SIBLINGID`, `GENERATION` — is request-side and unaffected. `PINNED`
+as a request appears nowhere in `js/` (13 occurrences, all reply-side or local variables), so no sender breaks. The one
+sender that did send it — `relayout` — lost that field under P-5.
+
+---
+
+## 13 PROOF — obligations, and the error this proof found
+
+| obligation | statement | verdict |
+|---|---|---|
+| O-1 | no request on the convergence path carries an undeclared key | **FAILS today** (F-15); holds after P-13 |
+| O-2 | a fallback apply does not require the handler to accept an infeasible candidate silently | **FAILS today** (no `FORCE`); holds after P-13's `f = true` |
+| O-3 | `GUARDHELD` is reachable and bounded | **FAILS today** (F-17); holds after P-14 with T-14 |
+| O-4 | no reply field reaches a consumer without being documented | **FAILS today**; holds after P-15 |
+| O-5 | convergence terminates on every branch | holds already (budget, generations, deadline) |
+| O-6 | the applied name equals the name the record reports | holds: `PANELLAYOUTNAMED(TARGET, …)` is built from the entry actually applied |
+
+**R-10 (retraction).** F-16 as first written — "the same type tolerates an undeclared field in one direction and aborts
+on it in another" — is **false**. `INVOKEHANDLER:143` projects *after* `MAILACTORVALIDATE` has already thrown, so the
+projection never silently drops a request field; the drop path does not exist on that side. The true asymmetry is the
+reply direction, which the retraction in §11.1 now states. This is the second self-inflicted error this cycle found by
+proof rather than by execution, and it is recorded rather than edited away.
+
+**R-11 (boundary of the property).** O-1 is a property of *this* driver only. Any future sender can reintroduce F-15
+with one new key; nothing in the type system stops it until P-15 makes the reply-side names explicit and the request
+side strict about them. That is the argument for shipping P-15 in the same pass rather than "later".
+
+---
+
+## 14 REASONER — the decisions this cycle had to take
+
+**D-20 — translate, do not transmit.** The fallback intent is a decision fact; the wire language is an instruction
+language. Sending the fact is what F-15 punished. Recording it in `settle.reason` and `layout.reason` keeps it visible.
+
+**D-21 — `FORCE`, not a second action.** An alternative was `ACTION: 'FALLBACK'`. Rejected: the handler already has one
+verb for "apply this even though the filter refused it", and a second verb would need its own refusal taxonomy and its
+own examples. `FORCE` is declared, honoured, and documented.
+
+**D-22 — `replyonly` rather than a second type.** A `PANELRESULT` type would need its own registration, its own
+dispatch, and a mailbox change to validate replies. `replyonly` is three lines of type machinery and turns an
+undocumented asymmetry into a declared one, which is the smallest change that makes O-4 true.
+
+**D-23 — replies stay unvalidated.** Validating replies would either duplicate every field in two types or force the
+renderer's report into the request vocabulary. The renderer reports; the sender instructs. Declaring the report's field
+names is enough to keep documentation honest.
+
+**D-24 — the guard reads the applied name, not the recommended one.** `REFLECTIVEWINNER` returns the layout the handler
+applied (`REPLY.LAYOUT`), so `WINNER.FEASIBLE` is a tautology. `APPLIEDFEASIBLE` is the handler's own statement about
+what it did, which is the only thing a guard about application can honestly test.
+
+**Consequences accepted honestly.** P-15 widens the type for every actor that shares `PANELEDIT`; only the containers
+handler registers it, so the blast radius is that one registration. P-14 changes when a restart can happen, so the
+message count per build can rise by one round on a panel that trips the guard; the budget already accommodates it.
+
+---
+
+## 15 DOCUMENTATION — what must exist after the next execution pass
+
+Documentation is a deliverable of the same cycle, not a later chore. Each row names the page, the section, and the claim
+it must carry; the examples are numbered so the code and the page can be checked against each other.
+
+### 15.1 `docs/PANEL-BLOCKS.md`
+
+| section | claim |
+|---|---|
+| §20.1 (new) | the request vocabulary of `PANELEDIT` `LAYOUT`: `ID, KIND, ACTION, NAME, FORCE` — and that a request carrying anything else is rejected by name |
+| §20.2 (new) | what a fallback is: no candidate passed the hard filter, `stack` is applied with `FORCE`, `settle.reason` is `INFEASIBLE`, `layout.reason` begins `forced:` |
+| §20.3 (new) | the reply fields `PINNED`, `FALLBACK`, `APPLIEDFEASIBLE`, `REASON`, and that they are reply-only |
+| §20.4 (new) | `GUARDHELD`: what it means, that it restarts once, and that it is visible in `settle.reason` and `describe().latch` |
+| §20.5 (new) | the settle-reason table completed with `GUARDHELD` and `GONE`, each with the condition that produces it |
+
+### 15.2 `docs/REFLECTIVE-OBJECTS.md`
+
+| section | claim |
+|---|---|
+| §2 table | already carries `latch` and `setLayout`; must also note that `options` is ranked and `layout.source` is `default` or `user` |
+| §4 | already explains the latch; must state that it is cleared on a generation restart and bounded at two generations |
+| §12 (new) | "Requests and replies": the one-way rule — requests are validated and projected, replies are neither — with the `replyonly` list |
+| §11 | the latch example must name the guard, not only show the record |
+
+### 15.3 `docs/DOMQUERY-COMMANDS.md`
+
+| section | claim |
+|---|---|
+| §12 row | already lists `APPLIEDFEASIBLE`, `PINNED`, `REASON`; must add that `FORCE: true` is the only way to apply a filtered candidate and that the reply echoes `forced:` in `LAYOUT.reason` |
+| §12 note (new) | a request to `PANELEDIT` carrying a reply-only field is refused before dispatch, with the field named |
+
+### 15.4 `docs/framework-dev-ref.md`
+
+One line in the message-contract section: request fields are validated strictly and projected; reply fields are
+declared `replyonly` so documentation and types cannot diverge.
+
+### 15.5 Examples — E54 to E62
+
+| # | shows |
+|---|---|
+| E54 | `INFEASIBLE` fallback: `console` at 300 px → `layout.name === 'stack'`, `layout.reason === 'forced:panel-too-narrow'`, `settle.reason === 'INFEASIBLE'`, `PINNED === false` |
+| E55 | the reply, field by field: `{ OK, ACTION:'LAYOUT', APPLIED:true, APPLIEDFEASIBLE:false, PINNED:false, FALLBACK:true, REASON:null, LAYOUT:{…} }` |
+| E56 | a switch that the filter refuses: `board.setLayout('grid-3')` at 700 px → `APPLIED:false`, `PINNED:false`, `REASON:'UNPINNED:grid-3 column-below-minimum'`, layout unchanged |
+| E57 | the same switch forced: `board.setLayout('grid-3', { force:true })` → `APPLIED:true`, `APPLIEDFEASIBLE:false`, `LAYOUT.reason:'forced:column-below-minimum'` |
+| E58 | an unknown name: `board.setLayout('columns')` → `REASON` names the five canonical candidates; nothing is sent twice |
+| E59 | an alias: `board.setLayout('two-column')` → `LAYOUT.name === 'split'` |
+| E60 | `GUARDHELD`: a pinned `grid-2` whose min-width grows past the column → `settle.reason === 'GUARDHELD'`, one restart, `generations === 2`, second pass settles |
+| E61 | a request carrying a reply-only field is rejected: sending `FALLBACK` to `PANELEDIT` throws `reply-only fields: FALLBACK` — the error that opened this cycle, now documented as the contract instead of an accident. Before P-15 the same send threw `undeclared fields: FALLBACK`; both messages are quoted so a reader upgrading from that build can recognise the change |
+| E62 | `describe()` end to end: `{ id, kind, phase:'live', layout:{name, source, pinned, reason, available, score}, options[5] ranked, settle:{rounds, generations, reason, available}, latch:{…} }` |
+
+Examples after this pass: **62**.
+
+### 15.6 Acceptance for documentation
+
+- Every field named in §20.1/§20.3 exists in `PANELEDITTYPE` with the matching side (`request` or `replyonly`).
+- Every example's field names appear in a code path that runs: E55's keys are exactly the keys
+  `renderactorhandlercontainers.js:790-810` assigns.
+- No example asserts a layout winner without a width; each carries the width it was measured at.
+- The settle-reason table names all eight reasons, and each appears in `reflectiveobject.js` as a literal.

@@ -211,7 +211,7 @@ function REFLECTIVECONVERGE(OBJECT, OPTIONS) {
     if (MEASURED.ERROR !== undefined) return 'ERROR';
     if (!WINNER) return 'INFEASIBLE';
     if (PINNEDNAME !== null && WINNER.NAME !== PINNEDNAME) return 'UNPINNED';
-    if (WINNER.FEASIBLE !== true && LATCH[WINNER.NAME] && LATCH[WINNER.NAME].FEASIBLE === true) return 'GUARDHELD';
+    if (MEASURED.APPLIEDFEASIBLE === false && LATCH[WINNER.NAME] && LATCH[WINNER.NAME].FEASIBLE === true) return 'GUARDHELD';
     if (REFLECTIVESEEN(SEEN, NAME)) return 'CYCLE';
     if (expired()) return 'EXHAUSTED:deadline';
     if (ROUNDS >= BUDGET) return 'EXHAUSTED:round-budget';
@@ -220,7 +220,9 @@ function REFLECTIVECONVERGE(OBJECT, OPTIONS) {
   }
 
   function apply(NAME, FALLBACK) {
-    return REFLECTIVESEND(OBJECT, 'LAYOUT', { NAME: NAME, GENERATION: SETTLE.generations, FALLBACK: FALLBACK === true });
+    var BODY = { NAME: NAME };
+    if (FALLBACK === true) BODY.FORCE = true;
+    return REFLECTIVESEND(OBJECT, 'LAYOUT', BODY);
   }
 
   function advance(MEASURED) {

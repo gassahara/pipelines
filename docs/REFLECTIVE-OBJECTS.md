@@ -113,3 +113,44 @@ Two fields in this contract are easy to overlook and hard to reconstruct from a 
 `reflect()` is a `MEASURE`. It sends `PANELMEASURE`, never `GETLAYOUT`: that command returns element metrics and
 belongs to blocks that are not panels. A refreshed `reflect()` updates `layout.available` and leaves `settle` alone —
 the settle is the record of a convergence, and a read is not a convergence.
+
+## 12 Requests and replies
+
+The mailbox treats the two directions differently, and the difference is deliberate:
+
+| direction | validated | projected | who writes it |
+|---|---|---|---|
+| request | yes — an unknown key throws, a reply-only key throws | yes, to the declared fields | the caller |
+| reply | no | no | the handler |
+
+So a request is a narrow, checked instruction and a reply is a report. Because replies are not checked, every field a
+handler may emit is declared in the type as **reply-only**, which makes the report's vocabulary visible in one place and
+keeps the strict side strict about the right names:
+
+```js
+var PANELEDITTYPE = messagetype('PANELEDIT', {
+  ID: stringtype(), KIND: optionaltype(stringtype()), ACTION: stringtype(),
+  NAME: optionaltype(stringtype()), FORCE: optionaltype(booleantype()),
+  PINNED: replyonlytype(booleantype()), FALLBACK: replyonlytype(booleantype()),
+  APPLIEDFEASIBLE: replyonlytype(booleantype()), REASON: replyonlytype(stringtype())
+});
+```
+
+`structure()` reports the three sides of a type — `required`, `optional`, `replyonly` — so a page can print the contract
+without reading the source. Sending a reply-only name is refused before the handler runs:
+
+```
+[MAILACTOR] Message validation failed for RENDERACTOR: reply-only fields: PINNED
+[MAILACTOR] Message validation failed for RENDERACTOR: undeclared fields: BOGUS
+```
+
+**E22 — request and reply are different objects.** `board.setLayout('split')` sends `{ ID, KIND, ACTION: 'LAYOUT', NAME:
+'split' }` and gets back a record carrying `APPLIED`, `PINNED`, `LAYOUT` and `OPTIONS`. Sending that same record back as
+a request throws on `PINNED`.
+**E23 — `structure()` is the contract.** `GETTYPESTRUCTURE('PANELEDIT')` returns
+`{ name: 'PANELEDIT', required: ['ID', 'ACTION'], optional: [...], replyonly: ['PINNED','FALLBACK','APPLIEDFEASIBLE','REASON'] }`.
+
+## 13 Where to look next
+
+`PANEL-BLOCKS.md` §20 owns the layout contract and its examples; this page owns the object and its two directions.
+Neither page may name a field the other refuses.

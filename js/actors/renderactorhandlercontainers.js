@@ -483,7 +483,11 @@ var PANELEDITTYPE = messagetype('PANELEDIT', {
   SPAN: optionaltype(numbertype()),
   POSITION: optionaltype(anytype()),
   SIBLINGID: optionaltype(stringtype()),
-  RESERVE: optionaltype(booleantype())
+  RESERVE: optionaltype(booleantype()),
+  PINNED: replyonlytype(booleantype()),
+  FALLBACK: replyonlytype(booleantype()),
+  APPLIEDFEASIBLE: replyonlytype(booleantype()),
+  REASON: replyonlytype(stringtype())
 });
 
 var MODALPANELTYPE = messagetype('MODALPANEL', {

@@ -26,7 +26,7 @@ var pipelinesmanifest = [
     'DYNAMICMESSAGETYPESREF', 'GETDYNAMICMESSAGETYPES',
     'REGISTERMESSAGETYPE', 'UNREGISTERMESSAGETYPE', 'MESSAGETYPEEXISTS',
     'messagetype', 'stringtype', 'numbertype', 'booleantype', 'objecttype', 'arraytype',
-    'functiontype', 'anytype', 'optionaltype', 'defaultedtype'
+    'functiontype', 'anytype', 'optionaltype', 'replyonlytype', 'defaultedtype'
   ] },
   { src: 'verbosity.js', provides: [
     'createverbosityconstants', 'getverbosity', 'setverbosity',
@@ -435,7 +435,7 @@ var pipelinesmanifest = [
       'ASCIILAYERS', 'ASCIILAID', 'ASCIIBIND', 'compileasciilayoutblock'
     ] },
   { src: 'actors/renderactorhandlercontainers.js',
-    requires: ['messagetype', 'stringtype', 'objecttype', 'arraytype', 'booleantype', 'anytype', 'optionaltype', 'REGISTERMESSAGETYPE', 'REGISTERACTORMESSAGE'],
+    requires: ['messagetype', 'stringtype', 'objecttype', 'arraytype', 'booleantype', 'anytype', 'optionaltype', 'replyonlytype', 'REGISTERMESSAGETYPE', 'REGISTERACTORMESSAGE'],
     provides: [
       'PANELBUILDTYPE', 'PANEBUILDTYPE', 'MODALFORMTYPE',
       'RENDERHANDLER_PANELBUILD', 'RENDERHANDLER_PANEBUILD', 'RENDERHANDLER_MODALFORM'
