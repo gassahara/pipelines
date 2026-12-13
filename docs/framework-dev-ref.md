@@ -546,4 +546,60 @@ globals that block behaviours consume without reading them out of env.
 
 ---
 
+## Animation blocks — the internal construction
+
+| Concern | File | Entry point |
+|---|---|---|
+| Kind/command/clock vocabulary, easing, phase, frame index, clock read, desugaring, AST constructors | `js/factory/motionvocabulary.js` | `MOTIONDESUGAR`, `ANIMATIONEASE`, `ANIMATIONPHASE`, `MOTIONSTEP`, `MOTIONFRAMEINDEX`, `MOTIONCLOCKREAD`, `ASTTIMELINE` |
+| Front end: stamps, the value descent, normalise, check, freeze | `js/factory/motionlanguage.js` | `ANIMATIONCOMPILEMOTION(MOTION, SVGIDS)` → `{ OK, VALUE }` or `{ OK:false, PATH, DETAIL }` |
+| Block compilers, the record, the named starter, the poll | `js/factory/blockcompilersanimation.js` | `compilemodalanimationblock`, `compilepaneanimationblock`, `compileanimationupdateblock` |
+| Surface construction, id walk, frame writer, STOP/UPDATE | `js/actors/renderactorhandleranimation.js` | `RENDERHANDLER_MODALANIMATE`, `RENDERHANDLER_PANEANIMATE` |
+
+Load order in `pipelinesmanifest`: `motionvocabulary.js` → `motionlanguage.js` →
+`blockcompilersanimation.js`, all after `factory/blockcompiler.js` and `factory/blockcompilerscontainers.js`;
+`renderactorhandleranimation.js` sits with the other `renderactor.js` handlers and registers
+`MODALANIMATETYPE` and `PANEANIMATETYPE` through `REGISTERACTORMESSAGE`. The two names are also in
+`RENDERACTORNAMES()` and in the `RENDERACTOR` owner's `types` list, which is what makes the messages
+dispatchable.
+
+Four invariants the construction depends on:
+
+1. `ANIMATIONCOMPILEMOTION` is the only validator. Nothing downstream re-checks the AST; a refusal is a
+   diagnostic with a path, and the compiler turns it into the `[ANIMATION] ` string.
+2. The predicate is read from the live record (`env['<id>animation'].condition`) on every tick, so
+   `animationupdate` needs no new timer and no restart.
+3. `ANIMATIONWRITERECORD` is the single writer of that record; the returned object is the same identity,
+   mutated in place, and carries no function or element.
+4. The modal's host removal is scheduled with `dwell` **after** the reply, never awaited in the handler.
+
+---
+
+## Panel handles and the reflective object
+
+| Concern | File | Entry point |
+|---|---|---|
+| candidate space, classification, geometry, hard filter, pre/post scores, ranking, projection | `js/factory/panelheuristics.js` | `PANELDECIDE(MEASURE, PANES, LATCH, MEMORY, W, GAP)` |
+| the object, its verbs, `lastresult`, `describe()`, the convergence driver | `js/factory/reflectiveobject.js` | `REFLECTIVEOBJECT(KIND, ID, SEND, SEED)`, `REFLECTIVECONVERGE(OBJECT, OPTIONS)` |
+| block compilers: `objectname`, object construction, one sender | `js/factory/blockcompilerscontainers.js` | `compilepanelcontainerblock`, `compilepanecontainerblock`, `compilemodalpanelblock` |
+| measurement, decision, application, `PANELEDIT`/`GETLAYOUT`/`MODALPANEL`, the surface registry and the removal guard | `js/actors/renderactorhandlercontainers.js` | `RENDERHANDLER_PANELEDIT`, `RENDERHANDLER_GETLAYOUT`, `RENDERHANDLER_MODALPANEL` |
+
+Load order in `pipelinesmanifest`: `panelheuristics.js` → `reflectiveobject.js` → `blockcompilerscontainers.js`;
+the container handler sits with the other `renderactor.js` handlers. `PANELEDIT`, `GETLAYOUT` and `MODALPANEL` are
+in `RENDERACTORNAMES()`, in `MESSAGETYPES`, and in the `RENDERACTOR` owner's `types` list.
+
+The convergence loop holds the latch, the generation counter and the deadline; it sends one message per round and
+never a timer. Termination is by two bounded resources (rounds 5 per generation, 2 generations, 600 ms deadline),
+not by a decreasing measure over layout quality — which is why an unstable environment reports `EXHAUSTED` rather
+than looping.
+
+Five invariants the construction depends on:
+
+1. Only the handler measures; the compilers contain no `document.` and no measurement member (decidable on text).
+2. Hard-filter verdicts are latched for a generation, so a convergence cannot reverse itself.
+3. A layout that would reorder nodes is not in the candidate space at all.
+4. Removal refuses when the subtree holds a registered live surface, and `force` records what it destroyed.
+5. `objectname` is bound once per pipeline, refused on collision, exactly as `startname` is.
+
+---
+
 *End of FRAMEWORK — DEV REFERENCE.*

@@ -1,0 +1,96 @@
+# Reflective objects — the contract every producing block returns
+
+A block that owns a surface returns an **object**, not a snapshot and not a bundle of ids. The object is a
+reflective surface over a live surface: it answers questions, and it carries the verbs that ask render actor to
+change what it reflects. DOM nodes are never edited by the pipeline.
+
+## 1 Why objects, not handles
+
+A snapshot — `{ id, shape, maxwidth }` — records a decision already taken and cannot be asked anything. An object
+can be asked: which layouts are available, what is inside, what changed, why this layout won. Splitting the data
+from a separate "handle" was tried and rejected: the pipeline then holds two things that must stay in step. There
+is one thing, it has methods, and the methods are thin.
+
+## 2 The member contract — same shape, not the same membership
+
+Every producing block exposes the same **shape**: the member names below, with the same meanings, the same phase
+ladder, the same absence rule. It does not expose the same **membership**: a verb that does not apply to a kind is
+absent, so `typeof x.insert === 'function'` is a truthful test.
+
+| member | panel | pane | modalpanel | animation |
+|---|---|---|---|---|
+| `id`, `kind`, `parts` | ✓ | ✓ | ✓ | ✓ |
+| `layout`, `options`, `content`, `context`, `settle` | ✓ | ✓ | ✓ | `settle` only |
+| `phase`, `revision`, `lastresult` | ✓ | ✓ | ✓ | ✓ |
+| `describe()` | ✓ | ✓ | ✓ | ✓ |
+| `insert` | ✓ | ✓ (single slot) | ✓ | — |
+| `remove`, `removeByTag` | ✓ | ✓ | ✓ | ✓ |
+| `relayout`, `reflect`, `settleNow` | ✓ | ✓ | ✓ | `relayout` (retarget) |
+| `setOptions`, `getOptions` | ✓ | ✓ | ✓ | — |
+| `open`, `close` | — | — | ✓ | — |
+
+## 3 Verbs are one message
+
+Each verb resolves the declared properties, sends **exactly one** message to render actor, and writes the reply's
+fields onto the object. Nothing else happens in the verb body: no measurement, no arithmetic, no DOM. Block
+compilers contain no `document.` at all — they construct the object and send the build message; the handler
+measures and decides.
+
+## 4 `describe()`
+
+`describe()` composes the reflective fields into one plain record: ids, layout, options, content, context, settle,
+`lastresult`, `objectrevision` and `layout.heuristicrevision`. It contains no function and no DOM node, so it can
+be logged, passed to a `fn`, or written by a `writer` without a single lookup.
+
+## 5 `lastresult`
+
+Every verb writes it synchronously before sending and replaces it on reply:
+
+```js
+{ action: 'INSERT', at: 1730000000000, pending: true, ok: null, phase: 'settling', revision: 3 }
+```
+
+so a pipeline can branch on `board.lastresult.pending` between awaits without awaiting.
+
+## 6 Phases
+
+`idle → building → settling → live → stopped → gone`. `live → settling` happens when a change re-opens a
+convergence. Every verb on a `gone` object resolves `{ phase: 'gone', sent: false }` and sends nothing.
+
+## 7 What a snapshot loses
+
+`SANITIZEFORSTATE` keeps a snapshot serialisable, which means it stringifies functions: a snapshotted object loses
+its verbs by design. The live object is authoritative; a pipeline restored from a snapshot re-asks its block. This
+is a documented consequence, not a defect, and it is exactly why verbs live on the object rather than in a
+serialisable side table.
+
+## 8 Authoring a new producing block
+
+1. Decide what it owns: a host, a panel, panes, a status line, a graphic.
+2. Give it `objectname` as a required property bound in its `outputs`, refusing duplicates.
+3. Build its surface through the container protocol (`PANELBUILD`/`PANEBUILD`), never with its own builder.
+4. Register the surface so the removal guard can see it.
+5. Return the object; put the verbs on it; keep every verb to one message.
+6. Document it here, in the table of §2, before you document it anywhere else.
+
+## 9 Examples
+
+**E3 — moving an animation into a panel.** `board.insert(loadergate.animation)`: the node is moved, not cloned, so
+ids, subtree and the frame clock survive; the reply's `CHANGED` names the id and the animation's record is
+untouched.
+
+**E9 — printing an object.** `writer { html: board.describe() }` — the record is data, so it prints; no selector,
+no walk of the document.
+
+**E20 — absence is honest.** On a `paneanimation`, `typeof anim.insert === 'undefined'`; a pipeline that branches
+on the capability gets the truth rather than a no-op that silently does nothing.
+
+**E21 — before and after a snapshot.** `board.describe()` before a state snapshot and after a restore are
+different: the restored copy has the fields but not the verbs, because sanitisation stringified them. The fix is
+`env.board = <re-ask the block>`, not a workaround.
+
+## 10 The one rule that keeps this honest
+
+If a verb needs a measurement to answer, the measurement is a message, not a computation. If a decision needs
+arithmetic, the arithmetic lives in the handler where the measurement lives. If a block compiler starts to compute
+anything about the surface, it has found a missing reply field — not a reason to read the DOM.

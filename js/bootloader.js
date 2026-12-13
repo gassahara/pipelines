@@ -176,6 +176,17 @@ var pipelinesmanifest = [
       'ELEMENTCENSUSTYPE', 'SUCENSUSRECORD', 'SUCENSUSOFFSETPARENT', 'SUCENSUSANCESTORS',
       'SUCENSUSSIBLINGS', 'SUCENSUSCHILDREN', 'SUCENSUSRESOLVE', 'RENDERHANDLER_ELEMENTCENSUS'
     ] },
+  { src: 'actors/renderactorhandleranimation.js',
+    source: 'actors/renderactor.js',
+    requires: ['messagetype', 'stringtype', 'numbertype', 'objecttype', 'anytype', 'optionaltype', 'REGISTERMESSAGETYPE', 'REGISTERACTORMESSAGE'],
+    provides: [
+      'MODALANIMATETYPE', 'PANEANIMATETYPE', 'ANIMATIONREGISTRY', 'ANIMATIONSURFACE',
+      'ANIMATIONNODE', 'ANIMATIONMAKENODE', 'ANIMATIONPARENT', 'ANIMATIONASSIGNIDS',
+      'ANIMATIONLINEINTO', 'ANIMATIONSURFACEBUILD', 'ANIMATIONCMDVALUE', 'ANIMATIONSTEPS',
+      'ANIMATIONPOSEWRITE', 'ANIMATIONFRAMESWRITE', 'ANIMATIONFRAME', 'ANIMATIONLOOP',
+      'ANIMATIONSTARTLOOP', 'ANIMATIONSTOPSURFACE', 'ANIMATIONCOMPLETE', 'ANIMATIONRESPONSE',
+      'ANIMATIONDISPATCH', 'RENDERHANDLER_MODALANIMATE', 'RENDERHANDLER_PANEANIMATE'
+    ] },
   { src: 'actors/renderactorhandlersetters.js',
     source: 'actors/renderactor.js',
     provides: ['RENDERHANDLER_HTML'] },
@@ -254,7 +265,8 @@ var pipelinesmanifest = [
     'VERIFYHARMONY', 'CHECKFOCUSVISIBILITY',
     'LEGIBILITYAUDIT',
     'LOADSCRIPT', 'LOADINGINDICATOR', 'RELAYOUT',
-    'PANELBUILD', 'PANEBUILD', 'MODALFORM', 'ELEMENTCENSUS', 'LAYOUTRECTIFY'
+    'PANELBUILD', 'PANEBUILD', 'MODALFORM', 'ELEMENTCENSUS', 'LAYOUTRECTIFY',
+    'MODALANIMATE', 'PANEANIMATE', 'PANELEDIT', 'PANELMEASURE', 'GETLAYOUT', 'MODALPANEL'
   ] },
 
   { src: 'frameworkblocks.js', provides: ['registerframeworkblock', 'frameworkblock', 'frameworkblockids', 'frameworkblockfn', 'yjnodekind', 'yjtagof', 'yjattrsof', 'yjtextof', 'yjsubnodes'] },
@@ -319,11 +331,65 @@ var pipelinesmanifest = [
     'blockcompilertools',
     'frontendbase'
   ] },
-  { src: 'factory/blockcompilerscontainers.js',
-    requires: ['registerblockcompilerextension'],
+  { src: 'factory/panelheuristics.js',
     provides: [
-      'CONTAINERRESOLVEPROPERTY', 'CONTAINEROUTBOUND', 'CONTAINERSEND', 'CONTAINERCOMPILER',
-      'compilepanelcontainerblock', 'compilepanecontainerblock', 'compilemodalformblock'
+      'PANELREVISION', 'PANELSPACINGDEFAULT', 'PANELORDER', 'PANELCOLUMNS', 'PANELBASES',
+      'PANELBOUNDARYWIDTH', 'PANELBOUNDARYHEIGHT', 'PANELSPACING', 'PANELINBAND',
+      'PANELBANDEDWIDTH', 'PANELBANDEDHEIGHT', 'PANELSTEPCLASS', 'PANELCLASSIFY',
+      'PANELAREA', 'PANELKINDOF', 'PANELDOMINANTID', 'PANELEDGE', 'PANELCONTENT',
+      'PANELGEOM', 'PANELHARD', 'PANELPRE', 'PANELPOST', 'PANELRAGGED', 'PANELRANK',
+      'PANELPROJECTION', 'PANELSIGNATURE', 'PANELDECIDE'
+    ] },
+  { src: 'factory/reflectiveobject.js',
+    requires: [],
+    provides: [
+      'REFLECTIVEREVISION', 'REFLECTIVEBUDGET', 'REFLECTIVEGENERATIONS', 'REFLECTIVEDEADLINEMS',
+      'REFLECTIVEHISTORYCAP', 'REFLECTIVECAPS', 'REFLECTIVEHAS', 'REFLECTIVENOW',
+      'REFLECTIVELAST', 'REFLECTIVEFINISH', 'REFLECTIVEAPPLY', 'REFLECTIVESEND',
+      'REFLECTIVEHISTORY', 'REFLECTIVEKEY', 'REFLECTIVESEEN', 'REFLECTIVELATCH',
+      'REFLECTIVESTATE', 'REFLECTIVECONVERGE', 'REFLECTIVEDESCRIBE', 'REFLECTIVEOBJECT'
+    ] },
+  { src: 'factory/blockcompilerscontainers.js',
+    requires: ['registerblockcompilerextension', 'REFLECTIVEOBJECT', 'PANELDECIDE'],
+    provides: [
+      'CONTAINERRESOLVEPROPERTY', 'CONTAINEROUTBOUND', 'CONTAINEROPTION', 'CONTAINERPAYLOAD',
+      'CONTAINERSEND', 'CONTAINERLAYOUTOF', 'CONTAINEROBJECTNAME', 'CONTAINERSENDER',
+      'CONTAINERSEED', 'CONTAINEROBJECT', 'CONTAINEROUT', 'CONTAINERBIND', 'CONTAINERCOMPILER',
+      'compilepanelcontainerblock', 'compilepanecontainerblock', 'compilemodalpanelblock',
+      'compilemodalformblock'
+    ] },
+  { src: 'factory/motionvocabulary.js',
+    provides: [
+      'MOTIONKINDS', 'MOTIONCMDS', 'MOTIONCLOCKS', 'MOTIONEASINGS', 'MOTIONDEFAULTS',
+      'MOTIONDESUGARED', 'MOTIONNATIVE', 'MOTIONCOMMANDSPEC', 'MOTIONDAYMILLIS',
+      'MOTIONKIND', 'MOTIONCOMMAND', 'MOTIONROUTABLE', 'MOTIONACCUMULABLE',
+      'MOTIONMOD', 'MOTIONCLAMP', 'MOTIONNUMBER', 'MOTIONFORMAT',
+      'ANIMATIONEASE', 'ANIMATIONLERP', 'ANIMATIONINTERPOLATE', 'ANIMATIONPHASE',
+      'MOTIONSTEP', 'MOTIONFRAMEINDEX', 'MOTIONCLOCKREAD',
+      'ASTROUTE', 'ASTCMD', 'ASTSTATE', 'ASTSTART', 'ASTTIMELINE', 'MOTIONDESUGAR'
+    ] },
+  { src: 'factory/motionlanguage.js',
+    requires: ['MOTIONCLOCKS', 'MOTIONEASINGS', 'MOTIONCMDS', 'MOTIONKINDS', 'MOTIONDEFAULTS',
+      'MOTIONDESUGAR', 'MOTIONNATIVE', 'MOTIONROUTABLE', 'MOTIONACCUMULABLE',
+      'MOTIONKIND', 'MOTIONCOMMAND', 'ASTTIMELINE', 'ASTSTATE', 'ASTCMD', 'ASTROUTE', 'ASTSTART'],
+    provides: [
+      'MOTIONFAIL', 'MOTIONPASS', 'MOTIONISDIGIT', 'MOTIONSCAN', 'MOTIONREADHMSAT',
+      'MOTIONREADHMS', 'MOTIONREADOFFSET', 'MOTIONREADISO', 'MOTIONREADSTAMP',
+      'MOTIONREADORIGIN', 'MOTIONREADNUMERIC', 'MOTIONREADCMD', 'MOTIONREADROUTE',
+      'MOTIONREADSTATE', 'MOTIONREADSTART', 'MOTIONABSOLUTETIMES', 'MOTIONEXPANDROUTES',
+      'MOTIONCHECKROUTES', 'MOTIONCHECKTARGETS', 'MOTIONFREEZEMOTION', 'ASTNATIVEMOTION',
+      'ANIMATIONCOMPILEMOTION'
+    ] },
+  { src: 'factory/blockcompilersanimation.js',
+    requires: ['registerblockcompilerextension', 'CONTAINERRESOLVEPROPERTY', 'wrapblockresult',
+      'wrapcompiledfn', 'RENDERACTORNAMES', 'mailboxresolve', 'sendandawait',
+      'ANIMATIONCOMPILEMOTION', 'MOTIONDEFAULTS'],
+    provides: [
+      'ANIMATIONERROR', 'ANIMATIONRESOLVE', 'ANIMATIONLINE', 'ANIMATIONCONDITION',
+      'ANIMATIONMOTION', 'ANIMATIONPROPERTIES', 'ANIMATIONSEND', 'ANIMATIONWRITERECORD',
+      'ANIMATIONAPPLY', 'ANIMATIONSTARTER', 'ANIMATIONTICK', 'ANIMATIONSTOP', 'ANIMATIONSTART',
+      'compileanimationblock', 'compilemodalanimationblock', 'compilepaneanimationblock',
+      'compileanimationupdateblock'
     ] },
   { src: 'factory/blockcompilerslegibility.js',
     requires: ['registerblockcompilerextension'],

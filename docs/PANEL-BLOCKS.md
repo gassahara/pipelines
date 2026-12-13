@@ -1,0 +1,318 @@
+# Panel blocks — `panelcontainer`, `panecontainer`, `modalpanel`
+
+Three blocks that own a surface, decide its layout from what is inside and around it, and return an object a
+pipeline can talk to. They share one protocol with `modalanimation`/`paneanimation`; the object contract is
+`REFLECTIVE-OBJECTS.md`.
+
+## 1 The three blocks, and the two modal lifecycles
+
+| | `panelcontainer` | `panecontainer` | `modalpanel` |
+|---|---|---|---|
+| builds | a panel element in `parent` | a pane inside a `panel` | a modal host containing a panel |
+| holds | panes | content | panes, in a dialog |
+| decides | columns, gap, widths | its own span, grow, height | max width, height cap, columns |
+| verbs | `insert`, `remove`, `removeByTag`, `relayout`, `setOptions`, `getOptions`, `reflect`, `settleNow`, `describe` | same, minus `insert`-many | same plus `open`, `close` |
+
+Two modal shapes exist and must not be confused:
+
+| | `modalanimation` | `modalpanel` |
+|---|---|---|
+| status line | required | none — the content is panes |
+| closes on | condition false → completion line → host removed after `dwell` | `close()`, `Escape`, backdrop |
+| survives close | no, the host leaves the document | yes, hidden and reopenable |
+| repeat opens | call the starter again | call `open()` |
+
+## 2 Properties
+
+```js
+panelcontainer "board" {
+  objectname: 'board'          // required; the env name of the object
+  parent:     'approot'        // optional; default body
+  shape:      'auto'           // auto | row | column | grid
+  columns:    2                // optional pin
+  gap:        16               // optional; default from the stylizer spacing
+  height:     'auto'           // auto | viewport | px
+}
+
+panecontainer "orders" {
+  objectname: 'orders'
+  panel:      'board'          // required
+  span:       2                // optional; clamped to the column count
+}
+
+modalpanel "detail" {
+  objectname: 'detail'
+  parent:     'approot'
+  closeon:    ['escape', 'backdrop']
+}
+```
+
+Refusals: `block "<id>" must declare objectname as a non-empty string`, `objectname "<name>" already bound in this
+pipeline`, `pane "<id>" requires panel`, `span must be a positive integer`, `columns must be an integer 1-6`.
+
+## 3 The object
+
+```js
+board.id            // 'board'
+board.kind          // 'panel'
+board.parts         // { host, panel, children: [...] }
+board.layout        // { name, columns, gap, spans, pinned, reason, heuristicrevision, score }
+board.options       // ranked candidates, each with reason + contributions
+board.content       // { kind, shares, dominance, minw, maxw, count, scroll, spansum }
+board.context       // { width, height, position, siblings, spacing, spacingfallback }
+board.settle        // { rounds, generations, converged, reason, signature, history[8] }
+board.phase         // idle | building | settling | live | stopped | gone
+board.revision      // increments once per accepted change
+board.lastresult    // { action, at, pending, ok, phase, revision }
+board.describe()    // all of the above as one plain record
+```
+
+Verbs are the same shape everywhere: one call, one message, and the reflective fields are written from the
+reply. A verb that does not apply to a kind is **absent**, not a stub — `typeof pane.insert === 'function'` is the
+honest test.
+
+## 4 Verbs
+
+```js
+board.insert(loadergate.animation)      // an object → its node is MOVED, not cloned
+board.insert('orderswriter')            // an id the pipeline already knows
+board.insert(element)                   // an element reference
+board.remove('orders')                  // one, by id
+board.removeByTag('svg')                // many, by tag
+board.removeByTag('svg', {force: true}) // override the guard, records DESTROYED
+board.relayout()                        // converge now
+board.setOptions({name: 'split'})       // pin; layout.pinned becomes true
+board.getOptions()                      // cached ranked list
+board.getOptions({refresh: true})       // promise; one GETLAYOUT
+board.reflect()                         // re-measure, no decision
+board.settleNow()                       // drive the fixpoint to a stop condition
+```
+
+## 5 The heuristics — and why they are visible
+
+Scores are integers over two classified records, so the same measurement always yields the same layout.
+
+**Context:** width `narrow < 520 ≤ medium < 880 ≤ wide`; height `short < 480 ≤ medium < 800 ≤ tall`;
+position `abovefold` when the panel's bottom is inside the viewport; siblings `empty / few (1-3) / many (≥ 4)`.
+
+**Content:** per pane `form` (buttons ≥ 1), `drawing` (images ≥ 1 and text < 40), `tabular` (text > 200), else
+`prose`; aggregated by area share, `mixed` when no kind reaches 50 %; plus `dominance` (largest pane ÷ total).
+
+Five candidates: `stack`, `split`, `grid-2`, `grid-3`, `sidebar`. Base points by width class, then modifiers by
+content kind and sibling count, then — once the candidate's column exists — a tightness band and, for grids, a
+span-unit raggedness penalty. Every option row carries the arithmetic:
+
+```js
+{ name: 'grid-2', score: 8, columns: 2, columnwidth: 582,
+  reason: 'ranked',
+  contributions: [['base/wide', 7], ['mixed', 3], ['many', 2], ['block-scroll', -2], ['tight', -2]] }
+```
+
+`sidebar` places the dominant pane in the wide column and is refused unless that pane is first or last among its
+siblings — otherwise the layout would need a visual reorder, which the protocol forbids.
+
+## 6 Convergence — why one measurement is never enough
+
+Applying a layout changes what was measured. The loop:
+
+```
+MEASURE → CLASSIFY → ENUMERATE → SCORE → APPLY → MEASURE …
+```
+
+and it stops at exactly one of five reported conditions:
+
+| stop | meaning |
+|---|---|
+| `CONVERGED` | same measurement projection and same winner twice |
+| `CYCLE` | a state signature repeats; the better member of the cycle is applied |
+| `EXHAUSTED:round-budget` | 5 rounds in one generation |
+| `EXHAUSTED:deadline` | 600 ms elapsed without quiescence |
+| `INFEASIBLE` | every candidate violates a hard filter |
+
+Plus the guard: if a latched winner falls below its own minimum mid-convergence, the round reports `GUARDHELD`
+and a second generation re-decides. Hard-filter verdicts are latched within a generation, so a convergence cannot
+argue with itself; only a new generation re-opens them.
+
+## 7 Classification stability
+
+Class changes require **two consecutive measurements outside the band**, and a measurement within one spacing
+unit of the boundary keeps the previous class. A 1 px resize therefore does not flip the layout, at the cost of
+one extra round after a real resize.
+
+## 8 Removal and the guard
+
+`remove` and `removeByTag` refuse when the target subtree holds a live surface:
+
+```
+[PANEL] remove refused: subtree holds live surface "loadergate"
+```
+
+`force: true` proceeds and lists what it destroyed in `lastresult.destroyed` and the reply's `DESTROYED`.
+
+## 9 Accessibility and keyboard
+
+A panel is `role="group"`, a pane keeps its own role, a `modalpanel` is `role="dialog"` with `aria-modal="true"`,
+focus moved in on open and restored on close, `Escape` and the backdrop closing per `closeon`. No candidate
+reorders nodes, so tab order and reading order always match DOM order — that is a structural property of the
+candidate space, not a check performed afterwards (WCAG 1.3.2, 2.4.3).
+
+## 10 Refusals
+
+```
+[PANEL] block "<id>" must declare objectname as a non-empty string
+[PANEL] objectname "<name>" already bound in this pipeline
+[PANEL] pane "<id>" requires panel
+[PANEL] insert requires an id, an element or an object
+[PANEL] remove refused: subtree holds live surface "<id>"
+[PANEL] update target absent: <id>
+[PANEL] layout "<name>" is not a candidate
+[PANEL] unknown ACTION: <value>
+```
+
+## 11 Examples
+
+**E1 — a panel with three panes.** §2's declaration, three `panecontainer` children. After it settles:
+`board.layout.name` is whatever `h2` chose, `board.settle.converged` is true, `board.content.count` is 3.
+
+**E2 — spans.** A pane with `span: 2` in a two-column panel occupies the full row; spans are clamped to the
+column count, and raggedness is computed on span units, so five panes with one `span: 2` is six units and not
+ragged at two columns.
+
+**E3 — inserting an animation.** `board.insert(loadergate.animation)` moves the animation's node into the panel.
+Its frame clock is untouched: `startedat` and `polls` are unchanged and the motion continues across the move.
+
+**E4 — inserting a writer's output.** `board.insert('orderswriter')` — the panel takes the id the writer already
+produced. No selector is written anywhere.
+
+**E5 — removing one.** `board.remove('orders')` resolves with `CHANGED` and `DESTROYED` and the panel converges
+again.
+
+**E6 — removing by tag.** `board.removeByTag('svg')` refuses if any svg sits inside a live surface, naming the
+holder; `{force: true}` proceeds and reports every id it destroyed.
+
+**E7 — pinning.** `board.setOptions({name: 'split'})` sets `layout.pinned`; a later `relayout()` keeps the pin
+until it becomes infeasible, at which point `layout.reason` says `pinned "split" infeasible at 402px`.
+
+**E8 — a conscious override.** `var LIST = board.getOptions(); var CHOICE = LIST[1].name;` — the second-best
+candidate is a legitimate choice, and `contributions` explains why it was second.
+
+**E9 — self-description.** `writer { html: board.describe() }` prints ids, layout, content, context and settle
+without a single DOM lookup by the pipeline.
+
+**E10 — reading the settle record.** After an insert: `board.settle.rounds` 2, `generations` 1, `converged` true,
+`history` naming the winner of each round with its score.
+
+**E11 — a modal panel.** `modalpanel "detail" { objectname: 'detail' closeon: ['escape','backdrop'] }` then
+`detail.open()`; `detail.close()` hides the host and restores focus.
+
+**E12 — a modal whose status animates.** A `modalpanel` holding a `paneanimation`: the modal is the shell, the
+animation is the status line, and the modal panel converges around it.
+
+**E13 — an animation inside a panel.** `paneanimation` inserted into `board` carries `data-pane-span` because the
+surface is built by `PANEBUILD`, so it participates in distribution and relayout.
+
+**E14 — a scrolled ancestor.** The panel sits below the fold; `context.position` is `belowfold` and scoring uses
+the parent box, not the viewport.
+
+**E15 — the 879/880 resize.** With `context.prevclass` medium, widths 879-895 keep `stack`; only at 896 does
+`grid-2` win. One pixel changes nothing.
+
+**E16 — an ancestor scrollbar.** Width drops mid-convergence, the latched winner falls below its minimum,
+`settle.history` shows `GUARDHELD`, generation 2 re-decides, and the loop terminates.
+
+**E17 — pinning something that cannot fit.** `setOptions({name:'sidebar'})` on a panel whose dominant pane is
+not at an edge: the pin is refused, `layout.pinned` is false, `layout.reason` names the discarded predicate.
+
+**E18 — a refusal tour.** Each message in §10 shown in the pipeline that triggers it, with the reply's
+`diagnostic.KIND`.
+
+**E19 — span clamping.** `span: 3` in a two-column panel is clamped to 2 and reported in the reply's `SPAN`.
+
+**E22 — two inserts in one frame.** Both messages are awaited, one convergence is scheduled, and `settle.rounds`
+shows a single cycle — coalescing is real, not promised.
+
+## 12 Diagnosing a decision
+
+Read in this order: `layout.name` (what was chosen), `layout.reason`, `options[i].contributions` (why the winner
+beat the runner-up), `layout.heuristicrevision` (`h2`), `context` and `content` (what was measured), then
+`settle.history` (how it got there). If a layout looks wrong, the question is almost always in `content` — the
+aggregate that decided `kind` — not in the scores.
+
+## 13 Cost and coalescing
+
+One convergence costs between two and eight actor round trips; the deadline caps it at 600 ms. The gutter is
+reserved only when the content admits overflow, so a panel that would have had 1180 px keeps them and pays one
+extra round if a scrollbar appears later. Inserts in the same frame coalesce into one convergence.
+
+## 14 The round protocol, as built
+
+A build settles before the block returns. `settle` is therefore never `null` on a panel a pipeline can see:
+
+```js
+panelcontainer "board" { objectname: 'board' }
+// immediately after the block:
+board.settle.converged   // true, or false with a reason
+board.settle.rounds      // messages spent, including the confirming one
+board.settle.history     // the last 8 rounds — advisory, may be truncated
+```
+
+Two messages make a round, and the split is what keeps the comparison honest:
+
+| message | writes? | carries |
+|---|---|---|
+| `PANELMEASURE { ID, RESERVE }` | no | measurement, `OPTIONS`, `LAYOUT`, `APPLIED: false` |
+| `PANELEDIT { ACTION:'LAYOUT', NAME }` | yes | the same decision **re-measured after the write**, `APPLIED: true` |
+
+Every measurement compared in the stop test is therefore taken after the layout it is testing. The first look is
+never compared with anything — it only chooses the first layout.
+
+**Stops, in the order they are reported.** `ERROR` › `INFEASIBLE` › `UNPINNED` › `GUARDHELD` › `CYCLE` ›
+`EXHAUSTED:deadline` › `EXHAUSTED:round-budget` › `CONVERGED`. The first that holds wins, so two implementations
+report the same reason for the same state.
+
+**Bounds.** ≤ 5 messages per generation, 2 generations, ≤ 12 per build, and a deadline of
+`min(600, mailboxwaittimeout − 250)` ms. A build that does not settle is not a failed build: `EXHAUSTED` carries the
+last applied layout.
+
+**`INFEASIBLE` still draws.** When nothing fits, `stack` is applied before settling, so the panel is narrow and
+honest rather than blank, and the reason says why.
+
+**Ordering.** A pane settles against a panel that has already settled: blocks compile in order, and the pane
+declares `panel:`, so the dependency is in the pipeline text. If the panel's settle was a non-convergence, the pane
+records it as `context.panelreason` and builds anyway.
+
+**Staleness.** A pane's `settle.signature` records the width it settled against. If the panel later re-applies a
+layout, that signature no longer matches the current projection; `reflect()` refreshes the pane's `layout` and
+`content` without opening a new convergence. Read the panel's settle, not the pane's, after a panel change.
+
+**Cost.** Write-then-read forces one layout pass per round, so a build can force up to twelve. Coalescing keeps
+inserts in one frame to a single convergence, but nothing removes that per-round cost.
+
+## 15 Examples for the round protocol
+
+**E23 — settle is never null.** Read `board.settle.converged` immediately after the block, before any verb. It is
+`true` or `false`, never `undefined`.
+
+**E24 — the message pair.** In an actor trace a build shows `PANELBUILD`, then `PANELMEASURE`, then
+`PANELEDIT LAYOUT`, then `PANELMEASURE` again: choose, apply, confirm.
+
+**E25 — a panel that did not stabilise.** `board.settle.reason === 'EXHAUSTED:round-budget'`, `converged === false`,
+and `board.layout` still names the last applied candidate. Nothing is half-drawn.
+
+**E26 — a pin dropped by an insert.** `board.setOptions({name: 'split'})`, then an insert that makes `split`
+infeasible: `settle.reason === 'UNPINNED'`, `layout.pinned === false`, and `layout.reason` quotes the failed
+predicate.
+
+**E27 — the modal dim layer.** `modalpanel "detail" { objectname: 'detail' backdrop: {dim: 0.6} }` returns
+`parts.backdrop === 'detail-backdrop'`; with `backdrop: false` it returns `null` and nothing is built. The layer is a
+sibling of the host, `aria-hidden`, never inside the dialog.
+
+**E28 — a stale pane refreshed.** After the panel re-applies a layout, `note.settle.signature` no longer matches;
+`note.reflect()` updates `layout` and `content` in one message and `note.settle` is left alone, because the pane did
+not converge again.
+
+**E29 — nothing fits.** A 300 px panel holding a 480 px-minimum pane: every candidate fails, `stack` is applied,
+`settle.reason === 'INFEASIBLE'`, and `board.layout.name === 'stack'`.
+
+**E30 — a pane after its panel.** `panecontainer "note" { objectname: 'note' panel: 'board' }` compiled after
+`board`: `note.context.panelreason` carries the panel's reason, which is how a reader confirms the ordering held.

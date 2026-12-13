@@ -211,3 +211,64 @@ applied and the parts it would have altered are left as built.
 `CLOSEON` defaults to the complete set — `['close','backdrop','escape']` — and each path leaves one
 state: the host hidden with `aria-hidden="true"`, focus restored, and a bubbling `modalclose`
 CustomEvent dispatched on the host so a pipeline may react through an ordinary EVENT stage.
+
+## 11. MODALANIMATE and PANEANIMATE
+
+Two messages, one payload shape, three actions. Sent by the animation block compilers
+(`js/factory/blockcompilersanimation.js`), handled by `js/actors/renderactorhandleranimation.js`.
+
+| field | type | meaning |
+|---|---|---|
+| `ACTION` | string | `START`, `STOP` or `UPDATE` |
+| `ANIMATIONID` | string | the block id; every element name derives from it |
+| `STATUS`, `COMPLETION` | object | `{ html, role, live, atomic }` — the only two lines |
+| `MOTION` | object | `{ svg, ast, kind }`; `svg` is caller markup, `ast` is the frozen timeline |
+| `PANEL`, `PARENT` | string | mount names; `PANEL` defaults to `<id>-panel` |
+| `SPAN`, `DWELL` | number | layout span and the delay before a modal host leaves |
+
+`START` builds the surface and begins the frame writer; `UPDATE` retargets a live surface (status line,
+completion line, motion, restart) without building a second one; `STOP` stops the writer, puts the
+completion line into the status element and, for `MODALANIMATE` only, removes the host after `DWELL`.
+
+The reply is one record:
+
+```
+{ PHASE, ANIMATIONID, HOSTID, PANEID, STATUSID, GRAPHICID, BACKDROPID, TEXTID,
+  MOTIONKIND, MOTIONROOT, FRAME }
+```
+
+`BACKDROPID` and the `role="dialog"` panel exist only for `MODALANIMATE`; `PANEANIMATE` returns
+`BACKDROPID: null`. A missing target on `UPDATE` or `STOP` replies
+`{ ERROR: '[ANIMATION] update target absent: <id>', PHASE: 'absent' }` rather than throwing.
+
+Naming follows §10's rule: names are derived from the block id — `-host`, `-panel`, `-pane`, `-status`,
+`-graphic`, `-text`, `-backdrop`, plus `-motion-<n>` for svg elements the caller left unnamed. No caller
+writes one of these names; the block returns them and the env carries them.
+
+The frame writer is a `setTimeout` chain at 16 ms anchored to `Date.now()`; there is no `transition`,
+`@keyframes` or `<style>` anywhere in this path, and the graphic element is `aria-hidden="true"` because
+the meaning lives in the status line.
+
+## 12. PANELEDIT, GETLAYOUT and MODALPANEL
+
+The container family's post-build protocol. Sent by the object's verbs (`REFLECTIVE-OBJECTS.md`), handled by
+`js/actors/renderactorhandlercontainers.js`.
+
+| message | purpose | reply |
+|---|---|---|
+| `PANELEDIT { ACTION: INSERT \| REMOVE \| REMOVETAG \| OPTIONS \| LAYOUT }` | one mutation, never a rebuild | `LAYOUT`, `OPTIONS`, `CONTENT`, `CONTEXT`, `CHANGED`, `DESTROYED`, `SIGNATURE`, `APPLIED` |
+| `PANELMEASURE { ID, RESERVE }` | measure and decide, **write nothing** | the same record with `APPLIED: false` |
+| `GETLAYOUT { ID, RESERVE }` | legacy alias of `PANELMEASURE` | as `PANELMEASURE` |
+| `MODALPANEL { ACTION: OPEN \| CLOSE \| BUILD }` | the content modal's lifecycle | ids, `PHASE`, `BACKDROPID` |
+
+`INSERT` with `REPLACE: true` removes the resident and adds the new node **inside one dispatch** — one verb, one
+message. `REMOVETAG` refuses when the subtree holds a live surface and returns `ENTRIES` (up to three holders)
+and `MATCHED`; `FORCE: true` proceeds and reports `DESTROYED`. `LAYOUT` applies a decision and emits a bubbling
+`panelayout` CustomEvent carrying the layout name, column count and reason.
+
+`MODALPANEL` builds the host and panel through `PANELBUILD` and then opens or closes it: `OPEN` shows the host
+and clears `aria-hidden`, `CLOSE` hides it, restores focus and emits `modalclose`. It does not remove the host —
+`PANELEDIT REMOVE` does that.
+
+`GETLAYOUT`'s `PANES[]` is what the heuristics see, one entry per pane: `{ ID, INTRINSICW, INTRINSICH, MINWIDTH,
+TEXT, BUTTONS, IMAGES, SCROLL, SPAN }`.

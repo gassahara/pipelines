@@ -114,3 +114,41 @@ A `loader` block drives an iterative fix-point. Its behaviour is
 - I-1. Each behaviour satisfies its type's code requirements.
 - I-2. Every `fn` / `writer` passes the analyser gate.
 - I-3. Errors surface through the framework's diagnostic channel.
+
+## 8. Animation blocks
+
+Code requirements specific to `modalanimation`, `paneanimation`, `animationupdate`:
+
+- The compiler sends its surface messages through `RENDERACTORNAMES()` and `sendandawait`; it never
+  touches the DOM itself (I-1's rule, applied to this family).
+- The condition predicate lives on the live record at `env['<id>animation'].condition`, never in the
+  compiler closure: a tick must be able to see a predicate that `animationupdate` swapped.
+- The returned animation object is data only — no function, no element. The starter function, the timer
+  handle and the predicate stay on the live record, because the framework's state sanitisation stringifies
+  functions.
+- One record writer. `ANIMATIONWRITERECORD` is the only place `env['<id>animation']` is assigned.
+- `startname` must be declared in `outputs`; a duplicate binding is refused, never overwritten.
+- No CSS timing. Per-frame values are style writes; `transition`, `@keyframes` and `<style>` elements are
+  forbidden in the handler as well as the writer.
+- The status and completion lines are objects, and the completion line replaces the status line's
+  `innerHTML` — that replacement is what "the animation stops" means.
+
+The full surface is `ANIMATION-BLOCKS.md`.
+
+## 9. Panels, panes and modal panels
+
+Same compiler rule, stated for the container family:
+
+- The compiler resolves properties, sends **one** message, and writes the reply onto the object. It contains no
+  `document.`, no `clientWidth`, no layout arithmetic and no candidate enumeration — the measurement belongs to the
+  handler and the heuristics belong beside it (`panelheuristics.js`, pure, called by the handler).
+- `objectname` is required and must appear in the block's `outputs`; a duplicate binding is refused, exactly as
+  `startname` is for animations.
+- The object's verbs are one message each. A verb that does not apply to a kind is absent rather than a stub.
+- The surface is built through `PANELBUILD`/`PANEBUILD`, including the animation family's surface — one builder,
+  or the two drift.
+- Layout may change width, wrapping, gap and height only; a candidate that would reorder nodes does not exist in
+  the space, so reading and focus order are preserved by construction.
+- Removal refuses when the subtree holds a live surface, and `force` is the only way past it.
+
+The authoring surface is `PANEL-BLOCKS.md`; the object contract is `REFLECTIVE-OBJECTS.md`.

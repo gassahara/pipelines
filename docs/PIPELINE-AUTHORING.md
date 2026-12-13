@@ -133,3 +133,43 @@ no template literals. Recursion or `Array.prototype.reduce` / `map` /
 - I-1. Every declared dep is present in the block's `deps` array.
 - I-2. Every `fn`/`writer` passes the analyser's three checks.
 - I-3. No `fn`/`writer` reads the DOM.
+
+## 10. Animation blocks
+
+`modalanimation`, `paneanimation` and `animationupdate` follow the same rules and add three of their own:
+
+- the status and completion lines are objects (`{ html, role, live, atomic }`), never strings;
+- `startname` is a required property and must appear in the block's `outputs` — it names the env binding
+  the starter function is written to, which is what lets several animations coexist in one pipeline;
+- the condition is polled while the pipeline continues, so a block may be declared before the API call
+  whose result it waits on.
+
+The block draws its own surface into `parent` and returns two env values: `<id>animation` (the data-only
+animation object) and the starter under `startname`. `animationupdate` retargets a live surface instead of
+building a second one. The full surface — properties, object fields, the eight-kind motion vocabulary, the
+`states` form, refusals and worked examples — is `ANIMATION-BLOCKS.md`.
+
+## 11. Panels, panes and modal panels
+
+```js
+panelcontainer "board" { objectname: 'board' parent: 'approot' }
+
+panecontainer "orders" { objectname: 'orders' panel: 'board' span: 2 }
+panecontainer "note"   { objectname: 'note'   panel: 'board' }
+
+fn "explain" { env.note.write(env.board.describe()) }
+```
+
+Rules that matter when authoring:
+
+- `objectname` is required and must be listed in the block's `outputs`; it is the env name the object is bound to,
+  so several panels coexist and a duplicate is refused rather than silently overwritten.
+- The object answers questions (`layout`, `options`, `content`, `context`, `settle`, `describe()`) and carries the
+  verbs (`insert`, `remove`, `removeByTag`, `relayout`, `setOptions`, `getOptions`, `reflect`). Absent verbs are
+  absent.
+- `insert` moves a node; it never clones, so an inserted animation keeps its clock.
+- A panel decides its own layout from context and content, and can be told otherwise with `setOptions({name})`;
+  the pin is visible in `layout.pinned` and is dropped with a reason if it becomes infeasible.
+- Removal refuses to destroy a live surface unless `force: true`, which reports what it destroyed.
+
+The full surface is `PANEL-BLOCKS.md`; the object contract is `REFLECTIVE-OBJECTS.md`.
