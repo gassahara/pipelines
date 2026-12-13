@@ -590,6 +590,6 @@ function bootpipeline(ondone, options) {
     } else {
       console.error('[bootloader] boot failed after ' + result.loaded + ' programs:', JSON.stringify(result.failures));
     }
-    if (typeof ondone === 'function') ondone(result);
+    if (typeof ondone === 'function') ondone(result); 
   });
 }
