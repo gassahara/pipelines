@@ -54,13 +54,12 @@ requirements.
 | render | id, renderer, data, env | invoke renderer |
 | restorebodyhtml | html | set body's innerHTML |
 
-**Registry authority.** The compiler validates `COMMAND` against
-`DOMQUERYCOMMANDREGISTRY.messages` (`js/actors/renderactorprimitives.js:21-36`). That list admits
-`sethtml`, `setstyle`, `setvalue`, `setlayout`, `setposition`, `toggleclass`, `property`,
-`rewritestyleattrs`, `consolidatestyles`, `panelayout`, the `check*`/`correct*`/`verify*` families and
-`settransformations` — and it does **not** admit `html`, `clear`, `remove`, `setattr`, `render` or
-`restorebodyhtml`, which earlier revisions of this table listed. A block naming one of the six throws
-`[DOMQUERY] unknown COMMAND: <name>`. The registered way to reach a DOM method is `property`:
+**Registry authority.** The compiler validates `COMMAND` against the union of the registry's three
+arrays — `DOMQUERYCOMMANDREGISTRY.messages`, `.getters` and `.setters` (`VALIDATEDOMQUERYCOMMAND` in
+`js/actors/renderactorprimitives.js`). A command in any one of them is accepted; a command in none
+throws `[DOMQUERY] unknown COMMAND: <name>`. `settransformations` is in no array, so a `domquery` block
+naming it is refused even though earlier revisions of this document listed it. The registered way to
+reach an unlisted DOM method is `property`:
 
     { COMMAND: 'property',
       properties: { id: '<target>', name: 'insertAdjacentHTML',
@@ -88,18 +87,25 @@ requirements.
 
 ## 5b. The relayout pass
 
-The pass is **scheduled**, not run inline: `REGISTERACTORAFTERHOOK('RENDERACTOR',
-RENDERRELAYOUTAFTER)` (`js/actors/renderactor.js`) schedules one pass after any message whose type is
-in `RELAYOUTTRIGGERTYPES` (`js/actors/renderactorrelayout.js:4-13`), and the schedule fires on the next
-animation frame (`RELAYOUTSCHEDULE`, `:540-555`). Consequences a caller must know:
+The pass is **scheduled**, not run inline. `RELAYOUTSCHEDULE` (`js/actors/renderactorrelayout.js`)
+registers one pass after any message whose type is in `RELAYOUTTRIGGERTYPES`, and the pass runs on the
+next animation frame. Consequences a caller must know:
 
+- **Opt-out.** `RELAYOUT: 'off'` in the pipeline options disables scheduling for that pipeline.
+- **Parse gate.** A message whose target id cannot be parsed schedules nothing: the element is not
+  touched and no pass is queued.
+- **Coalescing.** Two triggers arriving before the frame collapse into one pass; the earlier token is
+  superseded and only the later one reports.
+- **Re-schedule.** A pass that ends with work still pending schedules the next frame instead of
+  reporting a settled result.
+- **Keep rule.** A proposed change is kept only when the utilisation gain reaches `mingain` and no new
+  violation appears; otherwise the element's style is restored and the change is reported rolled back.
 - a pass measured from a construction sees every construction completed in the same turn;
 - it acts only on elements that carry an `id`; an element without one is reported `unaddressable`;
 - it skips elements with a fixed inline width/height, and it refuses `reorganise` for a focused
-element, one whose subtree holds a control, or one with no siblings;
-- a proposed change is kept only when the utilisation gain reaches `mingain` and no new violation
-appears; otherwise the element's style is restored and the change is reported rolled back;
-- `OPTIONS` accepts `kinds`, `mingain`, `slack`, `passes`, `correct`.
+  element, one whose subtree holds a control, or one with no siblings;
+- `OPTIONS` accepts `kinds`, `mingain`, `slack`, `passes`, `correct`, `minfill`, `mingap`, `minratio`,
+  `correctlegibility`.
 
 ## 6. `rewritestyleattrs`
 
@@ -156,9 +162,24 @@ RENDERACTOR by block types of their own, so a `domquery` block naming one is ref
 
 | message | fields | reply |
 |---|---|---|
-| PANELBUILD | `ID`, opt `SHAPE`, `HEIGHT`, `SPEC`, `TRANSFORMERS`, `VIEWPORT`, `OPTIONS` | `{ APPLIED, PANELID, SHAPE, ROLE, MAXWIDTH, GAP, HEIGHT, REPORT, TOKEN }` |
-| PANEBUILD | `ID`, opt `SPEC`, `PANELID`, `SIBLINGID`, `EXPECTFOLLOWING`, `SHAPE`, `HEIGHT`, `TRANSFORMERS`, `VIEWPORT`, `OPTIONS` | `{ APPLIED, PANEID, PANELID, SHAPE, ROLE, MAXWIDTH, GAP, HEIGHT, GROW, KIND, CONTEXT, CONTENT, SIBLINGID, REPORT, TOKEN, TRANSFORMERS }` |
+| PANELBUILD | `ID`, opt `SHAPE`, `HEIGHT`, `TRANSFORMERS`, `VIEWPORT`, `OPTIONS`, `PARENT`, `COLUMNS` | `{ APPLIED, PANELID, SHAPE, ROLE, MAXWIDTH, GAP, HEIGHT, COLUMNS, PARENTID, REPORT, TOKEN }` |
+| PANEBUILD | `ID`, opt `SPEC`, `PANELID`, `SIBLINGID`, `EXPECTFOLLOWING`, `SHAPE`, `HEIGHT`, `TRANSFORMERS`, `VIEWPORT`, `OPTIONS`, `SPAN`, `PANEID`, `DISTRIBUTE` | `{ APPLIED, PANEID, PANELID, SHAPE, ROLE, MAXWIDTH, GAP, HEIGHT, GROW, SPAN, DISTRIBUTED, KIND, CONTEXT, CONTENT, SIBLINGID, REPORT, TOKEN, TRANSFORMERS }` |
 | MODALFORM | `ID`, opt `SPEC`, `OPEN`, `CLOSEON`, `BACKDROP`, `TRANSFORMERS`, `VIEWPORT` | `{ APPLIED, MODALID, BACKDROPID, CLOSEID, FORMID, STATUSID, PARTS, OBJECT, RULES, TRANSFORMERS }` |
+
+A field the type does not declare is refused by the message validator before the handler runs; a field
+left out is simply absent. `PANELBUILD` carries no `SPEC`: a panel's spec is built from `SHAPE`, `HEIGHT`
+and `OPTIONS`, and a caller that sends one is refused.
+
+The block properties map onto those fields by name: `spec`, `shape`, `height`, `viewport`, `transformers`
+and `open` pass through unchanged; `relayout` becomes `OPTIONS`; `panel` becomes `PANELID`; `sibling`
+becomes `SIBLINGID`; `expectfollowing` becomes `EXPECTFOLLOWING`; `closeon` becomes `CLOSEON`; `backdrop`
+becomes `BACKDROP`; `parent` becomes `PARENT`; `columns` becomes `COLUMNS`; `span` becomes `SPAN`;
+`paneid` becomes `PANEID`; `distribute` becomes `DISTRIBUTE`. A property that resolves to `undefined`
+adds no field. The map is applied by `CONTAINERCOMPILER` (`js/factory/blockcompilerscontainers.js`).
+
+`PARENT` addresses the container's host. When it names an element that does not exist, the handler
+returns `SKIPPEDELEMENT(PARENT)` and builds nothing; when the panel itself cannot be created it returns
+`SKIPPEDELEMENT(PARENT || 'body')`. A skipped construction is a reply, not an error.
 
 Naming: every element name is derived from the block id — `-panel`, `-pane`, `-host`, `-backdrop`,
 `-close`, `-form`, `-status`, plus `-field-<n>` per form field. No caller writes one of these names;

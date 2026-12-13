@@ -40,6 +40,11 @@ var pipelinesmanifest = [
   ] },
 
   { src: 'factory/colorutils.js', provides: ['colorcore', 'colorharmony', 'colorcontrast', 'colorpalettes'] },
+  { src: 'factory/legibilityprofile.js', provides: [
+    'LEGIBILITYPROFILE', 'legibilityfixnames', 'legibilityscopes', 'legibilityfamilies', 'legibilityrow',
+    'legibilitythreshold', 'legibilitylevels', 'legibilityrows', 'legibilityisrow',
+    'legibilityisclaimed', 'legibilityfamilystate'
+  ] },
 
   { src: 'factory/closureconsolidator.js', provides: ['consolidateclosures'] },
   { src: 'actors/actorcore.js', provides: [
@@ -176,6 +181,24 @@ var pipelinesmanifest = [
   { src: 'actors/renderactorhandlertheme.js',
     source: 'actors/renderactor.js',
     provides: [] },
+  { src: 'actors/renderactorlegibility.js',
+    source: 'actors/renderactor.js',
+    requires: ['messagetype', 'stringtype', 'numbertype', 'booleantype', 'objecttype', 'anytype', 'optionaltype', 'REGISTERMESSAGETYPE', 'REGISTERACTORMESSAGE'],
+    provides: [
+      'LEGIBILITYAUDITTYPE', 'LEGIBILITYNUMBER', 'LEGIBILITYPX', 'LEGIBILITYELEMENTS',
+      'LEGIBILITYHASTEXT', 'LEGIBILITYSTYLEOF', 'LEGIBILITYELEMENTID', 'LEGIBILITYTOKENHAS',
+      'LEGIBILITYFONTSIZE', 'LEGIBILITYFONTWEIGHT', 'LEGIBILITYISLARGE', 'LEGIBILITYBACKGROUND',
+      'LEGIBILITYHEX', 'LEGIBILITYRATIO', 'LEGIBILITYEXEMPT', 'LEGIBILITYFINDING',
+      'SUCHECKTEXTCONTRAST', 'SUCHECKNONTEXTCONTRAST', 'SUCHECKTEXTSPACING',
+      'LEGIBILITYEFFECTIVESIZE', 'LEGIBILITYINLINE', 'SUCHECKTARGETSIZE', 'SUCHECKFOCUS',
+      'SUCHECKSTRUCTURE', 'LEGIBILITYACCESSIBLENAME', 'SUCHECKSEMANTICS', 'SUCHECKCONTENT',
+      'LEGIBILITYCHECKDISPATCH', 'SULEGIBILITYCHECK', 'SULEGIBILITYSCORE',
+      'LEGIBILITYSOLVEFOREGROUND', 'LEGIBILITYAPPLY', 'SULEGIBILITYCORRECT',
+      'LEGIBILITYPATH', 'LEGIBILITYAT', 'LEGIBILITYPATHEQUAL', 'LEGIBILITYBINDREPORT',
+      'LEGIBILITYTEXTOF', 'LEGIBILITYELEMENTBYID', 'LEGIBILITYDERIVEKIND', 'SULEGIBILITYSEMANTICS',
+      'LEGIBILITYFAMILYVERDICTS', 'LEGIBILITYOBJECTROOT', 'LEGIBILITYOBJECTEXPORT',
+      'RENDERHANDLER_LEGIBILITYAUDIT'
+    ] },
   { src: 'actors/renderactorhandlerio.js',
     source: 'actors/renderactor.js',
     provides: [] },
@@ -219,6 +242,7 @@ var pipelinesmanifest = [
     'OPTIMIZETEXTVISIBILITY', 'OPTIMIZEBUTTONVISIBILITY',
     'VERIFYCONTRAST', 'VERIFYTEXTVISIBILITY', 'VERIFYBUTTONVISIBILITY',
     'VERIFYHARMONY', 'CHECKFOCUSVISIBILITY',
+    'LEGIBILITYAUDIT',
     'LOADSCRIPT', 'LOADINGINDICATOR', 'RELAYOUT',
     'PANELBUILD', 'PANEBUILD', 'MODALFORM'
   ] },
@@ -290,6 +314,12 @@ var pipelinesmanifest = [
     provides: [
       'CONTAINERRESOLVEPROPERTY', 'CONTAINEROUTBOUND', 'CONTAINERSEND', 'CONTAINERCOMPILER',
       'compilepanelcontainerblock', 'compilepanecontainerblock', 'compilemodalformblock'
+    ] },
+  { src: 'factory/blockcompilerslegibility.js',
+    requires: ['registerblockcompilerextension'],
+    provides: [
+      'LEGIBILITYMAXPASSES', 'LEGIBILITYRESOLVESUBJECT', 'LEGIBILITYAUDITBIND',
+      'LEGIBILITYSEND', 'LEGIBILITYSTEP', 'compilelegibilityauditblock'
     ] },
   { src: 'actors/renderactorhandlercontainers.js',
     requires: ['messagetype', 'stringtype', 'objecttype', 'arraytype', 'booleantype', 'anytype', 'optionaltype', 'REGISTERMESSAGETYPE', 'REGISTERACTORMESSAGE'],

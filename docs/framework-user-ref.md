@@ -30,20 +30,22 @@ var p = pipeline('shell', 'shell', options);
 
 ### Appending
 
-Only the append helpers mutate the pipeline value:
+The append helpers return a **new** value; none mutates its argument.
 
-| Helper | Appends |
-|---|---|
-| `appendlib(p, null, makelib(src, provides))` | a lib (top-level only) |
-| `appendprogram(p, null, makeprogram(src, provides))` | a program (top-level only) |
-| `appendstage(p, level, makestage(id, control))` | a stage |
-| `appendblock(p, level, makeblock(id, type, behaviour, attrs))` | a block |
-| `appendpipelineelement(p, level, makepipelineelement(id, childstate, attrs))` | a nested pipeline element |
+| Helper | Takes | Returns |
+|---|---|---|
+| `appendlib(p, parent, makelib(src, provides))` | a pipeline | a new pipeline (top-level only) |
+| `appendprogram(p, parent, makeprogram(src, provides))` | a pipeline | a new pipeline (top-level only) |
+| `appendstage(stage, childstage)` | a stage and a stage | a new stage with the child appended |
+| `appendstage(p, level, stage)` | a pipeline, a level path and a stage | a new pipeline (the 3-argument form) |
+| `appendblock(stage, block)` | a stage and a block | a new stage with the block appended |
+| `appendpipelineelement(p, level, child)` | a pipeline, a level path and a pipeline element | a new pipeline |
 
-- `level` is the path (an array of indices) at which to insert.
-  `[]` inserts at the top level. `[1]` inserts as an element of the
-  top-level stage at index 1. `[1, 9]` inserts into a stage nested
-  inside that stage.
+- `appendblock` takes **no position**: the block goes to the end of that stage's elements.
+- `level` is a path of indices, used by the pipeline-level forms: `[]` is the top
+  level, `[1]` the element at index 1 of the top-level stage, `[1, 9]` a stage
+  nested inside it.
+- Rebind the result: `p = appendstage(p, [], makestage('s', null));`
 
 ### Running
 
@@ -62,11 +64,12 @@ return run(p, options);
 
 - The env is the sole channel through which a block's outputs reach
   later blocks. Nothing else carries values forward.
-- In a non-compileonly pipeline, blocks execute at append time. The
-  textual order of `appendblock` calls is the execution order.
-- In a compileonly pipeline, execution is deferred to the walk
-  performed by `run`. The textual order is still the execution order,
-  just delayed.
+- `compileonly` is read by the caller, not by the framework. Appending a
+  block executes nothing: `run(p, options)` is the walk, and it is the
+  only thing that runs blocks.
+- In a compileonly pipeline the caller skips `run` and keeps the pipeline
+  value; the textual order of `appendblock` calls is the order `run`
+  would walk.
 
 ---
 
@@ -75,8 +78,9 @@ return run(p, options);
 ### NULL stage
 
 ```javascript
-p = appendstage(p, [], makestage('my-stage', null));
-p = appendblock(p, [0], makeblock(/* ... */));
+var stage = makestage('my-stage', null);
+stage = appendblock(stage, makeblock(/* ... */));
+p = appendstage(p, [], stage);
 ```
 
 Its blocks execute during the current walk.
@@ -84,18 +88,20 @@ Its blocks execute during the current walk.
 ### EVENT stage
 
 ```javascript
-p = appendstage(p, [], makestage('my-click-handler',
-    { command: 'EVENT', sourceid: 'mybutton', event: 'click' }));
-p = appendblock(p, [0], makeblock(/* ... */));
+var handler = makestage('my-click-handler',
+    { command: 'EVENT', sourceid: 'mybutton', event: 'click' });
+handler = appendblock(handler, makeblock(/* ... */));
+p = appendstage(p, [], handler);
 ```
 
 - `sourceid` is the DOM element's id.
-- `event` is the DOM event name (`'click'`, `'change'`, `'input'`,
-  `'mouseenter'`, `'mouseleave'`, `'focus'`, `'blur'`, etc.).
+- `event` is a DOM event name. The framework's observer binds `'click'`,
+  `'input'` and `'change'`; a stage naming any other event registers a
+  listener that the observer never fires.
 - Registered at walk time; its elements run when the event fires.
-- The env the fired walk sees is the same object as the env at
-  registration time; values accumulated between registration and
-  firing are visible.
+- The fired walk sees a **copy** of the env taken at firing time, not the
+  object held at registration; values written between registration and
+  firing are visible through the copy.
 
 ### LOOP stage
 
@@ -103,15 +109,15 @@ p = appendblock(p, [0], makeblock(/* ... */));
 p = appendstage(p, [], makestage('my-loop',
     { command: 'LOOP',
       inputs: ['counter', 'payload'],
-      fn: function(properties, state, loopcount) {
-        if (loopcount >= 5) return false;
+      fn: function(properties, state) {
         return state.counter > 0;
       } }));
 ```
 
 - `inputs` names are resolved against env per iteration.
-- `state` carries the resolved values keyed by name.
-- `loopcount` starts at 0 and increments.
+- `state` carries the resolved values keyed by name, and nothing else.
+- The framework passes no iteration counter. A predicate that needs one must
+  read a value the pipeline keeps in env.
 - Return `false` (or any falsy value) to terminate.
 - The framework provides no iteration cap; the fn must terminate.
 - `properties` is the control object itself. Most LOOP fns ignore it.
@@ -196,6 +202,51 @@ makeblock('myquery', 'domquery', null, {
   `correctoverflow`, `rewritestyleattrs`, `optimizetextvisibility`, and
   others. See RENDERACTOR's dispatch for the full set.
 
+### legibilityaudit blocks
+
+Uses a WCAG 2.2 / WCAG 3.0-draft audit to rectify its subject. The audit is
+the means; the rectified object is the result. It is not a reporting block:
+the subject comes back with violated presentation values replaced.
+The subject is declared exactly once, in one of three forms:
+
+```javascript
+{
+  element: 'BLOCK',
+  id: string,
+  type: 'legibilityaudit',
+  fn: function,            // a declared function, called once per pass
+  // or:
+  value: 'NAME',           // a container property resolving to an object
+  // or:
+  id: 'ELEMENTID',         // a DOM element id
+  options: { profile: 'aa' | 'aaa' | 'compound', auditid: string }
+}
+```
+
+`fn:`, `value:` and `id:` are mutually exclusive: none is
+`subject absent: declare fn:, value: or id:`; more than one is
+`subject over-specified: exactly one of fn:, value: or id:`.
+
+Fixes: the block writes only the presentation surface named in
+`LEGIBILITYPROFILE`'s `FIX` column — colour, font size, line height, letter
+spacing, word spacing, paragraph spacing, min width/height, text alignment,
+outline, border colour, text decoration, `tabindex` removal, an accessible
+name taken from the visible label, and `role="none"` on a layout table.
+Content is never written: no label, caption, `th`, `alt` or heading.
+
+Loop: measure, repair, re-measure, ending in exactly one of `CONVERGED`
+(nothing remains), `UNRECTIFIED` (`correct: false` and violations remain),
+`STALLED` (a pass changed nothing) or `EXHAUSTED` (`LEGIBILITYMAXPASSES`, 8,
+reached with violations left). `EXHAUSTED` is not conformance.
+
+Result: the rectified object. `conforms` requires no violations and no
+unmeasured rows, because an unmeasured criterion is not evidence of
+conformance. `meta` carries profile, version, pass, conforms, violations,
+unmeasured and score; `semantics` carries one entry per element with its kind,
+role, name, lang, path and the rows still violated there. Nothing is written
+onto the elements to record what the audit found: results travel as declared
+fields of the object, never as tags.
+
 ### executionquery blocks
 
 ```javascript
@@ -267,8 +318,8 @@ framework's DEV REF F-4 for the full list. Common ones:
 
 Pipeline programs do not invoke actors directly. The framework's block
 compilers dispatch on behalf of blocks. If a custom actor extension is
-needed, it is registered in `js/registerconsumers.js` with an interface
-map and a handler.
+needed, it is registered with `REGISTERACTORMESSAGE` in the actor's own
+file, with an interface map and a handler.
 
 If a pipeline program needs to interact with an actor's request /
 response protocol, the usual route is:
@@ -299,10 +350,11 @@ programs do not need it.
 
 | Call | Level |
 |---|---|
-| `appendlib(p, null, ...)` | top-level only |
-| `appendprogram(p, null, ...)` | top-level only |
+| `appendlib(p, parent, ...)` | top-level only |
+| `appendprogram(p, parent, ...)` | top-level only |
+| `appendstage(stage, childstage)` | a stage |
 | `appendstage(p, level, ...)` | any level |
-| `appendblock(p, level, ...)` | any level |
+| `appendblock(stage, ...)` | the stage it belongs to — no position argument |
 | `appendpipelineelement(p, level, ...)` | any level |
 
 ### Running

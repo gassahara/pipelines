@@ -28,8 +28,8 @@ sources, not against the prose:
   `fn` and `writer` only; `compileblock` runs one only `if (analyzer)`.
 
 A caveat that has cost real time: several `src` files in this tree are currently 1-byte placeholders
-whose content sits in `.fuse_hidden*` inodes beside them (`factory/pipelinecompilers.js`,
-`factory/pipelinecompiler.js`, `context.js`, `actors/renderactormetrics.js`, `nodes/txtypes.js`, and
+whose content sits in `.fuse_hidden*` inodes beside them (`factory/pipelinecompiler.js`,
+`factory/callwithstack.js`, `context.js`, `actors/renderactormetrics.js`, `nodes/txtypes.js`, and
 several empty directories). A directory listing therefore understates the tree, and **the manifest is
 the authority for what a `src` provides** — read it before concluding a symbol does not exist.
 
@@ -60,20 +60,21 @@ A pipeline is a value of the shape:
 
 ### Built by
 
-`pipeline(type, name, options)` in `js/factory/blockcompiler.js` §1.
+`pipeline(type, name, options)` in `js/factory/pipelinecompilers.js`.
 
 ### Semantics
 
 - `env` is the pipeline's sole state object. It is created once at
   construction and mutated in place throughout the pipeline's lifetime
   (invariant established by P-AR, refined by P-AV).
-- `compileonly` selects between two execution paths:
-  - `false` — blocks execute at append time (via `appendblock`'s
-    trigger); `run(p, options)` then reduces to resource loading plus a
-    structural walk for EVENT and PIPELINE elements.
+- `compileonly` selects between two execution paths, and it is read by the
+  caller, not by the framework:
+  - `false` — the caller appends and then calls `run(p, options)`, which
+    loads resources and walks the pipeline; appending executes nothing.
   - `true` — blocks execute during the walk performed by
     `run(p, options)`.
-- `pending` chains the append-time execution of blocks in textual order.
+- `pending` is the pipeline's own chain of scheduled work; it records the
+  order in which appended elements will run when the walk reaches them.
 - `compilerconstants` carries the per-type compilers and analysers
   resolved at construction.
 - `compileroptions` holds the options passed to the pipeline; used later
@@ -83,12 +84,12 @@ A pipeline is a value of the shape:
 
 | Concern | File | Function / site |
 |---|---|---|
-| Construction | `js/factory/blockcompiler.js` | `pipeline()` (§1) |
-| Env initialisation | `js/factory/blockcompiler.js` | `env: opts.baseenv \|\| {}` in `pipeline()` |
-| Env mutation on block execution | `js/factory/blockcompiler.js` | `createpersistentelementwrapper` (tail: `execenv[k] = mapped[k]`) |
-| Env threading through the walk | `js/factory/blockcompiler.js` | `orchestratepipeline`, `orchestratestage` (env param) |
-| Env inheritance for child pipelines | `js/factory/blockcompiler.js` | `processpipelineelement.innerfn` (P-AV) |
-| Pending chain | `js/factory/blockcompiler.js` | `appendblock` |
+| Construction | `js/factory/pipelinecompilers.js` | `pipeline()` |
+| Env initialisation | `js/factory/pipelinecompilers.js` | `env: opts.baseenv \|\| {}` in `pipeline()` |
+| Env mutation on block execution | `js/factory/pipelinecompilers.js` | `createpersistentelementwrapper` (tail: `execenv[k] = mapped[k]`) |
+| Env threading through the walk | `js/factory/pipelineorchestration.js` | `orchestratepipeline`, `orchestratestage` (env param) |
+| Env inheritance for child pipelines | `js/factory/pipelineorchestration.js` | `processpipelineelement.innerfn` (P-AV) |
+| Pending chain | `js/factory/pipelinecompilers.js` | `appendblock` |
 
 ### Rationale
 
@@ -107,7 +108,7 @@ A stage is a value of the shape:
 { element: 'STAGE', id: string, control: object|null, elements: [ ... ] }
 ```
 
-Built by `makestage(id, control)` in `js/factory/blockcompiler.js` §1.
+Built by `makestage(id, control)` in `js/factory/pipelinecompilers.js`.
 
 The stage's kind is determined by `control.command`:
 
@@ -116,8 +117,9 @@ The stage's kind is determined by `control.command`:
 | NULL | `control === null` | walk elements unconditionally during the current walk |
 | EVENT | `control.command === 'EVENT'` | register a DOM listener; walk elements on firing |
 | LOOP | `control.command === 'LOOP'` | iterate elements per the control's `fn` |
+| RECOVERY | `control.command === 'RECOVERY'` | run elements under a recovery predicate; retry, continue or abort on a thrown error |
 
-The unified dispatcher `runstage(stage, pipelinename, stagepath, env, options, runblocks)` in `js/factory/blockcompiler.js` §4 dispatches by kind at every depth.
+The unified dispatcher `runstage(stage, pipelinename, stagepath, env, options, runblocks)` in `js/factory/pipelineorchestration.js` dispatches by kind at every depth — NULL, EVENT, LOOP and RECOVERY.
 
 ### F-2.1 NULL stages
 
@@ -136,9 +138,9 @@ allowing the enclosing walk to proceed without awaiting.
 
 | Concern | File | Function |
 |---|---|---|
-| Dispatch | `js/factory/blockcompiler.js` | `runstage`, NULL branch |
-| Element iteration | `js/factory/blockcompiler.js` | `orchestratestage` |
-| Async branch | `js/factory/blockcompiler.js` | `runstage`, `stage.async === true` case |
+| Dispatch | `js/factory/pipelineorchestration.js` | `runstage`, NULL branch |
+| Element iteration | `js/factory/pipelineorchestration.js` | `orchestratestage` |
+| Async branch | `js/factory/pipelineorchestration.js` | `runstage`, `stage.async === true` case |
 
 ### F-2.2 EVENT stages
 
@@ -168,12 +170,12 @@ against the env by reference.
 
 | Concern | File | Function |
 |---|---|---|
-| Dispatch | `js/factory/blockcompiler.js` | `runstage`, EVENT branch |
-| Registration emitter | `js/factory/blockcompiler.js` | `registereventstage` |
-| Registration receiver | `js/actors/renderactor.js` | `HANDLERS[REGISTEREVENTLISTENER]` |
-| DOM observer installation | `js/actors/renderactor.js` | `ENSUREEVENTOBSERVER` |
-| Firing emitter | `js/actors/renderactor.js` | the observer's `HANDLER` |
-| Firing receiver | `js/actors/hypervisoractor.js` | `HYPERVISORBEHAVIOR.EVENTTRIGGERED` case (P-BA) |
+| Dispatch | `js/factory/pipelineorchestration.js` | `runstage`, EVENT branch |
+| Registration emitter | `js/factory/pipelineorchestration.js` | `registereventstage` |
+| Registration receiver | `js/actors/renderactorhandlerio.js` | `RENDERHANDLER_REGISTEREVENTLISTENER` |
+| DOM observer installation | `js/actors/renderactorevents.js` | `ENSUREEVENTOBSERVER` |
+| Firing emitter | `js/actors/renderactorevents.js` | the observer's `HANDLER` |
+| Firing receiver | `js/actors/hypervisoractor.js` | `HYPERVISORBEHAVIOREVENTTRIGGERED` |
 
 **Rationale.** The registration carries the compiled stage value and
 the env reference. On firing, the walker runs the received stage
@@ -186,7 +188,7 @@ directly. No STAGEID-based lookup occurs.
 ```javascript
 {
   command: 'LOOP',
-  fn: function(properties, state, loopcount) -> boolean,
+  fn: function(properties, state) -> boolean,
   inputs: [ name, ... ]
 }
 ```
@@ -196,7 +198,7 @@ directly. No STAGEID-based lookup occurs.
 Each iteration:
 
 1. resolves `state = { k: env[k] for k in control.inputs }`;
-2. invokes `control.fn(control, state, loopcount)` — the control object
+2. invokes `control.fn(control, state)` — the control object
    serves as the `properties` argument;
 3. if the fn returns falsy, the loop terminates and the current env is
    returned;
@@ -207,15 +209,47 @@ Each iteration:
 
 | Concern | File | Function |
 |---|---|---|
-| Dispatch | `js/factory/blockcompiler.js` | `runstage`, LOOP branch |
-| Iteration | `js/factory/blockcompiler.js` | `runloop` |
-| Termination | `js/factory/blockcompiler.js` | `if (!proceed) return Promise.resolve(env)` inside `runloop` |
+| Dispatch | `js/factory/pipelineorchestration.js` | `runstage`, LOOP branch |
+| Iteration | `js/factory/pipelineorchestration.js` | `runloop` |
+| Termination | `js/factory/pipelineorchestration.js` | `if (!proceed) return Promise.resolve(env)` inside `runloop` |
 
 **Termination responsibility.** The framework iterates until
 `control.fn` returns falsy. Program authors are responsible for
-providing a terminating condition. The yj LOOP stages use
-`loopcount >= 5` (recipeloop), `inglen > 0` (ingloop), `havenames > 0`
-(havenamescond).
+providing a terminating condition, and the predicate sees only the stage's
+declared `inputs` — the framework does not pass an iteration counter. The yj
+LOOP stages read their own env keys (for example `loopcount`, `inglen`,
+`havenames`).
+
+### F-2.4 RECOVERY stages
+
+**Parameters.**
+
+```javascript
+{
+  command: 'RECOVERY',
+  predicate: function(control, state) -> 'retry' | 'continue',
+  retryinputs: [ name, ... ]      // optional; resolved into `state` beside the error fields
+}
+```
+
+**Semantics.** `runstage` calls `runrecovery(...)`. Each element is walked under `try`; the first throw
+records an error state and calls the predicate with `(control, state)`, where `state` carries the error:
+
+```javascript
+{ BLOCKID, ELEMENTID, PIPELINEID, STAGEPATH, KIND, MESSAGE }
+```
+
+**Decision values.** `'retry'` — the stage re-runs from its first element (the failing element's
+`retrycount` is incremented on `env` first); `'continue'` — the walk resumes with the env as it stands;
+anything else, including a predicate that throws — abort: the error is rethrown with the recorded
+message.
+
+**CCC dispatch.** When the error arrived through a capture (a `captureerror` continuation), the stage
+emits `CCCRETRY`, `CCCCONTINUE` or `CCCABORT` before acting, carrying the pipeline, stage path,
+element id and continuation.
+
+**Where implemented.** `js/factory/pipelineorchestration.js` — `runrecovery`, `buildrecoveryerrorstate`,
+`evaluate`, `dispatchcccrecovery`.
 
 ---
 
@@ -228,8 +262,11 @@ A block is a value of the shape:
   element: 'BLOCK',
   id: string,
   type: 'fn' | 'writer' | 'api' | 'fetch' | 'io'
-        | 'domquery' | 'crypto' | 'wait' | 'executionquery',
-  behaviour: function,
+        | 'domquery' | 'crypto' | 'wait' | 'executionquery'
+        | 'loader' | 'captureerror' | 'canonical' | 'theory' | 'assertion'
+        | 'panelcontainer' | 'panecontainer' | 'modalform'
+        | 'legibilityaudit',
+  behaviour: function | undefined,
   inputs: [ name, ... ],
   outputs: { name: type, ... },
   deps: [ name, ... ],
@@ -238,10 +275,10 @@ A block is a value of the shape:
 ```
 
 Built by `makeblock(id, type, behaviour, attrs)` in
-`js/factory/blockcompiler.js` §1.
+`js/factory/pipelinecompilers.js`.
 
 Per-type compilers live in `createblockcompilers` in
-`js/factory/blockcompiler.js` §3, keyed by `blocktypes`.
+`js/factory/blockcompilersblocks.js`, keyed by `blocktypes`.
 
 | Type | Builder | Behaviour signature | Notes |
 |---|---|---|---|
@@ -254,6 +291,15 @@ Per-type compilers live in `createblockcompilers` in
 | `crypto` | `compilers.crypto` | (no behaviour; uses `bytes`) | proxies to RENDERACTOR |
 | `wait` | `compilers.wait` | (no behaviour; uses `ms`) | `setTimeout` delay |
 | `executionquery` | `compilers.executionquery` | (no behaviour; uses `command.COMMAND` / `command.args`) | proxies to EXECUTIONACTOR |
+| `canonical` | `compilers.canonical` | `(inputs, deps, properties) -> { values: [...] }` | canonical value set handed to RENDERACTOR |
+| `theory` | `compilers.theory` | `(inputs, deps, properties) -> any`; reads `command.COMMAND` / `command.properties` | theory evaluation over the declared inputs |
+| `assertion` | `compilers.assertion` | (no behaviour; uses `assertions` from `makecontract(...)`) | per-field contract assertions |
+| `loader` | `compilers.loader` → `compileloaderblock` (in `js/factory/blockcompilers.js`) | (no behaviour; uses `src`) | source loading; see BLOCK-DISCIPLINE §3.7 |
+| `captureerror` | `compilers.captureerror` → `wrapcompiledfn` | `(inputs, deps, properties) -> any` | converts a thrown error into a captured error |
+| `panelcontainer` | `compilers.panelcontainer` → `CONTAINERCOMPILER('PANELBUILD', …)` | (no behaviour; property→field map) | construction message; see DOMQUERY-COMMANDS §11 |
+| `panecontainer` | `compilers.panecontainer` → `CONTAINERCOMPILER('PANEBUILD', …)` | (no behaviour; property→field map) | construction message; see DOMQUERY-COMMANDS §11 |
+| `modalform` | `compilers.modalform` → `CONTAINERCOMPILER('MODALFORM', …)` | (no behaviour; property→field map) | construction message; see DOMQUERY-COMMANDS §11 |
+| `legibilityaudit` | `compilers.legibilityaudit` → `compilelegibilityauditblock` (in `js/factory/blockcompilerslegibility.js`) | `(env) -> Promise` | rectifies one subject against the 55-row `LEGIBILITYPROFILE`; terminates CONVERGED, UNRECTIFIED, STALLED or EXHAUSTED (bound `LEGIBILITYMAXPASSES` = 8); results are fields of the returned object, never element attributes |
 
 ### Fields
 
@@ -272,11 +318,13 @@ Per-type compilers live in `createblockcompilers` in
 
 | Concern | File | Function |
 |---|---|---|
-| Block value | `js/factory/blockcompiler.js` | `makeblock` |
-| Per-type compiler registry | `js/factory/blockcompiler.js` | `createblockcompilers` |
-| Injection of resolved inputs / deps | `js/factory/blockcompiler.js` | `buildblockproperties` |
-| Apply | `js/factory/blockcompiler.js` | inside each compiler's `innerfn`; for `fn`, via `compilefnblock` |
+| Block value | `js/factory/pipelinecompilers.js` | `makeblock` |
+| Per-type compiler registry | `js/factory/blockcompilersblocks.js` | `createblockcompilers` |
+| Injection of resolved inputs / deps | `js/factory/blockcompilers.js` | `buildblockproperties` |
+| Apply | `js/factory/blockcompilersblocks.js` | inside each compiler's `innerfn`; for `fn`, via `compilefnblock` (in `js/factory/fnblock.js`) |
 | Purity analysis (fn / writer only) | `js/factory/fnblock.js` | `analyzefnblock`, `assertdefinedinputs` |
+| Legibility heuristic table | `js/factory/legibilityprofile.js` | `LEGIBILITYPROFILE`, `legibilityrows`, `legibilityisrow`, `legibilityisclaimed` |
+| Legibility audit reply | `js/actors/renderactorlegibility.js` | `RENDERHANDLER_LEGIBILITYAUDIT` |
 
 ---
 
@@ -291,17 +339,26 @@ Flat envelope:
   TYPE: string,        // uppercased
   SENDER: string,      // actor name or 'system'
   TAG: string,         // correlation id
+  RECIPIENT: string,   // actor name the instruction is addressed to
+  WAITMODE: 'mailbox' | 'promise',   // how SENDINSTRUCTION waits
   RESPONSESPEC: { responsetype: string } | undefined,
   CONTEXT: object | undefined,
   ... payload fields, uppercased
 }
 ```
 
+The seven reserved keys — `TYPE`, `SENDER`, `TAG`, `RECIPIENT`, `WAITMODE`, `RESPONSESPEC`, `CONTEXT` —
+may not be used as payload names. `WAITMODE` is the only key whose value changes the delivery path, and
+`direct` is not one of its values: it names a route, not a wait mode.
+
 ### Vocabulary
 
 `MESSAGETYPES` in `js/messageregistry.js` — a frozen object with one
 entry per message name (e.g. `EVENTTRIGGERED: 'EVENTTRIGGERED'`,
 `EXECUTEELEMENT: 'EXECUTEELEMENT'`, `TASKRESULT: 'TASKRESULT'`).
+`LEGIBILITYAUDIT` is a member of the same object and of the render
+actor's types; its reply is the only one audited against a table
+(`LEGIBILITYPROFILE`) and the only one that rectifies its subject.
 
 `MAILBOXFILTERTYPES` — the subset of types that can satisfy a
 `WAITFORMAILBOX` expectation (responses: `RESPONSE`, `APIRESULT`,
@@ -327,7 +384,7 @@ entry per message name (e.g. `EVENTTRIGGERED: 'EVENTTRIGGERED'`,
 | Message routing (SEND -> DISPATCHTOACTOR) | `js/actors/mailactor.js` `MAILBEHAVIOR` |
 | Expectation registry | `js/actors/mailactor.js` (`EXPECTATIONS`, `CREATEEXPECTATION`, `RESOLVEEXPECTATION`, `REJECTEXPECTATION`) |
 | Message vocabulary | `js/messageregistry.js` |
-| Per-actor interface map | `js/messageregistry.js` `MESSAGEREGISTRY`; registrations in `js/registerconsumers.js` |
+| Per-actor interface map | `js/messageregistry.js` `MESSAGEREGISTRY`; registrations via `REGISTERACTORMESSAGE` in each actor's own file |
 
 ### Convention
 
@@ -358,21 +415,20 @@ BEHAVIOR(ENV, MESSAGE) -> ENV | Promise<ENV>
 ```
 
 Registered per actor via
-`MESSAGEREGISTRY.register(owner, type, iface, handler)` in
-`js/registerconsumers.js`. The actor kernel dispatches:
+`REGISTERACTORMESSAGE(owner, type, iface, handler)` in the actor's own file
+(`js/actors/mailactor.js` holds the registry and the kernel helpers). The actor kernel dispatches:
 
 ```javascript
-DISPATCHTOACTOR(actorName, behavior, message) {
-  var currentEnv = GETACTORSTATE('WORLDMAPACTOR');
-  var result = behavior(currentEnv, message);
-  if (result && typeof result.then === 'function') {
-    return result.then(function(newEnv) {
-      SETACTORSTATE('WORLDMAPACTOR', newEnv);
-      return newEnv;
-    });
-  }
-  SETACTORSTATE('WORLDMAPACTOR', result);
-  return result;
+DISPATCHTOACTOR(ACTORNAME, BEHAVIOR, MESSAGE, INSTALLER) {
+  var ENV = GETACTORSTATE(ACTORNAME);
+  if (ENV === undefined) ENV = {};
+  return Promise.resolve(BEHAVIOR(ENV, MESSAGE)).then(function (RESOLVED) {
+    var OUT = DISPATCHPROJECT(RESOLVED, MESSAGE, ACTORNAME);
+    DISPATCHPUBLISH(ACTORNAME, OUT.ENV);
+    DISPATCHINSTALL(INSTALLER, MESSAGE);
+    DISPATCHRESPOND(MESSAGE, OUT.RESPONSE, ACTORNAME);
+    return RESOLVED;
+  });
 }
 ```
 
@@ -384,7 +440,7 @@ DISPATCHTOACTOR(actorName, behavior, message) {
 | Env slice helper | `js/actors/actorcore.js` | `ENSUREENVSLICE` |
 | Message validator | `js/actors/actorcore.js` | `CREATEMESSAGEVALIDATOR` |
 | Actor handle surface | `js/actors/actorcore.js` | `CREATEACTORHANDLE` (SUBMIT / EXPECT / GETACTIONRESULT) |
-| Registrations | `js/registerconsumers.js` | one block per actor / type |
+| Registrations | each actor's own file | `REGISTERACTORMESSAGE`, one block per actor / type |
 
 ---
 
@@ -400,7 +456,7 @@ A stage's `elements` array contains one of:
 
 ### Per-element dispatch
 
-`orchestratestage` (`js/factory/blockcompiler.js` §4) walks
+`orchestratestage` (`js/factory/pipelineorchestration.js`) walks
 `stage.elements` and dispatches on `elementdef.element`:
 
 | Element kind | Handling |
@@ -423,8 +479,8 @@ A stage's `elements` array contains one of:
 | Concern | File | Function |
 |---|---|---|
 | Block compilation | `js/factory/blockcompiler.js` | `compileblock` |
-| Element wrapping | `js/factory/blockcompiler.js` | `processelement`, `createpersistentelementwrapper` |
-| Env write-back | `js/factory/blockcompiler.js` | `createpersistentelementwrapper` tail |
+| Element wrapping | `js/factory/pipelineorchestration.js`, `js/factory/pipelinecompilers.js` | `processelement`, `createpersistentelementwrapper` |
+| Env write-back | `js/factory/pipelinecompilers.js` | `createpersistentelementwrapper` tail |
 | Output extraction | `js/factory/fnblock.js` | `mapoutputs` |
 | Task scheduling | `js/actors/executionactor.js` | `RUNELEMENTTASK` |
 | Fn apply | `js/factory/fnblock.js` | `compilefnblock` -> `fn.apply(null, [inputs, deps, properties])` |
@@ -465,11 +521,11 @@ collects `k` into a missing list and throws
 
 | Direction | File | Function |
 |---|---|---|
-| Producer | `js/factory/blockcompiler.js` | `createpersistentelementwrapper` (tail), `mapoutputs` |
-| Consumer | `js/factory/blockcompiler.js` | `buildblockproperties` |
+| Producer | `js/factory/pipelinecompilers.js`, `js/factory/fnblock.js` | `createpersistentelementwrapper` (tail), `mapoutputs` |
+| Consumer | `js/factory/blockcompilers.js` | `buildblockproperties` |
 | Input guard | `js/factory/fnblock.js` | `assertdefinedinputs` |
-| Path resolution | `js/factory/blockcompiler.js` | `compilepathaccessor` |
-| Dep resolution | `js/factory/blockcompiler.js` | `buildblockproperties` (deps branch) |
+| Path resolution | `js/factory/pipelinecompilers.js` | `compilepathaccessor` |
+| Dep resolution | `js/factory/blockcompilers.js` | `buildblockproperties` (deps branch) |
 
 ### Deps vs inputs
 

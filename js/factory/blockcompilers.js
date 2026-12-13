@@ -215,6 +215,7 @@ function makecaptureerror(wrapped, policy) {
 
     function handlefailure(msg) {
       attempt = attempt + 1;
+      env[wrapped.id + 'refusal'] = msg.DIAGNOSTIC;
       var decision = onfailed(msg, env, attempt);
       if (decision === 'retry') { attemptsubmit(env); return; }
       if (decision === 'continue') { settle(resolvepromise, {}); return; }

@@ -58,9 +58,19 @@ Every block type: `fn`, `writer`, `domquery`, `api`, `fetch`, `io`,
   §9 for the response shapes.
 
 ### 3.7 `loader`
-- Behaviour `(properties, state) → boolean`.
-- Truthy → stop; falsy → poll again after `interval`.
-- `timeout` bounds the poll. `markup` is the overlay while active.
+
+A `loader` block drives an iterative fix-point. Its behaviour is
+`(properties, state) → boolean`, and the convention is:
+
+- **truthy → poll again**, after the effective interval (`interval`, or the
+  framework default from `mailboxresolve('pollinterval')`);
+- **falsy → stop**: the wait is released and the block yields;
+- `timeout` bounds the poll (`expectationtimeout` when unset); `markup` is the
+  overlay shown while the poll is active;
+- inputs are resolved per poll; an undefined input throws
+  `[LOADER] Block "<id>" has undefined inputs: …` unless `allowundefinedinputs`
+  is set;
+- `loader` compiles through `compileloaderblock` in `js/factory/blockcompilers.js`.
 - **Prefer per-pane inline loaders over the framework-level overlay.**
   When the overlay is not desired, seed the panel directly (see
   `../pipelines/docs/THEME-SYSTEM.md`).

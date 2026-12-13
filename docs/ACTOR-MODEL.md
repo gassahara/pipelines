@@ -17,8 +17,9 @@ per-message-type handlers (`REGISTERACTORMESSAGE`).
 
     { TYPE, SENDER, TAG, RECIPIENT, WAITMODE, RESPONSESPEC?, CONTEXT? }
 
-`TAG` is from `GENERATETAG()`. `WAITMODE` is `direct` / `mailbox` /
-`promise`.
+`TAG` is from `GENERATETAG()`. `WAITMODE` is `'mailbox'` or `'promise'`,
+defaulted from `RESPONSESPEC` — `mailbox` when a response is expected,
+`promise` otherwise. `direct` is not a wait mode; it names a route (§3).
 
 ## 3. `SENDINSTRUCTION` routing
 
@@ -27,6 +28,8 @@ per-message-type handlers (`REGISTERACTORMESSAGE`).
 - **mailbox** — response types, poller recipients, fallback;
 - **broadcast** — registered broadcasters;
 - **direct** — actors with a dispatch behaviour (with optional batching).
+  `direct` is a route name, not a value of `WAITMODE`: a message routed
+  directly still carries `WAITMODE: 'mailbox' | 'promise'`.
 
 Direct: `DISPATCHTOACTOR(NAME, CONSUMER, MESSAGE, INSTALLER)`. Broadcast:
 `DISPATCHBROADCAST(MESSAGE)` iterates subscribers. Mailbox: writes the
@@ -58,6 +61,24 @@ stage-element failure, `stagetoken.CANCELLED = true`; the stage
 rejects. **There is no global active-cancellation slot.** The framework
 has no notion of a single active stage; `GENERATETAG` gives per-message
 identity; `DISPATCHTOACTOR` treats each dispatch independently.
+
+### 6b. After-hook contract
+
+Each dispatch ends by running the actor's after-hooks:
+`DISPATCHAFTERHOOKS(ACTORNAME, ENV, MESSAGE, OUT)`, where `OUT` is the
+projected `{ ENV, RESPONSE }`.
+
+- Hooks run **after** the env is published and the response is sent, so they
+  observe the dispatch, they do not shape it.
+- A hook that throws is caught and swallowed; a broken hook cannot fail the
+  dispatch it watches.
+- A hook sees the message as sent. Nothing a hook writes can change the
+  envelope another handler receives.
+- **Thenable clause.** A behaviour may return a thenable. The kernel resolves it
+  (`Promise.resolve(BEHAVIOR(...))`) before projecting and publishing, so a
+  rejected thenable rejects the dispatch and the after-hooks do not run.
+- When `WAITMODE` is `'promise'`, `DISPATCHRESPOND` and `DISPATCHINSTALL` both
+  return early: no response envelope is sent and the installer is not run.
 
 ## 7. Invariants
 

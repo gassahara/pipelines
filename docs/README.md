@@ -17,6 +17,9 @@
 | `BLOCK-DISCIPLINE.md` | code requirements and style per block type |
 | `ACTOR-DISCIPLINE.md` | authoring an actor: registration, state, handlers, style |
 | `CONSUMER-DISCIPLINE.md` | authoring a consumer: lifecycle, shapes, style |
+| `framework-dev-ref.md` | internal construction: pipelines, stages, blocks, messages, actors, element compilation |
+| `framework-user-ref.md` | using each construct from a pipeline program |
+| `README.md` | this index: the document set, the ownership boundary, the source tree |
 
 ## Boundary
 
@@ -33,5 +36,5 @@ module's content.
 
 ## Source tree
 
-The framework source lives under `./js/`. The docs under `./js/docs/`
+The framework source lives under `./js/`. The docs under `./docs/`
 mirror the source's concerns.

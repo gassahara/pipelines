@@ -2,10 +2,11 @@ var PANELBUILDTYPE = messagetype('PANELBUILD', {
   ID: stringtype(),
   SHAPE: optionaltype(stringtype()),
   HEIGHT: optionaltype(anytype()),
-  SPEC: optionaltype(objecttype()),
   TRANSFORMERS: optionaltype(arraytype()),
   VIEWPORT: optionaltype(objecttype()),
-  OPTIONS: optionaltype(objecttype())
+  OPTIONS: optionaltype(objecttype()),
+  PARENT: optionaltype(stringtype()),
+  COLUMNS: optionaltype(numbertype())
 });
 
 var PANEBUILDTYPE = messagetype('PANEBUILD', {
@@ -18,7 +19,10 @@ var PANEBUILDTYPE = messagetype('PANEBUILD', {
   HEIGHT: optionaltype(anytype()),
   TRANSFORMERS: optionaltype(arraytype()),
   VIEWPORT: optionaltype(objecttype()),
-  OPTIONS: optionaltype(objecttype())
+  OPTIONS: optionaltype(objecttype()),
+  SPAN: optionaltype(numbertype()),
+  PANEID: optionaltype(stringtype()),
+  DISTRIBUTE: optionaltype(booleantype())
 });
 
 var MODALFORMTYPE = messagetype('MODALFORM', {
@@ -159,12 +163,61 @@ function CONTAINERCLEAR(ID) {
   return CONTAINERCLEARSTEP(ID, 4);
 }
 
-function CONTAINERENSURE(ID, TAGNAME) {
+var CONTAINERPANELS = {};
+
+function CONTAINERDISTRIBUTE(PANELID, COLUMNS, GAP) {
+  var PANEL = (typeof document !== 'undefined') ? document.getElementById(PANELID) : null;
+  if (!PANEL) return { APPLIED: false, COLUMNS: 0, COLW: 0, ROWS: 0, WIDTHS: [], REASON: 'panel-absent' };
+  var C = Math.max(1, Math.min(6, Math.floor(CONTAINERNUM(COLUMNS, 1))));
+  var G = Math.max(0, CONTAINERNUM(GAP, 0));
+  var CHILDREN = [];
+  var I;
+  for (I = 0; I < PANEL.children.length; I += 1) CHILDREN.push(PANEL.children[I]);
+  if (C === 1) {
+    for (I = 0; I < CHILDREN.length; I += 1) {
+      CHILDREN[I].style.width = '';
+      CHILDREN[I].style.flexGrow = '';
+      CHILDREN[I].style.flexBasis = '';
+    }
+    PANEL.setAttribute('data-panel-columns', '1');
+    return { APPLIED: false, COLUMNS: 1, COLW: 0, ROWS: CHILDREN.length, WIDTHS: [], REASON: 'single-column' };
+  }
+  var W = CONTAINERNUM(PANEL.clientWidth, 0);
+  if (W <= 0) return { APPLIED: false, COLUMNS: C, COLW: 0, ROWS: 0, WIDTHS: [], REASON: 'unmeasured' };
+  var COLW = Math.floor((W - G * (C - 1)) / C);
+  if (COLW <= 0) return { APPLIED: false, COLUMNS: C, COLW: 0, ROWS: 0, WIDTHS: [], REASON: 'columns-do-not-fit' };
+  PANEL.style.flexWrap = 'wrap';
+  PANEL.setAttribute('data-panel-columns', String(C));
+  var WIDTHS = [];
+  var USED = 0;
+  var ROWS = 1;
+  for (I = 0; I < CHILDREN.length; I += 1) {
+    var SPAND = Math.max(1, Math.min(C, Math.floor(CONTAINERNUM(CHILDREN[I].getAttribute('data-pane-span'), 1))));
+    var WIDTH = SPAND * COLW + (SPAND - 1) * G;
+    CHILDREN[I].style.width = String(WIDTH) + 'px';
+    CHILDREN[I].style.flexGrow = '';
+    CHILDREN[I].style.flexBasis = 'auto';
+    WIDTHS.push(WIDTH);
+    USED += SPAND;
+    if (USED > C) { ROWS += 1; USED = SPAND; }
+  }
+  return { APPLIED: true, COLUMNS: C, COLW: COLW, ROWS: ROWS, WIDTHS: WIDTHS };
+}
+
+function CONTAINERENSURE(ID, TAGNAME, PARENTID) {
   var EL = document.getElementById(ID);
   if (EL) return EL;
+  var PARENT = null;
+  if (typeof PARENTID === 'string' && PARENTID.length > 0) {
+    PARENT = document.getElementById(PARENTID);
+    if (!PARENT) return null;
+  } else if (document.body) {
+    PARENT = document.body;
+  }
+  if (!PARENT) return null;
   EL = document.createElement(TAGNAME || 'div');
   EL.id = ID;
-  if (document.body) document.body.appendChild(EL);
+  PARENT.appendChild(EL);
   return EL;
 }
 
@@ -239,16 +292,35 @@ function CONTAINEROPTIONSMARKUP(OPTIONS) {
   }).join('');
 }
 
+function CONTAINERFIELDIDOF(ID, FIELD, INDEX) {
+  var DECLARED = (FIELD && typeof FIELD.id === 'string' && FIELD.id.length > 0) ? FIELD.id : '';
+  return DECLARED !== '' ? DECLARED : CONTAINERSUFFIX(ID, '-field-' + INDEX);
+}
+
+function CONTAINERFIELDATTRS(FIELDID, FIELD) {
+  var ATTRS = ' id="' + FIELDID + '"';
+  if (FIELD.disabled === true) ATTRS += ' disabled=""';
+  if (FIELD.required === true) ATTRS += ' required=""';
+  return ATTRS;
+}
+
 function CONTAINERFIELDMARKUP(FIELDID, FIELD) {
   var NAME = CONTAINERESCAPE(FIELD.name || FIELD.label || FIELDID);
   var LABEL = '<label for="' + FIELDID + '">' + CONTAINERESCAPE(FIELD.label || FIELD.name || '') + '</label>';
+  var ATTRS = CONTAINERFIELDATTRS(FIELDID, FIELD);
   var CONTROL;
-  if (FIELD.options && typeof FIELD.options.length === 'number') {
-    CONTROL = '<select id="' + FIELDID + '" name="' + NAME + '">' + CONTAINEROPTIONSMARKUP(FIELD.options) + '</select>';
+  if (FIELD.control === 'button') {
+    CONTROL = '<button' + ATTRS + ' type="button">' +
+      CONTAINERESCAPE((FIELD.value === undefined || FIELD.value === null) ? (FIELD.label || '') : FIELD.value) + '</button>';
+  } else if (FIELD.control === 'select' || (FIELD.options && typeof FIELD.options.length === 'number')) {
+    CONTROL = '<select' + ATTRS + ' name="' + NAME + '">' + CONTAINEROPTIONSMARKUP(FIELD.options) + '</select>';
   } else {
     var VALUE = (FIELD.value === undefined || FIELD.value === null) ? '' : FIELD.value;
-    CONTROL = '<input id="' + FIELDID + '" type="' + CONTAINERESCAPE(FIELD.type || 'text') +
-      '" name="' + NAME + '" value="' + CONTAINERESCAPE(VALUE) + '" />';
+    var EXTRA = '';
+    if (typeof FIELD.inputmode === 'string' && FIELD.inputmode.length > 0) EXTRA += ' inputmode="' + CONTAINERESCAPE(FIELD.inputmode) + '"';
+    if (FIELD.size !== undefined && FIELD.size !== null) EXTRA += ' size="' + CONTAINERESCAPE(FIELD.size) + '"';
+    CONTROL = '<input' + ATTRS + ' type="' + CONTAINERESCAPE(FIELD.type || 'text') +
+      '" name="' + NAME + '" value="' + CONTAINERESCAPE(VALUE) + '"' + EXTRA + ' />';
   }
   return '<p>' + LABEL + ' ' + CONTROL + '</p>';
 }
@@ -256,15 +328,23 @@ function CONTAINERFIELDMARKUP(FIELDID, FIELD) {
 function CONTAINERFIELDIDLIST(ID, SPEC) {
   var FIELDS = (SPEC && SPEC.fields && typeof SPEC.fields.length === 'number') ? SPEC.fields : [];
   return FIELDS.map(function (FIELD, INDEX) {
-    return CONTAINERSUFFIX(ID, '-field-' + INDEX);
+    return CONTAINERFIELDIDOF(ID, FIELD || {}, INDEX);
   });
 }
 
 function CONTAINERFIELDSMARKUP(ID, SPEC) {
   var FIELDS = (SPEC && SPEC.fields && typeof SPEC.fields.length === 'number') ? SPEC.fields : [];
-  return FIELDS.map(function (FIELD, INDEX) {
-    return CONTAINERFIELDMARKUP(CONTAINERSUFFIX(ID, '-field-' + INDEX), FIELD || {});
-  }).join('');
+  var OUT = [];
+  var GROUP = null;
+  FIELDS.forEach(function (FIELD, INDEX) {
+    var ENTRY = FIELD || {};
+    if (typeof ENTRY.group === 'string' && ENTRY.group.length > 0 && ENTRY.group !== GROUP) {
+      GROUP = ENTRY.group;
+      OUT.push('<h4>' + CONTAINERESCAPE(GROUP) + '</h4>');
+    }
+    OUT.push(CONTAINERFIELDMARKUP(CONTAINERFIELDIDOF(ID, ENTRY, INDEX), ENTRY));
+  });
+  return OUT.join('');
 }
 
 function CONTAINERCLOSERULES(RECORD) {
@@ -303,13 +383,19 @@ function CONTAINERPRUNEMODAL(ID) {
 function RENDERHANDLER_PANELBUILD(ENV, ARGS) {
   var ID = String(ARGS.ID);
   var PANELID = CONTAINERSUFFIX(ID, '-panel');
+  var PARENTID = (typeof ARGS.PARENT === 'string' && ARGS.PARENT.length > 0) ? ARGS.PARENT : null;
+  if (PARENTID !== null && document.getElementById(PARENTID) === null) return SKIPPEDELEMENT(PARENTID);
   CONTAINERCLEAR(PANELID);
-  var PANEL = CONTAINERENSURE(PANELID, 'div');
+  var PANEL = CONTAINERENSURE(PANELID, 'div', PARENTID);
+  if (!PANEL) return SKIPPEDELEMENT(PARENTID || 'body');
   var CONTEXT = CONTAINERCONTEXT(PANEL, null);
   var SHAPE = (ARGS.SHAPE === 'row' || ARGS.SHAPE === 'column') ? ARGS.SHAPE : 'column';
   var ROLE = (SHAPE === 'row') ? 'app-shell' : 'reading-column';
   var MAXWIDTH = CONTEXT.PANEMAXWIDTH;
   var GAP = (CONTEXT.SPACING && CONTEXT.SPACING.gap !== undefined) ? CONTEXT.SPACING.gap : 0;
+  var COLUMNS = Math.max(1, Math.min(6, Math.floor(CONTAINERNUM(ARGS.COLUMNS, 1))));
+  PANEL.setAttribute('data-panel-columns', String(COLUMNS));
+  CONTAINERPANELS[String(PANELID)] = { COLUMNS: COLUMNS, GAP: GAP };
   var APPLIED = CONTAINERAPPLYBOX(PANEL, SHAPE, MAXWIDTH, GAP, ARGS.HEIGHT, CONTEXT.VIEWPORT);
   PANEL.setAttribute('data-container-role', ROLE);
   PANEL.setAttribute('data-container-shape', SHAPE);
@@ -324,20 +410,25 @@ function RENDERHANDLER_PANELBUILD(ENV, ARGS) {
   }
   return { RESPONSE: {
     APPLIED: true, PANELID: PANELID, SHAPE: SHAPE, ROLE: ROLE,
-    MAXWIDTH: MAXWIDTH, GAP: GAP, HEIGHT: APPLIED,
+    MAXWIDTH: MAXWIDTH, GAP: GAP, HEIGHT: APPLIED, COLUMNS: COLUMNS, PARENTID: PARENTID,
     REPORT: REPORT, TOKEN: TOKEN
   } };
 }
 
 function RENDERHANDLER_PANEBUILD(ENV, ARGS) {
   var ID = String(ARGS.ID);
-  var PANEID = CONTAINERSUFFIX(ID, '-pane');
+  var PANEID = (typeof ARGS.PANEID === 'string' && ARGS.PANEID.length > 0) ? String(ARGS.PANEID) : CONTAINERSUFFIX(ID, '-pane');
   var PANELID = ARGS.PANELID ? String(ARGS.PANELID) : CONTAINERSUFFIX(ID, '-panel');
   var PANEL = document.getElementById(PANELID);
   if (!PANEL) return SKIPPEDELEMENT(PANELID);
   CONTAINERCLEAR(PANEID);
-  var PANE = CONTAINERENSURE(PANEID, 'div');
+  var PANE = CONTAINERENSURE(PANEID, 'div', PANELID);
+  if (!PANE) return SKIPPEDELEMENT(PANELID);
   PANEL.appendChild(PANE);
+  var REGISTER = CONTAINERPANELS[String(PANELID)] || { COLUMNS: 1, GAP: 0 };
+  var COLUMNS = Math.max(1, Math.min(6, Math.floor(CONTAINERNUM(REGISTER.COLUMNS, 1))));
+  var SPANV = Math.max(1, Math.min(COLUMNS, Math.floor(CONTAINERNUM(ARGS.SPAN, 1))));
+  PANE.setAttribute('data-pane-span', String(SPANV));
   var SPEC = (ARGS.SPEC && typeof ARGS.SPEC === 'object') ? ARGS.SPEC : {};
   var SOURCE = (typeof SPEC.content === 'string') ? SPEC.content : '';
   var WRITTEN = CONTAINERAPPLYTRANSFORMERS(SOURCE, ARGS.TRANSFORMERS, []);
@@ -348,14 +439,16 @@ function RENDERHANDLER_PANEBUILD(ENV, ARGS) {
   var HEIGHT = CONTAINERHEIGHTOF(ARGS.HEIGHT, CONTEXT, CONTENT);
   var GROW = CONTAINERGROWOF(CONTEXT, CONTENT);
   var MAXWIDTH = CONTEXT.PANEMAXWIDTH;
-  var GAP = (CONTEXT.SPACING && CONTEXT.SPACING.gap !== undefined) ? CONTEXT.SPACING.gap : 0;
+  var GAP = (CONTEXT.SPACING && CONTEXT.SPACING.gap !== undefined) ? CONTEXT.SPACING.gap : CONTAINERNUM(REGISTER.GAP, 0);
   var APPLIED = CONTAINERAPPLYBOX(PANE, SHAPE, MAXWIDTH, GAP, HEIGHT, CONTEXT.VIEWPORT);
-  PANE.style.flexGrow = GROW ? '1' : '';
+  PANE.style.flexGrow = (GROW === true && COLUMNS === 1) ? '1' : '';
   PANE.setAttribute('data-pane-kind', CONTENT.KIND);
   var OPTIONS = (ARGS.OPTIONS && typeof ARGS.OPTIONS === 'object') ? ARGS.OPTIONS : {};
   var PAIR = (ARGS.SIBLINGID !== undefined && ARGS.SIBLINGID !== null) || ARGS.EXPECTFOLLOWING === true;
   var KINDS = CONTAINERHOLDSCONTROLS(CONTENT.CENSUS)
     ? ['extend', 'stretch'] : ['extend', 'stretch', 'reorganise'];
+  var DISTRIBUTED = null;
+  if (ARGS.DISTRIBUTE === true) DISTRIBUTED = CONTAINERDISTRIBUTE(PANELID, COLUMNS, GAP);
   var REPORT = null;
   var TOKEN = null;
   if (PAIR) {
@@ -368,6 +461,7 @@ function RENDERHANDLER_PANEBUILD(ENV, ARGS) {
     APPLIED: true, PANEID: PANEID, PANELID: PANELID, SHAPE: SHAPE,
     ROLE: (SHAPE === 'row') ? 'app-shell' : 'reading-column',
     MAXWIDTH: MAXWIDTH, GAP: GAP, HEIGHT: APPLIED, GROW: GROW, KIND: CONTENT.KIND,
+    SPAN: SPANV, DISTRIBUTED: DISTRIBUTED,
     CONTEXT: CONTEXT, CONTENT: CONTENT,
     SIBLINGID: (ARGS.SIBLINGID !== undefined) ? ARGS.SIBLINGID : null,
     REPORT: REPORT, TOKEN: TOKEN,

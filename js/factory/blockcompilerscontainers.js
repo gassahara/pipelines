@@ -32,6 +32,11 @@ function CONTAINERSEND(TYPE, ID, PROPS, SIG, ENV) {
   if (RESOLVED.open !== undefined) PAYLOAD.OPEN = RESOLVED.open;
   if (RESOLVED.closeon !== undefined) PAYLOAD.CLOSEON = RESOLVED.closeon;
   if (RESOLVED.backdrop !== undefined) PAYLOAD.BACKDROP = RESOLVED.backdrop;
+  if (RESOLVED.parent !== undefined) PAYLOAD.PARENT = RESOLVED.parent;
+  if (RESOLVED.columns !== undefined) PAYLOAD.COLUMNS = RESOLVED.columns;
+  if (RESOLVED.span !== undefined) PAYLOAD.SPAN = RESOLVED.span;
+  if (RESOLVED.paneid !== undefined) PAYLOAD.PANEID = RESOLVED.paneid;
+  if (RESOLVED.distribute !== undefined) PAYLOAD.DISTRIBUTE = RESOLVED.distribute;
   return sendandawait('RENDERACTOR', RNAMES[TYPE], PAYLOAD,
     mailboxresolve('mailboxwaittimeout'), RNAMES.DOMRESULT)
     .then(function (RESPONSE) {

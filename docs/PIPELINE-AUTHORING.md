@@ -37,6 +37,9 @@ Helpers: `makelib`, `makeprogram`, `makestage`, `makeblock`,
 | crypto, wait, executionquery | effect | various |
 | loader | polling driver | iterative fix-point |
 | captureerror | composite | wraps a block |
+| canonical | pure | returns `{ values: [...] }`; handed to RENDERACTOR |
+| theory | effect | theory evaluation over declared inputs; reads `command.COMMAND` / `command.properties` |
+| assertion | contract | per-field contract assertions from `makecontract(...)` |
 | panelcontainer | construction | sends `PANELBUILD`; outputs `panelid`, `panelobject`, `panellayout` |
 | panecontainer | construction | sends `PANEBUILD`; outputs `paneid`, `paneobject`, `panecontext`, `panecontent`, `panelayout` |
 | modalform | construction | sends `MODALFORM`; outputs `formid`, `formobject`, `modalparts` |
@@ -76,21 +79,28 @@ in such a stage declares is therefore one of exactly three things:
        (`{ type, key, targetid }`, from the triggering DOM event).
 
 An input that is none of these is a defect: the run cannot supply it. The
-observer installs a listener for every event name a stage declares
-(click, input, change, keydown, resize, focus, blur, mouseenter, mouseleave;
-`resize` is bound on `window`), and matches producers by element id — or by
-the `window` source for window-scoped stages.
+observer installs listeners for `click`, `input` and `change` only; a stage
+declaring any other event name registers without error but never fires.
+Producers are matched by element id — or by the `window` source for
+window-scoped stages — and the fired walk receives a per-event **copy** of the
+env, so its writes are run-local.
 
 ## 6. The analyser gate
 
-`compileblock` runs the type's analyser before compiling: KLEISLI purity
-for `fn`/`writer`; free-identifier completeness; dep-usage scan.
-See `ANALYSERS.md`.
+There are two seams. They run at different times and raise different codes.
 
-Scope of that gate: `createblockanalyzers` defines analysers for `fn` and `writer` only
-(`js/factory/fnblock.js:564-579`), and `compileblock` runs one only `if (analyzer)`. A new block type
-therefore compiles with its `compilers` registration alone; registering an analyser is a separate,
-optional choice.
+- **Compile time.** `createblockanalyzers` (`js/factory/fnblock.js`) registers analysers for `fn` and
+  `writer` only, and `compileblock` runs one only `if (analyzer)`. That seam rejects a `document.` or
+  non-local `style.` access with `[KLEISLI VIOLATION]` and checks revivability. A new block type
+  therefore compiles with its `compilers` registration alone; registering an analyser is a separate,
+  optional choice.
+- **Apply time.** `buildblockproperties` runs on every execution of a `fn`/`writer` block:
+  `[FN_CONTRACT]` for a malformed declaration, `[FN_PURITY_VIOLATION]` for an undeclared free
+  identifier, `[FN_ANALYSIS_FAILED]` when the parser could not run, `[FN_TOO_LARGE]` past the source
+  ceiling, and the input/dep checks `[FN_INPUT_UNDECLARED]`, `[FN_INPUT_UNUSED]`,
+  `[FN_DEP_UNDECLARED]`.
+
+See `ANALYSERS.md` for the table of all seven codes and which seam raises each.
 
 ## 7. KLEISLI purity
 
