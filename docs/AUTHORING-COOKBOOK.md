@@ -200,7 +200,19 @@ The stage runs its elements; on the first failure it builds `{ BLOCKID, ELEMENTI
 - **deps** — each name in `block.deps`, resolved from `window`/`globalThis` as a script global; a name that is not a global aborts with `[buildblockproperties] Missing dependencies for block "<id>": <names>` (`js/factory/blockcompilers.js:34-53`). A dep already exists on the page; an input was produced by some stage.
 - **properties** — every other key of the block object except `fn` and `behaviour`, merged over the inherited object (`js/factory/blockcompilers.js:1-7`, `js/factory/blockcompilers.js:16`), plus `inputs`, `outputs` and the resolved `deps` (`js/factory/blockcompilers.js:31-32`, `js/factory/blockcompilers.js:49`). That is how a behaviour reads its own `id`, `replace`, `timeout` or any attribute you added.
 
-Behaviours are called as `fn(inputs, deps, properties)` (`js/factory/fnblock.js:608`; writer and canonical blocks use the same triple, `js/factory/blockcompilersblocks.js:40-43`, `js/factory/blockcompilersblocks.js:132-135`). An `fn` block may not touch the DOM: the analyzer rejects `document.` and style access with `[KLEISLI VIOLATION] fn block accesses DOM directly` (`js/factory/fnblock.js:573-576`).
+Behaviours are called with one of four shapes, and which one you get is decided by the block type, not by you:
+
+- **`fn`, `writer`, `canonical`** — `fn(inputs, deps, properties)`: the declared inputs, the resolved globals, and the
+  whole property bag (`js/factory/fnblock.js:608`; `js/factory/blockcompilersblocks.js:40-43`, `:132-135`).
+- **`io`** — `io(inputs, e)`: the declared inputs as one object, and the error continuation the call stack hands the
+  body (`js/factory/blockcompilersblocks.js:201-204`). There is no `deps` argument and no `properties` argument; a
+  third parameter receives nothing.
+- **`captureerror`** — your function is the element: it is wrapped directly, with no property bag built
+  (`js/factory/blockcompilersblocks.js:436`).
+- **`theory`, `assertion`** — no user function is called at all: their work is a command interpreter and a contract
+  table (`js/factory/blockcompilersblocks.js:439-584`, `:586-625`).
+
+An `fn` block may not touch the DOM: the analyzer rejects `document.` and style access with `[KLEISLI VIOLATION] fn block accesses DOM directly` (`js/factory/fnblock.js:573-576`).
 
 Each block is dispatched with the pipeline env as its descriptor's `ENV` (`js/factory/pipelinecompilers.js:327-337`) and only declared, present outputs are copied back (`js/factory/pipelinecompilers.js:407-411`). Stage blocks are compiled with an empty inherited object (`js/factory/pipelineorchestration.js:443` → `js/factory/pipelineorchestration.js:117-118`), and `run` writes the final env back onto the pipeline, so a second `run` of the same value starts from the first run's leftovers (`js/factory/pipelineorchestration.js:546-550`).
 
