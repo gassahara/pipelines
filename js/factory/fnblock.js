@@ -294,11 +294,15 @@ function mapoutputs(rawresult, outputkeys, outputtypes) {
   function scan(index, acc) {
     if (index >= outputkeys.length) return acc;
     var key = outputkeys[index];
+    var DECLARED = (TYPES !== null && TYPES[key] !== undefined) ? TYPES[key] : null;
     if (rawresult[key] === undefined) {
+      if (DECLARED !== null && MATCHESTYPES(rawresult[key], DECLARED) === true) {
+        return scan(index + 1, acc);
+      }
       throw new Error('missing required output "' + key + '" from block result');
     }
-    if (TYPES !== null && TYPES[key] !== undefined) {
-      var SPEC = TYPES[key];
+    if (DECLARED !== null) {
+      var SPEC = DECLARED;
       if (!MATCHESTYPES(rawresult[key], SPEC)) {
         var shapeErr = new Error('[RESPONSE-SHAPE-VIOLATION] output "' + key +
           '" expected ' + SPEC + ', observed ' + DESCRIBEOBSERVED(rawresult[key]));

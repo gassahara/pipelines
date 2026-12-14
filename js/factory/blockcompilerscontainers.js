@@ -158,7 +158,9 @@ function CONTAINERBIND(KIND, TYPE, MERGED, ID, SIG) {
     return CONTAINERSEND(TYPE, PAYLOAD).then(function (REPLY) {
       var OBJECT = CONTAINEROBJECT(KIND, ID, REPLY, NAME);
       if (typeof OBJECT.settleNow !== 'function') {
-        return wrapblockresult(CONTAINEROUT(KIND, ID, OBJECT, NAME, REPLY), SIG);
+        var UNSETTLED = CONTAINEROUT(KIND, ID, OBJECT, NAME, REPLY);
+        UNSETTLED[KIND + 'settle'] = null;
+        return wrapblockresult(UNSETTLED, SIG);
       }
       return OBJECT.settleNow().then(function (SETTLE) {
         var OUT = CONTAINEROUT(KIND, ID, OBJECT, NAME, REPLY);
