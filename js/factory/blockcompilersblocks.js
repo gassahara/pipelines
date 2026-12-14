@@ -226,6 +226,14 @@ function createblockcompilers(blocktypes, inheritedkeys, options) {
       if (typeof props.rules === 'string' && (containspathaccessorchars(props.rules) || (sig.inputs || []).indexOf(props.rules) !== -1)) {
         resolvedrules = compilepathaccessor(props.rules)(env);
       }
+      var resolvedruleset = props.ruleset;
+      if (typeof props.ruleset === 'string' && (containspathaccessorchars(props.ruleset) || (sig.inputs || []).indexOf(props.ruleset) !== -1)) {
+        resolvedruleset = compilepathaccessor(props.ruleset)(env);
+      }
+      var resolvedoverrides = props.overrides;
+      if (typeof props.overrides === 'string' && (containspathaccessorchars(props.overrides) || (sig.inputs || []).indexOf(props.overrides) !== -1)) {
+        resolvedoverrides = compilepathaccessor(props.overrides)(env);
+      }
       var resolvedaxes = props.axes;
       if (typeof props.axes === 'string' && (containspathaccessorchars(props.axes) || (sig.inputs || []).indexOf(props.axes) !== -1)) {
         resolvedaxes = compilepathaccessor(props.axes)(env);
@@ -330,8 +338,8 @@ function createblockcompilers(blocktypes, inheritedkeys, options) {
         }
       }
       if (cmd === 'palettegenerate') {
-        outbound.RULESET = props.ruleset;
-        outbound.OVERRIDES = props.overrides;
+        outbound.RULESET = resolvedruleset;
+        outbound.OVERRIDES = resolvedoverrides;
       }
 
       return sendandawait('RENDERACTOR', msgtype, outbound, mailboxresolve('mailboxwaittimeout'), RNAMES.DOMRESULT)

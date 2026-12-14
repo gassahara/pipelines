@@ -1,4 +1,5 @@
 var PALETTEGENERATETYPE = messagetype('PALETTEGENERATE', {
+  ID: optionaltype(stringtype()),
   RULESET: functiontype(),
   OVERRIDES: optionaltype(objecttype())
 });
