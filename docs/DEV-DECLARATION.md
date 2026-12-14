@@ -596,6 +596,8 @@ carrying the unevaluated `ELEMENTS` and the whole `STAGE` (`:205-206`), so regis
 event; a reply with `error` throws `[registereventstage] Registration failed for <stageid>: <error>` (`:219`);
 anything else resolves `true` (`:221-223`).
 
+*The EVENT env, end to end.* Registration carries the live env reference in the payload (`js/factory/pipelineorchestration.js:207`). The render observer binds `click`, `input` and `change` on `document` in capture phase, drops an event whose target has no `id`, and matches `SOURCEID` + `EVENT` against the producer record (`js/actors/renderactorevents.js:42-55,93-95`); it sends `EVENTTRIGGERED` to `HYPERVISORACTOR` with `EVENTPAYLOAD: {TYPE, TARGETID}` (`js/actors/renderactorevents.js:76-87`). `HYPERVISORBEHAVIOREVENTTRIGGERED` copies the current keys of that env into `ISOLATEDENV` and walks the stage on the copy with `runblocks` true (`js/actors/hypervisoractor.js:286-295`); the returned copy becomes that actor's next state and is not merged into the pipeline env (`js/actors/actorcore.js:129-148,180-184`). So writes made to the pipeline env before firing are visible to the fired read, and the fired run's own writes are discarded.
+
 *`processnestedstage`.* `(childstage, ...)` (`:227-231`) returns a one-argument closure that calls `runstage` on
 the child with the same env — the adapter that lets a `STAGE` element sit in an element list.
 

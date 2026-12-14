@@ -208,6 +208,8 @@ Two corrections to the count as usually stated: the tree has **six** 1-byte file
 without `js/factory/tuning/limits.js` plus that one — and consequently `js/factory/tuning/` is not empty. The fourth
 empty directory is `js/constants/`.
 
+`js/bootloader.js` is the loader and not a row of its own array: the 74 rows at `:1-467` are the scripts it loads, and no row's `src` is `bootloader.js`. Its boot functions and gates are described in `DEV-BOOTSTRAP.md`.
+
 ## 6 INVARIANTS OF THE MANIFEST
 
 The array is not just a list; four checks read it and between them impose three invariants. All four run from

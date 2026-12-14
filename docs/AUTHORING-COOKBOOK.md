@@ -6,6 +6,34 @@ There are no classes and no modules. A pipeline is a plain object (`js/factory/p
 
 ---
 
+## 0 FROM AN EMPTY PAGE — THE BOOT HANDSHAKE
+
+A pipeline system starts on a host page that loads the framework loader, assigns the framework base, and then loads the host bootstrap (APPINIT) that boots the framework and starts the user's programs.
+
+```html
+<div id="approot"></div>
+<script src="<framework-base>/js/bootloader.js"></script>
+<script>window.pipelinesbase = '<framework-base>/js/';</script>
+<script src="appinit.js"></script>
+```
+
+The loader hardcodes `pipelinesbase = "js/"` (`js/bootloader.js:571`); a host serving it from another base must assign `window.pipelinesbase` after the loader and before the bootstrap (`kitchen/frontend/index.html:31-33`; `kitchen/frontend/appinit.js:48-51`).
+
+- The loader's `pipelinesbase` is `"js/"`; each manifest row is loaded as `<script src="js/<src>">` (`js/bootloader.js:571-576`).
+- After the loader script is evaluated the bootstrap calls `bootpipeline(function (result) { … }, options)` (`js/bootloader.js:572-595`). Scripts are loaded one at a time in manifest order; an `onload` advances to the next row and an `onerror` records `{src, error}` (`js/bootloader.js:554-568,574-586`).
+- The boot result is `{ok, failures, loaded}` (`js/bootloader.js:550-551`). `ok` is false when any gate failed: existence (`checkexistence`, `js/bootloader.js:473-480`), registration (`checkregistration`, `:482-492`), state registration (`checkstateregistration`, `:494-499`) or requirements (`checkrequirements`, `:510-526`); the four failure lists are concatenated once (`:535-552`) and logged in `bootpipeline` (`:588-592`).
+- `options.mailboxconfig` is applied once, on the first script `onload`, through `bootloadermailboxconfig` (`js/bootloader.js:573-581`).
+- The host bootstrap (APPINIT) is host-side, not a manifest row: it preloads `factory/mailboxconfig.js` and applies `appinitmailboxconfig`, calls `bootpipeline` with optional `window.APPINITBOOTLOADERMAILBOXCONFIG`, waits for DOM readiness, calls `STARTWORLDMAPACTOR`, loads the front modules with per-entry `testname` witnesses, loads the root program with `initname`/`probename` witnesses and runs it with `{autorun, baseenv, frontendbase, strictrefonly, roster}` (`kitchen/frontend/appinit.js:1-7,117-210,242-277`). The full APP/APPINIT contract is `docs/USER-APP-GUIDE.md` §4.
+
+After `ok`, the framework exposes `STARTWORLDMAPACTOR(options)`, which restores the world-map actor's state (`js/actors/worldmapactor.js:230-247`). A program is invoked with `run(p, options)`: `options.baseenv` is the env fallback when `p.env` is unset, `options.frontendbase` is the base for a pipeline's `programs` entries, `options.roster === true` emits the initialization roster, and `options.strictrefonly` is propagated to nested pipeline elements (`js/factory/pipelineorchestration.js:131,174-178,544-545`).
+
+A pipeline file is a script evaluated after the boot. It builds a pipeline value with `pipeline(type, name, {baseenv: …})`, stages with `makestage(id, control)`, blocks with `makeblock(id, type, behaviour, attrs)`, attaches blocks with `appendblock(stage, block)` and stages at the root with `appendstage(p, null, stage)`, then calls `run(p, options)` (`js/factory/pipelinecompilers.js:65-82,9-11,14-24,190-201,116-135`; `js/factory/pipelineorchestration.js:539-552`).
+A pipeline's own `libs` and `programs` entries are loaded by `run` — libs against `pipelinesbase`, programs against `options.frontendbase` — with a `provides` witness wait (`js/factory/pipelineorchestration.js:127-138,510-516,471-485`).
+
+No `appendblock` or `appendstage` call executes anything: both return copies, and the only walk is the one `run` performs (`js/factory/pipelinecompilers.js:116-135,190-201`; `js/factory/pipelineorchestration.js:546`).
+
+---
+
 ## 1 THE SMALLEST PIPELINE
 
 ```js
@@ -71,6 +99,20 @@ var maybePane = makeblock('maybePane', 'fn', function (inputs) {
 - `mapoutputs` skips an absent key only when its spec matches `undefined` — with `MATCHESTYPES` that means only when the spec ends in `?` (`js/factory/fnblock.js:298-303`). When the key is present it must match the base type, else `[RESPONSE-SHAPE-VIOLATION] output "<key>" expected <spec>, observed <kind>` (`js/factory/fnblock.js:304-317`).
 - **Plainly: `pane` may be absent only because the spec is `'pane?'`.** Write `pane: 'object'` and return just `note`, and a pipeline-element boundary raises `missing required output "pane" from block result` (`js/factory/fnblock.js:302`).
 - An absent optional key is not bound at all — it never enters `Object.keys(mapped)` (`js/factory/pipelinecompilers.js:410-411`). A downstream block listing `pane` in `inputs` then fails with `[BLOCK_INPUT_UNDEFINED]` (`js/factory/fnblock.js:340-341`) unless it sets `allowundefinedinputs: true` (`js/factory/blockcompilers.js:19-25`) or guards the value. The `?` is a promise about this block only; every consumer still has to cope with the hole.
+
+---
+
+## 2b BLOCKS AND THEIR RELATIONSHIPS
+
+```
+block A (outputs: {k: 'string'}) ──► env['k'] ──► block B (inputs: ['k'])
+```
+
+- **The env is the only channel.** No value passes from one block to another except as an env key (`docs/DESIGN-PHILOSOPHY.md:141-165`). Each block writes its declared, present outputs into the exec env (`js/factory/pipelinecompilers.js:407-411`); a consumer reads each declared input out of the env through `compilepathaccessor(name)(env)` (`js/factory/pipelinecompilers.js:277-287`).
+- **An input is a promise.** A declared input must be produced by an earlier block of the same run, because the stage walk is sequential (`js/factory/pipelineorchestration.js:418-465`). An input that resolves to `undefined` throws `[BLOCK_INPUT_UNDEFINED]` before the body runs unless `allowundefinedinputs: true` (`docs/AUTHORING-COOKBOOK.md:46,263`).
+- **`deps` are globals, not values.** Each name is resolved against `window`/`globalThis` at apply time and a miss refuses the block (`docs/DEV-DECLARATION.md:270-271`; `docs/AUTHORING-COOKBOOK.md:197-201`).
+- **Two output seams.** Seam A — the block element wrapper — keeps only declared keys present on the carrier, then projects them (`js/factory/pipelinecompilers.js:407-411`). Seam B — the `PIPELINE` element — passes every declared key and writes the mapped values into the parent env (`js/factory/pipelineorchestration.js:181-184`); a missing required output throws there (`docs/COMPILER-PIPELINE.md:123-128`).
+- **A nested `PIPELINE` element** takes `childstate` as a zero-argument function, copies parent env keys into the child only where the child has not set them, and writes its declared outputs into the parent (`js/factory/pipelineorchestration.js:143-147,159-164,181-184`).
 
 ---
 
@@ -176,7 +218,7 @@ var poll = appendblock(makestage('poll', {
 }), checkblock);
 ```
 
-`runloop` copies the named inputs into `state`, calls `control.fn(control, state)`, and on a falsy answer resolves with the env untouched; otherwise it orchestrates the stage once and calls itself with `loopcount + 1` (`js/factory/pipelineorchestration.js:397-409`). `loopcount` is never compared to anything, so the predicate is the only stop condition.
+- `runloop` copies the named inputs into `state`, calls `control.fn(control, state)` with two arguments, and on a falsy answer resolves with the env untouched; otherwise it orchestrates the stage once and recurses (`js/factory/pipelineorchestration.js:397-409`). `loopcount` is carried in the recursion but never passed to the predicate and never read (`js/factory/pipelineorchestration.js:397,402`); the predicate is the only stop condition.
 
 **RECOVERY.**
 
@@ -189,6 +231,18 @@ var recover = appendblock(makestage('recover', {
 ```
 
 The stage runs its elements; on the first failure it builds `{ BLOCKID, ELEMENTID, PIPELINEID, STAGEPATH, KIND, MESSAGE }` (`js/factory/pipelineorchestration.js:233-243`), binds `error` to that and the other listed inputs from the env, and calls the predicate with `(control, state)` (`js/factory/pipelineorchestration.js:266-279`, `js/factory/pipelineorchestration.js:318-325`). The predicate also runs once after a clean pass, with `error` null (`js/factory/pipelineorchestration.js:347-349`), so it must answer `'continue'` (or `'abort'`) in that case — `'retry'` there loops forever. `'retry'` re-runs the whole stage (`js/factory/pipelineorchestration.js:326-333`), `'continue'` resolves with the env (`js/factory/pipelineorchestration.js:334-338`), and anything else — including a throwing predicate, which is caught (`js/factory/pipelineorchestration.js:322-325`) — rejects with the failure message (`js/factory/pipelineorchestration.js:340-344`). Each failure also bumps `env[<blockid> + 'retrycount']` before the predicate runs (`js/factory/pipelineorchestration.js:351-355`).
+
+---
+
+## 7b TRIGGERS
+
+**Stage triggers.** `runstage` selects the runner from `(stage.control && stage.control.command) || null` and, for the default class, from `stage.async === true` (`js/factory/pipelineorchestration.js:360-395`): `EVENT` registers; `LOOP` tests its predicate at each pass; `RECOVERY` catches a failing element; any other value is the ordinary walk; `stage.async === true` runs detached and only logs a failure (`:377-392`).
+
+**The DOM-event trigger.** An EVENT stage registers with `REGISTEREVENTLISTENER` through `sendandawait` (`js/factory/pipelineorchestration.js:216`). The framework's observer binds exactly `click`, `input` and `change` on `document` in capture phase (`js/actors/renderactorevents.js:93-95`). An event whose target has no `id` is dropped (`:42-46`); a producer record matches by `SOURCEID` and `EVENT` (`:8-21,50-55`). The observer sends `EVENTTRIGGERED` to `HYPERVISORACTOR` with `EVENTPAYLOAD: {TYPE, TARGETID}` (`:76-87`), and `HYPERVISORBEHAVIOREVENTTRIGGERED` walks the stage on `ISOLATEDENV`, a shallow copy of the env (`js/actors/hypervisoractor.js:286-299`). Env facts are stated in §8.
+
+**Layout triggers.** `RENDERRELAYOUTAFTER` is registered as a RENDERACTOR after-hook (`js/actors/renderactor.js:116-117`) and schedules a pass when the message type is in `RELAYOUTTRIGGERTYPES` (`js/actors/renderactorrelayout.js:4-14,560-577`), skipping while `document.readyState === 'loading'` (`:567`). `RENDERRELAYOUTWATCH` binds `resize` and `orientationchange` on `window` with an 8px width threshold (`:579-593`). Scheduling is single-flight (`:541-556`).
+
+**Actor extension registries.** `REGISTERACTORAFTERHOOK`, `GETACTORAFTERHOOKS` and `DISPATCHAFTERHOOKS` are defined at `js/actors/actorcore.js:51-84`; `CREATETRIGGERREGISTRY`, `REGISTERTRIGGER`, `UNREGISTERTRIGGER`, `GETTRIGGERMAP` and `REVALIDATEALL` at `js/actors/actorcore.js:240-284`. The call site of `DISPATCHAFTERHOOKS` is not documented here.
 
 ---
 
@@ -216,7 +270,7 @@ An `fn` block may not touch the DOM: the analyzer rejects `document.` and style 
 
 Each block is dispatched with the pipeline env as its descriptor's `ENV` (`js/factory/pipelinecompilers.js:327-337`) and only declared, present outputs are copied back (`js/factory/pipelinecompilers.js:407-411`). Stage blocks are compiled with an empty inherited object (`js/factory/pipelineorchestration.js:443` → `js/factory/pipelineorchestration.js:117-118`), and `run` writes the final env back onto the pipeline, so a second `run` of the same value starts from the first run's leftovers (`js/factory/pipelineorchestration.js:546-550`).
 
-An **EVENT** stage's env is whatever the env held at registration: the listener payload carries it as `ENV: env || {}` next to `CONTROL`, `ELEMENTS`, `STAGE`, `STAGEPATH`, `BRIEFCASE` and `OPTIONS` (`js/factory/pipelineorchestration.js:198-210`). Nothing is re-read at fire time, so values written by later stages are invisible to an event registered earlier.
+An **EVENT** stage's registration carries the live env reference (`js/factory/pipelineorchestration.js:207`). At firing time the hypervisor takes a shallow copy of that env's current keys into `ISOLATEDENV` and walks the stage on the copy (`js/actors/hypervisoractor.js:286-295`); the result becomes the actor's next state and is not merged into the pipeline env (`js/actors/actorcore.js:129-148,180-184`). So writes made to the pipeline env before firing are visible to the fired read, and the fired run's own writes are discarded.
 
 ---
 
@@ -256,12 +310,13 @@ Errors raised while a block is built or run carry or acquire a `diagnostic` with
 
 ## 10 CHECKLIST BEFORE A BOOT
 
-Five things that fail without an error:
+Six things that fail without an error:
 
-1. **A misspelt `control.command`.** `runstage` treats `control.command` as an opaque string and falls through to ordinary orchestration when nothing matches (`js/factory/pipelineorchestration.js:360-362`, `js/factory/pipelineorchestration.js:394`). `'Loop'` is silently a plain stage.
+1. **A misspelt `control.command`, or an event the observer does not bind.** `runstage` treats `control.command` as an opaque string and falls through to ordinary orchestration when nothing matches (`js/factory/pipelineorchestration.js:360-362`, `js/factory/pipelineorchestration.js:394`), so `'Loop'` is silently a plain stage. The observer binds only `click`, `input` and `change` (`js/actors/renderactorevents.js:93-95`), and only when the event target has an `id` (`:42-46`); an EVENT stage on any other event registers and never fires.
 2. **The two-argument `appendstage`.** `appendstage(stage, child)` returns a *stage* with the child attached (`js/factory/pipelinecompilers.js:116-130`); nothing enters the pipeline. Only the three-argument form attaches to one (`js/factory/pipelinecompilers.js:131-133`).
-3. **Keys you did not declare, or declared and did not return.** Only declared, present keys are copied (`js/factory/pipelinecompilers.js:407-411`), so extras evaporate and a missing key simply never appears — the failure surfaces much later as `[BLOCK_INPUT_UNDEFINED]` in a downstream block (`js/factory/fnblock.js:340-341`).
+3. **Keys you did not declare, or declared and did not return.** Only declared, present keys are copied (`js/factory/pipelinecompilers.js:407-411`), so extras evaporate and a missing key simply never appears — the failure surfaces much later as `[BLOCK_INPUT_UNDEFINED]` in a downstream block (`js/factory/fnblock.js:340-341`). See §2b.
 4. **A writer without `replace: true`.** `APPEND` is `!merged.replace` (`js/factory/blockcompilersblocks.js:76-81`), so markup is appended on every run and duplicates pile up while the sentinel proof keeps passing.
 5. **A `ref:` block whose name is wrong.** `compileblock` assigns `block.behaviour` from `window[block.ref]` only when that is a function (`js/factory/blockcompiler.js:135-138`); with a typo it compiles and fails only on execution, as `fn block must have a behaviour function: <id>` (`js/factory/fnblock.js:602-603`).
+6. **A host that skips the base assignment or the probe witnesses.** `pipelinesbase` stays `"js/"` until the host assigns `window.pipelinesbase` (`js/bootloader.js:571`; `kitchen/frontend/index.html:31-33`); a front module with no function named by its `testname`, or a root program missing `initname`/`probename`, is refused by APPINIT (`kitchen/frontend/appinit.js:142-146,157-164`).
 
 Last look: declare exactly what you return (section 2), give optional outputs the `?` marker (section 3), and declare the whole construction key set (section 6).

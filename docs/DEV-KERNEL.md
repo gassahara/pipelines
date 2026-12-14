@@ -313,11 +313,15 @@ table and the two debug-plan readers — plus the two html helpers `formatinline
 
 **Workings**
 
-*api constants.* `createapiconstants()` (`:79-99`) reads `window.__KIS_API__` if it is an object (`:80-82`) and
-returns a frozen `{ AUTHURL, ROUTERURL, APIBASE }` (`:91-98`). Each value comes from `pick` (`:83-90`), whose order
-is: the camelCase key on `__KIS_API__` if a non-empty string, else the legacy window name `__KIS_AUTH_URL__` /
-`__KIS_ROUTER_URL__` / `__KIS_API_BASE__`, else a hardcoded Supabase function URL (`:92-97`). It returns a frozen
-object every call — no caching, no state. Its one call site is `js/actors/apiactor.js:99`, guarded by a ternary.
+*api constants.* `createapiconstants()` (`:79-99`) reads `window.__API_CONFIG__` if it is an object (`:80-82`) and
+returns a frozen `{ AUTHURL, ROUTERURL, APIBASE }` (`:91-95`). Each value comes from `pick` (`:83-87`): the
+camelCase key `authUrl` / `routerUrl` / `apiBase` when it is a non-empty string, otherwise `''` — no legacy key
+and no hardcoded URL (`:83-90`). It returns a frozen object every call — no caching, no state. Its one call site is
+`js/actors/apiactor.js:99`, guarded by a ternary; an empty constant is what triggers the APIActor throws
+`AUTH_URL_ABSENT` / `ROUTER_URL_ABSENT` / `API_BASE_ABSENT` (`js/actors/apiactor.js:116,120,124`).
+
+The api debug switch is domain-neutral: `apidebugenabled` (`:18-30`) reads `window.__FRAMEWORK_DEBUG__`,
+`window.__FRAMEWORK_DEBUG_CALLSITES__` and `window.__FRAMEWORK_DEBUG_ENDPOINTS__`; no KIS-prefixed key is read.
 
 *html.* `escapehtml(str)` (`:101-111`) returns `''` for a non-string and otherwise maps `& < > ' "` to
 `&amp; &lt; &gt; &#39; &quot;` per character (`:103-110`). `markdowntohtml(md)` (`:146-173`) escapes first

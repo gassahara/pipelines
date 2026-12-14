@@ -65,7 +65,12 @@ function ANIMATIONMOTION(PROPS) {
   if (COMPILED.OK === false) {
     throw ANIMATIONERROR(COMPILED.DETAIL, 'animation-motion', { PATH: COMPILED.PATH });
   }
-  return COMPILED.VALUE;
+  var OUT = {};
+  Object.keys(COMPILED.VALUE).forEach(function (K) { OUT[K] = COMPILED.VALUE[K]; });
+  if (typeof PROPS.svg === "string") { OUT.svg = PROPS.svg; }
+  else if (typeof PROPS.graphic === "string") { OUT.svg = PROPS.graphic; }
+  OUT.ast = COMPILED.VALUE;
+  return OUT;
 }
 
 function ANIMATIONPROPERTIES(PROPS, SIG, TYPE) {

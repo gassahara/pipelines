@@ -16,12 +16,12 @@ var deepmerge = function(target, source) {
 
 
 function apidebugenabled(callsiteid, endpoint) {
-  var master = (typeof window !== 'undefined' && window.__KIS_DEBUG__ === true);
-  var sites = (typeof window !== 'undefined' && window.__KIS_DEBUG_CALLSITES__) || null;
+  var master = (typeof window !== 'undefined' && window.__FRAMEWORK_DEBUG__ === true);
+  var sites = (typeof window !== 'undefined' && window.__FRAMEWORK_DEBUG_CALLSITES__) || null;
   if (sites !== null && typeof sites === 'object' && Object.prototype.hasOwnProperty.call(sites, callsiteid)) {
     return sites[callsiteid] === true;
   }
-  var map = (typeof window !== 'undefined' && window.__KIS_DEBUG_ENDPOINTS__) || null;
+  var map = (typeof window !== 'undefined' && window.__FRAMEWORK_DEBUG_ENDPOINTS__) || null;
   var epkey = (endpoint === undefined) ? callsiteid : endpoint;
   if (map !== null && typeof map === 'object' && Object.prototype.hasOwnProperty.call(map, epkey)) {
     return map[epkey] === true;
@@ -77,26 +77,26 @@ function apidebugdisplayplan(endpointmap, master, entries, callsitemap) {
 }
 
 function createapiconstants() {
-  var api = (typeof window !== 'undefined' && window.__KIS_API__ && typeof window.__KIS_API__ === 'object')
-    ? window.__KIS_API__
+  var api = (typeof window !== 'undefined' && window.__API_CONFIG__ && typeof window.__API_CONFIG__ === 'object')
+    ? window.__API_CONFIG__
     : {};
-  function pick(key, legacyKey, fallback) {
-    var fromApi = (typeof api[key] === 'string' && api[key] !== '') ? api[key] : '';
-    if (fromApi !== '') return fromApi;
-    var legacy = (typeof window !== 'undefined' && typeof window[legacyKey] === 'string' && window[legacyKey] !== '')
-      ? window[legacyKey] : '';
-    if (legacy !== '') return legacy;
-    return fallback;
+  function pick(key) {
+    var value = (typeof api[key] === 'string' && api[key] !== '') ? api[key] : '';
+    if (value !== '') return value;
+    return '';
   }
+  var AUTHURL = pick('authUrl');
+  var ROUTERURL = pick('routerUrl');
+  var APIBASE = pick('apiBase');
   return Object.freeze({
-    AUTHURL: pick('authUrl', '__KIS_AUTH_URL__',
-      'https://vflkhntzwfovnuyccxow.supabase.co/functions/v1/shared-frontend-api'),
-    ROUTERURL: pick('routerUrl', '__KIS_ROUTER_URL__',
-      'https://vflkhntzwfovnuyccxow.supabase.co/functions/v1/kis-router'),
-    APIBASE: pick('apiBase', '__KIS_API_BASE__',
-      'https://vflkhntzwfovnuyccxow.supabase.co/functions/v1')
+    AUTHURL: AUTHURL,
+    ROUTERURL: ROUTERURL,
+    APIBASE: APIBASE
   });
 }
+
+
+
 
 function escapehtml(str) {
   if (typeof str !== 'string') return '';

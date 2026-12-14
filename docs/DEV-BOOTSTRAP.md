@@ -1,0 +1,84 @@
+# DEV-BOOTSTRAP — the boot layer and the trigger path
+
+Audience: the developer who adds a manifest row, changes the boot, or traces a trigger from a DOM event
+to a stage walk. This document sits beside the eight layer documents (`docs/README.md`) and covers the one
+file the manifest does not list and the path that crosses the actor layer.
+
+## One file the manifest does not list
+
+`js/bootloader.js` defines the manifest and the boot functions; no row of `pipelinesmanifest`
+(`js/bootloader.js:1-467`) has `src: 'bootloader.js'`. A row has `src`, `provides`, optional `requires`,
+`owner`, `types`, `source` (`js/bootloader.js:2-4,115,126,283-289,444-466`).
+
+## The four gates and one report
+
+- `checkexistence` — every `provides` name is a defined global after that row loads
+  (`js/bootloader.js:473-480`), run per row (`:561-562`).
+- `checkregistration` — for a row with `owner`, `RESOLVEHANDLER(owner, type)` is a function for each
+  `types` entry (`js/bootloader.js:482-492`).
+- `checkstateregistration` — for `WORLDMAPACTOR`, `GETACTORSTATE('WORLDMAPACTOR')` is defined
+  (`js/bootloader.js:494-499`).
+- `checkrequirements` — no `requires` name is a host global (`js/bootloader.js:501-508,515-518`), and each
+  is provided by an earlier row (`:519-523`).
+`runpipelineboot` aggregates load, existence, registration and requirement failures once
+(`js/bootloader.js:535-552`); the result is `{ok, failures, loaded}` (`:550-551`).
+
+## The boot handshake
+
+`pipelinesbase` is `"js/"` (`js/bootloader.js:571`). `bootpipeline(ondone, options)` appends a `<script>`
+per row with `s.src = pipelinesbase + entry.src`, advances on `onload`, records `onerror`, and applies
+`options.mailboxconfig` once via `bootloadermailboxconfig` (opts)
+(`js/bootloader.js:572-595`; the mailbox config functions are `js/factory/mailboxconfig.js:60-80`).
+
+The base is host-controlled: `pipelinesbase` is a mutable `var` initialised to `"js/"` (`js/bootloader.js:571`);
+a host that serves the loader from another base assigns `window.pipelinesbase` after the loader script and before
+the host bootstrap (`kitchen/frontend/index.html:31-33`). The reference bootstrap's comment records that the
+assignment is not optional because both its preload and `bootpipeline` read the value at call time
+(`kitchen/frontend/appinit.js:48-51`).
+
+The host page loads `js/bootloader.js` itself (it is not a manifest row) and calls `bootpipeline`. The
+framework exposes `STARTWORLDMAPACTOR(options)`, which restores the world-map actor's state
+(`js/actors/worldmapactor.js:230-247`). A root program is invoked with `run(p, options)`:
+`options.baseenv` is the env fallback when `p.env` is unset, `options.frontendbase` is the base for a
+pipeline's `programs` entries, `options.roster === true` emits the initialization roster, and
+`options.strictrefonly` is propagated to nested pipeline elements
+(`js/factory/pipelineorchestration.js:131,174-178,544-545`).
+
+## The host side — APP and APPINIT
+
+APPINIT is host-side code, not a manifest row (`js/bootloader.js:1-467` has no row for `appinit.js`; the
+reference lives at `kitchen/frontend/appinit.js:1-277`). The host page `kitchen/frontend/index.html` runs three
+script steps in order — loader, `window.pipelinesbase` assignment, `appinit.js` (`:31-33`). The bootstrap preloads
+`factory/mailboxconfig.js` and applies `appinitmailboxconfig` (`kitchen/frontend/appinit.js:242-247`), calls
+`bootpipeline` with optional `window.APPINITBOOTLOADERMAILBOXCONFIG` (`:248-271`), waits for DOM readiness
+(`:212-240`), calls `STARTWORLDMAPACTOR()` (`:186-187`), loads the `frontmodules` table with a per-entry `testname`
+witness and a `window.onerror` capture (`:54-95,117-152`), loads the root program with `rootpipelineinitname` /
+`rootpipelineprobename` witnesses (`:96-98,154-167`) and invokes it with
+`{autorun: true, baseenv: {}, frontendbase: appinitbase, strictrefonly: true, roster: ...}` (`:169-184`). The full
+contract is in `docs/USER-APP-GUIDE.md` §4.
+
+## The trigger path
+
+- **Stage dispatch.** `runstage` selects by `(stage.control && stage.control.command) || null`, then
+  `stage.async === true`; EVENT, LOOP, RECOVERY, async and default branches
+  (`js/factory/pipelineorchestration.js:360-395`).
+- **EVENT registration.** `registereventstage` requires `sourceid` and `event`, builds the twelve-field
+  payload with `ENV: env || {}`, and `sendandawait`s `REGISTEREVENTLISTENER`
+  (`js/factory/pipelineorchestration.js:192-225`).
+- **Observer.** `ENSUREEVENTOBSERVER` binds `click`, `input` and `change` on `document` in capture phase
+  (`js/actors/renderactorevents.js:93-95`); a target without an `id` is dropped (`:42-46`); a producer
+  record matches `SOURCEID` and `EVENT` (`:8-21,50-55`); `EVENTTRIGGERED` goes to `HYPERVISORACTOR` with
+  `EVENTPAYLOAD: {TYPE, TARGETID}` (`:76-87`).
+- **Fired walk.** `HYPERVISORBEHAVIOREVENTTRIGGERED` shallow-copies the env into `ISOLATEDENV` and walks
+  with `runblocks` true (`js/actors/hypervisoractor.js:286-295`); the returned copy becomes the actor's
+  state (`js/actors/actorcore.js:129-148,180-184`), not a pipeline-env merge.
+- **Loop and recovery.** `runloop` calls `stage.control.fn(stage.control, state)` with two arguments
+  (`js/factory/pipelineorchestration.js:402`); `runrecovery` evaluates the predicate after a clean pass
+  with `error: null` (`:348-349`) and increments `env[<failingid> + 'retrycount']` (`:351-352`).
+- **Layout triggers.** `RELAYOUTTRIGGERTYPES` (`js/actors/renderactorrelayout.js:4-14`),
+  `RENDERRELAYOUTAFTER` after-hook (`js/actors/renderactor.js:116-117`;
+  `renderactorrelayout.js:560-577`), viewport watch (`renderactorrelayout.js:579-593`), single-flight
+  scheduling (`:541-556`).
+- **Actor registries.** `REGISTERACTORAFTERHOOK`/`GETACTORAFTERHOOKS`/`DISPATCHAFTERHOOKS`
+  (`js/actors/actorcore.js:51-84`); `CREATETRIGGERREGISTRY`/`REGISTERTRIGGER`/`UNREGISTERTRIGGER`/
+  `GETTRIGGERMAP`/`REVALIDATEALL` (`js/actors/actorcore.js:240-284`).

@@ -30,6 +30,8 @@ var MODALFORMTYPE = messagetype('MODALFORM', {
   SPEC: optionaltype(objecttype()),
   OPEN: optionaltype(booleantype()),
   CLOSEON: optionaltype(arraytype()),
+  FOCUS: optionaltype(stringtype()),
+  INERT: optionaltype(anytype()),
   BACKDROP: optionaltype(anytype()),
   TRANSFORMERS: optionaltype(arraytype()),
   VIEWPORT: optionaltype(objecttype())
@@ -363,10 +365,19 @@ function CONTAINERCLOSEMODAL(ID) {
     HOST.setAttribute('aria-hidden', 'true');
   }
   if (DIM) DIM.style.display = 'none';
-  if (RECORD.FOCUSED && typeof RECORD.FOCUSED.focus === 'function') {
-    try { RECORD.FOCUSED.focus(); } catch (E) { }
+  if (RECORD.INERTEL && typeof RECORD.INERTEL.removeAttribute === 'function') {
+    try { RECORD.INERTEL.removeAttribute('inert'); } catch (E) { }
+  }
+  var SHELL = document.getElementById('shellroot');
+  if (SHELL && RECORD.INERTEL !== SHELL && typeof SHELL.removeAttribute === 'function') {
+    try { SHELL.removeAttribute('inert'); } catch (E2) { }
+  }
+  var TARGET = RECORD.FOCUSED || document.getElementById('nav-auth');
+  if (TARGET && typeof TARGET.focus === 'function') {
+    try { TARGET.focus(); } catch (E3) { }
   }
   RECORD.FOCUSED = null;
+  RECORD.INERTEL = null;
   var RULES = CONTAINERCLOSERULES(RECORD);
   CONTAINEREMIT(HOST, 'modalclose', { id: String(ID), formid: RECORD.FORMID });
   return RULES;
@@ -916,6 +927,15 @@ function RENDERHANDLER_MODALFORM(ENV, ARGS) {
   CONTAINERCLEAR(HOSTID);
   CONTAINERCLEAR(BACKDROPID);
   var FOCUSED = document.activeElement;
+  var INERTEL = null;
+  if (ARGS.INERT === true || (typeof ARGS.INERT === 'string' && ARGS.INERT.length > 0)) {
+    var INERTTARGET = (typeof ARGS.INERT === 'string' && ARGS.INERT.length > 0)
+      ? document.getElementById(ARGS.INERT) : document.getElementById('shellroot');
+    if (INERTTARGET && typeof INERTTARGET.setAttribute === 'function') {
+      INERTTARGET.setAttribute('inert', '');
+      INERTEL = INERTTARGET;
+    }
+  }
   var DIM = null;
   if (WANTBACKDROP) {
     DIM = CONTAINERENSURE(BACKDROPID, 'div');
@@ -962,7 +982,8 @@ function RENDERHANDLER_MODALFORM(ENV, ARGS) {
   STATUS.setAttribute('aria-live', 'polite');
   HOST.appendChild(STATUS);
   var RECORD = { HOSTID: HOSTID, BACKDROPID: WANTBACKDROP ? BACKDROPID : null,
-    CLOSEID: CLOSEID, FORMID: FORMID, STATUSID: STATUSID, FOCUSED: FOCUSED, SPEC: SPEC };
+    CLOSEID: CLOSEID, FORMID: FORMID, STATUSID: STATUSID, FOCUSED: FOCUSED,
+    INERTEL: INERTEL, SPEC: SPEC };
   CONTAINERMODALS[ID] = RECORD;
   var CLOSEFN = function () { CONTAINERCLOSEMODAL(ID); };
   if (CONTAINERHAS(CLOSEON, 'close')) CLOSE.addEventListener('click', CLOSEFN);
@@ -974,8 +995,33 @@ function RENDERHANDLER_MODALFORM(ENV, ARGS) {
   }
   HOST.setAttribute('aria-hidden', (ARGS.OPEN === false) ? 'true' : 'false');
   if (ARGS.OPEN === false) CONTAINERCLOSEMODAL(ID);
-  if (typeof CLOSE.focus === 'function' && ARGS.OPEN !== false) {
-    try { CLOSE.focus(); } catch (E) { }
+  var FIRST = (ARGS.FOCUS === 'first')
+    ? (FORM.querySelector('input,select,textarea,button:not([disabled])') || CLOSE)
+    : CLOSE;
+  if (ARGS.OPEN !== false) {
+    HOST.addEventListener('keydown', function (EVENT) {
+      if (!EVENT || EVENT.key !== 'Tab') return;
+      var ITEMS = HOST.querySelectorAll('input,select,textarea,button:not([disabled]),a[href]');
+      if (!ITEMS || ITEMS.length === 0) return;
+      var FIRSTITEM = ITEMS[0];
+      var LASTITEM = ITEMS[ITEMS.length - 1];
+      if (EVENT.shiftKey && (document.activeElement === FIRSTITEM || document.activeElement === HOST)) {
+        EVENT.preventDefault();
+        LASTITEM.focus();
+      } else if (!EVENT.shiftKey && document.activeElement === LASTITEM) {
+        EVENT.preventDefault();
+        FIRSTITEM.focus();
+      }
+    });
+    var FOCUSFN = function () {
+      var FOCUSTARGET = (ARGS.FOCUS === 'first')
+        ? (FORM.querySelector('input,select,textarea,button:not([disabled])') || CLOSE)
+        : CLOSE;
+      if (FOCUSTARGET && typeof FOCUSTARGET.focus === 'function') {
+        try { FOCUSTARGET.focus(); } catch (E1) { }
+      }
+    };
+    if (typeof setTimeout === 'function') { setTimeout(FOCUSFN, 0); } else { FOCUSFN(); }
   }
   return { RESPONSE: {
     APPLIED: true,
