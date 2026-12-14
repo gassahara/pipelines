@@ -209,6 +209,15 @@ function createblockcompilers(blocktypes, inheritedkeys, options) {
 
   compilers[blocktypes.domquery] = function(merged, id, sig) {
     logdebug(blockcompilerstate, '[BLOCKCOMPILER]', 'compiling DOMQUERY block:', id, 'command:', merged.command && merged.command.COMMAND);
+    var gatecmd = merged.command && merged.command.COMMAND;
+    if (gatecmd === 'palettegenerate') {
+      var gateprops = merged.command.properties || {};
+      var gaters = gateprops.ruleset;
+      var gatevalid = typeof gaters === 'function' || (typeof gaters === 'string' && gaters.length > 0);
+      if (!gatevalid) {
+        throw new Error('[DOMQUERY] palettegenerate block "' + id + '" requires command.properties.ruleset as a function or a non-empty resolveable string, got ' + (gaters === undefined ? 'undefined' : (Array.isArray(gaters) ? 'array' : typeof gaters)));
+      }
+    }
     var innerfn = function(env) {
       var cmd = merged.command && merged.command.COMMAND;
       if (!cmd) throw new Error('[DOMQUERY] requires COMMAND');
@@ -233,6 +242,9 @@ function createblockcompilers(blocktypes, inheritedkeys, options) {
       var resolvedoverrides = props.overrides;
       if (typeof props.overrides === 'string' && (containspathaccessorchars(props.overrides) || (sig.inputs || []).indexOf(props.overrides) !== -1)) {
         resolvedoverrides = compilepathaccessor(props.overrides)(env);
+      }
+      if (cmd === 'palettegenerate' && typeof resolvedruleset !== 'function') {
+        throw new Error('[DOMQUERY] palettegenerate block "' + id + '" RULESET must resolve to a function, got ' + (resolvedruleset === undefined ? 'undefined' : (Array.isArray(resolvedruleset) ? 'array' : typeof resolvedruleset)));
       }
       var resolvedaxes = props.axes;
       if (typeof props.axes === 'string' && (containspathaccessorchars(props.axes) || (sig.inputs || []).indexOf(props.axes) !== -1)) {
