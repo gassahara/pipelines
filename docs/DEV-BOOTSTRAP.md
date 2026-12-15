@@ -68,16 +68,18 @@ contract is in `docs/USER-APP-GUIDE.md` §4.
 - **Stage dispatch.** `runstage` selects by `(stage.control && stage.control.command) || null`, then
   `stage.async === true`; EVENT, LOOP, RECOVERY, async and default branches
   (`js/factory/pipelineorchestration.js:360-395`).
-- **EVENT registration.** `registereventstage` requires `sourceid` and `event`, builds the twelve-field
-  payload with `ENV: env || {}`, and `sendandawait`s `REGISTEREVENTLISTENER`
-  (`js/factory/pipelineorchestration.js:192-225`).
+- **EVENT registration.** `registereventstage` accepts `control.trigger` as a block value (compiled through
+  `compileblock` to a frozen trigger value) or the legacy `sourceid`/`event` control, builds the payload with
+  `TRIGGER`, `CONTROL`, `ELEMENTS`, `STAGE`, `ENV`, and `sendandawait`s `REGISTEREVENTLISTENER`
+  (`js/factory/pipelineorchestration.js:193-247`).
 - **Observer.** `ENSUREEVENTOBSERVER` binds `click`, `input` and `change` on `document` in capture phase
   (`js/actors/renderactorevents.js:93-95`); a target without an `id` is dropped (`:42-46`); a producer
   record matches `SOURCEID` and `EVENT` (`:8-21,50-55`); `EVENTTRIGGERED` goes to `HYPERVISORACTOR` with
   `EVENTPAYLOAD: {TYPE, TARGETID}` (`:76-87`).
-- **Fired walk.** `HYPERVISORBEHAVIOREVENTTRIGGERED` shallow-copies the env into `ISOLATEDENV` and walks
-  with `runblocks` true (`js/actors/hypervisoractor.js:286-295`); the returned copy becomes the actor's
-  state (`js/actors/actorcore.js:129-148,180-184`), not a pipeline-env merge.
+- **Fired walk.** `HYPERVISORBEHAVIOREVENTTRIGGERED` shallow-copies the env into `ISOLATEDENV`, sets
+  `ISOLATEDENV.triggerevent` to a shallow copy of `EVENTPAYLOAD`, and walks with `runblocks` true
+  (`js/actors/hypervisoractor.js:280-303`); the returned copy becomes the actor's state
+  (`js/actors/actorcore.js:129-148,180-184`), not a pipeline-env merge.
 - **Loop and recovery.** `runloop` calls `stage.control.fn(stage.control, state)` with two arguments
   (`js/factory/pipelineorchestration.js:402`); `runrecovery` evaluates the predicate after a clean pass
   with `error: null` (`:348-349`) and increments `env[<failingid> + 'retrycount']` (`:351-352`).
@@ -88,3 +90,10 @@ contract is in `docs/USER-APP-GUIDE.md` §4.
 - **Actor registries.** `REGISTERACTORAFTERHOOK`/`GETACTORAFTERHOOKS`/`DISPATCHAFTERHOOKS`
   (`js/actors/actorcore.js:51-84`); `CREATETRIGGERREGISTRY`/`REGISTERTRIGGER`/`UNREGISTERTRIGGER`/
   `GETTRIGGERMAP`/`REVALIDATEALL` (`js/actors/actorcore.js:240-284`).
+
+## Trigger block types (P1–P9 materialisation)
+
+- **Compiler extension.** `js/factory/blockcompilerstriggers.js` (manifest row `js/bootloader.js:336-343`) registers five block types and compilers: `triggerelement`, `triggerwindow`, `triggerlocation`, `triggerviewport`, `triggertime` (ten `registerblockcompilerextension` calls).
+- **Observers.** `ENSUREEVENTOBSERVER` (`js/actors/renderactorevents.js:134-186`) keeps the three document capture binds and the legacy GC `domevent` path; `ENSUREWINDOWKINDS` (`:123-132`) binds `popstate`, `hashchange`, `resize`, `orientationchange` on `window` per registered kind.
+- **Handler and timers.** `RENDERHANDLER_REGISTEREVENTLISTENER` (`js/actors/renderactorhandlerio.js:231-306`) builds a per-kind trigger record keyed `PIPELINEID\0STAGEID\0BLOCKID`, owns `setTimeout` timers for `time` (one-shot or `repeat`), element-bound `mouseenter`/`mouseleave` listeners for `hover`/`mouseexit`, and the `UNREGISTERTRIGGER` command (`:331-358`) releases the record.
+- **Env channel.** The fired walk writes `triggerevent` into its env copy (`js/actors/hypervisoractor.js:280-303`); `EVENTPAYLOAD` follows the per-kind field table of `ANALYSIS.md` §7 P7.

@@ -322,7 +322,8 @@ function validatespawncontracts(pipeline) {
 
 
 function validateblocktype(block) {
-  var valid = ['fn', 'api', 'fetch', 'writer', 'domquery', 'io', 'crypto', 'wait', 'executionquery'];
+  var valid = ['fn', 'api', 'fetch', 'writer', 'domquery', 'io', 'crypto', 'wait', 'executionquery',
+    'triggerelement', 'triggerwindow', 'triggerlocation', 'triggerviewport', 'triggertime'];
   if (!block.type || valid.indexOf(block.type) === -1) {
     return ['BLOCK TYPE: block "' + block.id + '" invalid type: ' + block.type];
   }
@@ -380,10 +381,22 @@ function validateblockproperties(block) {
 function validateeventstage(stage) {
   var errors = [];
   if (!stage.control || stage.control.command !== 'EVENT') return errors;
-  if (!stage.control.sourceid || typeof stage.control.sourceid !== 'string' || stage.control.sourceid.trim() === '') {
+  var decl = stage.control.trigger;
+  if (decl !== undefined && decl !== null) {
+    if (typeof decl !== 'object' || decl.element !== 'BLOCK') {
+      errors.push('EVENT stage "' + stage.id + '" control.trigger must be a block value');
+      return errors;
+    }
+    var KNOWN = (typeof TRIGGERBLOCKKINDS !== 'undefined') && Object.prototype.hasOwnProperty.call(TRIGGERBLOCKKINDS, decl.type);
+    if (typeof decl.type !== 'string' || !KNOWN) {
+      errors.push('EVENT stage "' + stage.id + '" control.trigger has unknown trigger block type: ' + String(decl.type));
+    }
+    return errors;
+  }
+  if (typeof stage.control.sourceid !== 'string' || stage.control.sourceid.trim() === '') {
     errors.push('EVENT stage "' + stage.id + '" requires control.sourceid (non-empty string)');
   }
-  if (!stage.control.event || typeof stage.control.event !== 'string' || stage.control.event.trim() === '') {
+  if (typeof stage.control.event !== 'string' || stage.control.event.trim() === '') {
     errors.push('EVENT stage "' + stage.id + '" requires control.event (non-empty string)');
   }
   return errors;

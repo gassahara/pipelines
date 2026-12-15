@@ -16,10 +16,10 @@ panelmeasure (`:344`), containers (`:437`).
 
 ## Conventions, stated once
 
-The command surface is 72 distinct types. The host's `types` array (`js/bootloader.js:251-270`) holds 73 entries and 72
-distinct: `GETLAYOUT` appears twice, at `:255` and `:269`. Those 72 are exactly the 72
+The command surface is 73 distinct types. The host's `types` array (`js/bootloader.js:251-270`) holds 74 entries and 73
+distinct: `GETLAYOUT` appears twice, at `:255` and `:269`. Those 73 are exactly the 73
 `REGISTERACTORMESSAGE('RENDERACTOR', …)` calls the members make — queries 11, animation 2, setters 13, layout 14, theme
-11, legibility 1, io 12, canonical 1, relayout 1, containers 6. Seventy are defined by the members as `messagetype(…)`;
+11, legibility 1, io 13, canonical 1, relayout 1, containers 6. Seventy-one are defined by the members as `messagetype(…)`;
 two are borrowed — `PINGTYPE` from `js/actors/mailactor.js:4` and `RECOVERTYPE` from `js/actors/debugactor.js:15`, both
 loaded earlier (`js/bootloader.js:116`, `:132`) and both registered here by the io member
 (`js/actors/renderactorhandlerio.js:273`, `:300`).
@@ -517,7 +517,7 @@ The recorded choice is that a pass cannot nest: `RELAYOUTSTATE.INPASS` spans the
 
 The host registers the owner and binds the relayout member to its lifecycle, and that is all it does directly: `makebehaviour('RENDERACTOR')` (`:112`), `REGISTERDISPATCH('RENDERACTOR', RENDERBEHAVIOR)` (`:114`), then `REGISTERACTORAFTERHOOK('RENDERACTOR', RENDERRELAYOUTAFTER)` (`:116`) and `RENDERRELAYOUTWATCH()` (`:117`). Both names are defined in `actors/renderactorrelayout.js` (`:560`, `:579`), which is concatenated before the host (`js/bootloader.js:229` versus `:238`), so the calls are resolved by load order rather than by hoisting.
 
-The owner's surface is the 73-entry `types` array at the manifest (`js/bootloader.js:251-270`), mirrored in the script as `RENDERACTORNAMES` (`:29-106`) — 74 entries, 73 distinct, `GETLAYOUT` twice at `:49` and `:103`, because the names object also carries the three response types `DOMRESULT`, `EVENTLISTENERREGISTERED`, `SCRIPTLOADED` (`:94-96`).
+The owner's surface is the 74-entry `types` array at the manifest (`js/bootloader.js:251-270`), mirrored in the script as `RENDERACTORNAMES` (`:29-106`) — 75 entries, 74 distinct, `GETLAYOUT` twice at `:49` and `:103`, because the names object also carries the three response types `DOMRESULT`, `EVENTLISTENERREGISTERED`, `SCRIPTLOADED` (`:94-96`).
 
 The 24 `ENQUEUE*` helpers are one factory: `CREATEENQUEUER(TYPE, IDREQUIRED, EXTRAPAYLOADFN)` (`:123`) slices the arguments, lifts the first into `ID` when `IDREQUIRED` is true (`:127-129`), merges the extra payload (`:130-133`), detects an optional response specification from the last argument (`:134-138`) and sends with `SENDINSTRUCTION('RENDERACTOR', TYPE, PAYLOAD, TAG, 'system', RESPONSESPEC)` (`:139`). Eighteen require an id and six do not — `CREATEELEMENT`, `CREATECONTAINER`, `CREATEFROMHTML`, `GETVIEWPORT`, `GETSCREEN`, `MATCHMEDIA` (`:150-152`, `:164-166`) — and the tag is generated per call (`:128`), so two identical writes are two commands.
 
@@ -608,3 +608,7 @@ Replies: `PANELBUILD` answers `{ APPLIED, PANELID, SHAPE, ROLE, MAXWIDTH, GAP, H
 **Arguments**
 
 Three choices are recorded. A build is a replace: `CONTAINERCLEAR` removes up to four nested elements with the same id before `CONTAINERENSURE` recreates (`:153-164`, `:388`, `:424`), so `PANELBUILD` is idempotent — reusing whatever is there is refused because a panel's children are decided by `PANELDECIDE` from measured content, and stale children would be measured. A build does not measure inline: it schedules a relayout pass unless `OPTIONS.immediate` is set (`:405-410`, `:454-459`), refusing the synchronous pass as the default because the element it just wrote has not been laid out yet. And `PANELGUARD` (`:575-583`) refuses to remove a subtree holding a live surface without `FORCE`, naming the holder rather than the target.
+
+## Trigger block extensions (P1–P9)
+
+Five trigger block types extend the compiler table at boot from `js/factory/blockcompilerstriggers.js` (manifest row `js/bootloader.js:336-343`): `triggerelement`, `triggerwindow`, `triggerlocation`, `triggerviewport`, `triggertime`. The render slice carries `TRIGGERS` and `TRIGGEROBSERVERS` (`js/actors/renderactorprimitives.js:98-112`). The events member now adds `TRIGGERKINDOBSERVERS`, `TRIGGERKEY`, `TRIGGERMAPOF`, `TRIGGERFIRE`, `TRIGGERMATCHING`, `ENSUREWINDOWTRIGGEROBSERVER`, `TRIGGERWINDOWDISPATCH` and `ENSUREWINDOWKINDS` (`js/actors/renderactorevents.js:36-127`); `ENSUREEVENTOBSERVER` (`:134-186`) keeps the three document capture binds for `click`/`input`/`change`, skips `hover`/`mouseexit` in the document handler, and the legacy GC `domevent` path is preserved. The io member adds the `UNREGISTERTRIGGER` type and `RENDERHANDLER_UNREGISTERTRIGGER` (`js/actors/renderactorhandlerio.js:331-358`), and `RENDERHANDLER_REGISTEREVENTLISTENER` (`:231-306`) now builds a per-kind trigger record with timers and element-bound hover listeners. `RENDERACTORNAMES` gains `UNREGISTERTRIGGER` (`js/actors/renderactor.js:61`), so the owner's `types` array holds 74 entries / 73 distinct and the names object 75 entries / 74 distinct. Line citations in the earlier sections of this document predate the P1–P9 edits (CB12 drift notice) and were not renumbered.

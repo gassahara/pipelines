@@ -589,14 +589,7 @@ The four-key test is a fingerprint of one specific corruption — the render act
 reply was expected — and it is the same four keys the domquery compiler repeats at
 `js/factory/blockcompilersblocks.js:339-343`.
 
-*`registereventstage`.* `(stage, pipelinename, stagepath, env, options)` (`:192-225`) requires
-`stage.control.sourceid` and `stage.control.event`, else rejects with `[registereventstage] EVENT stage missing
-sourceid/event` (`:196`); it sends a twelve-field payload to `RENDERACTOR` `REGISTEREVENTLISTENER` (`:198-216`)
-carrying the unevaluated `ELEMENTS` and the whole `STAGE` (`:205-206`), so registration defers execution to the
-event; a reply with `error` throws `[registereventstage] Registration failed for <stageid>: <error>` (`:219`);
-anything else resolves `true` (`:221-223`).
-
-*The EVENT env, end to end.* Registration carries the live env reference in the payload (`js/factory/pipelineorchestration.js:207`). The render observer binds `click`, `input` and `change` on `document` in capture phase, drops an event whose target has no `id`, and matches `SOURCEID` + `EVENT` against the producer record (`js/actors/renderactorevents.js:42-55,93-95`); it sends `EVENTTRIGGERED` to `HYPERVISORACTOR` with `EVENTPAYLOAD: {TYPE, TARGETID}` (`js/actors/renderactorevents.js:76-87`). `HYPERVISORBEHAVIOREVENTTRIGGERED` copies the current keys of that env into `ISOLATEDENV` and walks the stage on the copy with `runblocks` true (`js/actors/hypervisoractor.js:286-295`); the returned copy becomes that actor's next state and is not merged into the pipeline env (`js/actors/actorcore.js:129-148,180-184`). So writes made to the pipeline env before firing are visible to the fired read, and the fired run's own writes are discarded.
+*`registereventstage`.* `(stage, pipelinename, stagepath, env, options)` (`:193-247`) dispatches on `stage.control.trigger`: when present it must be a block value (`element: 'BLOCK'`), is compiled through `compileblock` and must yield a frozen trigger value, else the returned promise rejects with `[registereventstage] …` (`:193-211`); when absent the legacy branch still requires `sourceid` and `event`, else rejects with `[registereventstage] EVENT stage missing sourceid/event` (`:212-215`). It sends the payload to `RENDERACTOR` `REGISTEREVENTLISTENER` (`:216-232`) carrying `TRIGGER`, `CONTROL`, the unevaluated `ELEMENTS`, the whole `STAGE` and `ENV`; a reply with `error` throws `[registereventstage] Registration failed for <stageid>: <error>`; anything else resolves `RESULT`, `result` or `true`. The five trigger block types and their compilers live in `js/factory/blockcompilerstriggers.js` (manifest row `js/bootloader.js:336-343`); they extend the compiler table at boot without changing the fourteen base types listed above.
 
 *`processnestedstage`.* `(childstage, ...)` (`:227-231`) returns a one-argument closure that calls `runstage` on
 the child with the same env — the adapter that lets a `STAGE` element sit in an element list.
@@ -728,3 +721,7 @@ block type. The two choices the file records are visible as branches: *a weight 
 (`:93`), so a zero-weight witness is refused at construction rather than silently contributing nothing; and
 *`runtheories` refuses an empty theory list* (`:167-169`) rather than returning a null winner, so a caller cannot
 mistake "no theory" for "a theory that scored nothing".
+
+### Trigger block types (P1–P9)
+
+Five block types are registered by extension rather than by the base table: `triggerelement` (`sourceid` non-empty string, `event` in `click|input|change|hover|mouseexit`), `triggerwindow` (`event` in `resize|orientationchange|popstate|hashchange`), `triggerlocation` (no attrs), `triggerviewport` (`minwidthdelta` default 8, `minheightdelta` default 0, both finite >= 0) and `triggertime` (`delay` finite > 0, `repeat` default false). Each has a 4-argument compiler in `js/factory/blockcompilerstriggers.js` returning a frozen trigger value; `registerblockcompilerextension` is called ten times (five `blocktypes`, five `compilers`) in that file, which provides eleven globals and whose manifest row is `js/bootloader.js:336-343`. `control.trigger` is a block value; legacy `{sourceid, event}` control remains accepted. Variant `validateeventstage` accepts block-trigger controls with known type and `validateblocktype` admits the five type names (`js/typesystem.js:325,380-402`).

@@ -1,4 +1,4 @@
-# SYSTEM-MAP — the 74 manifest entries, one per row
+# SYSTEM-MAP — the 75 manifest entries, one per row
 
 `js/bootloader.js` holds one array, `pipelinesmanifest` (`:1-467`), and the boot is nothing but a walk over it.
 Every loadable script in this tree is a row there; nothing loads that is not in it, and everything in it must define
@@ -40,7 +40,7 @@ check in `js/bootloader.js:469-595` reads it.
 
 ## 2 THE MAP
 
-74 rows, in manifest order, one per entry. Sources: `js/bootloader.js:1-467` (the rows), `:469-526` (the checks).
+75 rows, in manifest order, one per entry. Sources: `js/bootloader.js:1-467` (the rows), `:469-526` (the checks).
 
 | src | layer | publishes (count) | requires | owner/types | documented in |
 | --- | --- | --- | --- | --- | --- |
@@ -104,6 +104,7 @@ check in `js/bootloader.js:469-595` reads it.
 | `factory/pipelineorchestration.js` | DECLARATION | 12 | — | — | `DEV-DECLARATION.md` |
 | `factory/pipelinediagnostics.js` | DECLARATION | 3 | — | — | `DEV-DECLARATION.md` |
 | `factory/blockcompiler.js` | DECLARATION | 10 | — | — | `DEV-DECLARATION.md` |
+| `factory/blockcompilerstriggers.js` | COMPILERS | 11 | registerblockcompilerextension | — | `DEV-COMPILERS.md` |
 | `factory/panelheuristics.js` | DOMAINS | 32 | — | — | `DEV-DOMAINS.md` |
 | `actors/renderactorhandlerpanelmeasure.js` | ACTORS-RENDER | 8 | — | — | `DEV-ACTORS-RENDER.md` |
 | `factory/reflectiveobject.js` | DOMAINS | 20 | — | — | `DEV-DOMAINS.md` |
@@ -131,8 +132,8 @@ Eight names, one document each, one row of the table each. The counts are the ta
   in, validated function blocks out. → `DEV-LANGUAGE.md`
 - **DECLARATION — 8** · the compiler host `factory/blockcompiler.js` (`:322`), the six files concatenated into it (§4),
   and `factory/theory.js`, which is not. Blocks in, declared pipeline out. → `DEV-DECLARATION.md`
-- **COMPILERS — 5** · the five extensions that register themselves on the host — every one of the five names
-  `registerblockcompilerextension` in its `requires` (`:360`, `:391`, `:402`, `:408`, `:430`). → `DEV-COMPILERS.md`
+- **COMPILERS — 6** · the six extensions that register themselves on the host — every one of the six names
+  `registerblockcompilerextension` in its `requires` (`:337`, `:360`, `:391`, `:402`, `:408`, `:430`). → `DEV-COMPILERS.md`
 - **ACTORS-CORE — 8** · `actors/actorcore.js` (78 names, the largest row) plus the seven actors; six of the eight
   declare `owner`+`types`. → `DEV-ACTORS-CORE.md`
 - **ACTORS-RENDER — 16** · `actors/renderactor.js` and the fifteen `renderactor*` handler files; fourteen of the
@@ -145,11 +146,11 @@ Eight names, one document each, one row of the table each. The counts are the ta
 The sum, written as the table counts it:
 
 ```
-KERNEL 8 + LANGUAGE 4 + DECLARATION 8 + COMPILERS 5 = 25
+KERNEL 8 + LANGUAGE 4 + DECLARATION 8 + COMPILERS 6 = 26
 ACTORS-CORE 8 + ACTORS-RENDER 16 = 24
 DOMAINS 14 + TRANSDUCERS 11 = 25
 
-8 + 4 + 8 + 5 + 8 + 16 + 14 + 11 = 74
+8 + 4 + 8 + 6 + 8 + 16 + 14 + 11 = 75
 ```
 
 Eight addends, eight names, eight documents. The upstream analysis numbers the kernel `L0+L7+L8`
@@ -234,17 +235,19 @@ failure, not a lint warning.
 
 Measured against the array as it stands:
 
-- **872** provides names over 74 rows, **854** distinct. The 18 republications are exactly `SUBMIT`, `EXPECT` and
+- **883** provides names over 75 rows, **865** distinct. The 18 republications are exactly `SUBMIT`, `EXPECT` and
   `GETACTIONRESULT`, seven times each, one set per actor facade (`:113`, `:125`, `:129`, `:135`, `:146`, `:249`, `:457`).
   `checkexistence` tests these repeatedly and each test is independent, so a repeated name is redundancy, not a defect.
-- **90** `requires` names on **12** rows, every one of them published by an earlier row or not at all — replaying
+- **91** `requires` names on **13** rows, every one of them published by an earlier row or not at all — replaying
   `checkrequirements` over `:1-467` produces no failure.
-- `RENDERACTOR`'s `types` array holds **73 entries, 72 distinct**: `GETLAYOUT` appears at `:255` and again at `:269`.
+- `RENDERACTOR`'s `types` array holds **74 entries, 73 distinct**: `GETLAYOUT` appears at `:255` and again at `:269`.
   `checkregistration` queries each entry, so the duplicate is queried twice and passes twice. Quote the type count as
-  73 entries / 72 distinct, never as 73 types.
+  74 entries / 73 distinct, never as 74 types.
 
 Failure reporting is deferred to one point: `aggregate` concatenates load failures (`:559`), existence failures
 (`:562`), registration and state failures (`:540-542`) and requirement failures (`:545`), and calls `report` once —
 `ok: false` with the whole list, or `ok: true` (`:550-551`). The browser driver `bootpipeline` (`:572-586`) logs the
 outcome at `:589` or `:591`, and writes the deferred mailbox config on the first script that loads, once
 (`:578-581`).
+
+Note (P1–P9 materialisation): the manifest now carries 75 rows; `factory/blockcompilerstriggers.js` (COMPILERS, 11 provides, requires `registerblockcompilerextension`) was inserted after `factory/blockcompiler.js` (`js/bootloader.js:336-343`), the `RENDERACTOR` `types` array gained `UNREGISTERTRIGGER` (`js/bootloader.js:259`, 74 entries / 73 distinct), and line citations elsewhere in this document predate the edits (CB12 drift notice).

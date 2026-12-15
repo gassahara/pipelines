@@ -285,6 +285,10 @@ function HYPERVISORBEHAVIOREVENTTRIGGERED(ENV, ARGS) {
   }
   var ISOLATEDENV = {};
   Object.keys(ARGS.ENV || {}).forEach(function(K) { ISOLATEDENV[K] = ARGS.ENV[K]; });
+  var PAYLOAD = (ARGS.EVENTPAYLOAD && typeof ARGS.EVENTPAYLOAD === 'object') ? ARGS.EVENTPAYLOAD : {};
+  var COPY = {};
+  Object.keys(PAYLOAD).forEach(function(K) { COPY[K] = PAYLOAD[K]; });
+  ISOLATEDENV.triggerevent = COPY;
   return orchestratestage(
     ARGS.STAGE,
     ARGS.PIPELINEID || 'event',

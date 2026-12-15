@@ -1,13 +1,14 @@
-# DEV-COMPILERS — the five type-specific compilers (L3)
+# DEV-COMPILERS — the six type-specific compilers (L3)
 
 Audience: the developer who writes the next type-specific compiler. This is the tree's most common extension
-point, and the five files here are five instances of one shape: a block type whose work is a message to an actor,
-whose outputs are bound from the reply.
+point, and the six files here are six instances of one shape: a block type whose work is a message to an actor,
+whose outputs are bound from the reply (the sixth, `factory/blockcompilerstriggers.js`, is value-producing: its
+compilers return a frozen trigger value and wrap nothing).
 
-This document covers 5 elements: `factory/blockcompilerscontainers.js`, `factory/blockcompilersanimation.js`,
-`factory/blockcompilerslegibility.js`, `factory/blockcompilerslayout.js`, `factory/blockcompilersascii.js` — one
-`###` section each, in manifest order, and the coverage claim is the heading count: five headings, five rows.
-
+This document covers 6 elements: `factory/blockcompilerscontainers.js`, `factory/blockcompilersanimation.js`,
+`factory/blockcompilerslegibility.js`, `factory/blockcompilerslayout.js`, `factory/blockcompilersascii.js`,
+`factory/blockcompilerstriggers.js` — one `###` section each, in manifest order, and the coverage claim is the
+heading count: six headings, six rows.
 ## The shared shape
 
 All five register the same way: two `registerblockcompilerextension` calls per block type, one for the type and one
@@ -334,3 +335,27 @@ Messages:
 of mutating the graph in place. The alternative — write the layer onto each edge where it is produced — would make
 the relation pass depend on object order; the copy costs one allocation per edge and keeps `relrelate` a pure
 function of the plan and the rules.
+
+### factory/blockcompilerstriggers.js
+
+**Surface**
+
+```
+TRIGGERBLOCKKINDS TRIGGERELEMENTEVENTS TRIGGERWINDOWEVENTS TRIGGEREVENTALIASES
+TRIGGERLISTCONTAINS TRIGGERFAIL
+TRIGGERELEMENTCOMPILER TRIGGERWINDOWCOMPILER TRIGGERLOCATIONCOMPILER
+TRIGGERVIEWPORTCOMPILER TRIGGERTIMECOMPILER
+```
+
+**Workings.** Eleven globals, all advertised; the manifest row (`js/bootloader.js:336-343`) requires
+`registerblockcompilerextension`. Ten calls register the five trigger block types (`triggerelement`,
+`triggerwindow`, `triggerlocation`, `triggerviewport`, `triggertime`): one `blocktypes` and one `compilers`
+triple each. Each compiler has the four-argument shape `(MERGED, ID, SIG, INHERITED)`, validates its own
+attributes (element: non-empty `sourceid` plus declared `event`; window: declared `event`; viewport: finite
+`minwidthdelta`/`minheightdelta >= 0` with defaults 8/0; time: finite `delay > 0` plus boolean `repeat`), and
+returns a one-argument function yielding a frozen trigger descriptor under key `TRIGGER`. Invalid input throws
+`TRIGGERFAIL(KIND, message)` with `diagnostic.KIND = 'trigger-invalid'`. No analyzer entry is registered and no
+`wrapcompiledfn`/`wrapblockresult` is used. Its consumers are `registereventstage`
+(`js/factory/pipelineorchestration.js:193-247`) and the `RENDERACTOR` trigger handler
+(`js/actors/renderactorhandlerio.js:231-306,331-358`). Line citations in the five sections above predate the
+P1–P9 edits (CB12 drift notice).

@@ -191,17 +191,42 @@ function processpipelineelement(el, pipelinename, stagepath, inherited, options)
 }
 
 function registereventstage(stage, pipelinename, stagepath, env, options) {
-  var sourceid = stage.control.sourceid;
-  var event = stage.control.event;
-  if (!sourceid || !event) {
-    return Promise.reject(new Error('[registereventstage] EVENT stage missing sourceid/event'));
+  var CONTROL = stage.control || {};
+  var TRIGGER = null;
+  var DECL = CONTROL.trigger;
+  if (DECL !== undefined && DECL !== null) {
+    if (typeof DECL !== 'object' || DECL.element !== 'BLOCK') {
+      return Promise.reject(new Error('[registereventstage] EVENT stage control.trigger must be a block value'));
+    }
+    try {
+      var constants = makecompilerconstants(options || {});
+      var compiled = compileblock(DECL, {}, constants, options || {});
+      var specout = compiled(env || {});
+      TRIGGER = (specout && specout.TRIGGER) ? specout.TRIGGER : null;
+    } catch (E) {
+      return Promise.reject(new Error('[registereventstage] ' + (E && E.message ? E.message : String(E))));
+    }
+    if (!TRIGGER) {
+      return Promise.reject(new Error('[registereventstage] trigger block ' + String(DECL.id) + ' produced no trigger'));
+    }
+  } else {
+    var sourceid = CONTROL.sourceid;
+    var event = CONTROL.event;
+    if (!sourceid || !event) {
+      return Promise.reject(new Error('[registereventstage] EVENT stage missing sourceid/event'));
+    }
+    TRIGGER = Object.freeze({
+      KIND: 'element', SOURCEID: sourceid, EVENT: event,
+      DOMEVENT: TRIGGEREVENTALIASES[event] || event
+    });
   }
   var payload = {
     PIPELINEID: pipelinename,
     STAGEID: stage.id,
     STAGEPATH: stagepath,
-    SOURCEID: sourceid,
-    EVENT: event,
+    SOURCEID: (typeof TRIGGER.SOURCEID === 'string') ? TRIGGER.SOURCEID : '',
+    EVENT: (typeof TRIGGER.EVENT === 'string' && TRIGGER.EVENT.length > 0) ? TRIGGER.EVENT : TRIGGER.KIND,
+    TRIGGER: TRIGGER,
     CONTROL: stage.control,
     ELEMENTS: stage.elements,
     STAGE: stage,
@@ -209,10 +234,6 @@ function registereventstage(stage, pipelinename, stagepath, env, options) {
     BRIEFCASE: stage.briefcase || {},
     OPTIONS: options || {}
   };
-  
-  
-  
-  
   var RNAMES = RENDERACTORNAMES();
   return sendandawait('RENDERACTOR', RNAMES.REGISTEREVENTLISTENER, payload, mailboxresolve('mailboxwaittimeout'), RNAMES.EVENTLISTENERREGISTERED)
     .then(function(response) {
