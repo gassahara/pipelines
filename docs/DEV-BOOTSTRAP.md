@@ -10,18 +10,24 @@ file the manifest does not list and the path that crosses the actor layer.
 (`js/bootloader.js:1-467`) has `src: 'bootloader.js'`. A row has `src`, `provides`, optional `requires`,
 `owner`, `types`, `source` (`js/bootloader.js:2-4,115,126,283-289,444-466`).
 
-## The four gates and one report
+## The five gates and one report
 
 - `checkexistence` — every `provides` name is a defined global after that row loads
-  (`js/bootloader.js:473-480`), run per row (`:561-562`).
-- `checkregistration` — for a row with `owner`, `RESOLVEHANDLER(owner, type)` is a function for each
-  `types` entry (`js/bootloader.js:482-492`).
-- `checkstateregistration` — for `WORLDMAPACTOR`, `GETACTORSTATE('WORLDMAPACTOR')` is defined
-  (`js/bootloader.js:494-499`).
+  (`js/bootloader.js:475-482`), run per row.
+- `checkregistration` — for a row with `owner`, each `types` entry resolves through
+  `MAILACTORRESOLVETYPE(owner, type)` to a type value whose `iface` is an object, and `RESOLVEHANDLER(owner, type)`
+  is a function (`js/bootloader.js:484-494`); a failure is recorded as `{src, missingtypes}` and collected, not
+  thrown.
+- `checkmanifesttypes` — compares every registered `(owner, type)` pair in `MAILACTORVOCABULARY` with the
+  manifest's `owner`/`types` entries and returns one drift row `{OWNER, TYPE, KIND}` per disagreement with `KIND`
+  `manifest-only` (listed in the manifest, not registered) or `registry-only` (registered, not listed)
+  (`js/bootloader.js:496-523`). The rows are published in the boot report field `manifestdrift`; report mode does
+  not fail the boot.
+- `checkstateregistration` — for `WORLDMAPACTOR`, `GETACTORSTATE('WORLDMAPACTOR')` is defined.
 - `checkrequirements` — no `requires` name is a host global (`js/bootloader.js:501-508,515-518`), and each
   is provided by an earlier row (`:519-523`).
-`runpipelineboot` aggregates load, existence, registration and requirement failures once
-(`js/bootloader.js:535-552`); the result is `{ok, failures, loaded}` (`:550-551`).
+`runpipelineboot` aggregates load, existence, registration and requirement failures once; the result is
+`{ok, failures, loaded, manifestdrift}`.
 
 ## The boot handshake
 

@@ -65,14 +65,182 @@ var MOTIONCOMMANDSPEC = Object.freeze({
 
 var MOTIONDAYMILLIS = 86400000;
 
+var MOTIONKINDVALUES = Object.freeze((function () {
+  var OUT = {};
+  Object.keys(MOTIONKINDS).forEach(function (K) { OUT[MOTIONKINDS[K]] = MOTIONKINDS[K]; });
+  return OUT;
+})());
+
+var MOTIONCMDVALUES = Object.freeze((function () {
+  var OUT = {};
+  Object.keys(MOTIONCMDS).forEach(function (K) { OUT[MOTIONCMDS[K]] = MOTIONCMDS[K]; });
+  return OUT;
+})());
+
+var MOTIONCLOCKVALUES = Object.freeze((function () {
+  var OUT = {};
+  Object.keys(MOTIONCLOCKS).forEach(function (K) { OUT[MOTIONCLOCKS[K]] = MOTIONCLOCKS[K]; });
+  return OUT;
+})());
+
+var MOTIONEASINGVALUES = Object.freeze((function () {
+  var OUT = {};
+  Object.keys(MOTIONEASINGS).forEach(function (K) { OUT[MOTIONEASINGS[K]] = MOTIONEASINGS[K]; });
+  return OUT;
+})());
+
+var MOTIONUNITVALUES = Object.freeze((function () {
+  var OUT = {};
+  ['', 'px', 'em', 'rem', '%', 's', 'ms', 'deg', 'rad'].forEach(function (U) { OUT[U] = U; });
+  return OUT;
+})());
+
+var MOTIONTYPES = Object.freeze({
+  KINDS: MOTIONKINDS,
+  KINDVALUES: MOTIONKINDVALUES,
+  CMDS: MOTIONCMDS,
+  CMDVALUES: MOTIONCMDVALUES,
+  CLOCKS: MOTIONCLOCKS,
+  CLOCKVALUES: MOTIONCLOCKVALUES,
+  EASINGS: MOTIONEASINGS,
+  EASINGVALUES: MOTIONEASINGVALUES,
+  UNITS: Object.freeze(['', 'px', 'em', 'rem', '%', 's', 'ms', 'deg', 'rad']),
+  UNITVALUES: MOTIONUNITVALUES,
+  FIELDS: Object.freeze(['kind', 'command', 'clock', 'easing', 'duration', 'cadence', 'distance', 'dwell', 'opacity'])
+});
+
+var MOTIONEASERFUNCTIONS = Object.freeze((function () {
+  var OUT = {};
+  OUT[MOTIONEASINGS.LINEAR] = function (PHASE) { return PHASE; };
+  OUT[MOTIONEASINGS.EASEOUT] = function (PHASE) { return 1 - Math.pow(1 - PHASE, 3); };
+  OUT[MOTIONEASINGS.EASEINOUT] = function (PHASE) {
+    if (PHASE < 0.5) return 4 * PHASE * PHASE * PHASE;
+    return 1 - Math.pow(-2 * PHASE + 2, 3) / 2;
+  };
+  return OUT;
+})());
+
+(function MOTIONCOMMANDSPECFIELDSCHECK() {
+  var ALLOWED = ['degrees', 'x', 'y', 'value', 'offset', 'svgs'];
+  Object.keys(MOTIONCOMMANDSPEC).forEach(function (CMD) {
+    var SPEC = MOTIONCOMMANDSPEC[CMD];
+    if (!SPEC || !Array.isArray(SPEC.fields)) throw new Error('[motion] command spec ' + CMD + ' has no fields list');
+    SPEC.fields.forEach(function (F) {
+      if (ALLOWED.indexOf(F) === -1) throw new Error('[motion] command spec ' + CMD + ' declares unknown field ' + F);
+    });
+  });
+})();
+
+function MOTIONPARSEFAIL(reason, path, expected, received) {
+  return { ok: false, value: null, error: { reason: reason, path: path, expected: expected, received: received } };
+}
+
+function PARSEMOTIONNUMBER(SOURCE) {
+  if (typeof SOURCE === 'number') {
+    if (!isFinite(SOURCE)) return MOTIONPARSEFAIL('KIND', 'value', 'finite number', String(SOURCE));
+    return { ok: true, value: { value: SOURCE, unit: '' }, error: null };
+  }
+  if (typeof SOURCE !== 'string' || SOURCE.length === 0) {
+    return MOTIONPARSEFAIL('KIND', 'value', 'number or number+unit string', SOURCE === null ? 'null' : typeof SOURCE);
+  }
+  var INDEX = 0;
+  var SIGN = 1;
+  var DIGITS = 0;
+  var DOTS = 0;
+  var TEXT = '';
+  if (SOURCE.charAt(0) === '-' || SOURCE.charAt(0) === '+') {
+    if (SOURCE.charAt(0) === '-') SIGN = -1;
+    INDEX = 1;
+  }
+  while (INDEX < SOURCE.length) {
+    var CH = SOURCE.charAt(INDEX);
+    if (CH >= '0' && CH <= '9') {
+      TEXT = TEXT + CH;
+      DIGITS = DIGITS + 1;
+      INDEX = INDEX + 1;
+    } else if (CH === '.' && DOTS === 0) {
+      TEXT = TEXT + CH;
+      DOTS = 1;
+      INDEX = INDEX + 1;
+    } else {
+      break;
+    }
+  }
+  if (DIGITS === 0) return MOTIONPARSEFAIL('KIND', 'value', 'number', SOURCE);
+  var PARSED = parseFloat(TEXT);
+  if (isNaN(PARSED) === true) return MOTIONPARSEFAIL('KIND', 'value', 'number', SOURCE);
+  return { ok: true, value: { value: SIGN * PARSED, unit: SOURCE.slice(INDEX) }, error: null };
+}
+
+function PARSEMOTIONVALUE(SOURCE) {
+  if (typeof SOURCE === 'string' || typeof SOURCE === 'number') {
+    var NUMBER = PARSEMOTIONNUMBER(SOURCE);
+    if (NUMBER.ok !== true) return NUMBER;
+    if (Object.prototype.hasOwnProperty.call(MOTIONUNITVALUES, NUMBER.value.unit) !== true) {
+      return MOTIONPARSEFAIL('ENUM', 'unit', MOTIONTYPES.UNITS, NUMBER.value.unit);
+    }
+    return NUMBER;
+  }
+  if (!SOURCE || typeof SOURCE !== 'object' || Array.isArray(SOURCE)) {
+    return MOTIONPARSEFAIL('KIND', 'value', 'motion value object', SOURCE === null ? 'null' : (Array.isArray(SOURCE) ? 'array' : typeof SOURCE));
+  }
+  var KEYS = Object.keys(SOURCE);
+  var I;
+  for (I = 0; I < KEYS.length; I += 1) {
+    if (MOTIONTYPES.FIELDS.indexOf(KEYS[I]) === -1) {
+      return MOTIONPARSEFAIL('UNDECLARED', KEYS[I], MOTIONTYPES.FIELDS, typeof SOURCE[KEYS[I]]);
+    }
+  }
+  var OUT = {};
+  if (SOURCE.kind !== undefined) {
+    if (typeof SOURCE.kind !== 'string' || Object.prototype.hasOwnProperty.call(MOTIONKINDVALUES, SOURCE.kind) !== true) {
+      return MOTIONPARSEFAIL('ENUM', 'kind', MOTIONTYPES.KINDS, String(SOURCE.kind));
+    }
+    OUT.kind = MOTIONKINDVALUES[SOURCE.kind];
+  }
+  if (SOURCE.command !== undefined) {
+    if (typeof SOURCE.command !== 'string' || Object.prototype.hasOwnProperty.call(MOTIONCMDVALUES, SOURCE.command) !== true) {
+      return MOTIONPARSEFAIL('ENUM', 'command', MOTIONTYPES.CMDS, String(SOURCE.command));
+    }
+    OUT.command = MOTIONCMDVALUES[SOURCE.command];
+  }
+  if (SOURCE.clock !== undefined) {
+    if (typeof SOURCE.clock !== 'string' || Object.prototype.hasOwnProperty.call(MOTIONCLOCKVALUES, SOURCE.clock) !== true) {
+      return MOTIONPARSEFAIL('ENUM', 'clock', MOTIONTYPES.CLOCKS, String(SOURCE.clock));
+    }
+    OUT.clock = MOTIONCLOCKVALUES[SOURCE.clock];
+  }
+  if (SOURCE.easing !== undefined) {
+    if (typeof SOURCE.easing !== 'string' || Object.prototype.hasOwnProperty.call(MOTIONEASINGVALUES, SOURCE.easing) !== true) {
+      return MOTIONPARSEFAIL('ENUM', 'easing', MOTIONTYPES.EASINGS, String(SOURCE.easing));
+    }
+    OUT.easing = MOTIONEASINGVALUES[SOURCE.easing];
+  }
+  var NUMFIELDS = ['duration', 'cadence', 'distance', 'dwell'];
+  for (I = 0; I < NUMFIELDS.length; I += 1) {
+    var FIELD = NUMFIELDS[I];
+    if (SOURCE[FIELD] === undefined) continue;
+    var NUM = PARSEMOTIONNUMBER(SOURCE[FIELD]);
+    if (NUM.ok !== true) return MOTIONPARSEFAIL(NUM.error.reason, FIELD, 'non-negative number or number+unit', String(SOURCE[FIELD]));
+    if (Object.prototype.hasOwnProperty.call(MOTIONUNITVALUES, NUM.value.unit) !== true) {
+      return MOTIONPARSEFAIL('ENUM', FIELD, MOTIONTYPES.UNITS, String(NUM.value.unit));
+    }
+    if (NUM.value.value < 0) return MOTIONPARSEFAIL('RANGE', FIELD, '>= 0', String(NUM.value.value));
+    OUT[FIELD] = (typeof SOURCE[FIELD] === 'number') ? NUM.value.value : NUM.value;
+  }
+  if (SOURCE.opacity !== undefined) {
+    var OPACITY = PARSEMOTIONNUMBER(SOURCE.opacity);
+    if (OPACITY.ok !== true) return MOTIONPARSEFAIL(OPACITY.error.reason, 'opacity', 'number in [0,1]', String(SOURCE.opacity));
+    if (OPACITY.value.unit !== '') return MOTIONPARSEFAIL('ENUM', 'opacity', '', String(OPACITY.value.unit));
+    if (OPACITY.value.value < 0 || OPACITY.value.value > 1) return MOTIONPARSEFAIL('RANGE', 'opacity', '0..1', String(OPACITY.value.value));
+    OUT.opacity = OPACITY.value.value;
+  }
+  return { ok: true, value: OUT, error: null };
+}
+
 function MOTIONKIND(NAME) {
   if (typeof NAME !== 'string') return null;
-  var KEYS = Object.keys(MOTIONKINDS);
-  var FOUND = null;
-  KEYS.forEach(function (KEY) {
-    if (MOTIONKINDS[KEY] === NAME) FOUND = MOTIONKINDS[KEY];
-  });
-  return FOUND;
+  return Object.prototype.hasOwnProperty.call(MOTIONKINDVALUES, NAME) ? MOTIONKINDVALUES[NAME] : null;
 }
 
 function MOTIONCOMMAND(NAME) {
@@ -103,37 +271,9 @@ function MOTIONCLAMP(VALUE, LOW, HIGH) {
 }
 
 function MOTIONNUMBER(VALUE) {
-  if (typeof VALUE === 'number') {
-    return isFinite(VALUE) ? { VALUE: VALUE, UNIT: '' } : null;
-  }
-  if (typeof VALUE !== 'string' || VALUE.length === 0) return null;
-  var INDEX = 0;
-  var SIGN = 1;
-  var DIGITS = 0;
-  var DOTS = 0;
-  var TEXT = '';
-  if (VALUE.charAt(0) === '-' || VALUE.charAt(0) === '+') {
-    if (VALUE.charAt(0) === '-') SIGN = -1;
-    INDEX = 1;
-  }
-  while (INDEX < VALUE.length) {
-    var CH = VALUE.charAt(INDEX);
-    if (CH >= '0' && CH <= '9') {
-      TEXT = TEXT + CH;
-      DIGITS = DIGITS + 1;
-      INDEX = INDEX + 1;
-    } else if (CH === '.' && DOTS === 0) {
-      TEXT = TEXT + CH;
-      DOTS = 1;
-      INDEX = INDEX + 1;
-    } else {
-      break;
-    }
-  }
-  if (DIGITS === 0) return null;
-  var PARSED = parseFloat(TEXT);
-  if (isNaN(PARSED) === true) return null;
-  return { VALUE: SIGN * PARSED, UNIT: VALUE.slice(INDEX) };
+  var PARSED = PARSEMOTIONNUMBER(VALUE);
+  if (PARSED.ok !== true) return null;
+  return { VALUE: PARSED.value.value, UNIT: PARSED.value.unit };
 }
 
 function MOTIONFORMAT(VALUE, UNIT) {
@@ -145,13 +285,8 @@ function MOTIONFORMAT(VALUE, UNIT) {
 
 function ANIMATIONEASE(NAME, K) {
   var PHASE = MOTIONCLAMP(typeof K === 'number' ? K : 0, 0, 1);
-  if (NAME === MOTIONEASINGS.LINEAR) return PHASE;
-  if (NAME === MOTIONEASINGS.EASEOUT) return 1 - Math.pow(1 - PHASE, 3);
-  if (NAME === MOTIONEASINGS.EASEINOUT) {
-    if (PHASE < 0.5) return 4 * PHASE * PHASE * PHASE;
-    return 1 - Math.pow(-2 * PHASE + 2, 3) / 2;
-  }
-  return null;
+  if (Object.prototype.hasOwnProperty.call(MOTIONEASERFUNCTIONS, NAME) !== true) return null;
+  return MOTIONEASERFUNCTIONS[NAME](PHASE);
 }
 
 function ANIMATIONLERP(FROM, TO, K) {

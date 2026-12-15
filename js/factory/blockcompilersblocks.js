@@ -12,49 +12,11 @@ function buildtheoriesdebug_full(theories_block, original_input, deps, mode, fix
 }
 
 function DOMQUERYMSGTYPEFOR(cmd, NAMES) {
-  switch (cmd) {
-    case 'gethtml': return NAMES.GETHTML;
-    case 'getvalue': return NAMES.GETVALUE;
-    case 'getstyle': return NAMES.GETSTYLE;
-    case 'getposition': return NAMES.GETPOSITION;
-    case 'getlayout': return NAMES.GETLAYOUT;
-    case 'sethtml': return NAMES.SETHTML;
-    case 'setposition': return NAMES.SETPOSITION;
-    case 'setstyle': return NAMES.SETSTYLE;
-    case 'setvalue': return NAMES.SETVALUE;
-    case 'setlayout': return NAMES.SETLAYOUT;
-    case 'toggleclass': return NAMES.TOGGLECLASS;
-    case 'property': return NAMES.PROPERTY;
-    case 'getviewport': return NAMES.GETVIEWPORT;
-    case 'getscreen': return NAMES.GETSCREEN;
-    case 'matchmedia': return NAMES.MATCHMEDIA;
-    case 'getelements': return NAMES.GETELEMENTS;
-    case 'checkoverflow': return NAMES.CHECKOVERFLOW;
-    case 'checkspacing': return NAMES.CHECKSPACING;
-    case 'checkoverlap': return NAMES.CHECKOVERLAP;
-    case 'checkscrollability': return NAMES.CHECKSCROLLABILITY;
-    case 'checkcontrolledoverlay': return NAMES.CHECKCONTROLLEDOVERLAY;
-    case 'correctoverflow': return NAMES.CORRECTOVERFLOW;
-    case 'correctspacing': return NAMES.CORRECTSPACING;
-    case 'correctoverlap': return NAMES.CORRECTOVERLAP;
-    case 'correctscrollability': return NAMES.CORRECTSCROLLABILITY;
-    case 'correctcontrolledoverlay': return NAMES.CORRECTCONTROLLEDOVERLAY;
-    case 'rewritestyleattrs': return NAMES.REWRITESTYLEATTRS;
-    case 'consolidatestyles': return NAMES.CONSOLIDATESTYLES;
-    case 'panelayout': return NAMES.PANELAYOUT;
-    case 'palettegenerate': return NAMES.PALETTEGENERATE;
-    case 'optimizecontrast': return NAMES.OPTIMIZECONTRAST;
-    case 'optimizeharmony': return NAMES.OPTIMIZEHARMONY;
-    case 'optimizetextvisibility': return NAMES.OPTIMIZETEXTVISIBILITY;
-    case 'optimizebuttonvisibility': return NAMES.OPTIMIZEBUTTONVISIBILITY;
-    case 'verifycontrast': return NAMES.VERIFYCONTRAST;
-    case 'verifytextvisibility': return NAMES.VERIFYTEXTVISIBILITY;
-    case 'verifybuttonvisibility': return NAMES.VERIFYBUTTONVISIBILITY;
-    case 'verifyharmony': return NAMES.VERIFYHARMONY;
-    case 'checkfocusvisibility': return NAMES.CHECKFOCUSVISIBILITY;
-    case 'relayout': return NAMES.RELAYOUT;
-    default: return null;
-  }
+  if (typeof cmd !== 'string' || cmd.length === 0) return null;
+  if (typeof DOMQUERYCOMMANDS === 'undefined' || !Object.prototype.hasOwnProperty.call(DOMQUERYCOMMANDS, cmd)) return null;
+  var MSGTYPE = DOMQUERYCOMMANDS[cmd].MSGTYPE;
+  if (NAMES && typeof NAMES === 'object') return NAMES[MSGTYPE];
+  return MSGTYPE;
 }
 
 function createblockcompilers(blocktypes, inheritedkeys, options) {
@@ -266,6 +228,11 @@ function createblockcompilers(blocktypes, inheritedkeys, options) {
     }
     var CHECKNAMES = RENDERACTORNAMES();
     var CHECKMSGTYPE = DOMQUERYMSGTYPEFOR(gatecmd, CHECKNAMES);
+    if (typeof gatecmd === 'string' && gatecmd.length > 0 && !CHECKMSGTYPE) {
+      var UNKNOWNCMD = new Error('[DOMQUERY] block "' + id + '" unknown COMMAND: ' + gatecmd);
+      UNKNOWNCMD.diagnostic = { KIND: 'domquery-command-unknown', BLOCKID: id, CMD: gatecmd };
+      throw UNKNOWNCMD;
+    }
     if (CHECKMSGTYPE) {
       var CHECKPROPS = (merged.command && merged.command.properties) || {};
       var BLOCKPROPS = DOMQUERYBLOCKPROPERTIES[gatecmd] || null;

@@ -483,14 +483,42 @@ function checkexistence(entry) {
 
 function checkregistration(entry) {
   if (!entry.owner) return { ok: true, missing: [] };
-  if (typeof RESOLVEHANDLER !== 'function') {
-    return { ok: false, missing: entry.types };
-  }
   var missing = [];
   entry.types.forEach(function(type) {
-    if (typeof RESOLVEHANDLER(entry.owner, type) !== 'function') missing.push(type);
+    var TYPEVALUE = (typeof MAILACTORRESOLVETYPE === 'function') ? MAILACTORRESOLVETYPE(entry.owner, type) : null;
+    var hasIface = !!(TYPEVALUE && TYPEVALUE.iface && typeof TYPEVALUE.iface === 'object');
+    var HANDLER = (typeof RESOLVEHANDLER === 'function') ? RESOLVEHANDLER(entry.owner, type) : null;
+    if (!hasIface || typeof HANDLER !== 'function') missing.push(type);
   });
   return { ok: missing.length === 0, missing: missing };
+}
+
+function checkmanifesttypes(list) {
+  var entries = list || pipelinesmanifest;
+  var MAN = {};
+  var REG = {};
+  var ROWS = [];
+  entries.forEach(function(entry) {
+    if (!entry.owner) return;
+    (entry.types || []).forEach(function(type) {
+      MAN[entry.owner + ':' + type] = { OWNER: entry.owner, TYPE: type };
+    });
+  });
+  if (typeof MAILACTORVOCABULARY !== 'undefined' && MAILACTORVOCABULARY) {
+    Object.keys(MAILACTORVOCABULARY).forEach(function(owner) {
+      var ENTRY = MAILACTORVOCABULARY[owner] || {};
+      Object.keys(ENTRY).forEach(function(type) {
+        REG[owner + ':' + type] = { OWNER: owner, TYPE: type };
+      });
+    });
+  }
+  Object.keys(MAN).forEach(function(KEY) {
+    if (!REG[KEY]) ROWS.push({ OWNER: MAN[KEY].OWNER, TYPE: MAN[KEY].TYPE, KIND: 'manifest-only' });
+  });
+  Object.keys(REG).forEach(function(KEY) {
+    if (!MAN[KEY]) ROWS.push({ OWNER: REG[KEY].OWNER, TYPE: REG[KEY].TYPE, KIND: 'registry-only' });
+  });
+  return ROWS;
 }
 
 function checkstateregistration(entry) {
@@ -545,12 +573,13 @@ function runpipelineboot(loadprogram, report, manifest) {
       }
     });
     var reqfailures = checkrequirements(entries);
+    var manifestdrift = checkmanifesttypes(entries);
     var allfailures = loadfailures
       .concat(existencefailures)
       .concat(regfailures)
       .concat(reqfailures);
-    if (allfailures.length) report({ ok: false, failures: allfailures, loaded: index });
-    else report({ ok: true, failures: [], loaded: index });
+    if (allfailures.length) report({ ok: false, failures: allfailures, loaded: index, manifestdrift: manifestdrift });
+    else report({ ok: true, failures: [], loaded: index, manifestdrift: manifestdrift });
   }
 
   function loadnext() {

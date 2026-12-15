@@ -1,135 +1,72 @@
-var DOMQUERYCOMMANDREGISTRY = {
-  getters: [
-    'gethtml', 'getvalue', 'getstyle', 'getposition', 'getlayout',
-    'getviewport', 'getscreen', 'matchmedia', 'getelements',
-    'checkoverflow', 'checkspacing', 'checkoverlap',
-    'checkscrollability', 'checkcontrolledoverlay',
-    'verifycontrast', 'verifytextvisibility', 'verifybuttonvisibility',
-    'verifyharmony', 'checkfocusvisibility'
-  ],
-  setters: [
-    'sethtml', 'setposition', 'setstyle', 'setvalue', 'setlayout',
-    'toggleclass',
-    'correctoverflow', 'correctspacing', 'correctoverlap',
-    'correctscrollability', 'correctcontrolledoverlay',
-    'rewritestyleattrs', 'consolidatestyles',
-    'panelayout',
-    'optimizecontrast', 'optimizeharmony',
-    'optimizetextvisibility', 'optimizebuttonvisibility'
-  ],
-  messages: [
-    'gethtml', 'getvalue', 'getstyle', 'getposition', 'getlayout',
-    'sethtml', 'setposition', 'setstyle', 'setvalue', 'setlayout',
-    'toggleclass', 'property', 'getelements',
-    'checkoverflow', 'checkspacing', 'checkoverlap',
-    'checkscrollability', 'checkcontrolledoverlay',
-    'correctoverflow', 'correctspacing', 'correctoverlap',
-    'correctscrollability', 'correctcontrolledoverlay',
-    'rewritestyleattrs', 'consolidatestyles',
-    'panelayout',
-    'optimizecontrast', 'optimizeharmony',
-    'optimizetextvisibility', 'optimizebuttonvisibility',
-    'verifycontrast', 'verifytextvisibility', 'verifybuttonvisibility',
-    'verifyharmony', 'checkfocusvisibility',
-    'canonical', 'palettegenerate', 'relayout'
-  ],
-  idexempt: ['getviewport', 'getscreen', 'matchmedia'],
-  setterreqs: {
-    sethtml: ['value'],
-    setposition: ['value'],
-    setstyle: ['value'],
-    setvalue: ['value'],
-    setlayout: ['value'],
-    toggleclass: ['classname'],
-    rewritestyleattrs: ['rules']
-  }
-};
-
-var DOMQUERYMESSAGEFIELDS = Object.freeze({
-  gethtml: Object.freeze(['ID']),
-  getvalue: Object.freeze(['ID']),
-  getstyle: Object.freeze(['ID']),
-  getposition: Object.freeze(['ID']),
-  getlayout: Object.freeze(['ID']),
-  sethtml: Object.freeze(['ID', 'VALUE']),
-  setposition: Object.freeze(['ID', 'VALUE']),
-  setstyle: Object.freeze(['ID', 'VALUE']),
-  setvalue: Object.freeze(['ID', 'VALUE']),
-  setlayout: Object.freeze(['ID', 'VALUE']),
-  toggleclass: Object.freeze(['ID', 'CLASSNAME', 'FORCE']),
-  property: Object.freeze(['ID', 'NAME', 'ARGUMENTS']),
-  getviewport: Object.freeze([]),
-  getscreen: Object.freeze([]),
-  matchmedia: Object.freeze(['QUERY']),
-  getelements: Object.freeze(['ID', 'TAGNAME', 'LIMIT']),
-  checkoverflow: Object.freeze(['ID', 'OPTIONS']),
-  checkspacing: Object.freeze(['ID', 'OPTIONS']),
-  checkoverlap: Object.freeze(['ID', 'OPTIONS']),
-  checkscrollability: Object.freeze(['ID', 'OPTIONS']),
-  checkcontrolledoverlay: Object.freeze(['ID', 'OPTIONS']),
-  correctoverflow: Object.freeze(['ID', 'OPTIONS']),
-  correctspacing: Object.freeze(['ID', 'OPTIONS']),
-  correctoverlap: Object.freeze(['ID', 'OPTIONS']),
-  correctscrollability: Object.freeze(['ID', 'OPTIONS']),
-  correctcontrolledoverlay: Object.freeze(['ID', 'OPTIONS']),
-  rewritestyleattrs: Object.freeze(['ID', 'RULES', 'AXES']),
-  consolidatestyles: Object.freeze(['ID', 'SAFEPROPS']),
-  panelayout: Object.freeze(['ID', 'SHAPE', 'VIEWPORT', 'HEIGHT', 'FORCE']),
-  palettegenerate: Object.freeze(['ID', 'RULESET', 'OVERRIDES']),
-  optimizecontrast: Object.freeze(['ID', 'OPTIONS']),
-  optimizeharmony: Object.freeze(['ID', 'OPTIONS']),
-  optimizetextvisibility: Object.freeze(['ID', 'OPTIONS']),
-  optimizebuttonvisibility: Object.freeze(['ID', 'OPTIONS']),
-  verifycontrast: Object.freeze(['ID', 'OPTIONS']),
-  verifytextvisibility: Object.freeze(['ID', 'OPTIONS']),
-  verifybuttonvisibility: Object.freeze(['ID', 'OPTIONS']),
-  verifyharmony: Object.freeze(['ID', 'OPTIONS']),
-  checkfocusvisibility: Object.freeze(['ID', 'OPTIONS']),
-  relayout: Object.freeze(['ID', 'OPTIONS', 'VIEWPORT'])
+var DOMQUERYCOMMANDS = Object.freeze({
+  gethtml: Object.freeze({ CMD: "gethtml", KIND: "getter", MSGTYPE: "GETHTML", MEMBERS: Object.freeze(["ID"]), BLOCKPROPS: Object.freeze(["id"]), IDEXEMPT: false, REQUIREDPROPS: Object.freeze([]) }),
+  getvalue: Object.freeze({ CMD: "getvalue", KIND: "getter", MSGTYPE: "GETVALUE", MEMBERS: Object.freeze(["ID"]), BLOCKPROPS: Object.freeze(["id"]), IDEXEMPT: false, REQUIREDPROPS: Object.freeze([]) }),
+  getstyle: Object.freeze({ CMD: "getstyle", KIND: "getter", MSGTYPE: "GETSTYLE", MEMBERS: Object.freeze(["ID"]), BLOCKPROPS: Object.freeze(["id"]), IDEXEMPT: false, REQUIREDPROPS: Object.freeze([]) }),
+  getposition: Object.freeze({ CMD: "getposition", KIND: "getter", MSGTYPE: "GETPOSITION", MEMBERS: Object.freeze(["ID"]), BLOCKPROPS: Object.freeze(["id"]), IDEXEMPT: false, REQUIREDPROPS: Object.freeze([]) }),
+  getlayout: Object.freeze({ CMD: "getlayout", KIND: "getter", MSGTYPE: "GETLAYOUT", MEMBERS: Object.freeze(["ID"]), BLOCKPROPS: Object.freeze(["id"]), IDEXEMPT: false, REQUIREDPROPS: Object.freeze([]) }),
+  sethtml: Object.freeze({ CMD: "sethtml", KIND: "setter", MSGTYPE: "SETHTML", MEMBERS: Object.freeze(["ID","VALUE"]), BLOCKPROPS: Object.freeze(["id","value"]), IDEXEMPT: false, REQUIREDPROPS: Object.freeze(["value"]) }),
+  setposition: Object.freeze({ CMD: "setposition", KIND: "setter", MSGTYPE: "SETPOSITION", MEMBERS: Object.freeze(["ID","VALUE"]), BLOCKPROPS: Object.freeze(["id","value"]), IDEXEMPT: false, REQUIREDPROPS: Object.freeze(["value"]) }),
+  setstyle: Object.freeze({ CMD: "setstyle", KIND: "setter", MSGTYPE: "SETSTYLE", MEMBERS: Object.freeze(["ID","VALUE"]), BLOCKPROPS: Object.freeze(["id","value"]), IDEXEMPT: false, REQUIREDPROPS: Object.freeze(["value"]) }),
+  setvalue: Object.freeze({ CMD: "setvalue", KIND: "setter", MSGTYPE: "SETVALUE", MEMBERS: Object.freeze(["ID","VALUE"]), BLOCKPROPS: Object.freeze(["id","value"]), IDEXEMPT: false, REQUIREDPROPS: Object.freeze(["value"]) }),
+  setlayout: Object.freeze({ CMD: "setlayout", KIND: "setter", MSGTYPE: "SETLAYOUT", MEMBERS: Object.freeze(["ID","VALUE"]), BLOCKPROPS: Object.freeze(["id","value"]), IDEXEMPT: false, REQUIREDPROPS: Object.freeze(["value"]) }),
+  toggleclass: Object.freeze({ CMD: "toggleclass", KIND: "setter", MSGTYPE: "TOGGLECLASS", MEMBERS: Object.freeze(["ID","CLASSNAME","FORCE"]), BLOCKPROPS: Object.freeze(["id","classname","force"]), IDEXEMPT: false, REQUIREDPROPS: Object.freeze(["classname"]) }),
+  property: Object.freeze({ CMD: "property", KIND: "message", MSGTYPE: "PROPERTY", MEMBERS: Object.freeze(["ID","NAME","ARGUMENTS"]), BLOCKPROPS: Object.freeze(["id","name","arguments"]), IDEXEMPT: false, REQUIREDPROPS: Object.freeze([]) }),
+  getviewport: Object.freeze({ CMD: "getviewport", KIND: "getter", MSGTYPE: "GETVIEWPORT", MEMBERS: Object.freeze([]), BLOCKPROPS: Object.freeze([]), IDEXEMPT: true, REQUIREDPROPS: Object.freeze([]) }),
+  getscreen: Object.freeze({ CMD: "getscreen", KIND: "getter", MSGTYPE: "GETSCREEN", MEMBERS: Object.freeze([]), BLOCKPROPS: Object.freeze([]), IDEXEMPT: true, REQUIREDPROPS: Object.freeze([]) }),
+  matchmedia: Object.freeze({ CMD: "matchmedia", KIND: "getter", MSGTYPE: "MATCHMEDIA", MEMBERS: Object.freeze(["QUERY"]), BLOCKPROPS: Object.freeze(["query"]), IDEXEMPT: true, REQUIREDPROPS: Object.freeze([]) }),
+  getelements: Object.freeze({ CMD: "getelements", KIND: "getter", MSGTYPE: "GETELEMENTS", MEMBERS: Object.freeze(["ID","TAGNAME","LIMIT"]), BLOCKPROPS: Object.freeze(["id","tagname","limit"]), IDEXEMPT: false, REQUIREDPROPS: Object.freeze([]) }),
+  checkoverflow: Object.freeze({ CMD: "checkoverflow", KIND: "getter", MSGTYPE: "CHECKOVERFLOW", MEMBERS: Object.freeze(["ID","OPTIONS"]), BLOCKPROPS: Object.freeze(["id","options"]), IDEXEMPT: false, REQUIREDPROPS: Object.freeze([]) }),
+  checkspacing: Object.freeze({ CMD: "checkspacing", KIND: "getter", MSGTYPE: "CHECKSPACING", MEMBERS: Object.freeze(["ID","OPTIONS"]), BLOCKPROPS: Object.freeze(["id","options"]), IDEXEMPT: false, REQUIREDPROPS: Object.freeze([]) }),
+  checkoverlap: Object.freeze({ CMD: "checkoverlap", KIND: "getter", MSGTYPE: "CHECKOVERLAP", MEMBERS: Object.freeze(["ID","OPTIONS"]), BLOCKPROPS: Object.freeze(["id","options"]), IDEXEMPT: false, REQUIREDPROPS: Object.freeze([]) }),
+  checkscrollability: Object.freeze({ CMD: "checkscrollability", KIND: "getter", MSGTYPE: "CHECKSCROLLABILITY", MEMBERS: Object.freeze(["ID","OPTIONS"]), BLOCKPROPS: Object.freeze(["id","options"]), IDEXEMPT: false, REQUIREDPROPS: Object.freeze([]) }),
+  checkcontrolledoverlay: Object.freeze({ CMD: "checkcontrolledoverlay", KIND: "getter", MSGTYPE: "CHECKCONTROLLEDOVERLAY", MEMBERS: Object.freeze(["ID","OPTIONS"]), BLOCKPROPS: Object.freeze(["id","options"]), IDEXEMPT: false, REQUIREDPROPS: Object.freeze([]) }),
+  correctoverflow: Object.freeze({ CMD: "correctoverflow", KIND: "setter", MSGTYPE: "CORRECTOVERFLOW", MEMBERS: Object.freeze(["ID","OPTIONS"]), BLOCKPROPS: Object.freeze(["id","options"]), IDEXEMPT: false, REQUIREDPROPS: Object.freeze([]) }),
+  correctspacing: Object.freeze({ CMD: "correctspacing", KIND: "setter", MSGTYPE: "CORRECTSPACING", MEMBERS: Object.freeze(["ID","OPTIONS"]), BLOCKPROPS: Object.freeze(["id","options"]), IDEXEMPT: false, REQUIREDPROPS: Object.freeze([]) }),
+  correctoverlap: Object.freeze({ CMD: "correctoverlap", KIND: "setter", MSGTYPE: "CORRECTOVERLAP", MEMBERS: Object.freeze(["ID","OPTIONS"]), BLOCKPROPS: Object.freeze(["id","options"]), IDEXEMPT: false, REQUIREDPROPS: Object.freeze([]) }),
+  correctscrollability: Object.freeze({ CMD: "correctscrollability", KIND: "setter", MSGTYPE: "CORRECTSCROLLABILITY", MEMBERS: Object.freeze(["ID","OPTIONS"]), BLOCKPROPS: Object.freeze(["id","options"]), IDEXEMPT: false, REQUIREDPROPS: Object.freeze([]) }),
+  correctcontrolledoverlay: Object.freeze({ CMD: "correctcontrolledoverlay", KIND: "setter", MSGTYPE: "CORRECTCONTROLLEDOVERLAY", MEMBERS: Object.freeze(["ID","OPTIONS"]), BLOCKPROPS: Object.freeze(["id","options"]), IDEXEMPT: false, REQUIREDPROPS: Object.freeze([]) }),
+  rewritestyleattrs: Object.freeze({ CMD: "rewritestyleattrs", KIND: "setter", MSGTYPE: "REWRITESTYLEATTRS", MEMBERS: Object.freeze(["ID","RULES","AXES"]), BLOCKPROPS: Object.freeze(["id","rules","axes"]), IDEXEMPT: false, REQUIREDPROPS: Object.freeze(["rules"]) }),
+  consolidatestyles: Object.freeze({ CMD: "consolidatestyles", KIND: "setter", MSGTYPE: "CONSOLIDATESTYLES", MEMBERS: Object.freeze(["ID","SAFEPROPS"]), BLOCKPROPS: Object.freeze(["id","safeprops"]), IDEXEMPT: false, REQUIREDPROPS: Object.freeze([]) }),
+  panelayout: Object.freeze({ CMD: "panelayout", KIND: "setter", MSGTYPE: "PANELAYOUT", MEMBERS: Object.freeze(["ID","SHAPE","VIEWPORT","HEIGHT","FORCE"]), BLOCKPROPS: Object.freeze(["id","shape","viewport","height","force"]), IDEXEMPT: false, REQUIREDPROPS: Object.freeze([]) }),
+  palettegenerate: Object.freeze({ CMD: "palettegenerate", KIND: "message", MSGTYPE: "PALETTEGENERATE", MEMBERS: Object.freeze(["ID","RULESET","OVERRIDES"]), BLOCKPROPS: Object.freeze(["id","ruleset","overrides"]), IDEXEMPT: false, REQUIREDPROPS: Object.freeze([]) }),
+  optimizecontrast: Object.freeze({ CMD: "optimizecontrast", KIND: "setter", MSGTYPE: "OPTIMIZECONTRAST", MEMBERS: Object.freeze(["ID","THEMESTYLES","OPTIONS"]), BLOCKPROPS: Object.freeze(["id","themestyles","options"]), IDEXEMPT: false, REQUIREDPROPS: Object.freeze([]) }),
+  optimizeharmony: Object.freeze({ CMD: "optimizeharmony", KIND: "setter", MSGTYPE: "OPTIMIZEHARMONY", MEMBERS: Object.freeze(["ID","THEMESTYLES","OPTIONS"]), BLOCKPROPS: Object.freeze(["id","themestyles","options"]), IDEXEMPT: false, REQUIREDPROPS: Object.freeze([]) }),
+  optimizetextvisibility: Object.freeze({ CMD: "optimizetextvisibility", KIND: "setter", MSGTYPE: "OPTIMIZETEXTVISIBILITY", MEMBERS: Object.freeze(["ID","THEMESTYLES","OPTIONS"]), BLOCKPROPS: Object.freeze(["id","themestyles","options"]), IDEXEMPT: false, REQUIREDPROPS: Object.freeze([]) }),
+  optimizebuttonvisibility: Object.freeze({ CMD: "optimizebuttonvisibility", KIND: "setter", MSGTYPE: "OPTIMIZEBUTTONVISIBILITY", MEMBERS: Object.freeze(["ID","THEMESTYLES","OPTIONS"]), BLOCKPROPS: Object.freeze(["id","themestyles","options"]), IDEXEMPT: false, REQUIREDPROPS: Object.freeze([]) }),
+  verifycontrast: Object.freeze({ CMD: "verifycontrast", KIND: "getter", MSGTYPE: "VERIFYCONTRAST", MEMBERS: Object.freeze(["ID","MINRATIO"]), BLOCKPROPS: Object.freeze(["id","minratio"]), IDEXEMPT: false, REQUIREDPROPS: Object.freeze([]) }),
+  verifytextvisibility: Object.freeze({ CMD: "verifytextvisibility", KIND: "getter", MSGTYPE: "VERIFYTEXTVISIBILITY", MEMBERS: Object.freeze(["ID"]), BLOCKPROPS: Object.freeze(["id"]), IDEXEMPT: false, REQUIREDPROPS: Object.freeze([]) }),
+  verifybuttonvisibility: Object.freeze({ CMD: "verifybuttonvisibility", KIND: "getter", MSGTYPE: "VERIFYBUTTONVISIBILITY", MEMBERS: Object.freeze(["ID"]), BLOCKPROPS: Object.freeze(["id"]), IDEXEMPT: false, REQUIREDPROPS: Object.freeze([]) }),
+  verifyharmony: Object.freeze({ CMD: "verifyharmony", KIND: "getter", MSGTYPE: "VERIFYHARMONY", MEMBERS: Object.freeze(["ID","OPTIONS"]), BLOCKPROPS: Object.freeze(["id","options"]), IDEXEMPT: false, REQUIREDPROPS: Object.freeze([]) }),
+  checkfocusvisibility: Object.freeze({ CMD: "checkfocusvisibility", KIND: "getter", MSGTYPE: "CHECKFOCUSVISIBILITY", MEMBERS: Object.freeze(["ID"]), BLOCKPROPS: Object.freeze(["id"]), IDEXEMPT: false, REQUIREDPROPS: Object.freeze([]) }),
+  relayout: Object.freeze({ CMD: "relayout", KIND: "message", MSGTYPE: "RELAYOUT", MEMBERS: Object.freeze(["ID","OPTIONS","VIEWPORT"]), BLOCKPROPS: Object.freeze(["id","options","viewport"]), IDEXEMPT: false, REQUIREDPROPS: Object.freeze([]) }),
 });
 
-var DOMQUERYBLOCKPROPERTIES = Object.freeze({
-  gethtml: Object.freeze(['id']),
-  getvalue: Object.freeze(['id']),
-  getstyle: Object.freeze(['id']),
-  getposition: Object.freeze(['id']),
-  getlayout: Object.freeze(['id']),
-  sethtml: Object.freeze(['id', 'value']),
-  setposition: Object.freeze(['id', 'value']),
-  setstyle: Object.freeze(['id', 'value']),
-  setvalue: Object.freeze(['id', 'value']),
-  setlayout: Object.freeze(['id', 'value']),
-  toggleclass: Object.freeze(['id', 'classname', 'force']),
-  property: Object.freeze(['id', 'name', 'arguments']),
-  getviewport: Object.freeze([]),
-  getscreen: Object.freeze([]),
-  matchmedia: Object.freeze(['query']),
-  getelements: Object.freeze(['id', 'tagname', 'limit']),
-  checkoverflow: Object.freeze(['id', 'options']),
-  checkspacing: Object.freeze(['id', 'options']),
-  checkoverlap: Object.freeze(['id', 'options']),
-  checkscrollability: Object.freeze(['id', 'options']),
-  checkcontrolledoverlay: Object.freeze(['id', 'options']),
-  correctoverflow: Object.freeze(['id', 'options']),
-  correctspacing: Object.freeze(['id', 'options']),
-  correctoverlap: Object.freeze(['id', 'options']),
-  correctscrollability: Object.freeze(['id', 'options']),
-  correctcontrolledoverlay: Object.freeze(['id', 'options']),
-  rewritestyleattrs: Object.freeze(['id', 'rules', 'axes']),
-  consolidatestyles: Object.freeze(['id', 'safeprops']),
-  panelayout: Object.freeze(['id', 'shape', 'viewport', 'height', 'force']),
-  palettegenerate: Object.freeze(['id', 'ruleset', 'overrides']),
-  optimizecontrast: Object.freeze(['id', 'options']),
-  optimizeharmony: Object.freeze(['id', 'options']),
-  optimizetextvisibility: Object.freeze(['id', 'options']),
-  optimizebuttonvisibility: Object.freeze(['id', 'options']),
-  verifycontrast: Object.freeze(['id', 'options']),
-  verifytextvisibility: Object.freeze(['id', 'options']),
-  verifybuttonvisibility: Object.freeze(['id', 'options']),
-  verifyharmony: Object.freeze(['id', 'options']),
-  checkfocusvisibility: Object.freeze(['id', 'options']),
-  relayout: Object.freeze(['id', 'options', 'viewport'])
-});
+function DOMQUERYTABLEFROMCOMMANDS(FIELD) {
+  var OUT = {};
+  Object.keys(DOMQUERYCOMMANDS).forEach(function (C) { OUT[C] = DOMQUERYCOMMANDS[C][FIELD]; });
+  return Object.freeze(OUT);
+}
+
+var DOMQUERYMESSAGEFIELDS = DOMQUERYTABLEFROMCOMMANDS('MEMBERS');
+
+var DOMQUERYBLOCKPROPERTIES = DOMQUERYTABLEFROMCOMMANDS('BLOCKPROPS');
+
+var DOMQUERYCOMMANDREGISTRY = Object.freeze((function () {
+  var GETTERS = [];
+  var SETTERS = [];
+  var MESSAGES = [];
+  var IDEXEMPT = [];
+  var SETTERREQS = {};
+  Object.keys(DOMQUERYCOMMANDS).forEach(function (C) {
+    var R = DOMQUERYCOMMANDS[C];
+    if (R.KIND === 'getter') GETTERS.push(C);
+    if (R.KIND === 'setter') SETTERS.push(C);
+    if (R.IDEXEMPT === true) IDEXEMPT.push(C);
+    else MESSAGES.push(C);
+    if (R.KIND === 'setter' && R.REQUIREDPROPS.length > 0) SETTERREQS[C] = R.REQUIREDPROPS;
+  });
+  return { getters: Object.freeze(GETTERS), setters: Object.freeze(SETTERS), messages: Object.freeze(MESSAGES), idexempt: Object.freeze(IDEXEMPT), setterreqs: Object.freeze(SETTERREQS) };
+})());
 
 function VALIDATEDOMQUERYCOMMAND(CMD, PROPS) {
   var ERRORS = [];
@@ -137,26 +74,21 @@ function VALIDATEDOMQUERYCOMMAND(CMD, PROPS) {
     ERRORS.push('requires command.COMMAND');
     return { valid: false, errors: ERRORS };
   }
-  var ACCEPTED = DOMQUERYCOMMANDREGISTRY.messages
-    .concat(DOMQUERYCOMMANDREGISTRY.getters)
-    .concat(DOMQUERYCOMMANDREGISTRY.setters);
-  if (ACCEPTED.indexOf(CMD) === -1) {
+  if (!Object.prototype.hasOwnProperty.call(DOMQUERYCOMMANDS, CMD)) {
     ERRORS.push('unknown COMMAND: ' + CMD);
     return { valid: false, errors: ERRORS };
   }
-  if (DOMQUERYCOMMANDREGISTRY.idexempt.indexOf(CMD) === -1) {
+  var RECORD = DOMQUERYCOMMANDS[CMD];
+  if (RECORD.IDEXEMPT !== true) {
     if (!PROPS || !PROPS.id || typeof PROPS.id !== 'string') {
       ERRORS.push('requires command.properties.id');
     }
   }
-  if (DOMQUERYCOMMANDREGISTRY.setters.indexOf(CMD) !== -1) {
-    var REQS = DOMQUERYCOMMANDREGISTRY.setterreqs[CMD];
-    if (Array.isArray(REQS)) {
-      for (var r = 0; r < REQS.length; r++) {
-        var REQNAME = REQS[r];
-        if (!PROPS || typeof PROPS[REQNAME] !== 'string' || PROPS[REQNAME].length === 0) {
-          ERRORS.push('requires command.properties.' + REQNAME);
-        }
+  if (RECORD.KIND === 'setter') {
+    for (var r = 0; r < RECORD.REQUIREDPROPS.length; r++) {
+      var REQNAME = RECORD.REQUIREDPROPS[r];
+      if (!PROPS || typeof PROPS[REQNAME] !== 'string' || PROPS[REQNAME].length === 0) {
+        ERRORS.push('requires command.properties.' + REQNAME);
       }
     }
   }

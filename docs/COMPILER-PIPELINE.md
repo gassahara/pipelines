@@ -37,7 +37,7 @@ The optional token `?` lives on the *type spec*, not on the value. `MATCHESTYPES
 
 ## 3  THE REGISTRATION TRIPLE
 
-`registerblockcompilerextension(KIND, KEY, VALUE)` accepts exactly three kinds: `'blocktypes'`, `'compilers'`, `'analyzers'` (`js/factory/blockcompiler.js:51-53`). KEY must be a non-empty string (`js/factory/blockcompiler.js:54-56`). The store is copy-on-write and frozen: the current tuple is copied, one kind is replaced, the whole record is re-frozen and swapped into `blockcompilerextensionsref.current` (`js/factory/blockcompiler.js:57-66`). `unregisterblockcompilerextension` is the same operation with the key deleted, and returns `false` instead of throwing on a bad kind or an absent key (`js/factory/blockcompiler.js:70-85`).
+`registerblockcompilerextension(KIND, KEY, VALUE)` accepts exactly three kinds: `'blocktypes'`, `'compilers'`, `'analyzers'` (`js/factory/blockcompiler.js:74`). KEY must be a non-empty string. VALUE is validated against the declared signature of its kind by `BLOCKCOMPILEREXTENSIONVALUEVALID` (`:58`): `'blocktypes'` is a non-empty string; `'compilers'` is a function declaring four parameters `(BLOCK, ID, BLOCKIO, INHERITED)` returning a function of `ENV`; `'analyzers'` is a function declaring one parameter `(BLOCK)` returning `{valid, errors}`. A valid registration returns `{valid:true, errors:[]}` and stores the value; an invalid value returns `{valid:false, errors:[...]}` and is recorded in `blockcompilerextensionreport.rows` (report mode, `{KIND, KEY, ERRORS}`) without failing the boot. The store is copy-on-write and frozen: the current tuple is copied, one kind is replaced, the whole record is re-frozen and swapped into `blockcompilerextensionsref.current` (`:75-96`). `unregisterblockcompilerextension` is the same operation with the key deleted, and returns `false` instead of throwing on a bad kind or an absent key.
 
 `makecompilerconstants(options)` merges in three passes over the same key space:
 
@@ -137,7 +137,7 @@ Note the ordering: the carrier refusal is a *kind* check on the whole result (`j
 
 Four edits, in this order.
 
-1. **Register the triple.** One `registerblockcompilerextension('blocktypes', KEY, KEY)`, one `('compilers', KEY, fn)`, and optionally `('analyzers', KEY, fn)` (`js/factory/blockcompiler.js:50-68`). The containers file does exactly this for four types in eight consecutive calls (`js/factory/blockcompilerscontainers.js:186-193`).
+1. **Register the triple.** One `registerblockcompilerextension('blocktypes', KEY, KEY)`, one `('compilers', KEY, fn)` with the four-argument compiler shape, and optionally one `('analyzers', KEY, fn)` with the one-argument analyzer shape; each call returns `{valid, errors}` and an invalid value is recorded, not registered as valid (`js/factory/blockcompiler.js:74`; `docs/COMPILER-PIPELINE.md` §3). The containers file does exactly this for four types in eight consecutive calls (`js/factory/blockcompilerscontainers.js:186-195`).
 2. **Write the compiler with the four-argument shape** `(merged, id, sig, inheritedproperties)` returning a function of `env` (`js/factory/blockcompilerscontainers.js:175-179`). Wrap it in `wrapcompiledfn` so it gets the call stack, continuation capture and error context (`js/factory/pipelineorchestration.js:86-99`).
 3. **Add a manifest row** with `src` and `provides` listing every global the file defines (`js/bootloader.js:2-4`), plus `requires` for anything it calls at load time (`js/bootloader.js:360`). Compiler rows also carry a `source:` field beside `src:` (`js/bootloader.js:283`, `js/bootloader.js:292`, `js/bootloader.js:308`).
 4. **Pass the boot gates.** `checkexistence` requires every `provides` name to be defined on the global root after that file loads (`js/bootloader.js:473-480`); it runs per entry as the file loads (`js/bootloader.js:561-562`). `checkregistration` requires `RESOLVEHANDLER(owner, type)` to be a function for each entry in `types`, but only for rows that declare an `owner` (`js/bootloader.js:482-492`). `checkrequirements` fails a row whose `requires` names a host global (`js/bootloader.js:515-518`) or a name no earlier row provided (`js/bootloader.js:519-523`). All three are aggregated at the end (`js/bootloader.js:535-552`).
@@ -208,6 +208,15 @@ Four properties are worth naming, all visible above: the name is validated befor
 Every string property that names a path or a declared input is resolved against the env with the same two-part test (`js/factory/blockcompilersblocks.js:217-248`). The reply path then maps actor failures to `domquery-renderactor-failed` (`js/factory/blockcompilersblocks.js:355-359`) and passes either the palette or the whole reply through `wrapblockresult` (`js/factory/blockcompilersblocks.js:371-374`), wrapped once at the end by `wrapcompiledfn(innerfn, 'domquery', id)` (`js/factory/blockcompilersblocks.js:377`).
 
 This is the seam-A pattern in full: one `wrapblockresult` call inside the compiler, one more in the element wrapper (`js/factory/pipelinecompilers.js:403-410`), and `mapoutputs` last.
+
+Before the block runs, the compiler checks the command against the single declaration table `DOMQUERYCOMMANDS` in
+`js/actors/renderactorprimitives.js`: `DOMQUERYMSGTYPEFOR(COMMAND, RNAMES)` (`js/factory/blockcompilersblocks.js:14`)
+reads the record's `MSGTYPE`; an undeclared command raises `domquery-command-unknown` with `{KIND, BLOCKID, CMD}`;
+the block's properties are checked against `DOMQUERYBLOCKPROPERTIES` (`domquery-block-property` with BLOCKID, CMD,
+PROPERTY, ACCEPTED); the receiver message type's declared members are checked against `DOMQUERYMESSAGEFIELDS`
+(`domquery-message-contract` with CMD, TYPE, REQUIRED, MISSING, UNDECLARED). The outbound message is built from the
+command's declared field row (`FIELDROW` / `CANDIDATE` projection) and sent with
+`sendandawait('RENDERACTOR', TYPE, OUTBOUND, …, {BLOCKID, CMD, ORIGIN: 'domquery'})`.
 
 ## 9  REFERENCE TABLE
 

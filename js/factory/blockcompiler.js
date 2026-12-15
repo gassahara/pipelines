@@ -47,12 +47,40 @@ function getblockcompilerextensions() {
   return blockcompilerextensionsref.current;
 }
 
+var BLOCKCOMPILEREXTENSIONKINDS = Object.freeze({
+  blocktypes: 'blocktypes',
+  compilers: 'compilers',
+  analyzers: 'analyzers'
+});
+
+var blockcompilerextensionreport = { rows: [] };
+
+function BLOCKCOMPILEREXTENSIONVALUEVALID(KIND, VALUE) {
+  var ERRORS = [];
+  if (KIND === 'blocktypes') {
+    if (typeof VALUE !== 'string' || VALUE.length === 0) ERRORS.push('blocktypes value must be a non-empty type name string');
+  } else if (KIND === 'compilers') {
+    if (typeof VALUE !== 'function') ERRORS.push('compilers value must be a function');
+    else if (VALUE.length !== 4) ERRORS.push('compilers value must declare 4 parameters (BLOCK, ID, BLOCKIO, INHERITED), got ' + VALUE.length);
+  } else if (KIND === 'analyzers') {
+    if (typeof VALUE !== 'function') ERRORS.push('analyzers value must be a function');
+    else if (VALUE.length !== 1) ERRORS.push('analyzers value must declare 1 parameter (BLOCK), got ' + VALUE.length);
+  } else {
+    ERRORS.push('KIND must be blocktypes, compilers, or analyzers');
+  }
+  return { valid: ERRORS.length === 0, errors: ERRORS };
+}
+
 function registerblockcompilerextension(KIND, KEY, VALUE) {
   if (KIND !== 'blocktypes' && KIND !== 'compilers' && KIND !== 'analyzers') {
     throw new Error('[REGISTERBLOCKCOMPILEREXTENSION] KIND must be blocktypes, compilers, or analyzers');
   }
   if (typeof KEY !== 'string' || KEY.length === 0) {
     throw new Error('[REGISTERBLOCKCOMPILEREXTENSION] KEY must be a non-empty string');
+  }
+  var VALID = BLOCKCOMPILEREXTENSIONVALUEVALID(KIND, VALUE);
+  if (VALID.valid !== true) {
+    blockcompilerextensionreport.rows.push({ KIND: KIND, KEY: KEY, ERRORS: VALID.errors });
   }
   var CURRENT = blockcompilerextensionsref.current;
   var NEXTKIND = {};
@@ -64,7 +92,7 @@ function registerblockcompilerextension(KIND, KEY, VALUE) {
     analyzers:  KIND === 'analyzers'  ? Object.freeze(NEXTKIND) : CURRENT.analyzers
   };
   blockcompilerextensionsref.current = Object.freeze(NEXT);
-  return VALUE;
+  return VALID;
 }
 
 function unregisterblockcompilerextension(KIND, KEY) {

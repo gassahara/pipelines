@@ -14,11 +14,17 @@ One path, in order:
    `docs/DEV-ACTORS-CORE.md:154-169`).
 2. Defaults: `TAG = GENERATETAG()`, `SENDER = 'system'`, `WAITMODE = RESPONSESPEC ? 'mailbox' : 'promise'`
    (`js/actors/mailactor.js:530-532`).
-3. Type resolution: a type value becomes its typename; a string must exist in the registry (`:534-544`).
+3. Type resolution: `MAILACTORRESOLVETYPE(ACTORNAME, TYPE)` takes a type name string and returns the registered
+   type value or `null`; `MAILACTORBUILD(ACTORNAME, TYPEARG, PAYLOAD)` accepts a type value or a registered string
+   and returns `{ TYPE: name, PAYLOAD }`; a string that resolves to nothing throws `[SENDINSTRUCTION] unknown
+   message type:`.
 4. The envelope is flattened to `{TYPE, SENDER, TAG, RECIPIENT, WAITMODE}` plus payload minus the seven reserved
    keys, plus `RESPONSESPEC` and `CONTEXT` when given (`:546-556`).
-5. When the recipient has registered interfaces, the message is validated (`:558-563`); a recipient with a
-   dispatch behaviour but no registered interfaces is refused (`:564-567`).
+5. When the recipient has a registered interface, `MAILACTORVALIDATE(RECIPIENT, MESSAGE)` returns the 12-key
+   result `{valid, error, type, recipient, reason, received, missing, undeclared, replyonly, expected, path,
+   expectedkind}` with `reason` in `NOT_AN_OBJECT`, `MISSING_TYPE`, `UNKNOWN_TYPE`, `UNDECLARED`, `REPLY_ONLY`,
+   `MISSING`, `KIND`; `SENDINSTRUCTION` refuses when `valid` is false. A recipient with a dispatch behaviour but
+   no registered interfaces is refused (`[MAILACTOR] no-interface-for-recipient`).
 6. `INFERDISPATCHSTRATEGY(RECIPIENT, TYPE, …)` picks a route (`js/actors/actorcore.js:592-627`).
 7. The route delivers: suppressed → resolve(tag); batch → `ENQUEUEBATCH`; broadcast → `DISPATCHBROADCAST`; direct
    → `DISPATCHTOACTOR`; otherwise store as `mail:unopened:<TAG>` (`js/actors/mailactor.js:570-606`).
@@ -43,12 +49,22 @@ One path, in order:
 
 ## 3 MESSAGE TYPES AND REGISTRY
 
-- A message type is a value built by `messagetype(NAME, SPEC)` carrying `typename`, `iface`, `validate`, `produce`
-  and `project` (`js/messagetypes.js:79-184`; `docs/DEV-DOMAINS.md:111-135`).
-- A spec is `{kind, optional, replyonly, defaultvalue}`; the seven kinds are validated by `kindmatches`
-  (`js/messagetypes.js:25-40`).
-- `REGISTERMESSAGETYPE` is copy-on-write and refuses a conflicting re-registration while accepting an identical
-  one (`js/messagetypes.js:186-209`; `docs/DEV-DOMAINS.md:149-158`).
+- A message type is a value built by `messagetype(NAME, SPEC)` carrying `typename`, `iface`, `structure`,
+  `validate`, `produce` and `project`; the envelope key list `MESSAGEENVELOPEKEYS` lives in the same file and
+  `MAILACTORENVELOPEKEYS` aliases it (`js/messagetypes.js`; `docs/DEV-DOMAINS.md` `messagetypes.js` section).
+- A spec is `{kind, optional, replyonly, defaultvalue}`; the seven kinds are fixed by `messagetypevalidkinds`.
+- `MAILPARSE(TYPEVALUE, SOURCE)` is the parser over a type value: it returns `{ok:true, value, error:null}` or
+  `{ok:false, value:null, error:{reason, path, expected, received}}` with reasons `UNKNOWN_TYPE`, `NOT_AN_OBJECT`,
+  `MISSING`, `REPLY_ONLY`, `KIND`, `UNDECLARED`; `MAILPARSEFAIL(REASON, PATH, EXPECTED, RECEIVED)` constructs the
+  failure record.
+- `MAILACTORINTERFACES(OWNER)` returns the owner's interface map; `MAILACTORINTERFACE(OWNER, TYPE)` returns
+  `structure()` or `null`; `MAILACTORRESOLVETYPE(OWNER, TYPE)` takes the type name string; `MAILACTORBUILD` accepts
+  a type value or a registered name; `MAILACTORTYPEDECLARATION(TYPEVALUE)` returns the frozen descriptor
+  `{NAME, IFACE, STRUCTURE}` (or `null`); `MAILACTORVALIDATE(OWNER, MESSAGE)` is the 12-key wrapper documented in §1.
+- `REGISTERMESSAGETYPE` is copy-on-write and refuses a conflicting re-registration. `MESSAGEREGISTRY.validate` is
+  retained, body unchanged, and marked superseded by `MAILACTORVALIDATE`.
+- `MESSAGETYPES` is the frozen 128-literal name table (`GETLAYOUT` twice, 127 distinct) and
+  `MAILBOXFILTERTYPES` the eight-name subset (`js/messageregistry.js:1-144`).
 - `MESSAGEREGISTRY.validate(owner, message)` refuses a non-object, a missing string `TYPE`/`type`, an unknown
   pair, and a missing or wrongly typed field (`js/messageregistry.js:190-245`).
 - `MESSAGETYPES` is the frozen 128-literal name table (`GETLAYOUT` twice, 127 distinct) and `MAILBOXFILTERTYPES`
@@ -56,8 +72,8 @@ One path, in order:
 
 ## 4 ENVELOPE, TAG, EXPECTATION
 
-- Envelope fields: `TYPE, SENDER, TAG, RECIPIENT, WAITMODE, RESPONSESPEC, CONTEXT` plus payload
-  (`js/actors/mailactor.js:26-34`; `docs/DEV-ACTORS-CORE.md:48`).
+- Envelope fields are the frozen `MESSAGEENVELOPEKEYS` list (`js/messagetypes.js`): `TYPE, SENDER, TAG, RECIPIENT,
+  WAITMODE, RESPONSESPEC, CONTEXT`, and `MAILACTORENVELOPEKEYS` aliases it.
 - `GENERATETAG()` mints `'TAG' + Date.now() + <8 base36 chars>` (`js/actors/mailactor.js:493-495`).
 - `EXTRACTPAYLOAD` projects onto the type's interface and strips the seven envelope keys; an unknown type yields
   `{}` (`js/actors/mailactor.js:124-135`; `docs/DEV-ACTORS-CORE.md:150`).

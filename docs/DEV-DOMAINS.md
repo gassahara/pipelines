@@ -91,10 +91,13 @@ family were promoted to messages (8, of which 3 are query-only).
 **Contract**
 
 Each array is frozen at its own line (`:22`, `:27`, `:31`), so no consumer can extend a command family at run time.
-The file raises nothing and returns no value; the three arrays are its whole surface. The domquery compiler does not
-read them: `js/factory/blockcompilersblocks.js:261-303` maps a command string through its own switch and takes the
-message name from `RENDERACTORNAMES()`. A reader elsewhere in the tree is **not** established by the reads behind
-this section, and the section does not claim one.
+The file raises nothing and returns no value; the three arrays are its whole surface. The domquery command
+declaration is the single table `DOMQUERYCOMMANDS` in `js/actors/renderactorprimitives.js` (`docs/DEV-ACTORS-RENDER.md`,
+"DOMQUERY command declarations"); the domquery compiler reads that table through `DOMQUERYMSGTYPEFOR`
+(`js/factory/blockcompilersblocks.js:14`) and derives its member rows from it. These three arrays remain the
+frozen name families — `domquerymessages` names the commands promoted to messages, `domquerysetters` the writing
+subset and `domquerygetters` the read family, including three (`getviewport`, `getscreen`, `matchmedia`) that are
+not messages.
 
 **Arguments**
 
@@ -108,12 +111,13 @@ here enforces that step.
 
 **Surface**
 
-Four readers and two registry functions: `GETDYNAMICMESSAGETYPES` `:4` · `GETMESSAGETYPE` `:7` ·
-`GETTYPESTRUCTURE` `:14` · `MESSAGETYPEEXISTS` `:20` · `REGISTERMESSAGETYPE` `:186` · `UNREGISTERMESSAGETYPE` `:211`.
-The constructor `messagetype` `:79`. Seven base spec constructors — `stringtype` `:42`, `numbertype` `:43`,
-`booleantype` `:44`, `objecttype` `:45`, `arraytype` `:46`, `functiontype` `:47`, `anytype` `:48` — and three modifiers:
-`optionaltype` `:50`, `replyonlytype` `:60`, `defaultedtype` `:70`. Two file-level state holders sit behind them:
-`DYNAMICMESSAGETYPESREF` `:1` and `MESSAGETYPEVALUESREF` `:2`.
+Four readers and two registry functions: `GETDYNAMICMESSAGETYPES` · `GETMESSAGETYPE` · `GETTYPESTRUCTURE` ·
+`MESSAGETYPEEXISTS` · `REGISTERMESSAGETYPE` · `UNREGISTERMESSAGETYPE`. The constructor `messagetype`. Seven base
+spec constructors — `stringtype`, `numbertype`, `booleantype`, `objecttype`, `arraytype`, `functiontype`, `anytype`
+— and three modifiers: `optionaltype`, `replyonlytype`, `defaultedtype`. Contract primitives: `copiespec`,
+`memberdescriptor`, `MAILPARSEMEMBERMAP`, `MAILPARSE`, `MAILPARSEFAIL` and the frozen envelope key table
+`MESSAGEENVELOPEKEYS` (aliased by `MAILACTORENVELOPEKEYS`). Two file-level state holders sit behind them:
+`DYNAMICMESSAGETYPESREF` and `MESSAGETYPEVALUESREF`.
 
 **Workings**
 
@@ -129,6 +133,15 @@ the message is an object, then each field for presence and kind; `produce` (`:15
 keys, applies defaults and validates the result; `project` (`:174-181`) copies only the declared keys that are present.
 Calling `TYPEFN` itself validates and returns the message or throws (`:103-111`).
 
+The parser is `MAILPARSE(TYPEVALUE, SOURCE)` (`js/messagetypes.js:444-452`): it refuses a non-type value with
+`UNKNOWN_TYPE`, a non-object source with `NOT_AN_OBJECT`, then walks the iface through the recursive member parser
+`MAILPARSEMEMBERMAP(SPECMAP, SOURCE, PREFIX, CLOSED)` (`:371-442`). A missing required member is `MISSING` (a
+default value is applied first, an optional member is skipped); a reply-only member present is `REPLY_ONLY`; a kind
+mismatch is `KIND` carrying the dotted or indexed `path` and the expected kind; with a closed map a defined key
+that is neither a member nor an envelope key is `UNDECLARED`. The result is
+`{ok: true, value: <new object>, error: null}` or `{ok: false, value: null, error: {reason, path, expected,
+received}}`; `MAILPARSEFAIL(REASON, PATH, EXPECTED, RECEIVED)` constructs the failure (`:363-369`), and the parser
+never throws. `memberdescriptor(NAME, SPEC)` describes one member for `structure()`; it is not a parser.
 The registry is copy-on-write. `REGISTERMESSAGETYPE` (`:186-209`) refuses a re-registration that differs from the
 stored value (`:192-194`), otherwise copies and replaces `MESSAGETYPEVALUESREF.current` (`:196-199`) and — when the name
 is new — copies and **freezes** the dynamic map (`:201-207`). `UNREGISTERMESSAGETYPE` (`:211-232`) removes from both and
@@ -149,6 +162,9 @@ produce(partial) failing validation                                      throw  
 REGISTERMESSAGETYPE(conflicting re-registration)                         throw  :194
 GETMESSAGETYPE(unknown or non-string)                                    null   :8, :11
 GETTYPESTRUCTURE(unknown)                                                null   :16
+MAILPARSE(TYPEVALUE, SOURCE)                                             {ok, value, error}   (never throws)
+   reasons: UNKNOWN_TYPE, NOT_AN_OBJECT, MISSING, REPLY_ONLY, KIND, UNDECLARED
+MAILPARSEFAIL(REASON, PATH, EXPECTED, RECEIVED)                          failure record   :363-369
 ```
 
 Three behaviours are easy to misread. A field with a default is not required: `validate` reports a missing field only
@@ -313,21 +329,29 @@ object at `:1` or a small query over it.
 every row a family does not claim (`:93-128`), three draft notes (`:129-133`) and five excluded families
 (`:134-140`).
 
-A row is fifteen fields: `ROW`, `ORDER`, `CONCERN`, `DOC`, `SC`, `LEVEL`, `METRIC`, `SCOPE`, `THRESHOLD`, `UNIT`,
-`EXEMPT`, `FIX`, `ANNOTATE`, `STATUS`, `EVIDENCE` (e.g. `:10`). `STATUS` takes `VERIFIED`, `PROXY` or `HOUSE`;
-`SCOPE` takes the five values `legibilityscopes()` returns (`:148`); `FIX` is `null` or one of the fourteen
-`legibilityfixnames()` (`:144`).
+A row is fifteen fields declared by `LEGIBILITYROWTYPE` (`:143`): `ROW`, `ORDER`, `CONCERN`, `DOC`, `SC`, `LEVEL`,
+`METRIC`, `SCOPE`, `THRESHOLD`, `UNIT`, `EXEMPT`, `FIX`, `ANNOTATE`, `STATUS`, `EVIDENCE` (e.g. `:10`). The row
+type fixes the enums: `METRICS` has the twelve metric names the dispatcher implements, `UNITS` the eight units used
+by the rows (`ratio`, `boolean`, `px`, `em`, `characters`, `sequence`, `string`, `seconds`), `SCOPES` the five values
+`legibilityscopes()` returns, `LEVELS` `A`/`AA`/`AAA`/`HOUSE`, `STATUS` `VERIFIED`/`PROXY`/`HOUSE`, `FIXES` the
+fourteen `legibilityfixnames()` or `null`, and `EXEMPTTOKENS` the twenty-six exempt tokens the rows use.
+`PARSELEGIBILITYPROFILE(PROFILE)` (`:197`) validates every row against that type and returns `{ok: true, value:
+rows, error: null}` or the first failure `{ok: false, value: null, error: {reason, path, expected, received}}`;
+`legibilityrows(profile)` runs that parse before selecting rows, so a profile the parse refuses raises
+`legibility-profile-invalid` with the failing path rather than returning rows.
 
 The queries are linear scans over that literal: `legibilityrow` finds by id and returns `null` when absent
 (`:155-161`); `legibilitythreshold` returns the row's `THRESHOLD` or `null` (`:163-166`); `legibilitylevels` returns
 the profile's level array, or `null` for an unknown profile (`:168-172`); `legibilityrows` filters by level and
 **always includes `HOUSE` rows whatever the profile** (`:174-183`, the `:179` branch).
 
-Two checks decide whether the table is honest. `legibilityisrow` (`:185-203`) returns `{ valid, errors }` and
-accumulates four kinds of complaint: a non-numeric or non-finite `THRESHOLD`, an unknown `SCOPE`, a `VERIFIED` row
-with no `EVIDENCE`, and a `FIX` outside the fourteen names. `legibilityisclaimed` (`:205-217`) counts family and
-`extra` membership and reports `claimed` only when **exactly one** side names the row. `legibilityfamilystate`
-(`:219-230`) answers `CHECKED` / `UNCHECKED` for one family under one profile.
+Two checks decide whether the table is honest. `legibilityisrow` (`wrapper`) returns `{ valid, errors }` and reports a non-numeric or non-finite `THRESHOLD`, an
+unknown `SCOPE`, a `VERIFIED` row with no `EVIDENCE`, a `FIX` outside the fourteen names, and an unknown `METRIC`,
+`LEVEL`, `STATUS`, `UNIT` or `EXEMPT` token. `legibilityisclaimed` (`:205-217`) counts family and `extra` membership
+and reports `claimed` only when **exactly one** side names the row. `legibilityfamilystate` (`:219-230`) answers
+`CHECKED` / `UNCHECKED` for one family under one profile. The parser's `METRIC` enum is the one dispatch reads: a
+row whose metric is not one of the twelve fails parse at `rows[i].METRIC`, with reason `ENUM`, instead of being
+treated as a `PROXY` row by the dispatcher.
 
 **Contract**
 
@@ -669,7 +693,11 @@ bounded re-run per settle, and the reason string records that it happened.
 
 Thirty advertised names in four kinds. Five frozen tables: `MOTIONKINDS` `:1` · `MOTIONCMDS` `:12` · `MOTIONCLOCKS`
 `:21` · `MOTIONEASINGS` `:27` · `MOTIONDEFAULTS` `:33`. Three more frozen: `MOTIONDESUGARED` `:43` · `MOTIONNATIVE`
-`:51` · `MOTIONCOMMANDSPEC` `:57`. One constant: `MOTIONDAYMILLIS` `:66`. Sixteen functions: `MOTIONKIND` `:68` ·
+`:51` · `MOTIONCOMMANDSPEC` `:57`. One constant: `MOTIONDAYMILLIS` `:66`. The declared vocabulary is `MOTIONTYPES` `:98`: the four enum maps
+(`KINDS`/`KINDVALUES`, `CMDS`/`CMDVALUES`, `CLOCKS`/`CLOCKVALUES`, `EASINGS`/`EASINGVALUES`), the unit enum `UNITS`
+and `UNITVALUES` (`''`, `px`, `em`, `rem`, `%`, `s`, `ms`, `deg`, `rad`) and the declared field list `FIELDS`
+(`kind`, `command`, `clock`, `easing`, `duration`, `cadence`, `distance`, `dwell`, `opacity`). The parser is
+`PARSEMOTIONVALUE(SOURCE)` `:175`, with `PARSEMOTIONNUMBER(SOURCE)` beneath it. Sixteen functions: `MOTIONKIND` `:68` ·
 `MOTIONCOMMAND` `:78` · `MOTIONROUTABLE` `:83` · `MOTIONACCUMULABLE` `:88` · `MOTIONMOD` `:93` · `MOTIONCLAMP` `:99` ·
 `MOTIONNUMBER` `:105` · `MOTIONFORMAT` `:139` · `MOTIONSTEP` `:187` · `MOTIONFRAMEINDEX` `:193` · `MOTIONCLOCKREAD`
 `:204` · `MOTIONDESUGAR` `:258`. Six timeline constructors: `ANIMATIONEASE` `:146` · `ANIMATIONLERP` `:157` ·
@@ -690,9 +718,16 @@ whole.
 accumulates, and the attribute it writes. `FILL` is the only non-interpolable, non-accumulable command (`:62`);
 `FRAMES` interpolates nothing but accumulates (`:63`).
 
-The numeric helpers are hand-written. `MOTIONNUMBER` (`:105-137`) walks a string once, accepting one sign, one dot
-and any number of digits, and returns `{ VALUE, UNIT }` or `null`; `MOTIONFORMAT` (`:139-144`) rounds to three
-decimals and re-attaches the unit. `ANIMATIONEASE` (`:146-155`) implements the three easings as cubic curves, and
+The numeric helpers are hand-written. `PARSEMOTIONNUMBER(SOURCE)` walks a string once, accepting one sign, one dot
+and any number of digits, and returns `{ok: true, value: {value, unit}, error: null}` or a failure carrying reason,
+path, expected and received; `PARSEMOTIONVALUE(SOURCE)` accepts a number or number+unit string (unit must be in
+`MOTIONTYPES.UNITS`) or a motion value object whose members are `MOTIONTYPES.FIELDS` and whose enums are the four
+value maps (`kind`, `command`, `clock`, `easing` must be declared values; `duration`, `cadence`, `distance`, `dwell`
+are non-negative numbers or number+unit with a declared unit; `opacity` is a unitless number in `[0,1]`), returning
+`{ok: true, value: <typed value>, error: null}` or `{ok: false, value: null, error: {reason, path, expected,
+received}}`. `MOTIONNUMBER(VALUE)` keeps its old shape `{ VALUE, UNIT }` or `null` over the same number parser;
+`MOTIONFORMAT` rounds to three decimals and re-attaches the unit. `MOTIONKIND` looks up `MOTIONKINDVALUES` by own
+property, and `ANIMATIONEASE` looks up `MOTIONEASERFUNCTIONS` the same way (no string `===` chain);
 `ANIMATIONLERP` (`:157-165`) interpolates only when both ends parse to the same unit — otherwise it steps at the
 halfway point (`:161-163`). `ANIMATIONPHASE` (`:179-185`) wraps for a loop and clamps otherwise.
 
@@ -712,6 +747,10 @@ No throws. The refusals are `null` and the defaults are explicit:
 MOTIONKIND(non-string or unknown)        → null            :69, :75
 MOTIONCOMMAND(unknown)                   → null            :80
 MOTIONNUMBER(unparseable)                → null            :107, :109, :133, :135
+PARSEMOTIONVALUE(declared value)          → {ok:true, value, error:null}   :175
+PARSEMOTIONVALUE(unknown kind)            → {ok:false, error:{reason:'ENUM', path:'kind', expected, received}}
+PARSEMOTIONVALUE(malformed number member) → {ok:false, error:{reason:'KIND', path:<member>, expected, received}}
+PARSEMOTIONVALUE(undeclared member)       → {ok:false, error:{reason:'UNDECLARED', path:<member>, expected, received}}
 ANIMATIONEASE(unknown easing)            → null            :154
 MOTIONDESUGAR(unknown or native kind)    → null            :260-261
 ANIMATIONLERP(unit mismatch)             → the nearer end  :161-163

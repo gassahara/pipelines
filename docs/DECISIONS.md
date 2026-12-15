@@ -1,4 +1,4 @@
-# DECISIONS — the eighteen choices that shape this system
+# DECISIONS — the nineteen choices that shape this system
 
 One entry per decision that a reader cannot recover from the code alone: what was chosen, where it is written, what
 the alternative was, and what the choice costs. Every citation is a line in this tree. No entry is a summary of a
@@ -130,3 +130,16 @@ approximate path is flagged (`approximate: true`) rather than silent.
 `js/factory/blockcompilersblocks.js:101-109` returns a fixed record from `writer` rather than the mutation it caused.
 **Alternative** — return the element. **Cost** — a consumer that wants the element must query it, which is why
 `executionquery` exists in the same layer.
+
+## 19. Declarations are the documentation; a parser is the declaration's enforcement
+
+The type value with its `iface` (`js/messagetypes.js`), the single command table `DOMQUERYCOMMANDS`
+(`js/actors/renderactorprimitives.js:1`), the legibility row type `LEGIBILITYROWTYPE`
+(`js/factory/legibilityprofile.js:143`) and the motion type `MOTIONTYPES` (`js/factory/motionvocabulary.js:98`) are
+written as data and read by both the validators and this documentation; the parsers `MAILPARSE`
+(`js/messagetypes.js:444`), `PARSEMOTIONVALUE` (`js/factory/motionvocabulary.js:175`) and
+`PARSELEGIBILITYPROFILE` (`js/factory/legibilityprofile.js:197`) are the declarations' enforcement, and
+`checkmanifesttypes` (`js/bootloader.js:496`) reports registry-vs-manifest drift instead of letting name strings
+drift silently. **Alternative** — keep contracts in prose and let each sender build its union bag, which produced
+`undeclared fields: OPTIONS`. **Cost** — every new field, command or row must be declared in the table and in the
+documentation that cites it, or a testable defect exists.

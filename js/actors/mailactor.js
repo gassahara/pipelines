@@ -43,6 +43,16 @@ function MAILACTORRESOLVETYPE(ACTORNAME, TYPE) {
   return null;
 }
 
+function MAILACTORTYPEDECLARATION(TYPEVALUE) {
+  if (typeof TYPEVALUE !== 'function' || typeof TYPEVALUE.typename !== 'string' || TYPEVALUE.typename.length === 0) return null;
+  if (!TYPEVALUE.iface || typeof TYPEVALUE.iface !== 'object') return null;
+  return Object.freeze({
+    NAME: TYPEVALUE.typename,
+    IFACE: TYPEVALUE.iface,
+    STRUCTURE: (typeof TYPEVALUE.structure === 'function') ? TYPEVALUE.structure() : null
+  });
+}
+
 function MAILACTORINTERFACE(ACTORNAME, TYPE) {
   var TYPEVALUE = MAILACTORRESOLVETYPE(ACTORNAME, TYPE);
   if (!TYPEVALUE || typeof TYPEVALUE.structure !== 'function') return null;

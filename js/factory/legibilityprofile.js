@@ -140,6 +140,71 @@ var LEGIBILITYPROFILE = Object.freeze({
   ])
 });
 
+var LEGIBILITYROWTYPE = Object.freeze({
+  FIELDS: Object.freeze(['ROW', 'ORDER', 'CONCERN', 'DOC', 'SC', 'LEVEL', 'METRIC', 'SCOPE', 'THRESHOLD', 'UNIT', 'EXEMPT', 'FIX', 'ANNOTATE', 'STATUS', 'EVIDENCE']),
+  METRICS: Object.freeze(['wcag2-ratio', 'wcag2-ratio-nontext', 'spacing', 'size', 'target', 'focus', 'structure', 'semantics', 'content', 'forms', 'language', 'motion']),
+  UNITS: Object.freeze(['ratio', 'boolean', 'px', 'em', 'characters', 'sequence', 'string', 'seconds']),
+  LEVELS: Object.freeze(['A', 'AA', 'AAA', 'HOUSE']),
+  STATUSES: Object.freeze(['VERIFIED', 'PROXY', 'HOUSE']),
+  FIXES: legibilityfixnames(),
+  SCOPES: legibilityscopes(),
+  EXEMPTTOKENS: Object.freeze([
+    'incidental', 'logotype', 'inactive', 'ua-determined', 'script-exempt', 'two-dimensional',
+    'spacing-circle', 'equivalent', 'inline', 'essential', 'user-revealable', 'spec-standard',
+    'decorative-role', 'positioned-reordered', 'no-known-purpose', 'native-control', 'user-initiated',
+    'landmark-set', 'image-link-named', 'single-section', 'no-visible-label', 'proper-noun',
+    'no-input', 'static-region', 'layout-table', 'inline-list'
+  ])
+});
+
+function LEGIBILITYPARSEFAIL(reason, path, expected, received) {
+  return { ok: false, value: null, error: { reason: reason, path: path, expected: expected, received: received } };
+}
+
+function LEGIBILITYPARSEROW(row, INDEX) {
+  var PATH = 'rows[' + INDEX + ']';
+  if (row === null || typeof row !== 'object' || Array.isArray(row)) {
+    return LEGIBILITYPARSEFAIL('KIND', PATH, 'object', row === null ? 'null' : (Array.isArray(row) ? 'array' : typeof row));
+  }
+  var FIELDS = LEGIBILITYROWTYPE.FIELDS;
+  for (var F = 0; F < FIELDS.length; F += 1) {
+    var KEY = FIELDS[F];
+    if (!Object.prototype.hasOwnProperty.call(row, KEY)) {
+      return LEGIBILITYPARSEFAIL('MISSING', PATH + '.' + KEY, 'field', 'absent');
+    }
+  }
+  if (typeof row.ROW !== 'string' || row.ROW.length === 0) return LEGIBILITYPARSEFAIL('KIND', PATH + '.ROW', 'non-empty string', typeof row.ROW);
+  if (typeof row.ORDER !== 'number' || !isFinite(row.ORDER)) return LEGIBILITYPARSEFAIL('KIND', PATH + '.ORDER', 'finite number', typeof row.ORDER);
+  if (typeof row.THRESHOLD !== 'number' || !isFinite(row.THRESHOLD)) return LEGIBILITYPARSEFAIL('KIND', PATH + '.THRESHOLD', 'finite number', typeof row.THRESHOLD);
+  if (LEGIBILITYROWTYPE.METRICS.indexOf(row.METRIC) === -1) return LEGIBILITYPARSEFAIL('ENUM', PATH + '.METRIC', LEGIBILITYROWTYPE.METRICS, String(row.METRIC));
+  if (LEGIBILITYROWTYPE.UNITS.indexOf(row.UNIT) === -1) return LEGIBILITYPARSEFAIL('ENUM', PATH + '.UNIT', LEGIBILITYROWTYPE.UNITS, String(row.UNIT));
+  if (LEGIBILITYROWTYPE.SCOPES.indexOf(row.SCOPE) === -1) return LEGIBILITYPARSEFAIL('ENUM', PATH + '.SCOPE', LEGIBILITYROWTYPE.SCOPES, String(row.SCOPE));
+  if (LEGIBILITYROWTYPE.LEVELS.indexOf(row.LEVEL) === -1) return LEGIBILITYPARSEFAIL('ENUM', PATH + '.LEVEL', LEGIBILITYROWTYPE.LEVELS, String(row.LEVEL));
+  if (LEGIBILITYROWTYPE.STATUSES.indexOf(row.STATUS) === -1) return LEGIBILITYPARSEFAIL('ENUM', PATH + '.STATUS', LEGIBILITYROWTYPE.STATUSES, String(row.STATUS));
+  if (row.FIX !== null && LEGIBILITYROWTYPE.FIXES.indexOf(row.FIX) === -1) return LEGIBILITYPARSEFAIL('ENUM', PATH + '.FIX', LEGIBILITYROWTYPE.FIXES, String(row.FIX));
+  if (!Array.isArray(row.EXEMPT)) return LEGIBILITYPARSEFAIL('KIND', PATH + '.EXEMPT', 'array', typeof row.EXEMPT);
+  for (var E = 0; E < row.EXEMPT.length; E += 1) {
+    if (LEGIBILITYROWTYPE.EXEMPTTOKENS.indexOf(row.EXEMPT[E]) === -1) {
+      return LEGIBILITYPARSEFAIL('ENUM', PATH + '.EXEMPT[' + E + ']', LEGIBILITYROWTYPE.EXEMPTTOKENS, String(row.EXEMPT[E]));
+    }
+  }
+  if (row.STATUS === 'VERIFIED' && (typeof row.EVIDENCE !== 'string' || row.EVIDENCE.length === 0)) {
+    return LEGIBILITYPARSEFAIL('KIND', PATH + '.EVIDENCE', 'non-empty string for VERIFIED', 'absent');
+  }
+  return { ok: true, value: row, error: null };
+}
+
+function PARSELEGIBILITYPROFILE(PROFILE) {
+  if (!PROFILE || typeof PROFILE !== 'object' || !Array.isArray(PROFILE.rows)) {
+    return LEGIBILITYPARSEFAIL('KIND', 'profile', 'object with rows array', PROFILE === null ? 'null' : typeof PROFILE);
+  }
+  for (var I = 0; I < PROFILE.rows.length; I += 1) {
+    var R = LEGIBILITYPARSEROW(PROFILE.rows[I], I);
+    if (R.ok !== true) return R;
+  }
+  return { ok: true, value: PROFILE.rows, error: null };
+}
+
 function legibilityfixnames() {
   return Object.freeze(['text-foreground', 'font-size', 'line-height', 'letter-spacing', 'word-spacing', 'paragraph-spacing', 'min-target', 'text-align', 'outline', 'component-boundary', 'underline', 'tabindex', 'accessible-name', 'presentation-table']);
 }
@@ -172,6 +237,12 @@ function legibilitylevels(profile) {
 }
 
 function legibilityrows(profile) {
+  var PARSE = PARSELEGIBILITYPROFILE(LEGIBILITYPROFILE);
+  if (PARSE.ok !== true) {
+    var PARSEERR = new Error('[LEGIBILITY] profile row ' + PARSE.error.path + ' failed parse: expected ' + String(PARSE.error.expected) + ' got ' + String(PARSE.error.received));
+    PARSEERR.diagnostic = { KIND: 'legibility-profile-invalid', PATH: PARSE.error.path, REASON: PARSE.error.reason, EXPECTED: PARSE.error.expected, RECEIVED: PARSE.error.received };
+    throw PARSEERR;
+  }
   var levels = legibilitylevels(profile);
   if (levels === null) return [];
   var enabled = [];
@@ -187,17 +258,39 @@ function legibilityisrow(row) {
   if (row === null || typeof row !== 'object') {
     return { valid: false, errors: ['row must be an object'] };
   }
+  var LABEL = 'row ' + String(row.ROW);
   if (typeof row.THRESHOLD !== 'number' || !isFinite(row.THRESHOLD)) {
-    errors.push('row ' + String(row.ROW) + ' has no numeric threshold');
+    errors.push(LABEL + ' has no numeric threshold');
   }
-  if (legibilityscopes().indexOf(row.SCOPE) === -1) {
-    errors.push('row ' + String(row.ROW) + ' has no known scope');
+  if (LEGIBILITYROWTYPE.SCOPES.indexOf(row.SCOPE) === -1) {
+    errors.push(LABEL + ' has no known scope');
   }
   if (row.STATUS === 'VERIFIED' && (typeof row.EVIDENCE !== 'string' || row.EVIDENCE.length === 0)) {
-    errors.push('row ' + String(row.ROW) + ' is VERIFIED without evidence');
+    errors.push(LABEL + ' is VERIFIED without evidence');
   }
-  if (row.FIX !== null && legibilityfixnames().indexOf(row.FIX) === -1) {
-    errors.push('row ' + String(row.ROW) + ' carries an unknown FIX');
+  if (row.FIX !== null && LEGIBILITYROWTYPE.FIXES.indexOf(row.FIX) === -1) {
+    errors.push(LABEL + ' carries an unknown FIX');
+  }
+  if (LEGIBILITYROWTYPE.METRICS.indexOf(row.METRIC) === -1) {
+    errors.push(LABEL + ' carries an unknown METRIC ' + String(row.METRIC));
+  }
+  if (LEGIBILITYROWTYPE.LEVELS.indexOf(row.LEVEL) === -1) {
+    errors.push(LABEL + ' carries an unknown LEVEL ' + String(row.LEVEL));
+  }
+  if (LEGIBILITYROWTYPE.STATUSES.indexOf(row.STATUS) === -1) {
+    errors.push(LABEL + ' carries an unknown STATUS ' + String(row.STATUS));
+  }
+  if (LEGIBILITYROWTYPE.UNITS.indexOf(row.UNIT) === -1) {
+    errors.push(LABEL + ' carries an unknown UNIT ' + String(row.UNIT));
+  }
+  if (!Array.isArray(row.EXEMPT)) {
+    errors.push(LABEL + ' carries no EXEMPT list');
+  } else {
+    for (var E = 0; E < row.EXEMPT.length; E += 1) {
+      if (LEGIBILITYROWTYPE.EXEMPTTOKENS.indexOf(row.EXEMPT[E]) === -1) {
+        errors.push(LABEL + ' carries an unknown EXEMPT token ' + String(row.EXEMPT[E]));
+      }
+    }
   }
   return { valid: errors.length === 0, errors: errors };
 }

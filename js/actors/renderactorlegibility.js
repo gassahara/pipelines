@@ -144,13 +144,24 @@ function LEGIBILITYRATIO(fg, bg, sc) {
 
 function LEGIBILITYEXEMPT(EL, row) {
   if (!row || !row.EXEMPT || row.EXEMPT.length === 0) return false;
-  var opacity = LEGIBILITYSTYLEOF(EL, 'opacity');
-  var visibility = LEGIBILITYSTYLEOF(EL, 'visibility');
-  if (row.EXEMPT.indexOf('incidental') !== -1 && (opacity === '0' || visibility === 'hidden')) return true;
-  if (row.EXEMPT.indexOf('logotype') !== -1 && LEGIBILITYTOKENHAS(EL, 'data-role', 'logo')) return true;
-  if (row.EXEMPT.indexOf('ua-determined') !== -1 && LEGIBILITYTOKENHAS(EL, 'role', 'none')) return true;
-  if (row.EXEMPT.indexOf('initial') !== -1) return true;
-  if (row.EXEMPT.indexOf('essential') !== -1 && LEGIBILITYTOKENHAS(EL, 'data-role', 'essential')) return true;
+  var TOKENS = LEGIBILITYROWTYPE.EXEMPTTOKENS;
+  for (var I = 0; I < row.EXEMPT.length; I += 1) {
+    var T = row.EXEMPT[I];
+    if (TOKENS.indexOf(T) === -1) continue;
+    if (T === 'incidental') {
+      var opacity = LEGIBILITYSTYLEOF(EL, 'opacity');
+      var visibility = LEGIBILITYSTYLEOF(EL, 'visibility');
+      if (opacity === '0' || visibility === 'hidden') return true;
+    } else if (T === 'logotype') {
+      if (LEGIBILITYTOKENHAS(EL, 'data-role', 'logo')) return true;
+    } else if (T === 'ua-determined') {
+      if (LEGIBILITYTOKENHAS(EL, 'role', 'none')) return true;
+    } else if (T === 'initial') {
+      return true;
+    } else if (T === 'essential') {
+      if (LEGIBILITYTOKENHAS(EL, 'data-role', 'essential')) return true;
+    }
+  }
   return false;
 }
 
@@ -546,22 +557,34 @@ function SUCHECKCONTENT(root, rows, sc) {
 
 
 function LEGIBILITYCHECKDISPATCH(metric) {
-  if (metric === 'wcag2-ratio') return SUCHECKTEXTCONTRAST;
-  if (metric === 'wcag2-ratio-nontext') return SUCHECKNONTEXTCONTRAST;
-  if (metric === 'spacing') return SUCHECKTEXTSPACING;
-  if (metric === 'size') return SUCHECKTEXTSPACING;
-  if (metric === 'target') return SUCHECKTARGETSIZE;
-  if (metric === 'focus') return SUCHECKFOCUS;
-  if (metric === 'structure') return SUCHECKSTRUCTURE;
-  if (metric === 'semantics') return SUCHECKSEMANTICS;
-  if (metric === 'content') return SUCHECKCONTENT;
-  if (metric === 'forms') return SUCHECKCONTENT;
-  if (metric === 'language') return SUCHECKCONTENT;
-  if (metric === 'motion') return SUCHECKCONTENT;
-  return null;
+  if (typeof LEGIBILITYROWTYPE === 'undefined' || LEGIBILITYROWTYPE.METRICS.indexOf(metric) === -1) return null;
+  var CHECKERS = {
+    'wcag2-ratio': SUCHECKTEXTCONTRAST,
+    'wcag2-ratio-nontext': SUCHECKNONTEXTCONTRAST,
+    'spacing': SUCHECKTEXTSPACING,
+    'size': SUCHECKTEXTSPACING,
+    'target': SUCHECKTARGETSIZE,
+    'focus': SUCHECKFOCUS,
+    'structure': SUCHECKSTRUCTURE,
+    'semantics': SUCHECKSEMANTICS,
+    'content': SUCHECKCONTENT,
+    'forms': SUCHECKCONTENT,
+    'language': SUCHECKCONTENT,
+    'motion': SUCHECKCONTENT
+  };
+  if (!Object.prototype.hasOwnProperty.call(CHECKERS, metric)) return null;
+  return CHECKERS[metric];
 }
 
 function SULEGIBILITYCHECK(root, rows, profile, sc) {
+  if (typeof PARSELEGIBILITYPROFILE === 'function') {
+    var PARSED = PARSELEGIBILITYPROFILE(LEGIBILITYPROFILE);
+    if (PARSED.ok !== true) {
+      var PERR = new Error('[LEGIBILITY] profile row ' + PARSED.error.path + ' failed parse: expected ' + String(PARSED.error.expected) + ' got ' + String(PARSED.error.received));
+      PERR.diagnostic = { KIND: 'legibility-profile-invalid', PATH: PARSED.error.path, REASON: PARSED.error.reason, EXPECTED: PARSED.error.expected, RECEIVED: PARSED.error.received };
+      throw PERR;
+    }
+  }
   var findings = [];
   var metrics = [];
   rows.forEach(function(row) {
@@ -572,10 +595,9 @@ function SULEGIBILITYCHECK(root, rows, profile, sc) {
     var subset = rows.filter(function(row) { return row.METRIC === metric && row.SCOPE !== 'PROCESS'; });
     var checker = LEGIBILITYCHECKDISPATCH(metric);
     if (checker === null) {
-      subset.forEach(function(row) {
-        findings.push({ ROW: row.ROW, SC: row.SC, STATUS: 'PROXY', SCOPE: row.SCOPE, ELEMENT: 'unimplemented', PATH: null, REF: root, MEASURED: null, THRESHOLD: row.THRESHOLD, FIX: row.FIX, EXEMPTED: false });
-      });
-      return;
+      var MERR = new Error('[LEGIBILITY] unknown METRIC "' + String(metric) + '"');
+      MERR.diagnostic = { KIND: 'legibility-metric-unknown', PATH: 'rows.METRIC', RECEIVED: String(metric) };
+      throw MERR;
     }
     findings = findings.concat(checker(root, subset, sc));
   });

@@ -64,7 +64,15 @@ declared relation (`behind`, `front-of`), not as a literal `z-index`.
 
 **Surface**
 
-`DOMQUERYCOMMANDREGISTRY` `:1` · `VALIDATEDOMQUERYCOMMAND` `:48`. The registry is four lists and two maps: `getters` (`:2-9`, 19 names), `setters` (`:10-19`, 18), `messages` (`:20-35`, 38), `idexempt` (`:36`) and `setterreqs` (`:37-45`, 7 entries). Nine further functions are defined here and advertised nowhere, and they are what the rest of the actor runs on: `ENSURERENDERSLICE` (`:80`, the `render` env slice with `HTML`, `VIEWPORT`, `ACTORREGISTRY`, `GC`, the two trigger flags and `SCRIPTTAGS`), `WITHELEMENT` (`:94`), `WITHELEMENTRETRY` (`:107`), `WAITFORDOMREADY` (`:132`), `REINJECTSCRIPTTAGS` (`:143`), `SUDETECTVIEWPORTWIDTH` (`:158`), `SUDETECTFONTSIZE` (`:172`, falling back to `16` at `:191`), `SUDETECTVIEWPORTHEIGHT` (`:194`).
+`DOMQUERYCOMMANDS` (`:1`, the single command declaration table, 40 frozen records) · `DOMQUERYMESSAGEFIELDS`
+(`:50`, derived) · `DOMQUERYBLOCKPROPERTIES` (`:52`, derived) · `DOMQUERYCOMMANDREGISTRY` (`:54`, derived view) ·
+`VALIDATEDOMQUERYCOMMAND` (`:71`). Each `DOMQUERYCOMMANDS` record is frozen and carries `CMD`, `KIND`
+(`getter`/`setter`/`message`), `MSGTYPE` (the RENDERACTOR message type name), `MEMBERS` (declared receiver message
+fields), `BLOCKPROPS` (accepted block property names), `IDEXEMPT` (bool) and `REQUIREDPROPS` (setter-required
+property names). `DOMQUERYMESSAGEFIELDS[c] = MEMBERS(c)` and `DOMQUERYBLOCKPROPERTIES[c] = BLOCKPROPS(c)` are built
+from the table by `DOMQUERYTABLEFROMCOMMANDS`; the registry view exposes `getters`, `setters`, `messages`,
+`idexempt`, `setterreqs`. `canonical` is not in the table (it is a block type with its own compiler). The derived
+registry is four lists and two maps: `getters`, `setters`, `messages`, `idexempt` and `setterreqs`. Nine further functions are defined here and advertised nowhere, and they are what the rest of the actor runs on: `ENSURERENDERSLICE` (`:98`, the `render` env slice with `HTML`, `VIEWPORT`, `ACTORREGISTRY`, `GC`, the two trigger flags and `SCRIPTTAGS`), `WITHELEMENT` (`:112`), `WITHELEMENTRETRY` (`:125`), `WAITFORDOMREADY` (`:150`), `REINJECTSCRIPTTAGS` (`:161`), `SUDETECTVIEWPORTWIDTH` (`:176`), `SUDETECTFONTSIZE` (`:190`, falling back to `16`), `SUDETECTVIEWPORTHEIGHT` (`:212`).
 
 **Workings**
 
@@ -80,6 +88,32 @@ declared relation (`behind`, `front-of`), not as a literal `z-index`.
 **Arguments**
 
 The recorded choice is that a command is either element-addressable or explicitly exempt, with no third state: `idexempt` is a closed three-name list (`:36`), and a command outside it arriving without an id is refused rather than applied to the document root (`:61-65`). The refused alternative — defaulting an id-less command to `document.body` — is what makes an id-less write dangerous.
+
+### DOMQUERY command declarations
+
+**Contract**
+
+`DOMQUERYCOMMANDS` is closed: a command not in the table is not a domquery command. `DOMQUERYMSGTYPEFOR(CMD,
+NAMES)` (`js/factory/blockcompilersblocks.js:14`) returns `NAMES[record.MSGTYPE]` for a declared command and `null`
+otherwise; the compiler refuses an undeclared command with `domquery-command-unknown` carrying `{KIND, BLOCKID,
+CMD}`. `VALIDATEDOMQUERYCOMMAND(CMD, PROPS)` reads the record: `requires command.COMMAND` for a missing/non-string
+command, `unknown COMMAND: <CMD>` for an undeclared one, `requires command.properties.id` unless `IDEXEMPT`, and
+`requires command.properties.<REQ>` for each `REQUIREDPROPS` entry on a setter; it returns `{valid, errors}`.
+
+**Corrected member rows.** The rows were corrected against the receiver declarations read at
+`js/actors/renderactorhandlertheme.js:1-48`: `optimizecontrast`, `optimizeharmony`, `optimizetextvisibility`,
+`optimizebuttonvisibility` → `['ID','THEMESTYLES','OPTIONS']` block props `['id','themestyles','options']`;
+`verifycontrast` → `['ID','MINRATIO']` / `['id','minratio']`; `verifytextvisibility` → `['ID']` / `['id']`;
+`verifybuttonvisibility` → `['ID']` / `['id']`; `checkfocusvisibility` → `['ID']` / `['id']`; `verifyharmony`
+`['ID','OPTIONS']` / `['id','options']`; `palettegenerate` `['ID','RULESET','OVERRIDES']` /
+`['id','ruleset','overrides']`. The `property` row (`['ID','NAME','ARGUMENTS']`) remains owed until its declaration
+file is read.
+
+**Arguments**
+
+One record per command makes the message type name, accepted block properties and receiver message fields a single
+declaration: the validator, the compiler and this documentation read the same row, so a command changes in one
+place, not three tables that can drift.
 
 ### actors/renderactorevents.js
 
