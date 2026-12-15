@@ -1,11 +1,12 @@
-function exchange(recipient, type, payload, timeout, responsetype, tag) {
+function exchange(recipient, type, payload, timeout, responsetype, tag, context) {
   if (tag === undefined) tag = GENERATETAG();
+  var CONTEXTARG = (context === undefined) ? null : context;
   var ISRESPONSE = (typeof GETRESPONSETYPES === 'function')
     && GETRESPONSETYPES()[responsetype] === true;
   if (ISRESPONSE) {
     var P = SENDINSTRUCTION(
       recipient, type, payload, tag, 'BLOCKCOMPILER',
-      { responsetype: responsetype }, null, 'promise'
+      { responsetype: responsetype }, CONTEXTARG, 'promise'
     );
     return P.then(function (RESOLVED) {
       if (RESOLVED && typeof RESOLVED === 'object' && RESOLVED.RESPONSE !== undefined) {
@@ -16,13 +17,13 @@ function exchange(recipient, type, payload, timeout, responsetype, tag) {
   }
   SENDINSTRUCTION(
     recipient, type, payload, tag, 'BLOCKCOMPILER',
-    { responsetype: responsetype }, null, 'mailbox'
+    { responsetype: responsetype }, CONTEXTARG, 'mailbox'
   );
   return WAITFORMAILBOX({ TAG: tag, SENDER: recipient, TYPE: responsetype }, timeout);
 }
 
-function sendandawait(recipient, type, payload, timeout, responsetype) {
-  return exchange(recipient, type, payload, timeout, responsetype).then(function (V) {
+function sendandawait(recipient, type, payload, timeout, responsetype, context) {
+  return exchange(recipient, type, payload, timeout, responsetype, undefined, context).then(function (V) {
     if (V === undefined) {
       var undefErr = new Error('[RESPONSE-SHAPE-VIOLATION] undefined response for responsetype ' + responsetype);
       undefErr.diagnostic = {

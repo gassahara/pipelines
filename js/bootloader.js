@@ -26,7 +26,8 @@ var pipelinesmanifest = [
     'DYNAMICMESSAGETYPESREF', 'GETDYNAMICMESSAGETYPES',
     'REGISTERMESSAGETYPE', 'UNREGISTERMESSAGETYPE', 'MESSAGETYPEEXISTS',
     'messagetype', 'stringtype', 'numbertype', 'booleantype', 'objecttype', 'arraytype',
-    'functiontype', 'anytype', 'optionaltype', 'replyonlytype', 'defaultedtype'
+    'functiontype', 'anytype', 'optionaltype', 'replyonlytype', 'defaultedtype',
+    'MAILPARSE', 'MESSAGEENVELOPEKEYS'
   ] },
   { src: 'verbosity.js', provides: [
     'createverbosityconstants', 'getverbosity', 'setverbosity',
@@ -117,7 +118,8 @@ var pipelinesmanifest = [
     'GENERATETAG', 'SENDINSTRUCTION', 'SENDRESPONSE',
     'WAITFORMAILBOX', 'MAILGETACTIONSTATUS',
     'REGISTERACTORMESSAGE', 'RESOLVEHANDLER', 'EXTRACTPAYLOAD', 'INVOKEHANDLER',
-    'BROADCASTNAMES'
+    'BROADCASTNAMES', 'MAILACTORVALIDATE', 'MAILACTORINTERFACES', 'MAILACTORENVELOPEKEYS',
+    'MAILACTORBUILD', 'MAILACTORINTERFACE'
   ] },
   { src: 'actors/worldmapactor.js', provides: [
     'WORLDMAPBEHAVIOR', 'STARTWORLDMAPACTOR', 'SENDWORLDMAPPATCH',

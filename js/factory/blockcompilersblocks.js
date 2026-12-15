@@ -11,6 +11,52 @@ function buildtheoriesdebug_full(theories_block, original_input, deps, mode, fix
     return snapshot;
 }
 
+function DOMQUERYMSGTYPEFOR(cmd, NAMES) {
+  switch (cmd) {
+    case 'gethtml': return NAMES.GETHTML;
+    case 'getvalue': return NAMES.GETVALUE;
+    case 'getstyle': return NAMES.GETSTYLE;
+    case 'getposition': return NAMES.GETPOSITION;
+    case 'getlayout': return NAMES.GETLAYOUT;
+    case 'sethtml': return NAMES.SETHTML;
+    case 'setposition': return NAMES.SETPOSITION;
+    case 'setstyle': return NAMES.SETSTYLE;
+    case 'setvalue': return NAMES.SETVALUE;
+    case 'setlayout': return NAMES.SETLAYOUT;
+    case 'toggleclass': return NAMES.TOGGLECLASS;
+    case 'property': return NAMES.PROPERTY;
+    case 'getviewport': return NAMES.GETVIEWPORT;
+    case 'getscreen': return NAMES.GETSCREEN;
+    case 'matchmedia': return NAMES.MATCHMEDIA;
+    case 'getelements': return NAMES.GETELEMENTS;
+    case 'checkoverflow': return NAMES.CHECKOVERFLOW;
+    case 'checkspacing': return NAMES.CHECKSPACING;
+    case 'checkoverlap': return NAMES.CHECKOVERLAP;
+    case 'checkscrollability': return NAMES.CHECKSCROLLABILITY;
+    case 'checkcontrolledoverlay': return NAMES.CHECKCONTROLLEDOVERLAY;
+    case 'correctoverflow': return NAMES.CORRECTOVERFLOW;
+    case 'correctspacing': return NAMES.CORRECTSPACING;
+    case 'correctoverlap': return NAMES.CORRECTOVERLAP;
+    case 'correctscrollability': return NAMES.CORRECTSCROLLABILITY;
+    case 'correctcontrolledoverlay': return NAMES.CORRECTCONTROLLEDOVERLAY;
+    case 'rewritestyleattrs': return NAMES.REWRITESTYLEATTRS;
+    case 'consolidatestyles': return NAMES.CONSOLIDATESTYLES;
+    case 'panelayout': return NAMES.PANELAYOUT;
+    case 'palettegenerate': return NAMES.PALETTEGENERATE;
+    case 'optimizecontrast': return NAMES.OPTIMIZECONTRAST;
+    case 'optimizeharmony': return NAMES.OPTIMIZEHARMONY;
+    case 'optimizetextvisibility': return NAMES.OPTIMIZETEXTVISIBILITY;
+    case 'optimizebuttonvisibility': return NAMES.OPTIMIZEBUTTONVISIBILITY;
+    case 'verifycontrast': return NAMES.VERIFYCONTRAST;
+    case 'verifytextvisibility': return NAMES.VERIFYTEXTVISIBILITY;
+    case 'verifybuttonvisibility': return NAMES.VERIFYBUTTONVISIBILITY;
+    case 'verifyharmony': return NAMES.VERIFYHARMONY;
+    case 'checkfocusvisibility': return NAMES.CHECKFOCUSVISIBILITY;
+    case 'relayout': return NAMES.RELAYOUT;
+    default: return null;
+  }
+}
+
 function createblockcompilers(blocktypes, inheritedkeys, options) {
   var compilers = {};
 
@@ -218,6 +264,47 @@ function createblockcompilers(blocktypes, inheritedkeys, options) {
         throw new Error('[DOMQUERY] palettegenerate block "' + id + '" requires command.properties.ruleset as a function or a non-empty resolveable string, got ' + (gaters === undefined ? 'undefined' : (Array.isArray(gaters) ? 'array' : typeof gaters)));
       }
     }
+    var CHECKNAMES = RENDERACTORNAMES();
+    var CHECKMSGTYPE = DOMQUERYMSGTYPEFOR(gatecmd, CHECKNAMES);
+    if (CHECKMSGTYPE) {
+      var CHECKPROPS = (merged.command && merged.command.properties) || {};
+      var BLOCKPROPS = DOMQUERYBLOCKPROPERTIES[gatecmd] || null;
+      if (BLOCKPROPS) {
+        var CHECKKEYS = Object.keys(CHECKPROPS);
+        for (var CKI = 0; CKI < CHECKKEYS.length; CKI += 1) {
+          if (BLOCKPROPS.indexOf(CHECKKEYS[CKI]) === -1) {
+            var BPFAIL = new Error('[DOMQUERY] block "' + id + '" command "' + gatecmd + '" rejects property "' + CHECKKEYS[CKI] + '"; accepted: ' + BLOCKPROPS.join(', '));
+            BPFAIL.diagnostic = { KIND: 'domquery-block-property', BLOCKID: id, CMD: gatecmd, PROPERTY: CHECKKEYS[CKI], ACCEPTED: BLOCKPROPS };
+            throw BPFAIL;
+          }
+        }
+      }
+      var CHECKFIELDS = DOMQUERYMESSAGEFIELDS[gatecmd] || [];
+      var CHECKTYPE = (typeof GETMESSAGETYPE === 'function') ? GETMESSAGETYPE(CHECKMSGTYPE) : null;
+      if (typeof GETMESSAGETYPE === 'function' && !CHECKTYPE) {
+        var NOTYPE = new Error('[DOMQUERY] block "' + id + '" command "' + gatecmd + '" names unregistered message type "' + CHECKMSGTYPE + '"');
+        NOTYPE.diagnostic = { KIND: 'domquery-message-contract', CMD: gatecmd, TYPE: CHECKMSGTYPE, REQUIRED: [], MISSING: [], UNDECLARED: [] };
+        throw NOTYPE;
+      }
+      if (CHECKTYPE) {
+        var CHECKSTRUCT = CHECKTYPE.structure();
+        var CHECKIFACE = CHECKTYPE.iface || {};
+        var CHECKUNDEC = [];
+        for (var CFI = 0; CFI < CHECKFIELDS.length; CFI += 1) {
+          if (!Object.prototype.hasOwnProperty.call(CHECKIFACE, CHECKFIELDS[CFI])) CHECKUNDEC.push(CHECKFIELDS[CFI]);
+        }
+        var CHECKMISS = [];
+        for (var CRI = 0; CRI < CHECKSTRUCT.required.length; CRI += 1) {
+          var REQKEY = CHECKSTRUCT.required[CRI];
+          if (CHECKFIELDS.indexOf(REQKEY) === -1 && MESSAGEENVELOPEKEYS[REQKEY] !== true) CHECKMISS.push(REQKEY);
+        }
+        if (CHECKUNDEC.length > 0 || CHECKMISS.length > 0) {
+          var CFAIL = new Error('[DOMQUERY] block "' + id + '" command "' + gatecmd + '" message type "' + CHECKMSGTYPE + '" contract mismatch; required: ' + CHECKSTRUCT.required.join(', ') + '; missing: ' + CHECKMISS.join(', ') + '; undeclared: ' + CHECKUNDEC.join(', '));
+          CFAIL.diagnostic = { KIND: 'domquery-message-contract', CMD: gatecmd, TYPE: CHECKMSGTYPE, REQUIRED: CHECKSTRUCT.required, MISSING: CHECKMISS, UNDECLARED: CHECKUNDEC };
+          throw CFAIL;
+        }
+      }
+    }
     var innerfn = function(env) {
       var cmd = merged.command && merged.command.COMMAND;
       if (!cmd) throw new Error('[DOMQUERY] requires COMMAND');
@@ -277,52 +364,11 @@ function createblockcompilers(blocktypes, inheritedkeys, options) {
 
       var RNAMES = RENDERACTORNAMES();
 
-      var msgtype;
-      switch (cmd) {
-        case 'gethtml': msgtype = RNAMES.GETHTML; break;
-        case 'getvalue': msgtype = RNAMES.GETVALUE; break;
-        case 'getstyle': msgtype = RNAMES.GETSTYLE; break;
-        case 'getposition': msgtype = RNAMES.GETPOSITION; break;
-        case 'getlayout': msgtype = RNAMES.GETLAYOUT; break;
-        case 'sethtml': msgtype = RNAMES.SETHTML; break;
-        case 'setposition': msgtype = RNAMES.SETPOSITION; break;
-        case 'setstyle': msgtype = RNAMES.SETSTYLE; break;
-        case 'setvalue': msgtype = RNAMES.SETVALUE; break;
-        case 'setlayout': msgtype = RNAMES.SETLAYOUT; break;
-        case 'toggleclass': msgtype = RNAMES.TOGGLECLASS; break;
-        case 'property': msgtype = RNAMES.PROPERTY; break;
-        case 'getviewport': msgtype = RNAMES.GETVIEWPORT; break;
-        case 'getscreen': msgtype = RNAMES.GETSCREEN; break;
-        case 'matchmedia': msgtype = RNAMES.MATCHMEDIA; break;
-        case 'getelements': msgtype = RNAMES.GETELEMENTS; break;
-        case 'checkoverflow':            msgtype = RNAMES.CHECKOVERFLOW; break;
-        case 'checkspacing':             msgtype = RNAMES.CHECKSPACING; break;
-        case 'checkoverlap':             msgtype = RNAMES.CHECKOVERLAP; break;
-        case 'checkscrollability':       msgtype = RNAMES.CHECKSCROLLABILITY; break;
-        case 'checkcontrolledoverlay':   msgtype = RNAMES.CHECKCONTROLLEDOVERLAY; break;
-        case 'correctoverflow':          msgtype = RNAMES.CORRECTOVERFLOW; break;
-        case 'correctspacing':           msgtype = RNAMES.CORRECTSPACING; break;
-        case 'correctoverlap':           msgtype = RNAMES.CORRECTOVERLAP; break;
-        case 'correctscrollability':     msgtype = RNAMES.CORRECTSCROLLABILITY; break;
-        case 'correctcontrolledoverlay': msgtype = RNAMES.CORRECTCONTROLLEDOVERLAY; break;
-        case 'rewritestyleattrs':        msgtype = RNAMES.REWRITESTYLEATTRS; break;
-        case 'consolidatestyles':        msgtype = RNAMES.CONSOLIDATESTYLES; break;
-        case 'panelayout':               msgtype = RNAMES.PANELAYOUT; break;
-        case 'palettegenerate':          msgtype = RNAMES.PALETTEGENERATE; break;
-        case 'optimizecontrast':         msgtype = RNAMES.OPTIMIZECONTRAST; break;
-        case 'optimizeharmony':          msgtype = RNAMES.OPTIMIZEHARMONY; break;
-        case 'optimizetextvisibility':   msgtype = RNAMES.OPTIMIZETEXTVISIBILITY; break;
-        case 'optimizebuttonvisibility': msgtype = RNAMES.OPTIMIZEBUTTONVISIBILITY; break;
-        case 'verifycontrast':           msgtype = RNAMES.VERIFYCONTRAST; break;
-        case 'verifytextvisibility':     msgtype = RNAMES.VERIFYTEXTVISIBILITY; break;
-        case 'verifybuttonvisibility':   msgtype = RNAMES.VERIFYBUTTONVISIBILITY; break;
-        case 'verifyharmony':            msgtype = RNAMES.VERIFYHARMONY; break;
-        case 'checkfocusvisibility':     msgtype = RNAMES.CHECKFOCUSVISIBILITY; break;
-        case 'relayout':                 msgtype = RNAMES.RELAYOUT; break;
-        default: throw new Error('[DOMQUERY] unknown COMMAND: ' + cmd);
-      }
+      var msgtype = DOMQUERYMSGTYPEFOR(cmd, RNAMES);
+      if (!msgtype) throw new Error('[DOMQUERY] unknown COMMAND: ' + cmd);
 
-      var outbound = {
+      var FIELDROW = DOMQUERYMESSAGEFIELDS[cmd] || [];
+      var CANDIDATE = {
         ID: props.id,
         VALUE: resolvedvalue,
         CLASSNAME: resolvedclassname,
@@ -340,21 +386,19 @@ function createblockcompilers(blocktypes, inheritedkeys, options) {
         NAME: props.name,
         TAGNAME: props.tagname,
         LIMIT: props.limit,
-        OPTIONS: resolvedoptions
+        OPTIONS: resolvedoptions,
+        SHAPE: props.shape,
+        VIEWPORT: resolvedviewport,
+        HEIGHT: props.height,
+        RULESET: resolvedruleset,
+        OVERRIDES: resolvedoverrides
       };
-      if (cmd === 'panelayout') {
-        outbound.SHAPE = props.shape;
-        outbound.VIEWPORT = resolvedviewport;
-        if (props.height !== undefined) {
-          outbound.HEIGHT = props.height;
-        }
-      }
-      if (cmd === 'palettegenerate') {
-        outbound.RULESET = resolvedruleset;
-        outbound.OVERRIDES = resolvedoverrides;
-      }
+      var outbound = {};
+      FIELDROW.forEach(function (FK) {
+        if (Object.prototype.hasOwnProperty.call(CANDIDATE, FK)) outbound[FK] = CANDIDATE[FK];
+      });
 
-      return sendandawait('RENDERACTOR', msgtype, outbound, mailboxresolve('mailboxwaittimeout'), RNAMES.DOMRESULT)
+      return sendandawait('RENDERACTOR', msgtype, outbound, mailboxresolve('mailboxwaittimeout'), RNAMES.DOMRESULT, { BLOCKID: id, CMD: cmd, ORIGIN: 'domquery' })
         .then(function(r) {
           if (r && typeof r === 'object' && !Array.isArray(r) &&
               Object.prototype.hasOwnProperty.call(r, 'GC') &&

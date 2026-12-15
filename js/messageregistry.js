@@ -187,6 +187,7 @@ var MESSAGEREGISTRY = {
     if (entry && entry[type]) return entry[type].handler;
     return undefined;
   },
+    // superseded by MAILACTORVALIDATE (mailactor.js); string-spec iface retained for legacy callers
   validate: function(owner, message) {
     if (!message || typeof message !== 'object') {
       return { valid: false, error: 'message must be a non-null object', type: 'null' };

@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")" && pwd)"
+TARGET="$ROOT/js/messagetypes.js"
+STAGED="/home/user/.hermes/cache/scratch/messagetypes.new.js"
+TMPO="$(mktemp)"; TMPN="$(mktemp)"
+trap 'rm -f "$TMPO" "$TMPN"' EXIT
+
+echo "== G1 correctness: baseline anchors (byte-for-byte) =="
+[ -f "$TARGET" ] || { echo "G1 FAIL target missing"; exit 2; }
+[ -f "$STAGED" ] || { echo "G1 FAIL staged missing"; exit 2; }
+LINES_BEFORE="$(wc -l < "$TARGET")"
+[ "$LINES_BEFORE" -eq 233 ] || { echo "G1 FAIL baseline lines=$LINES_BEFORE expected 233"; exit 2; }
+printf '%s\n' 'var DYNAMICMESSAGETYPESREF = { current: Object.freeze({}) };' | cmp - <(awk 'NR==1' "$TARGET") || { echo "G1 FAIL anchor NR=1"; exit 2; }
+printf '%s\n' "function stringtype()   { return { kind: 'string',   optional: false, defaultvalue: undefined }; }" | cmp - <(awk 'NR==42' "$TARGET") || { echo "G1 FAIL anchor NR=42"; exit 2; }
+printf '%s\n' 'function messagetype(NAME, SPEC) {' | cmp - <(awk 'NR==79' "$TARGET") || { echo "G1 FAIL anchor NR=79"; exit 2; }
+printf '%s\n' '}' | cmp - <(awk 'NR==233' "$TARGET") || { echo "G1 FAIL anchor NR=233"; exit 2; }
+echo "G1 PASS anchors 1,42,79,233 match; baseline 233 lines"
+SHA_BEFORE="$(sha256sum "$TARGET" | awk '{print $1}')"
+echo "baseline sha256: $SHA_BEFORE"
+
+echo "== G2 syntax: node --check on staged =="
+node --check "$STAGED"
+echo "G2 PASS node --check exit 0"
+
+echo "== G3 dataflow: terminated top-level declaration inventory =="
+awk 'match($0,/^(function|var)[[:space:]]+[A-Za-z0-9_$]+/) { s=substr($0,RSTART,RLENGTH); sub(/^(function|var)[[:space:]]+/,"",s); print s }' "$TARGET" | sort > "$TMPO"
+awk 'match($0,/^(function|var)[[:space:]]+[A-Za-z0-9_$]+/) { s=substr($0,RSTART,RLENGTH); sub(/^(function|var)[[:space:]]+/,"",s); print s }' "$STAGED" | sort > "$TMPN"
+REMOVED="$(comm -23 "$TMPO" "$TMPN" | tr '\n' ' ' | sed 's/ $//')"
+ADDED="$(comm -13 "$TMPO" "$TMPN" | tr '\n' ' ' | sed 's/ $//')"
+echo "removed: [$REMOVED]"
+echo "added:   [$ADDED]"
+[ -z "$REMOVED" ] || { echo "G3 FAIL unexpected removals"; exit 2; }
+EXPECT_ADDED="MAILPARSE MAILPARSEFAIL MAILPARSEMEMBERMAP MESSAGEENVELOPEKEYS copiespec memberdescriptor"
+ADDED_SORTED="$(printf '%s\n' $ADDED | sort | tr '\n' ' ' | sed 's/ $//')"
+EXPECT_SORTED="$(printf '%s\n' $EXPECT_ADDED | sort | tr '\n' ' ' | sed 's/ $//')"
+[ "$ADDED_SORTED" = "$EXPECT_SORTED" ] || { echo "G3 FAIL added delta mismatch: got [$ADDED_SORTED] expected [$EXPECT_SORTED]"; exit 2; }
+echo "G3 PASS declaration delta equals predicted additions, none removed"
+
+echo "== G4 contract: provides census (terminated tokens) =="
+PROVIDES="MESSAGEENVELOPEKEYS messagetype stringtype numbertype booleantype objecttype arraytype functiontype anytype optionaltype replyonlytype defaultedtype REGISTERMESSAGETYPE UNREGISTERMESSAGETYPE MESSAGETYPEEXISTS GETMESSAGETYPE GETTYPESTRUCTURE MAILPARSE MAILPARSEFAIL MAILPARSEMEMBERMAP copiespec memberdescriptor"
+MISSING=""
+for N in $PROVIDES; do
+  if ! awk -v n="$N" 'index($0, "function " n "(") == 1 || index($0, "var " n " =") == 1 { found=1 } END { exit (found==1 ? 0 : 1) }' "$STAGED"; then
+    MISSING="$MISSING $N"
+  fi
+done
+[ -z "$MISSING" ] || { echo "G4 FAIL missing provides:$MISSING"; exit 2; }
+echo "G4 PASS provides present: $(printf '%s\n' $PROVIDES | wc -l) names"
+echo "G4 note: consumed global copykeys still referenced by REGISTERMESSAGETYPE (baseline consumption, unchanged)"
+echo "G4 note: provides row bootloader.js:25-30 not yet extended -> predicted delta T7.1"
+
+echo "== write (single cp) =="
+cp "$STAGED" "$TARGET"
+SHA_AFTER="$(sha256sum "$TARGET" | awk '{print $1}')"
+LINES_AFTER="$(wc -l < "$TARGET")"
+echo "G1-G4 PASS; sha $SHA_BEFORE -> $SHA_AFTER; lines $LINES_BEFORE -> $LINES_AFTER"

@@ -23,76 +23,138 @@ REGISTERMESSAGETYPE(ACKTYPE);
 REGISTERRESPONSETYPE('RESPONSE');
 var MAILACTORVOCABULARY = {};
 
-var MAILACTORENVELOPEKEYS = {
-  TYPE: true,
-  SENDER: true,
-  TAG: true,
-  RECIPIENT: true,
-  WAITMODE: true,
-  RESPONSESPEC: true,
-  CONTEXT: true
-};
-
-
+var MAILACTORENVELOPEKEYS = MESSAGEENVELOPEKEYS;
 
 function MAILACTORINTERFACES(ACTORNAME) {
   var ENTRY = MAILACTORVOCABULARY[ACTORNAME] || {};
   var MAP = {};
   Object.keys(ENTRY).forEach(function (TYPE) {
-    MAP[TYPE] = ENTRY[TYPE].type ? ENTRY[TYPE].type.iface : {};
+    var TYPEVALUE = MAILACTORRESOLVETYPE(ACTORNAME, TYPE);
+    MAP[TYPE] = (TYPEVALUE && TYPEVALUE.iface) ? TYPEVALUE.iface : {};
   });
   return MAP;
 }
 
+function MAILACTORRESOLVETYPE(ACTORNAME, TYPE) {
+  if (typeof TYPE !== 'string' || TYPE.length === 0) return null;
+  var ENTRY = MAILACTORVOCABULARY[ACTORNAME];
+  if (ENTRY && ENTRY[TYPE] && ENTRY[TYPE].type) return ENTRY[TYPE].type;
+  if (typeof GETMESSAGETYPE === 'function') return GETMESSAGETYPE(TYPE);
+  return null;
+}
 
-
+function MAILACTORINTERFACE(ACTORNAME, TYPE) {
+  var TYPEVALUE = MAILACTORRESOLVETYPE(ACTORNAME, TYPE);
+  if (!TYPEVALUE || typeof TYPEVALUE.structure !== 'function') return null;
+  return TYPEVALUE.structure();
+}
 
 function MAILACTORVALIDATE(ACTORNAME, MESSAGE) {
+  var RESULT = {
+    valid: false, error: null, type: null, recipient: ACTORNAME, reason: null,
+    received: [], missing: [], undeclared: [], replyonly: [],
+    expected: null, path: null, expectedkind: null
+  };
   if (!MESSAGE || typeof MESSAGE !== 'object') {
-    return { valid: false, error: 'message must be a non-null object', type: null };
+    RESULT.reason = 'NOT_AN_OBJECT';
+    RESULT.error = 'message must be a non-null object';
+    return RESULT;
   }
   var TYPE = MESSAGE.TYPE || MESSAGE.type;
   if (!TYPE || typeof TYPE !== 'string') {
-    return { valid: false, error: 'message type must be a string, got: ' + typeof TYPE, type: String(TYPE) };
+    RESULT.reason = 'MISSING_TYPE';
+    RESULT.type = String(TYPE);
+    RESULT.error = 'message type must be a string, got: ' + typeof TYPE;
+    return RESULT;
   }
-  var ENTRY = MAILACTORVOCABULARY[ACTORNAME];
-  var ENTRYTYPE = (ENTRY && ENTRY[TYPE]) ? ENTRY[TYPE].type : null;
-  if (!ENTRYTYPE) {
-    ENTRYTYPE = GETMESSAGETYPE(TYPE);
+  RESULT.type = TYPE;
+  var TYPEVALUE = MAILACTORRESOLVETYPE(ACTORNAME, TYPE);
+  if (!TYPEVALUE) {
+    RESULT.reason = 'UNKNOWN_TYPE';
+    RESULT.error = 'unknown message type: ' + TYPE;
+    return RESULT;
   }
-  if (!ENTRYTYPE) {
-    return { valid: false, error: 'unknown message type: ' + TYPE, type: TYPE };
+  RESULT.expected = typeof TYPEVALUE.structure === 'function' ? TYPEVALUE.structure() : null;
+  var KEYS = Object.keys(MESSAGE);
+  for (var I = 0; I < KEYS.length; I += 1) {
+    var K = KEYS[I];
+    if (MAILACTORENVELOPEKEYS[K] === true) continue;
+    if (MESSAGE[K] === undefined) continue;
+    RESULT.received.push(K);
+    var SPEC = TYPEVALUE.iface[K];
+    if (SPEC === undefined) RESULT.undeclared.push(K);
+    else if (SPEC.replyonly === true) RESULT.replyonly.push(K);
   }
-
-  var R = ENTRYTYPE.validate(MESSAGE);
-  if (R.valid !== true) {
-    return { valid: false, error: R.errors.join('; '), type: TYPE };
+  if (RESULT.undeclared.length > 0) {
+    RESULT.reason = 'UNDECLARED';
+    RESULT.error = 'undeclared fields: ' + RESULT.undeclared.join(', ');
+    return RESULT;
   }
-
-  var UNDECLARED = [];
-  var REPLYONLY = [];
-  Object.keys(MESSAGE).forEach(function (K) {
-    if (MAILACTORENVELOPEKEYS[K] === true) return;
-    if (MESSAGE[K] === undefined) return;
-    var SPEC = ENTRYTYPE.iface[K];
-    if (SPEC === undefined) {
-      UNDECLARED.push(K);
-      return;
+  if (RESULT.replyonly.length > 0) {
+    RESULT.reason = 'REPLY_ONLY';
+    RESULT.error = 'reply-only fields: ' + RESULT.replyonly.join(', ');
+    return RESULT;
+  }
+  var PARSED = MAILPARSE(TYPEVALUE, MESSAGE);
+  if (PARSED.ok !== true) {
+    RESULT.reason = PARSED.error.reason;
+    RESULT.path = PARSED.error.path;
+    RESULT.expectedkind = PARSED.error.expected;
+    if (PARSED.error.reason === 'MISSING') {
+      RESULT.missing = [PARSED.error.path];
+      RESULT.error = 'missing required field ' + PARSED.error.path;
+    } else if (PARSED.error.reason === 'KIND') {
+      RESULT.error = 'field ' + PARSED.error.path + ' expected ' + PARSED.error.expected + ' got ' + PARSED.error.received;
+    } else if (PARSED.error.reason === 'REPLY_ONLY') {
+      RESULT.replyonly = [PARSED.error.path];
+      RESULT.error = 'reply-only fields: ' + PARSED.error.path;
+    } else if (PARSED.error.reason === 'UNDECLARED') {
+      RESULT.undeclared = [PARSED.error.path];
+      RESULT.error = 'undeclared fields: ' + PARSED.error.path;
+    } else {
+      RESULT.error = PARSED.error.reason;
     }
-    if (SPEC.replyonly === true) REPLYONLY.push(K);
-  });
-  if (REPLYONLY.length > 0) {
-    return { valid: false, error: 'reply-only fields: ' + REPLYONLY.join(', '), type: TYPE };
+    return RESULT;
   }
-  if (UNDECLARED.length > 0) {
-    return { valid: false, error: 'undeclared fields: ' + UNDECLARED.join(', '), type: TYPE };
-  }
-
-  return { valid: true, error: null, type: TYPE };
+  RESULT.valid = true;
+  RESULT.error = null;
+  return RESULT;
 }
 
-
-
+function MAILACTORBUILD(ACTORNAME, TYPEARG, PAYLOAD) {
+  var TYPE;
+  if (typeof TYPEARG === 'function' && typeof TYPEARG.typename === 'string' && TYPEARG.typename.length > 0) {
+    TYPE = TYPEARG.typename;
+  } else if (typeof TYPEARG === 'string' && TYPEARG.length > 0) {
+    if (typeof MESSAGETYPEEXISTS === 'function' && MESSAGETYPEEXISTS(TYPEARG) !== true) {
+      throw new Error('[SENDINSTRUCTION] unknown message type: ' + TYPEARG);
+    }
+    TYPE = TYPEARG;
+  } else {
+    throw new Error('[SENDINSTRUCTION] TYPE must be a type value or a non-empty string');
+  }
+  var TYPEVALUE = MAILACTORRESOLVETYPE(ACTORNAME, TYPE);
+  if (!TYPEVALUE && typeof TYPEARG === 'function') TYPEVALUE = TYPEARG;
+  if (!TYPEVALUE && typeof GETMESSAGETYPE === 'function') TYPEVALUE = GETMESSAGETYPE(TYPE);
+  var OUT = {};
+  if (TYPEVALUE && TYPEVALUE.iface) {
+    var PROJECTED = TYPEVALUE.project(PAYLOAD && typeof PAYLOAD === 'object' ? PAYLOAD : {});
+    var PKEYS = Object.keys(PROJECTED);
+    for (var I = 0; I < PKEYS.length; I += 1) {
+      var PK = PKEYS[I];
+      if (MAILACTORENVELOPEKEYS[PK] === true) continue;
+      OUT[PK] = PROJECTED[PK];
+    }
+  } else if (PAYLOAD && typeof PAYLOAD === 'object') {
+    var AKEYS = Object.keys(PAYLOAD);
+    for (var J = 0; J < AKEYS.length; J += 1) {
+      var AK = AKEYS[J];
+      if (MAILACTORENVELOPEKEYS[AK] === true) continue;
+      OUT[AK] = PAYLOAD[AK];
+    }
+  }
+  return { TYPE: TYPE, PAYLOAD: OUT };
+}
 
 function REGISTERACTORMESSAGE(ACTORNAME, TYPEVALUE, HANDLERFN) {
   if (typeof ACTORNAME !== 'string' || ACTORNAME.length === 0) {
@@ -110,7 +172,6 @@ function REGISTERACTORMESSAGE(ACTORNAME, TYPEVALUE, HANDLERFN) {
   return ENTRY[TYPEVALUE.typename];
 }
 
-
 function RESOLVEHANDLER(ACTORNAME, TYPE) {
   var ENTRY = MAILACTORVOCABULARY[ACTORNAME];
   if (ENTRY && ENTRY[TYPE] && typeof ENTRY[TYPE].handler === 'function') {
@@ -119,13 +180,10 @@ function RESOLVEHANDLER(ACTORNAME, TYPE) {
   return null;
 }
 
-
-
 function EXTRACTPAYLOAD(ACTORNAME, TYPE, MESSAGE) {
-  var ENTRY = MAILACTORVOCABULARY[ACTORNAME];
-  var ENTRYTYPE = (ENTRY && ENTRY[TYPE]) ? ENTRY[TYPE].type : null;
-  if (!ENTRYTYPE) return {};
-  var PROJECTED = ENTRYTYPE.project(MESSAGE);
+  var TYPEVALUE = MAILACTORRESOLVETYPE(ACTORNAME, TYPE);
+  if (!TYPEVALUE) return {};
+  var PROJECTED = TYPEVALUE.project(MESSAGE);
   Object.keys(MAILACTORENVELOPEKEYS).forEach(function (K) {
     if (MAILACTORENVELOPEKEYS[K] === true && Object.prototype.hasOwnProperty.call(PROJECTED, K)) {
       delete PROJECTED[K];
@@ -133,9 +191,6 @@ function EXTRACTPAYLOAD(ACTORNAME, TYPE, MESSAGE) {
   });
   return PROJECTED;
 }
-
-
-
 
 function INVOKEHANDLER(ACTORNAME, ENV, MESSAGE) {
   if (!MESSAGE || typeof MESSAGE !== 'object') {
@@ -149,8 +204,17 @@ function INVOKEHANDLER(ACTORNAME, ENV, MESSAGE) {
   if (typeof HANDLER !== 'function') {
     return { matched: false, result: undefined };
   }
-  var ARGS = EXTRACTPAYLOAD(ACTORNAME, TYPE, MESSAGE);
-  var OUT = { matched: true, result: HANDLER(ENV, ARGS) };
+  var TYPEVALUE = MAILACTORRESOLVETYPE(ACTORNAME, TYPE);
+  var EXTRACTED = EXTRACTPAYLOAD(ACTORNAME, TYPE, MESSAGE);
+  var PARSED = TYPEVALUE ? MAILPARSE(TYPEVALUE, EXTRACTED) : { ok: true, value: EXTRACTED, error: null };
+  if (PARSED.ok !== true) {
+    return {
+      matched: true,
+      result: { RESPONSE: { ERROR: 'message parse failed', DIAGNOSTIC: PARSED.error } },
+      parsefailed: true
+    };
+  }
+  var OUT = { matched: true, result: HANDLER(ENV, PARSED.value) };
   if (typeof DISPATCHAFTERHOOKS === 'function') {
     try { DISPATCHAFTERHOOKS(ACTORNAME, ENV, MESSAGE, OUT); } catch (E) { }
   }
@@ -543,24 +607,43 @@ function SENDINSTRUCTION(RECIPIENT, TYPEARG, PAYLOAD, TAG, SENDER, RESPONSESPEC,
     throw new Error('[SENDINSTRUCTION] TYPE must be a type value or a non-empty string');
   }
 
+  var BUILT = MAILACTORBUILD(RECIPIENT, TYPEARG, PAYLOAD);
   var FLATMESSAGE = { TYPE: TYPE, SENDER: SENDER, TAG: TAG, RECIPIENT: RECIPIENT, WAITMODE: WAITMODE };
-  if (PAYLOAD && typeof PAYLOAD === 'object') {
-    Object.keys(PAYLOAD).forEach(function(KEY) {
-      if (KEY !== 'TYPE' && KEY !== 'SENDER' && KEY !== 'TAG' &&
-          KEY !== 'RECIPIENT' && KEY !== 'RESPONSESPEC' && KEY !== 'CONTEXT' && KEY !== 'WAITMODE') {
-        FLATMESSAGE[KEY] = PAYLOAD[KEY];
-      }
-    });
-  }
+  Object.keys(BUILT.PAYLOAD).forEach(function (KEY) {
+    if (KEY !== 'TYPE' && KEY !== 'SENDER' && KEY !== 'TAG' &&
+        KEY !== 'RECIPIENT' && KEY !== 'RESPONSESPEC' && KEY !== 'CONTEXT' && KEY !== 'WAITMODE') {
+      FLATMESSAGE[KEY] = BUILT.PAYLOAD[KEY];
+    }
+  });
   if (RESPONSESPEC) FLATMESSAGE.RESPONSESPEC = RESPONSESPEC;
   if (CONTEXT) FLATMESSAGE.CONTEXT = CONTEXT;
 
   var IFACES = MAILACTORINTERFACES(RECIPIENT);
-  if (IFACES && Object.keys(IFACES).length > 0) {
-    var VALIDATION = MAILACTORVALIDATE(RECIPIENT, FLATMESSAGE);
-    if (VALIDATION.valid === false) {
-      throw new Error('[MAILACTOR] Message validation failed for ' + RECIPIENT + ': ' + VALIDATION.error);
+  var TYPEVALUE = MAILACTORRESOLVETYPE(RECIPIENT, TYPE);
+  if (TYPEVALUE) {
+    var PARSED = MAILPARSE(TYPEVALUE, FLATMESSAGE);
+    if (PARSED.ok !== true) {
+      var SUFFIX = '';
+      if (CONTEXT && typeof CONTEXT === 'object') {
+        SUFFIX = ' [origin ' + String(CONTEXT.ORIGIN === undefined ? '' : CONTEXT.ORIGIN) +
+          ' block ' + String(CONTEXT.BLOCKID === undefined ? '' : CONTEXT.BLOCKID) +
+          ' cmd ' + String(CONTEXT.CMD === undefined ? '' : CONTEXT.CMD) + ']';
+      }
+      var VALIDATIONERROR = new Error('[MAILACTOR] Message validation failed for ' + RECIPIENT + ': ' +
+        PARSED.error.reason + ' at ' + String(PARSED.error.path) + ' (type ' + TYPE +
+        (PARSED.error.expected ? ', expected ' + PARSED.error.expected : '') + ')' + SUFFIX);
+      VALIDATIONERROR.diagnostic = {
+        KIND: 'mailactor-message-invalid',
+        RECIPIENT: RECIPIENT,
+        TYPE: TYPE,
+        ERROR: PARSED.error,
+        EXPECTED: typeof TYPEVALUE.structure === 'function' ? TYPEVALUE.structure() : null,
+        ORIGIN: CONTEXT || null
+      };
+      throw VALIDATIONERROR;
     }
+  } else if (IFACES && Object.keys(IFACES).length > 0) {
+    throw new Error('[MAILACTOR] Message validation failed for ' + RECIPIENT + ': unknown message type: ' + TYPE);
   } else if (typeof ACTORCONSUMERS[RECIPIENT] === 'function') {
     throw new Error('[MAILACTOR] no-interface-for-recipient: ' + RECIPIENT +
       ' has a registered dispatch behaviour but no registered message-type ifaces');
