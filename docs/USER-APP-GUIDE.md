@@ -128,3 +128,170 @@ or `API_BASE_ABSENT` (`js/actors/apiactor.js:116,120,124`); a network or HTTP fa
 3. Every `frontmodules` entry has a `src` that loads and a `testname` function defined.
 4. The root program script defines both `rootpipelineinitname` and `rootpipelineprobename`.
 5. `bootpipeline` reports `ok: true` before the root program runs.
+
+## 9 STAGES AND TRIGGERS — USER REFERENCE
+
+This section is the full application-author reference for stages and for the trigger block types that start an
+EVENT stage. Stages are built with `makestage(id, control)`; blocks with `makeblock(id, type, behaviour, attrs)`;
+stages and blocks are attached with `appendstage(p, null, stage)` and `appendblock(stage, block)`; the pipeline runs
+with `run(p, options)` (`js/factory/pipelinecompilers.js:9-11,14-24,190-201,116-135`;
+`js/factory/pipelineorchestration.js:539-552`).
+
+### 9.1 The stage classes
+
+`runstage` dispatches on `stage.control.command` (`js/factory/pipelineorchestration.js:382-417`):
+
+| `control.command` | control keys | what the stage does |
+|---|---|---|
+| absent | `{}` (or any keys except the three commands) | runs its blocks in order and resolves with the env it mutated |
+| `'EVENT'` | `trigger: <trigger block value>` **or** legacy `sourceid` + `event` | registers the trigger with the RENDERACTOR and resolves at once with the env unchanged; when the trigger fires, the stage's blocks run on an env copy |
+| `'LOOP'` | `inputs: [names]`, `fn: function (control, state) { return boolean; }` | copies the named env inputs into `state` and repeats the stage while the predicate is truthy |
+| `'RECOVERY'` | `inputs: [names]`, `fn: function (control, state) { return 'retry' | 'continue' | 'abort'; }` | runs the stage; on a failure builds an error state (`BLOCKID`, `ELEMENTID`, `PIPELINEID`, `STAGEPATH`, `KIND`, `MESSAGE`) and asks the predicate; the predicate also runs after a clean pass with `error: null` |
+
+A plain stage with `async: true` runs detached: failures are logged and dropped (`js/factory/pipelineorchestration.js:399-414`).
+
+```js
+// plain stage
+var greet = appendblock(makestage('main', {}),
+  makeblock('say', 'fn', function (inputs) { return { hi: 'hello ' + inputs.who }; },
+    { inputs: ['who'], outputs: { hi: 'string' } }));
+
+// LOOP stage
+var poll = appendblock(makestage('poll', {
+  command: 'LOOP', inputs: ['attempt', 'done'],
+  fn: function (control, state) { return state.done !== true && state.attempt < 5; }
+}), checkblock);
+```
+
+### 9.2 Trigger block types
+
+An EVENT stage is started by one of five trigger block types. A trigger is a block value built with `null`
+behaviour and its attributes as the fourth argument:
+
+```js
+var trigger = makeblock('anyId', 'triggerelement', null, { sourceid: 'editor', event: 'hover' });
+```
+
+| block type | required attributes | optional (default) | legal values | when it fires |
+|---|---|---|---|---|
+| `triggerelement` | `sourceid`, `event` | — | `sourceid` non-empty string; `event` one of `click`, `input`, `change`, `hover`, `mouseexit` | `click`/`input`/`change`: document capture on the element with id `sourceid`; `hover`: `mouseenter` on that element; `mouseexit`: `mouseleave` on that element |
+| `triggerwindow` | `event` | — | `resize`, `orientationchange`, `popstate`, `hashchange` | that window event |
+| `triggerlocation` | — | — | — | `popstate` or `hashchange` on `window` (note: `history.pushState`/`replaceState` fire neither) |
+| `triggerviewport` | — | `minwidthdelta` (8), `minheightdelta` (0) | finite numbers >= 0 | `resize`/`orientationchange` when the width or height changed by at least the threshold (`|Δw| >= minwidthdelta` OR `|Δh| >= minheightdelta`); the first resize only records the baseline |
+| `triggertime` | `delay` | `repeat` (false) | `delay` finite number > 0; `repeat` boolean | after `delay` milliseconds; one-shot by default (record removed after firing), or every `delay` ms when `repeat: true` |
+
+Notes for application authors:
+
+- `triggerviewport` uses OR on the two thresholds. With the default `minheightdelta: 0`, every resize fires because
+  `|Δh| >= 0` always holds; pass an explicit `minheightdelta` (for example `24`) when you want both axes gated.
+- `hover`/`mouseexit` are bound directly on `document.getElementById(sourceid)`; if the element does not exist at
+  registration time the registration replies with `element not found: <sourceid>` and the promise rejects with
+  `[registereventstage] Registration failed for <stageid>: element not found: <sourceid>`. Click/input/change use
+  document capture delegation and do not need the element to exist yet.
+- `triggertime` timers are owned by RENDERACTOR (the render actor); a pipeline never owns a timer itself.
+- Trigger blocks are values on `stage.control.trigger`; do not append them to `stage.elements`.
+- The legacy form `{ command: 'EVENT', sourceid, event }` without `control.trigger` is still accepted and behaves as
+  an element trigger; new code should use the trigger blocks.
+
+### 9.3 Worked example — all five triggers in one pipeline
+
+```js
+// 1. element hover on #panel-heading
+var trgHover = makeblock('trgHover', 'triggerelement', null, { sourceid: 'panel-heading', event: 'hover' });
+var hoverStage = appendblock(makestage('onHover', { command: 'EVENT', trigger: trgHover }),
+  makeblock('recordHover', 'fn', function (inputs) {
+    return { hoverTarget: inputs.triggerevent.TARGETID, hoverAt: inputs.triggerevent.TIMESTAMP };
+  }, { inputs: ['triggerevent'], outputs: { hoverTarget: 'string', hoverAt: 'number' } }));
+
+// 2. window hash change
+var trgWindow = makeblock('trgHash', 'triggerwindow', null, { event: 'hashchange' });
+var hashStage = appendblock(makestage('onHash', { command: 'EVENT', trigger: trgWindow }),
+  makeblock('recordHash', 'fn', function (inputs) {
+    return { hashEvent: inputs.triggerevent.TYPE };
+  }, { inputs: ['triggerevent'], outputs: { hashEvent: 'string' } }));
+
+// 3. location change (popstate / hashchange)
+var trgLoc = makeblock('trgLoc', 'triggerlocation', null, {});
+var locStage = appendblock(makestage('onLoc', { command: 'EVENT', trigger: trgLoc }),
+  makeblock('recordHref', 'fn', function (inputs) {
+    return { currentHref: inputs.triggerevent.LOCATION.HREF };
+  }, { inputs: ['triggerevent'], outputs: { currentHref: 'string' } }));
+
+// 4. viewport resize beyond 24px on either axis
+var trgView = makeblock('trgView', 'triggerviewport', null, { minwidthdelta: 24, minheightdelta: 24 });
+var viewStage = appendblock(makestage('onView', { command: 'EVENT', trigger: trgView }),
+  makeblock('recordView', 'fn', function (inputs) {
+    return { size: inputs.triggerevent.VIEWPORT };
+  }, { inputs: ['triggerevent'], outputs: { size: 'object' } }));
+
+// 5. one-shot timer after 2000 ms, and a repeating timer every 1000 ms
+var trgOnce = makeblock('trgOnce', 'triggertime', null, { delay: 2000 });
+var onceStage = appendblock(makestage('onOnce', { command: 'EVENT', trigger: trgOnce }),
+  makeblock('recordOnce', 'fn', function (inputs) {
+    return { firedAfter: inputs.triggerevent.DELAY };
+  }, { inputs: ['triggerevent'], outputs: { firedAfter: 'number' } }));
+
+var trgTick = makeblock('trgTick', 'triggertime', null, { delay: 1000, repeat: true });
+var tickStage = appendblock(makestage('onTick', { command: 'EVENT', trigger: trgTick }),
+  makeblock('recordTick', 'fn', function (inputs) {
+    return { tickCount: inputs.triggerevent.FIRECOUNT };
+  }, { inputs: ['triggerevent'], outputs: { tickCount: 'number' } }));
+
+var p = pipeline('frontend', 'withTriggers', { baseenv: { who: 'Ada' } });
+appendstage(p, null, hoverStage);
+appendstage(p, null, hashStage);
+appendstage(p, null, locStage);
+appendstage(p, null, viewStage);
+appendstage(p, null, onceStage);
+appendstage(p, null, tickStage);
+appendstage(p, null, greet);          // the plain stage from section 9.1
+run(p).then(function (env) { console.log(env.hi); });
+```
+
+`run(p)` registers every EVENT stage (each stage returns immediately, so the promise resolves after registration), runs
+the plain stage in order, and the registered triggers fire later as DOM, window, viewport or timer events occur.
+
+### 9.4 What the fired stage receives
+
+Every fire delivers `EVENTTRIGGERED` to the hypervisor, which runs the stage on an env copy whose key
+`triggerevent` is a shallow copy of the payload (`js/actors/hypervisoractor.js:280-304`). Read it by declaring
+`inputs: ['triggerevent']` on a block in the fired stage.
+
+| trigger | payload fields inside `inputs.triggerevent` |
+|---|---|
+| `triggerelement` (click/input/change) | `KIND: 'element'`, `TYPE`, `DOMEVENT`, `TARGETID`, `TIMESTAMP` |
+| `triggerelement` (hover/mouseexit) | `KIND: 'element'`, `TYPE: 'hover'/'mouseexit'`, `DOMEVENT: 'mouseenter'/'mouseleave'`, `TARGETID: <sourceid>`, `TIMESTAMP` |
+| `triggerwindow` | `KIND: 'window'`, `TYPE`, `TIMESTAMP` |
+| `triggerlocation` | `KIND: 'location'`, `TYPE: 'popstate'/'hashchange'`, `LOCATION: { HREF }`, `TIMESTAMP` |
+| `triggerviewport` | `KIND: 'viewport'`, `TYPE: 'resize'/'orientationchange'`, `VIEWPORT: { WIDTH, HEIGHT }`, `TIMESTAMP` |
+| `triggertime` | `KIND: 'time'`, `TYPE: 'time'`, `DELAY`, `FIRECOUNT` (starts at 1), `TIMESTAMP` |
+
+`TIMESTAMP` is `Date.now()` in milliseconds. The fired stage starts from a shallow copy of the env captured at
+registration time plus `triggerevent`; its own writes are discarded and the original pipeline env is not mutated.
+Writes made to the pipeline env before the fire are visible in the copy.
+
+### 9.5 Registration result, release, and error messages
+
+- Registration resolves with `{ REGISTERED: true, SOURCEID: <id or null>, EVENT, KIND, KEY }`; `SOURCEID` is `null` for
+  non-element triggers.
+- The record is keyed by pipeline id, stage id and the trigger block id joined with NUL characters. Registering the
+  same stage/block again replaces (cancels) the previous record.
+- A one-shot timer removes itself after firing. A record can be released explicitly by sending the RENDERACTOR
+  message `UNREGISTERTRIGGER` with `{ PIPELINEID, STAGEID, BLOCKID }` (reply `{ RELEASED, KEY }`).
+- Compile-time validation errors (thrown when the trigger block is compiled, surfaced as a rejected
+  `registereventstage` promise prefixed with `[registereventstage] `):
+  - `[trigger:element] sourceid must be a non-empty string`
+  - `[trigger:element] event must be one of click, input, change, hover, mouseexit`
+  - `[trigger:window] event must be one of resize, orientationchange, popstate, hashchange`
+  - `[trigger:viewport] minwidthdelta must be a finite number >= 0`
+  - `[trigger:viewport] minheightdelta must be a finite number >= 0`
+  - `[trigger:time] delay must be a finite number > 0`
+  - `[trigger:time] repeat must be a boolean`
+- Stage-level errors: `[registereventstage] EVENT stage control.trigger must be a block value`,
+  `[registereventstage] trigger block <id> produced no trigger`, `[registereventstage] EVENT stage missing
+  sourceid/event` (legacy form), `[registereventstage] Registration failed for <stageid>: <error>`.
+- Host validators: `validateeventstage(stage)` returns an array of these messages for a stage (`js/typesystem.js:381-403`);
+  `validateblocktype(block)` accepts the five trigger block type names (`js/typesystem.js:324-327`).
+
+Developer internals for stages and triggers are in `docs/DEV-STAGES.md`; worked block-level examples are in
+`docs/AUTHORING-COOKBOOK.md` §7 and §7b.

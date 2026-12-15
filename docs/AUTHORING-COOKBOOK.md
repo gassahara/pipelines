@@ -201,12 +201,25 @@ The dispatch sites are `js/factory/pipelineorchestration.js:364-367` (EVENT), `j
 **EVENT.**
 
 ```js
+// preferred: trigger as a block value, on control.trigger
+var hoverTrigger = makeblock('trgHover', 'triggerelement', null, { sourceid: 'editor', event: 'hover' });
+
 var onSave = appendblock(
-  makestage('onSave', { command: 'EVENT', sourceid: 'editor', event: 'save' }),
-  auditblock);   // any existing block; this one takes inputs: ['docid']
+  makestage('onSave', { command: 'EVENT', trigger: hoverTrigger }),
+  auditblock);   // any existing block; this one takes inputs: ['triggerevent']
+
+// legacy form, still accepted: sourceid + event on control
+var legacyClick = appendblock(
+  makestage('onClick', { command: 'EVENT', sourceid: 'editor', event: 'click' }),
+  auditblock);
 ```
 
-The stage does not run its blocks in-line. It sends `REGISTEREVENTLISTENER` to the RENDERACTOR with `{ PIPELINEID, STAGEID, STAGEPATH, SOURCEID, EVENT, CONTROL, ELEMENTS, STAGE, ENV, BRIEFCASE, OPTIONS }` and resolves at once with the env unchanged (`js/factory/pipelineorchestration.js:192-216`, `js/factory/pipelineorchestration.js:364-367`). Missing ids are refused: `[registereventstage] EVENT stage missing sourceid/event` (`js/factory/pipelineorchestration.js:195-197`).
+The stage does not run its blocks in-line. It compiles `control.trigger` with `compileblock` when present, or
+builds the legacy element descriptor from `sourceid`/`event`, then sends `REGISTEREVENTLISTENER` to the RENDERACTOR
+with `{ PIPELINEID, STAGEID, STAGEPATH, SOURCEID, EVENT, TRIGGER, CONTROL, ELEMENTS, STAGE, ENV, BRIEFCASE, OPTIONS }`
+and resolves at once with the env unchanged (`js/factory/pipelineorchestration.js:193-247,386-389`). A missing
+legacy id is refused with `[registereventstage] EVENT stage missing sourceid/event`; a non-block `control.trigger`
+with `[registereventstage] EVENT stage control.trigger must be a block value`.
 
 **LOOP.**
 
@@ -236,13 +249,109 @@ The stage runs its elements; on the first failure it builds `{ BLOCKID, ELEMENTI
 
 ## 7b TRIGGERS
 
-**Stage triggers.** `runstage` selects the runner from `(stage.control && stage.control.command) || null` and, for the default class, from `stage.async === true` (`js/factory/pipelineorchestration.js:360-395`): `EVENT` registers; `LOOP` tests its predicate at each pass; `RECOVERY` catches a failing element; any other value is the ordinary walk; `stage.async === true` runs detached and only logs a failure (`:377-392`).
+**Stage triggers.** `runstage` selects the runner from `(stage.control && stage.control.command) || null` and, for
+the default class, from `stage.async === true` (`js/factory/pipelineorchestration.js:382-417`): `EVENT` registers;
+`LOOP` tests its predicate at each pass; `RECOVERY` catches a failing element; any other value is the ordinary walk;
+`stage.async === true` runs detached and only logs a failure.
 
-**The DOM-event trigger.** An EVENT stage registers with `REGISTEREVENTLISTENER` through `sendandawait` (`js/factory/pipelineorchestration.js:216`). The framework's observer binds exactly `click`, `input` and `change` on `document` in capture phase (`js/actors/renderactorevents.js:93-95`). An event whose target has no `id` is dropped (`:42-46`); a producer record matches by `SOURCEID` and `EVENT` (`:8-21,50-55`). The observer sends `EVENTTRIGGERED` to `HYPERVISORACTOR` with `EVENTPAYLOAD: {TYPE, TARGETID}` (`:76-87`), and `HYPERVISORBEHAVIOREVENTTRIGGERED` walks the stage on `ISOLATEDENV`, a shallow copy of the env (`js/actors/hypervisoractor.js:286-299`). Env facts are stated in §8.
+**The five trigger block types.** A trigger is a block value whose `type` is one of `triggerelement`,
+`triggerwindow`, `triggerlocation`, `triggerviewport`, `triggertime` (compilers in
+`js/factory/blockcompilerstriggers.js`, manifest row `js/bootloader.js:336-343`). Build it with
+`makeblock(id, type, null, attrs)` (no behaviour) and put it on `stage.control.trigger` of an `EVENT` stage.
 
-**Layout triggers.** `RENDERRELAYOUTAFTER` is registered as a RENDERACTOR after-hook (`js/actors/renderactor.js:116-117`) and schedules a pass when the message type is in `RELAYOUTTRIGGERTYPES` (`js/actors/renderactorrelayout.js:4-14,560-577`), skipping while `document.readyState === 'loading'` (`:567`). `RENDERRELAYOUTWATCH` binds `resize` and `orientationchange` on `window` with an 8px width threshold (`:579-593`). Scheduling is single-flight (`:541-556`).
+| block type | attrs | legal values / defaults | fires on |
+|---|---|---|---|
+| `triggerelement` | `sourceid`, `event` (required) | `sourceid` non-empty string; `event` one of `click`, `input`, `change`, `hover`, `mouseexit` | document capture for click/input/change on matching target id; element-bound `mouseenter`/`mouseleave` for hover/mouseexit |
+| `triggerwindow` | `event` (required) | `resize`, `orientationchange`, `popstate`, `hashchange` | that window event |
+| `triggerlocation` | none | — | `popstate`, `hashchange` (`history.pushState`/`replaceState` fire neither) |
+| `triggerviewport` | `minwidthdelta`, `minheightdelta` (optional) | finite >= 0; defaults 8 and 0 | `resize`/`orientationchange` when `|Δw| >= minwidthdelta` OR `|Δh| >= minheightdelta` (first event only seeds the baseline) |
+| `triggertime` | `delay` (required), `repeat` (optional) | `delay` finite > 0; `repeat` boolean default false | `setTimeout` timer owned by RENDERACTOR: one-shot by default, repeats at the same delay when `repeat: true` |
 
-**Actor extension registries.** `REGISTERACTORAFTERHOOK`, `GETACTORAFTERHOOKS` and `DISPATCHAFTERHOOKS` are defined at `js/actors/actorcore.js:51-84`; `CREATETRIGGERREGISTRY`, `REGISTERTRIGGER`, `UNREGISTERTRIGGER`, `GETTRIGGERMAP` and `REVALIDATEALL` at `js/actors/actorcore.js:240-284`. The call site of `DISPATCHAFTERHOOKS` is not documented here.
+Example — element hover, reading the payload in the fired stage:
+
+```js
+var trg = makeblock('trgEditorHover', 'triggerelement', null, { sourceid: 'editor', event: 'hover' });
+
+var showHover = makeblock('showHover', 'fn', function (inputs) {
+  return { hovered: inputs.triggerevent.TARGETID, at: inputs.triggerevent.TIMESTAMP };
+}, { inputs: ['triggerevent'], outputs: { hovered: 'string', at: 'number' } });
+
+var onHover = appendblock(makestage('onHover', { command: 'EVENT', trigger: trg }), showHover);
+```
+
+Example — time trigger, repeating every 500 ms:
+
+```js
+var tick = makeblock('trgTick', 'triggertime', null, { delay: 500, repeat: true });
+var logTick = makeblock('logTick', 'fn', function (inputs) {
+  return { ticks: inputs.triggerevent.FIRECOUNT };
+}, { inputs: ['triggerevent'], outputs: { ticks: 'number' } });
+var onTick = appendblock(makestage('onTick', { command: 'EVENT', trigger: tick }), logTick);
+```
+
+Example — viewport with an explicit threshold (readers `SUDETECTVIEWPORTWIDTH`/`SUDETECTVIEWPORTHEIGHT`):
+
+```js
+var trgResize = makeblock('trgWide', 'triggerviewport', null, { minwidthdelta: 24, minheightdelta: 24 });
+var onResize = appendblock(makestage('onResize', { command: 'EVENT', trigger: trgResize }),
+  makeblock('noteSize', 'fn', function (inputs) {
+    return { lastSize: inputs.triggerevent.VIEWPORT };
+  }, { inputs: ['triggerevent'], outputs: { lastSize: 'object' } }));
+```
+
+Note the threshold test is an OR: with the default `minheightdelta: 0` every resize qualifies (`|Δh| >= 0`); give
+`minheightdelta` an explicit value when you want height gated too.
+
+Example — location and window triggers:
+
+```js
+var trgLoc = makeblock('trgLoc', 'triggerlocation', null, {});
+var trgHash = makeblock('trgHash', 'triggerwindow', null, { event: 'hashchange' });
+
+var onNavigate = appendblock(makestage('onNavigate', { command: 'EVENT', trigger: trgLoc }),
+  makeblock('noteHref', 'fn', function (inputs) {
+    return { href: inputs.triggerevent.LOCATION.HREF, type: inputs.triggerevent.TYPE };
+  }, { inputs: ['triggerevent'], outputs: { href: 'string', type: 'string' } }));
+```
+
+**Payload delivered to the fired stage.** Every fire sends `EVENTTRIGGERED` to `HYPERVISORACTOR`; the fired walk
+runs on an env copy with the key `triggerevent` set to a shallow copy of `EVENTPAYLOAD`
+(`js/actors/hypervisoractor.js:280-304`). The common fields are `KIND`, `TYPE`, `TIMESTAMP`; per kind,
+`triggerelement` adds `DOMEVENT`, `TARGETID`; `triggerlocation` adds `LOCATION: { HREF }`; `triggerviewport` adds
+`VIEWPORT: { WIDTH, HEIGHT }`; `triggertime` adds `DELAY`, `FIRECOUNT` (from 1). The fired stage's own writes are
+discarded; writes made to the pipeline env before the fire are visible in the copy.
+
+**Legacy DOM-event form.** `{ command: 'EVENT', sourceid, event }` without `control.trigger` stays accepted as an
+element trigger with the same listener semantics; see §7.
+
+**Release.** Each registration returns `{ REGISTERED, SOURCEID, EVENT, KIND, KEY }`; the record is keyed
+`PIPELINEID`, `STAGEID`, `BLOCKID` joined by NUL. A second registration with the same stage/block cancels the
+previous record, a one-shot timer removes itself, and the RENDERACTOR command `UNREGISTERTRIGGER` with
+`{ PIPELINEID, STAGEID, BLOCKID }` cancels and removes the record, replying `{ RELEASED, KEY }`
+(`js/actors/renderactorhandlerio.js:331-351`).
+
+**Failure messages you can meet.**
+
+- `[trigger:element] sourceid must be a non-empty string`
+- `[trigger:element] event must be one of click, input, change, hover, mouseexit`
+- `[trigger:window] event must be one of resize, orientationchange, popstate, hashchange`
+- `[trigger:viewport] minwidthdelta must be a finite number >= 0` / `minheightdelta must be a finite number >= 0`
+- `[trigger:time] delay must be a finite number > 0` / `repeat must be a boolean`
+- `[registereventstage] EVENT stage control.trigger must be a block value`
+- `[registereventstage] trigger block <id> produced no trigger`
+- `[registereventstage] EVENT stage missing sourceid/event` (legacy form)
+- `[registereventstage] Registration failed for <stageid>: element not found: <sourceid>`
+
+**Layout triggers (separate mechanism).** `RENDERRELAYOUTAFTER` is registered as a RENDERACTOR after-hook
+(`js/actors/renderactor.js:116-117`) and schedules a pass when the message type is in `RELAYOUTTRIGGERTYPES`
+(`js/actors/renderactorrelayout.js:4-14,560-577`), skipping while `document.readyState === 'loading'` (`:567`).
+`RENDERRELAYOUTWATCH` binds `resize` and `orientationchange` on `window` with an 8px width threshold (`:579-593`).
+Scheduling is single-flight (`:541-556`).
+
+**Actor extension registries.** `REGISTERACTORAFTERHOOK`, `GETACTORAFTERHOOKS` and `DISPATCHAFTERHOOKS` are defined
+at `js/actors/actorcore.js:51-84`; `CREATETRIGGERREGISTRY`, `REGISTERTRIGGER`, `UNREGISTERTRIGGER`, `GETTRIGGERMAP`
+and `REVALIDATEALL` at `js/actors/actorcore.js:240-284`. The call site of `DISPATCHAFTERHOOKS` is not documented
+here.
 
 ---
 

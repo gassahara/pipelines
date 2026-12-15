@@ -145,3 +145,12 @@ output.txt
 
 .modes
 
+ANALYSIS_*
+PLA_*
+INST_*
+TRACE_*
+CYCLE_*
+FORMAL_*
+PROOF_*
+REASONER*
+

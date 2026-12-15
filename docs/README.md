@@ -11,8 +11,8 @@ Audience: the application designer/implementer who builds a web app on FRAMEWORK
 
 | File | Subject |
 |---|---|
-| `USER-APP-GUIDE.md` | what an APP is; the host page, the bootloader contract, the APPINIT host bootstrap, the application program, validators, and API configuration — start here |
-| `AUTHORING-COOKBOOK.md` | worked examples for every block type and stage class, the env rules, the failure messages a user meets, and a pre-boot checklist |
+| `USER-APP-GUIDE.md` | what an APP is; the host page, the bootloader contract, the APPINIT host bootstrap, the application program, validators, API configuration, and the full stages-and-triggers reference — start here |
+| `AUTHORING-COOKBOOK.md` | worked examples for every block type and stage class, the five trigger block types, the env rules, the failure messages a user meets, and a pre-boot checklist |
 
 ### DEV documents — the framework's internals
 
@@ -20,13 +20,14 @@ Audience: the framework developer who reads, extends or audits `js/`.
 
 | File | Subject |
 |---|---|
-| `SYSTEM-MAP.md` | the manifest as a table: all 74 entries, their layer, what each publishes, and which DEV document covers it |
+| `SYSTEM-MAP.md` | the manifest as a table: all 75 entries, their layer, what each publishes, and which DEV document covers it |
 | `DESIGN-PHILOSOPHY.md` | the system's design and its reasons: the framework/frontend boundary, why there is no build step, purity, the env as the only channel, declarations as contracts, the invariants, what the design refuses |
 | `COMPILER-PIPELINE.md` | parsers, analysers and compilers: the chain from a declaration to a running element, the registration surface, the analyser gate, the output seam, and worked examples |
 | `DEV-KERNEL.md` | configuration, contracts, logging, string/property utilities, debug formatting, the transform set, closure consolidation, the maybe functor |
 | `DEV-LANGUAGE.md` | the scanner, the parser and its free-identifier analysis, the nineteen type-system validators, and the function-block analyser gate |
 | `DEV-DECLARATION.md` | the compiler, the pipeline/stage/block builders, the property bag, the block compilers, the theory passes, and the orchestration including the four stage classes |
-| `DEV-COMPILERS.md` | the five type-specific compilers (containers, animation, legibility, layout, ASCII): one template, five instances |
+| `DEV-COMPILERS.md` | the six type-specific compilers (containers, animation, legibility, layout, ASCII, trigger blocks): one template, six instances |
+| `DEV-STAGES.md` | stages and the stage classes, the five trigger block types, and the trigger runtime end to end: slice state, observers, registry, timers, element binding, payload table, release command, failure surfaces |
 | `DEV-DOMAINS.md` | the fourteen domain vocabularies — constants, colour, legibility, message types and registry, layout directives, panel heuristics, the reflective object, motion vocabulary and language, and the ASCII sheet and relation languages — one section each, in manifest order |
 | `DEV-TRANSDUCERS.md` | the eleven elements that carry a value into a tree, ordered by data flow: detect, entry, blocks, convert, projection, canonical |
 | `DEV-ACTORS-CORE.md` | the eight core actors: the mailbox, the executor, the scheduler and the dispatchers |
@@ -38,7 +39,7 @@ Audience: the framework developer who reads, extends or audits `js/`.
 ## Reading paths
 
 - **USER — implementing an application** — `USER-APP-GUIDE.md` (from scratch: host page, bootloader, APPINIT), then `AUTHORING-COOKBOOK.md` for block and stage examples.
-- **DEV — extending or auditing the framework** — `SYSTEM-MAP.md`, then the `DEV-*.md` document for the layer, `DEV-COMMUNICATION.md` for actors/messages, and `COMPILER-PIPELINE.md` for the compile chain.
+- **DEV — extending or auditing the framework** — `SYSTEM-MAP.md`, then the `DEV-*.md` document for the layer (`DEV-STAGES.md` for stages and the trigger runtime), `DEV-COMMUNICATION.md` for actors/messages, and `COMPILER-PIPELINE.md` for the compile chain.
 
 ## Boundary
 
