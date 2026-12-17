@@ -166,6 +166,7 @@ function CONTAINERCLEAR(ID) {
 }
 
 var CONTAINERPANELS = {};
+var CONTAINERROOTS = {};
 
 function CONTAINERDISTRIBUTE(PANELID, COLUMNS, GAP) {
   var PANEL = (typeof document !== 'undefined') ? document.getElementById(PANELID) : null;
@@ -407,6 +408,7 @@ function RENDERHANDLER_PANELBUILD(ENV, ARGS) {
   var COLUMNS = Math.max(1, Math.min(6, Math.floor(CONTAINERNUM(ARGS.COLUMNS, 1))));
   PANEL.setAttribute('data-panel-columns', String(COLUMNS));
   CONTAINERPANELS[String(PANELID)] = { COLUMNS: COLUMNS, GAP: GAP };
+  CONTAINERROOTS[String(ID)] = PANELID;
   var APPLIED = CONTAINERAPPLYBOX(PANEL, SHAPE, MAXWIDTH, GAP, ARGS.HEIGHT, CONTEXT.VIEWPORT);
   PANEL.setAttribute('data-container-role', ROLE);
   PANEL.setAttribute('data-container-shape', SHAPE);
@@ -436,6 +438,7 @@ function RENDERHANDLER_PANEBUILD(ENV, ARGS) {
   var PANE = CONTAINERENSURE(PANEID, 'div', PANELID);
   if (!PANE) return SKIPPEDELEMENT(PANELID);
   PANEL.appendChild(PANE);
+  CONTAINERROOTS[String(ID)] = PANEID;
   var REGISTER = CONTAINERPANELS[String(PANELID)] || { COLUMNS: 1, GAP: 0 };
   var COLUMNS = Math.max(1, Math.min(6, Math.floor(CONTAINERNUM(REGISTER.COLUMNS, 1))));
   var SPANV = Math.max(1, Math.min(COLUMNS, Math.floor(CONTAINERNUM(ARGS.SPAN, 1))));
@@ -598,6 +601,8 @@ var CONTAINERROOTFORMS = Object.freeze({
   pane: Object.freeze(['-pane', '-panel'])
 });
 function PANELROOT(ID, KIND) {
+  var MAPPED = CONTAINERROOTS[String(ID)];
+  if (typeof MAPPED === 'string' && document.getElementById(MAPPED) !== null) return MAPPED;
   var FORMS = CONTAINERROOTFORMS[String(KIND || '')] || CONTAINERROOTFORMS.panel;
   var INDEX = -1;
   while (INDEX < FORMS.length) {
