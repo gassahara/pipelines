@@ -153,7 +153,7 @@ var pipelinesmanifest = [
   { src: 'actors/renderactorprimitives.js',
     source: 'actors/renderactor.js',
     provides: [
-      'VALIDATEDOMQUERYCOMMAND', 'DOMQUERYCOMMANDREGISTRY'
+      'VALIDATEDOMQUERYCOMMAND', 'DOMQUERYCOMMANDREGISTRY', 'DOMQUERYCOMMANDS'
     ] },
   { src: 'actors/renderactorevents.js',
     source: 'actors/renderactor.js',
@@ -385,6 +385,12 @@ var pipelinesmanifest = [
       'MOTIONSTEP', 'MOTIONFRAMEINDEX', 'MOTIONCLOCKREAD',
       'ASTROUTE', 'ASTCMD', 'ASTSTATE', 'ASTSTART', 'ASTTIMELINE', 'MOTIONDESUGAR'
     ] },
+  { src: 'factory/blockvocabulary.js',
+    requires: ['DOMQUERYCOMMANDS', 'LAYOUTRULEDEFAULTS', 'LAYOUTRELATIONS', 'LAYOUTRECTKEYS',
+      'TRIGGERBLOCKKINDS', 'TRIGGERELEMENTEVENTS', 'TRIGGERWINDOWEVENTS', 'TRIGGEREVENTALIASES',
+      'MOTIONKINDS', 'MOTIONCMDS', 'MOTIONCLOCKS', 'MOTIONEASINGS', 'MOTIONDEFAULTS',
+      'MOTIONCOMMANDSPEC'],
+    provides: ['BLOCKVOCABULARY', 'blockvocabulary', 'blockvocabularynames'] },
   { src: 'factory/motionlanguage.js',
     requires: ['MOTIONCLOCKS', 'MOTIONEASINGS', 'MOTIONCMDS', 'MOTIONKINDS', 'MOTIONDEFAULTS',
       'MOTIONDESUGAR', 'MOTIONNATIVE', 'MOTIONROUTABLE', 'MOTIONACCUMULABLE',

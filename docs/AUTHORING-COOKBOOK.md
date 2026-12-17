@@ -260,10 +260,46 @@ All remaining consumer-facing block types (`js/factory/blockcompiler.js`, `js/fa
   - `command.properties` takes one of `id:`, `value:`, `fn:`, plus `options: { profile: 'aa' | 'aaa' | 'compound' }` and `correct`. Outputs `auditid`, `auditobject`, `auditreport`.
 - **`layoutrectify`** (`js/factory/blockcompilerslayout.js`):
   - `command.properties` takes one of `id:` or `value:`, plus `rules`. Outputs `rectifiedid`, `rectifiedobject`, `rectifiedcontext`, `rectifiedrelations`, `rectifiedreport`.
+  - The `rules` object is validated by `layoutrules` (`js/actors/renderactorhandlerlayout.js`); every field is optional and omitted fields take `LAYOUTRULEDEFAULTS`:
+    - `minwidth`, `minheight`, `maxwidth`, `maxheight`, `gap`: non-negative numbers (defaults `0, 0, Infinity, Infinity, 0`); `minwidth <= maxwidth`, `minheight <= maxheight`.
+    - `overlap`: the enum string `'ban'` or `'allow'` (default `'ban'`) — a boolean is rejected with `RULES_INVALID: overlap must be "ban" or "allow"`.
+    - `overlapallow`: array of element ids exempt from the overlap ban (default `[]`).
+    - `axis`: the enum string `'x-first'` or `'y-first'` (default `'x-first'`).
+    - `bounds`: `{ left?, top?, right?, bottom? }` numbers (defaults `-Infinity, -Infinity, Infinity, Infinity`), or an id string naming a census element that is expanded to its box before validation. Every bound must be a number after resolution.
+    - `others`: array of rect objects `{ left, top, width, height, z? }` (alias spellings `LEFT/TOP/WIDTH/HEIGHT/Z`, `X/Y` are accepted, and conflicting aliases are `RECT_INCONSISTENT`), or id strings resolved from the census.
+    - `obligations`: array of `{ relation, target, gap? }` where `relation` is one of `left-of`, `right-of`, `above`, `below`, `next-to`, `behind`, `front-of`; `target` is a rect object or an id string resolved from `others`/census; `gap` is a non-negative number. A missing or unknown `relation` is `OBLIGATION_INVALID`.
+  - For a single subject box, put size minimums and the overlap ban at the top level (`{ minwidth: number, gap: number, overlap: 'ban' }`); `obligations` express relations between two rects only, never a size minimum.
+  - The same schema is published as JS data by `blockvocabulary('layoutrectify')` / `blockvocabulary('layoutrules')` (see §6c) so a consumer can read the valid vocabulary instead of hardcoding it.
 - **`asciilayout`** (`js/factory/blockcompilersascii.js`):
   - `command.properties` takes `design` and one of `objects:` or `id:`, plus optional `bounds`, `cells`, `relations`. Outputs `asciifield`, `asciiobjects`, `asciitokens`, `asciicontainers`, `asciirelations`, `asciimeasured`.
 
 ---
+
+## 6c VOCABULARY EXPOSITION — exploring valid values as JS data
+
+FRAMEWORK publishes the vocabulary its vocabulary-dependent functions and block types accept as plain JS data, not as text to parse. Load it from the global `blockvocabulary(NAME)` (manifest row `factory/blockvocabulary.js`); `blockvocabularynames()` lists the names, and `BLOCKVOCABULARY` is the frozen table.
+
+```js
+var rulesVocab = blockvocabulary('layoutrules');
+// rulesVocab.rules.defaults   -> LAYOUTRULEDEFAULTS (overlap: 'ban', axis: 'x-first', ...)
+// rulesVocab.rules.enums      -> { overlap: ['ban', 'allow'], axis: ['x-first', 'y-first'] }
+// rulesVocab.rules.numbers    -> ['minwidth', 'minheight', 'maxwidth', 'maxheight', 'gap']
+// rulesVocab.rules.relations  -> ['left-of', 'right-of', 'above', 'below', 'next-to', 'behind', 'front-of']
+
+var rectVocab = blockvocabulary('layoutrectify');
+var overlap = rectVocab.rules.enums.overlap[0];   // 'ban' — the first legal value
+var spec = makeblock('myRect', 'layoutrectify', null, {
+  command: { properties: { id: 'boardroot', rules: { minwidth: 320, gap: 8, overlap: overlap } } },
+  inputs: [], outputs: { rectifiedreport: 'object' }
+});
+```
+
+Names published:
+
+- Blocks: `layoutrectify`, `domquery` (every command with its accepted `properties`, `required`, `fields`, `idexempt`), `triggerelement`, `triggerwindow`, `triggerlocation`, `triggerviewport`, `triggertime` (attribute types, required flags, enum `values`, defaults, payload fields), `panelcontainer`, `panecontainer`, `modalpanel`, `modalform`, `legibilityaudit`, `asciilayout`, `executionquery`.
+- Functions / domain vocabularies: `layoutrules` (the `rules` schema above), `animation` (motion `kinds`, `commands`, `clocks`, `easings`, `defaults`, `commandspec`, and the `modalanimation`/`paneanimation`/`animationupdate` property lists).
+
+A vocabulary entry is frozen plain JS data — arrays of enum values, objects of defaults and key lists, never a string. A `fn` block that needs a legal value reads it through a declared dep whose helper calls `blockvocabulary(...)`; the behaviour itself keeps to `inputs`, `outputs` and `deps`.
 
 ## 7 STAGES: ORCHESTRATION, EVENT, LOOP, RECOVERY, ASYNC
 

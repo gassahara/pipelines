@@ -293,5 +293,18 @@ Writes made to the pipeline env before the fire are visible in the copy.
 - Host validators: `validateeventstage(stage)` returns an array of these messages for a stage (`js/typesystem.js:381-403`);
   `validateblocktype(block)` accepts the five trigger block type names (`js/typesystem.js:324-327`).
 
-Developer internals for stages and triggers are in `docs/DEV-STAGES.md`; worked block-level examples are in
-`docs/AUTHORING-COOKBOOK.md` §7 and §7b.
+Developer internals for stages and triggers are in `docs/DEV-STAGES.md`; worked block-level examples are in `docs/AUTHORING-COOKBOOK.md` §7 and §7b.
+
+## 10 VOCABULARY EXPOSITION — valid values as JS data
+
+FRAMEWORK exposes the valid vocabulary of vocabulary-dependent functions and block types as frozen JS data (no text to parse). Call the global `blockvocabulary(NAME)` — it returns the frozen entry for that block type or function, or `null` when the name is unknown; `blockvocabularynames()` returns the list of published names; `BLOCKVOCABULARY` is the whole frozen table. The manifest row is `factory/blockvocabulary.js` (`SYSTEM-MAP.md`).
+
+Entries include `layoutrules` (the `rules` schema for `layoutrectify`: `keys`, `defaults`, `numbers`, `enums.overlap`, `enums.axis`, `bounds`, `rect`, `relations`, `obligation`), `layoutrectify`, `domquery` (commands with `properties`, `required`, `fields`, `idexempt`), the five trigger block types (attributes with `type`, `required`, `values`, `default`/`min`/`exclusiveMin`, plus payload fields), `animation` (motion vocabulary from `factory/motionvocabulary.js`), the container block types, `legibilityaudit`, `asciilayout` and `executionquery`.
+
+```js
+var vocab = blockvocabulary('layoutrectify');
+var overlap = vocab.rules.enums.overlap.indexOf('ban') !== -1
+  ? 'ban' : vocab.rules.defaults.overlap;
+```
+
+An application that builds a `rules` object, a `domquery` command, or a trigger reads the legal values from this table (typically through a module helper bound as a block `dep`) instead of copying literals, so a vocabulary change is visible to the consumer without a custom parser per block. See `AUTHORING-COOKBOOK.md` §6c for the worked example.

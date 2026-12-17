@@ -20,7 +20,7 @@ Audience: the framework developer who reads, extends or audits `js/`.
 
 | File | Subject |
 |---|---|
-| `SYSTEM-MAP.md` | the manifest as a table: all 75 entries, their layer, what each publishes, and which DEV document covers it |
+| `SYSTEM-MAP.md` | the manifest as a table: all 76 entries, their layer, what each publishes, and which DEV document covers it |
 | `DESIGN-PHILOSOPHY.md` | the system's design and its reasons: the framework/frontend boundary, why there is no build step, purity, the env as the only channel, declarations as contracts, the invariants, what the design refuses |
 | `COMPILER-PIPELINE.md` | parsers, analysers and compilers: the chain from a declaration to a running element, the registration surface, the analyser gate, the output seam, and worked examples |
 | `DEV-KERNEL.md` | configuration, contracts, logging, string/property utilities, debug formatting, the transform set, closure consolidation, the maybe functor |
@@ -28,7 +28,7 @@ Audience: the framework developer who reads, extends or audits `js/`.
 | `DEV-DECLARATION.md` | the compiler, the pipeline/stage/block builders, the property bag, the block compilers, the theory passes, and the orchestration including the four stage classes |
 | `DEV-COMPILERS.md` | the six type-specific compilers (containers, animation, legibility, layout, ASCII, trigger blocks): one template, six instances |
 | `DEV-STAGES.md` | stages and the stage classes, the five trigger block types, and the trigger runtime end to end: slice state, observers, registry, timers, element binding, payload table, release command, failure surfaces |
-| `DEV-DOMAINS.md` | the fourteen domain vocabularies — constants, colour, legibility, message types and registry, layout directives, panel heuristics, the reflective object, motion vocabulary and language, and the ASCII sheet and relation languages — one section each, in manifest order |
+| `DEV-DOMAINS.md` | the fifteen domain vocabularies — constants, colour, legibility, message types and registry, layout directives, panel heuristics, the reflective object, motion vocabulary and language, the block vocabulary exposition, and the ASCII sheet and relation languages — one section each, in manifest order |
 | `DEV-TRANSDUCERS.md` | the eleven elements that carry a value into a tree, ordered by data flow: detect, entry, blocks, convert, projection, canonical |
 | `DEV-ACTORS-CORE.md` | the eight core actors: the mailbox, the executor, the scheduler and the dispatchers |
 | `DEV-ACTORS-RENDER.md` | the sixteen render actors: the DOM producers, the transforms and the handler containers |

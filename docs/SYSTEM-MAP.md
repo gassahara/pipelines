@@ -40,7 +40,7 @@ check in `js/bootloader.js:469-595` reads it.
 
 ## 2 THE MAP
 
-75 rows, in manifest order, one per entry. Sources: `js/bootloader.js:1-467` (the rows), `:469-526` (the checks).
+76 rows, in manifest order, one per entry. Sources: `js/bootloader.js:1-467` (the rows), `:469-526` (the checks).
 
 | src | layer | publishes (count) | requires | owner/types | documented in |
 | --- | --- | --- | --- | --- | --- |
@@ -73,7 +73,7 @@ check in `js/bootloader.js:469-595` reads it.
 | `actors/apiactor.js` | ACTORS-CORE | 8 | — | APIACTOR · 2 types, `:131` | `DEV-ACTORS-CORE.md` |
 | `actors/debugactor.js` | ACTORS-CORE | 9 | — | DEBUGACTOR · 6 types, `:136` | `DEV-ACTORS-CORE.md` |
 | `actors/executionactor.js` | ACTORS-CORE | 24 | — | EXECUTIONACTOR · 16 types, `:147-149` | `DEV-ACTORS-CORE.md` |
-| `actors/renderactorprimitives.js` | ACTORS-RENDER | 2 | — | — | `DEV-ACTORS-RENDER.md` |
+| `actors/renderactorprimitives.js` | ACTORS-RENDER | 3 | — | — | `DEV-ACTORS-RENDER.md` |
 | `actors/renderactorevents.js` | ACTORS-RENDER | 0 (:156) | — | — | `DEV-ACTORS-RENDER.md` |
 | `actors/renderactorstyle.js` | ACTORS-RENDER | 1 | — | — | `DEV-ACTORS-RENDER.md` |
 | `actors/renderactorcorrections.js` | ACTORS-RENDER | 12 | — | — | `DEV-ACTORS-RENDER.md` |
@@ -110,6 +110,7 @@ check in `js/bootloader.js:469-595` reads it.
 | `factory/reflectiveobject.js` | DOMAINS | 20 | — | — | `DEV-DOMAINS.md` |
 | `factory/blockcompilerscontainers.js` | COMPILERS | 17 | registerblockcompilerextension, REFLECTIVEOBJECT, PANELDECIDE, PANELCANONICAL, PANELORDER | — | `DEV-COMPILERS.md` |
 | `factory/motionvocabulary.js` | DOMAINS | 30 | — | — | `DEV-DOMAINS.md` |
+| `factory/blockvocabulary.js` | DOMAINS | 3 | DOMQUERYCOMMANDS, LAYOUTRULEDEFAULTS, LAYOUTRELATIONS, LAYOUTRECTKEYS, TRIGGERBLOCKKINDS, TRIGGERELEMENTEVENTS, TRIGGERWINDOWEVENTS, TRIGGEREVENTALIASES, MOTIONKINDS, MOTIONCMDS, MOTIONCLOCKS, MOTIONEASINGS, MOTIONDEFAULTS, MOTIONCOMMANDSPEC | — | `DEV-DOMAINS.md` |
 | `factory/motionlanguage.js` | DOMAINS | 22 | MOTIONCLOCKS, MOTIONEASINGS, MOTIONCMDS, MOTIONKINDS, MOTIONDEFAULTS, MOTIONDESUGAR, MOTIONNATIVE, MOTIONROUTABLE, MOTIONACCUMULABLE, MOTIONKIND, MOTIONCOMMAND, ASTTIMELINE, ASTSTATE, ASTCMD, ASTROUTE, ASTSTART | — | `DEV-DOMAINS.md` |
 | `factory/blockcompilersanimation.js` | COMPILERS | 17 | registerblockcompilerextension, CONTAINERRESOLVEPROPERTY, wrapblockresult, wrapcompiledfn, RENDERACTORNAMES, mailboxresolve, sendandawait, ANIMATIONCOMPILEMOTION, MOTIONDEFAULTS | — | `DEV-COMPILERS.md` |
 | `factory/blockcompilerslegibility.js` | COMPILERS | 7 | registerblockcompilerextension | — | `DEV-COMPILERS.md` |
@@ -138,8 +139,7 @@ Eight names, one document each, one row of the table each. The counts are the ta
   declare `owner`+`types`. → `DEV-ACTORS-CORE.md`
 - **ACTORS-RENDER — 16** · `actors/renderactor.js` and the fifteen `renderactor*` handler files; fourteen of the
   fifteen are concatenation members, one is not (§4). → `DEV-ACTORS-RENDER.md`
-- **DOMAINS — 14** · the vocabulary files: colour, legibility, panels, motion, ASCII, layout directives, styling,
-  message types and registry, the eval stack, the reflective object. → `DEV-DOMAINS.md`
+- **DOMAINS — 15** · the vocabulary files: colour, legibility, panels, motion, block vocabulary, ASCII, layout directives, styling, message types and registry, the eval stack, the reflective object. → `DEV-DOMAINS.md`
 - **TRANSDUCERS — 11** · the `tx*` node and format layer, plus `frameworkblocks.js`, `blocks/ruleblocks.js` and
   `fundamental/domref.js`. → `DEV-TRANSDUCERS.md`
 
@@ -148,9 +148,9 @@ The sum, written as the table counts it:
 ```
 KERNEL 8 + LANGUAGE 4 + DECLARATION 8 + COMPILERS 6 = 26
 ACTORS-CORE 8 + ACTORS-RENDER 16 = 24
-DOMAINS 14 + TRANSDUCERS 11 = 25
+DOMAINS 15 + TRANSDUCERS 11 = 26
 
-8 + 4 + 8 + 6 + 8 + 16 + 14 + 11 = 75
+8 + 4 + 8 + 6 + 8 + 16 + 15 + 11 = 76
 ```
 
 Eight addends, eight names, eight documents. The upstream analysis numbers the kernel `L0+L7+L8`
@@ -235,10 +235,10 @@ failure, not a lint warning.
 
 Measured against the array as it stands:
 
-- **883** provides names over 75 rows, **865** distinct. The 18 republications are exactly `SUBMIT`, `EXPECT` and
+- **887** provides names over **76** rows, **869** distinct. The 18 republications are exactly `SUBMIT`, `EXPECT` and
   `GETACTIONRESULT`, seven times each, one set per actor facade (`:113`, `:125`, `:129`, `:135`, `:146`, `:249`, `:457`).
   `checkexistence` tests these repeatedly and each test is independent, so a repeated name is redundancy, not a defect.
-- **91** `requires` names on **13** rows, every one of them published by an earlier row or not at all — replaying
+- **105** `requires` names on **14** rows, every one of them published by an earlier row or not at all — replaying
   `checkrequirements` over `:1-467` produces no failure.
 - `RENDERACTOR`'s `types` array holds **74 entries, 73 distinct**: `GETLAYOUT` appears at `:255` and again at `:269`.
   `checkregistration` queries each entry, so the duplicate is queried twice and passes twice. Quote the type count as
@@ -250,4 +250,4 @@ Failure reporting is deferred to one point: `aggregate` concatenates load failur
 outcome at `:589` or `:591`, and writes the deferred mailbox config on the first script that loads, once
 (`:578-581`).
 
-Note (P1–P9 materialisation): the manifest now carries 75 rows; `factory/blockcompilerstriggers.js` (COMPILERS, 11 provides, requires `registerblockcompilerextension`) was inserted after `factory/blockcompiler.js` (`js/bootloader.js:336-343`), the `RENDERACTOR` `types` array gained `UNREGISTERTRIGGER` (`js/bootloader.js:259`, 74 entries / 73 distinct), and line citations elsewhere in this document predate the edits (CB12 drift notice).
+Note (P1–P9 materialisation): the manifest now carries 76 rows; `factory/blockcompilerstriggers.js` (COMPILERS, 11 provides, requires `registerblockcompilerextension`) was inserted after `factory/blockcompiler.js` (`js/bootloader.js:336-343`), `factory/blockvocabulary.js` (DOMAINS, 3 provides, 14 requires) was inserted after `factory/motionvocabulary.js`, `actors/renderactorprimitives.js` now advertises `DOMQUERYCOMMANDS` as well (3 provides), the `RENDERACTOR` `types` array gained `UNREGISTERTRIGGER` (`js/bootloader.js:259`, 74 entries / 73 distinct), and line citations elsewhere in this document predate the edits (CB12 drift notice).
