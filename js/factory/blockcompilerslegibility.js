@@ -142,7 +142,7 @@ function compilelegibilityauditblock(MERGED, ID, SIG, INHERITEDPROPERTIES) {
       return wrapblockresult(RESULT, SIG);
     });
   };
-  return wrapcompiledfn(innerfn, 'legibilityaudit', ID);
+  return innerfn;
 }
 
 registerblockcompilerextension('blocktypes', 'legibilityaudit', 'legibilityaudit');

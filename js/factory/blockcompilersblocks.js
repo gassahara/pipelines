@@ -21,19 +21,144 @@ function DOMQUERYMSGTYPEFOR(cmd, NAMES) {
 
 function createblockcompilers(blocktypes, inheritedkeys, options) {
   var compilers = {};
+  function fncopyarray(list, i, out) {
+    if (i >= list.length) return out;
+    out.push(list[i]);
+    return fncopyarray(list, i + 1, out);
+  }
+  function fncopyobject(obj, keys, i, out) {
+    if (i >= keys.length) return out;
+    out[keys[i]] = obj[keys[i]];
+    return fncopyobject(obj, keys, i + 1, out);
+  }
+  function fncheckinputarray(list) {
+    if (!Array.isArray(list)) return false;
+    function step(i) {
+      if (i >= list.length) return true;
+      if (typeof list[i] !== 'string' || list[i].length === 0) return false;
+      return step(i + 1);
+    }
+    return step(0);
+  }
+  function fncheckreturns(obj) {
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return false;
+    var keys = Object.keys(obj);
+    if (keys.length === 0) return false;
+    function step(i) {
+      if (i >= keys.length) return true;
+      if (keys[i].length === 0 || typeof obj[keys[i]] !== 'string') return false;
+      return step(i + 1);
+    }
+    return step(0);
+  }
+  function fnerror(kind, id, message) {
+    var err = new Error(message);
+    err.diagnostic = { KIND: kind, BLOCKID: id };
+    return err;
+  }
+  function fnresolvedeps(names, id, depsmap, i) {
+    if (i >= names.length) return depsmap;
+    var key = names[i];
+    var scoped = (typeof window !== 'undefined') ? window : (typeof globalThis !== 'undefined' ? globalThis : {});
+    var value = scoped[key];
+    if (value === undefined) {
+      throw new Error('[buildblockproperties] Missing dependencies for block "' + id + '": ' + names.slice(i).join(', '));
+    }
+    depsmap[key] = value;
+    return fnresolvedeps(names, id, depsmap, i + 1);
+  }
+  function makefncapsulecallable(merged, name, sig, inheritedproperties, depsmap, contract) {
+    function innerfn(packed) {
+      var properties = buildproperties(merged, inheritedproperties || {});
+      properties.inputs = packed.inputs;
+      properties.outputs = merged.returns;
+      properties.deps = depsmap;
+      return Promise.resolve(merged.behaviour.apply(null, [packed.inputs, depsmap, properties]))
+        .then(function(result) { return result || {}; })
+        .then(function(result) { return mapoutputs(result, Object.keys(merged.returns), merged.returns); });
+    }
+    var wrapped = wrapcompiledfn(innerfn, 'fn', name);
+    function buildinputs(names, values, i) {
+      if (i >= names.length) return {};
+      var out = buildinputs(names, values, i + 1);
+      out[names[i]] = values[i];
+      return out;
+    }
+    function callable(values) {
+      var vals = Array.prototype.slice.call(arguments);
+      if (vals.length !== contract.inputs.length) {
+        throw fnerror('fnencapsulation-arity', merged.id,
+          '[fnencapsulation] function "' + name + '" expects ' + contract.inputs.length +
+          ' arguments (' + contract.inputs.join(', ') + '), received ' + vals.length);
+      }
+      var inputsmap = buildinputs(contract.inputs, vals, 0);
+      return wrapped({ inputs: inputsmap, properties: null });
+    }
+    return callable;
+  }
+  function compilefnencapsulationblock(merged, id, sig, inheritedproperties) {
+    if (typeof merged.name !== 'string' || merged.name.length === 0) {
+      throw fnerror('fnencapsulation-name', id, '[fnencapsulation] block "' + id + '" must declare name as a non-empty string');
+    }
+    if (typeof merged.behaviour !== 'function') {
+      throw fnerror('fnencapsulation-behaviour', id, '[fnencapsulation] block "' + id + '" must have a behaviour function');
+    }
+    if (!fncheckinputarray(merged.inputs)) {
+      throw fnerror('fnencapsulation-inputs', id, '[fnencapsulation] block "' + id + '" must declare "inputs" as an array of non-empty strings');
+    }
+    if (!fncheckreturns(merged.returns)) {
+      throw fnerror('fnencapsulation-returns', id, '[fnencapsulation] block "' + id + '" must declare "returns" as an object');
+    }
+    if (!merged.outputs || typeof merged.outputs !== 'object' || Array.isArray(merged.outputs)) {
+      throw fnerror('fnencapsulation-outputs', id, '[fnencapsulation] block "' + id + '" must declare "outputs" as an object');
+    }
+    if (Object.keys(merged.outputs).length !== 1) {
+      throw fnerror('fnencapsulation-output-count', id, '[fnencapsulation] block "' + id + '" must declare exactly one output');
+    }
+    if (merged.deps !== undefined && !fncheckinputarray(merged.deps)) {
+      throw fnerror('fnencapsulation-deps', id, '[fnencapsulation] block "' + id + '" must declare "deps" as an array of non-empty strings');
+    }
+    var depnames = merged.deps === undefined ? [] : merged.deps;
+    var depsmap = fnresolvedeps(depnames, id, {}, 0);
+    var analysis = analyzefnblock(merged, depsmap, {}, blockcompilertools.parsesource);
+    if (analysis.valid !== true) {
+      var violations = analysis.violations || [];
+      var diagkind = analysis.diagnostics && analysis.diagnostics.kind;
+      if (diagkind === 'parser-rejected' || diagkind === 'parser-absent') {
+        throw new Error('[FN_ANALYSIS_FAILED] block "' + id + '" analysis could not complete (' + diagkind + '): ' + violations.join('; '));
+      }
+      throw new Error('[FN_PURITY_VIOLATION] block "' + id + '" has undeclared free identifiers: ' + violations.join('; '));
+    }
+    var name = merged.name;
+    var contract = Object.freeze({
+      name: name,
+      id: id,
+      type: 'fn',
+      inputs: Object.freeze(fncopyarray(merged.inputs, 0, [])),
+      outputs: Object.freeze(fncopyobject(merged.returns, Object.keys(merged.returns), 0, {})),
+      deps: Object.freeze(fncopyarray(depnames, 0, []))
+    });
+    var callable = makefncapsulecallable(merged, name, sig, inheritedproperties, depsmap, contract);
+    var capsule = Object.freeze({ contract: contract, call: callable });
+    return function(env) {
+      var out = {};
+      out[Object.keys(sig.outputs)[0]] = capsule;
+      return out;
+    };
+  }
 
   compilers[blocktypes.fn] = function(merged, id, sig, inheritedproperties) {
     var runtime = {
       blockcompilerstate: blockcompilerstate,
       logdebug: logdebug,
       logblockdebug: logblockdebug,
-      callwithstack: callwithstack,
       compilepathaccessor: compilepathaccessor,
       buildblockproperties: buildblockproperties,
       createerrorcontext: createerrorcontext
     };
     return compilefnblock(merged, id, sig, inheritedproperties, options, runtime);
   };
+  compilers[blocktypes.fnencapsulation] = function(merged, id, sig, inheritedproperties) { return compilefnencapsulationblock(merged, id, sig, inheritedproperties); };
 
   compilers[blocktypes.api] = function(merged, id, sig) { return compilehttpblock(merged, id, sig, false, options); };
   compilers[blocktypes.fetch] = function(merged, id, sig) { return compilehttpblock(merged, id, sig, true, options); };
@@ -128,7 +253,7 @@ function createblockcompilers(blocktypes, inheritedkeys, options) {
           });
       });
     };
-    return wrapcompiledfn(innerfn, 'writer', id);
+    return innerfn;
   };
 
   compilers[blocktypes.canonical] = function(merged, id, sig, inheritedproperties) {
@@ -195,7 +320,7 @@ function createblockcompilers(blocktypes, inheritedkeys, options) {
           });
       });
     };
-    return wrapcompiledfn(innerfn, 'canonical', id);
+    return innerfn;
   };
 
   compilers[blocktypes.io] = function(merged, id, sig) {
@@ -207,12 +332,10 @@ function createblockcompilers(blocktypes, inheritedkeys, options) {
       var ioname = id;
       var inputdata = {};
       (sig.inputs || []).forEach(function(inp) { inputdata[inp] = compilepathaccessor(inp)(env); });
-      return callwithstack(null, 'io:' + ioname, 'async-await', function(e) {
-        return Promise.resolve(io(inputdata, e));
-      }, [env], { context: { env: env }, capturecontinuation: true, errk: createerrorcontext(id, 'io') })
+      return Promise.resolve(io(inputdata, env))
         .then(function(r) { return wrapblockresult(r, sig); });
     };
-    return wrapcompiledfn(innerfn, 'io', id);
+    return innerfn;
   };
 
   compilers[blocktypes.domquery] = function(merged, id, sig) {
@@ -405,7 +528,7 @@ function createblockcompilers(blocktypes, inheritedkeys, options) {
           return wrapblockresult(r, sig);
         });
     };
-    return wrapcompiledfn(innerfn, 'domquery', id);
+    return innerfn;
   };
 
   compilers[blocktypes.crypto] = function(merged, id, sig) {
@@ -420,7 +543,7 @@ function createblockcompilers(blocktypes, inheritedkeys, options) {
       return sendandawait('RENDERACTOR', RNAMES.CRYPTO, { BYTES: bytes }, mailboxresolve('mailboxwaittimeout'), RNAMES.DOMRESULT)
         .then(function(r) { return wrapblockresult(r, sig); });
     };
-    return wrapcompiledfn(innerfn, 'crypto', id);
+    return innerfn;
   };
 
   compilers[blocktypes.wait] = function(merged, id, sig) {
@@ -430,7 +553,7 @@ function createblockcompilers(blocktypes, inheritedkeys, options) {
       return new Promise(function(r) { setTimeout(r, ms); })
         .then(function() { return wrapblockresult({}, sig); });
     };
-    return wrapcompiledfn(innerfn, 'wait', id);
+    return innerfn;
   };
 
   compilers[blocktypes.executionquery] = function(merged, id, sig) {
@@ -455,7 +578,7 @@ function createblockcompilers(blocktypes, inheritedkeys, options) {
       return sendandawait('EXECUTIONACTOR', msgtype, args, mailboxresolve('mailboxwaittimeout'), responsetype)
         .then(function(r) { return wrapblockresult(r, sig); });
     };
-    return wrapcompiledfn(innerfn, 'executionquery', id);
+    return innerfn;
   };
 
   compilers[blocktypes.loader] = function(merged, id, sig) {
@@ -464,7 +587,7 @@ function createblockcompilers(blocktypes, inheritedkeys, options) {
   };
 
   compilers[blocktypes.captureerror] = function(merged, id, sig) {
-    return wrapcompiledfn(merged.behaviour, 'captureerror', id);
+    return merged.behaviour;
   };
 
   compilers[blocktypes.theory] = function(merged, id, sig) {
@@ -611,7 +734,7 @@ function createblockcompilers(blocktypes, inheritedkeys, options) {
       e7.diagnostic = { KIND: 'invalid-command', CMD: cmd };
       throw e7;
     };
-    return wrapcompiledfn(innerfn, 'theory', id);
+    return innerfn;
   };
 
   compilers[blocktypes.assertion] = function(merged, id, sig, inheritedproperties) {
@@ -652,7 +775,7 @@ function createblockcompilers(blocktypes, inheritedkeys, options) {
       }
       return { assert_ok: assert_ok, assert_table: table };
     };
-    return wrapcompiledfn(innerfn, 'assertion', id);
+    return innerfn;
   };
 
   return compilers;

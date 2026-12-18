@@ -135,7 +135,7 @@ function compilelayoutrectifyblock(MERGED, ID, SIG, INHERITEDPROPERTIES) {
       return wrapblockresult(RESULT, SIG);
     });
   };
-  return wrapcompiledfn(innerfn, 'layoutrectify', ID);
+  return innerfn;
 }
 
 registerblockcompilerextension('blocktypes', 'layoutrectify', 'layoutrectify');

@@ -79,6 +79,11 @@ function TRIGGERTIMECOMPILER(MERGED, ID, SIG, INHERITED) {
   return function(env) { return { TRIGGER: SPEC }; };
 }
 
+TRIGGERELEMENTCOMPILER.sync = true;
+TRIGGERWINDOWCOMPILER.sync = true;
+TRIGGERLOCATIONCOMPILER.sync = true;
+TRIGGERVIEWPORTCOMPILER.sync = true;
+TRIGGERTIMECOMPILER.sync = true;
 registerblockcompilerextension('blocktypes', 'triggerelement', 'triggerelement');
 registerblockcompilerextension('blocktypes', 'triggerwindow', 'triggerwindow');
 registerblockcompilerextension('blocktypes', 'triggerlocation', 'triggerlocation');

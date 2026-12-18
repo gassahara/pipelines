@@ -136,7 +136,7 @@ function compileasciilayoutblock(MERGED, ID, SIG, INHERITEDPROPERTIES) {
       return wrapblockresult(ASCIIBIND(plan, placed, layered, CENSUS), SIG);
     });
   };
-  return wrapcompiledfn(innerfn, 'asciilayout', ID);
+  return innerfn;
 }
 
 registerblockcompilerextension('blocktypes', 'asciilayout', 'asciilayout');

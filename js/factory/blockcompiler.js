@@ -25,7 +25,8 @@ function createblockcompilerconstants() {
       loader: 'loader',
       captureerror: 'captureerror',
       theory: 'theory',
-      assertion: 'assertion'
+      assertion: 'assertion',
+      fnencapsulation: 'fnencapsulation'
     },
     inheritedkeys: ['authsessionaccesstoken', 'currenttheme', 'themetokens', 'cssprefix', 'agents']
   };
@@ -173,5 +174,11 @@ function compileblock(block, inherited, constants, options) {
     if (!check.valid) throw new Error('[compileblock] Analysis failed: ' + check.errors.join(', '));
   }
   var blockio = { inputs: block.inputs || [], outputs: block.outputs || {} };
-  return compiler(block, block.id, blockio, inherited);
+  var compiled = compiler(block, block.id, blockio, inherited);
+  if (compiler.sync === true) return compiled;
+  if (typeof compiled !== 'function') {
+    throw new Error('[compileblock] compiler "' + block.type + '" returned no compiled function for block "' + (block.id || 'unknown') + '"');
+  }
+  var kind = (typeof compiled.kind === 'string' && compiled.kind.length > 0) ? compiled.kind : block.type;
+  return wrapcompiledfn(compiled, kind, block.id);
 }

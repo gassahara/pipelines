@@ -629,3 +629,13 @@ strings` (`:57`), `... "outputs" as an object` (`:60`), `... "deps" as an array 
 - *`mapoutputs` takes types as an optional third argument* (`:290-292`). A two-argument call silently disables
   shape checking, which is what the element wrapper does (`js/factory/pipelinecompilers.js:410`); the two call
   sites therefore enforce different contracts, and only the three-argument one can honour a `?`.
+
+## FNENCAPSULATION LANGUAGE AND COMPILER (C4/C5)
+
+`fnencapsulation` extends the function block family. Its block declaration provides `name`, `behaviour`, `inputs` in declaration order, `returns` (return-key to type-spec object), `outputs` with exactly one output key, and optional `deps`. Validation walks elements by recursion; every failure carries an exact `[fnencapsulation] block "<id>" ...` message and a diagnostic KIND (`fnencapsulation-name`, `fnencapsulation-behaviour`, `fnencapsulation-inputs`, `fnencapsulation-returns`, `fnencapsulation-outputs`, `fnencapsulation-output-count`, `fnencapsulation-deps`).
+
+The compiler `compilefnencapsulationblock` and `makefncapsulecallable` are nested declarations inside `createblockcompilers` in `js/factory/blockcompilersblocks.js`; no helper is a top-level global. The analyzer alias in `js/factory/fnblock.js` reuses the fn analyzer; `js/typesystem.js` lists the type and applies the explicit contract check. The compiler resolves dependencies once at compile time, runs `analyzefnblock` with the existing fn gates, and publishes a frozen capsule into the single output variable:
+
+`Object.freeze({ contract: Object.freeze({ name, id, type: 'fn', inputs, outputs, deps }), call: callable })`
+
+The lowercase `contract` property is JSON-safe declarative metadata; consumers read `contract.inputs` for names and order before calling the function value `call(...values)` positionally. `call` checks arity with `[fnencapsulation] function "<name>" expects <n> arguments (<names>), received <m>` (diagnostic `fnencapsulation-arity`), builds fresh named inputs and properties per invocation, runs the behaviour through the CCC wrapper label `fn:<name>`, and validates the result with three-argument `mapoutputs(result, Object.keys(returns), returns)`. No new top-level globals, loops, regex, OOP, JSON transport, or backchannel state are introduced. Line-number citations predating C1-C5 are superseded by symbol names.

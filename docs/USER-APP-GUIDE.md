@@ -295,6 +295,18 @@ Writes made to the pipeline env before the fire are visible in the copy.
 
 Developer internals for stages and triggers are in `docs/DEV-STAGES.md`; worked block-level examples are in `docs/AUTHORING-COOKBOOK.md` §7 and §7b.
 
+### 9.6 fnencapsulation — defining a named function as a value
+
+`fnencapsulation` is a block type compiled by the blockcompiler. It declares `name`, `behaviour`, `inputs` (ordered array of names), `returns` (return key -> type spec), `outputs` (exactly one output key), and optional `deps`. Its single output variable holds a frozen capsule:
+
+    makeblock('addDef', 'fnencapsulation', function (inputs) { return { sum: inputs.a + inputs.b }; }, {
+      name: 'add', inputs: ['a', 'b'], returns: { sum: 'number' }, outputs: { adder: 'object' }
+    })
+
+The capsule has lowercase properties `contract` and `call`. `contract` is the JSON-safe metadata object `{ name, id, type: 'fn', inputs, outputs, deps }`; read `env.adder.contract.inputs` before invoking. `call` is the function value invoked positionally in `contract.inputs` order: `env.adder.call(2, 3)` returns a Promise of the validated return contract.
+
+Validation errors are exact `[fnencapsulation] block "<id>" must declare name as a non-empty string`, `must have a behaviour function`, `must declare "inputs" as an array of non-empty strings`, `must declare "returns" as an object`, `must declare "outputs" as an object`, `must declare exactly one output`, `must declare "deps" as an array of non-empty strings`; the arity error is `[fnencapsulation] function "<name>" expects <n> arguments (<names>), received <m>`. CCC diagnostics carry BLOCKID/STAGETYPE `fn` and CONTINUATION on failure. The compiler and `makefncapsulecallable` are nested in `js/factory/blockcompilersblocks.js` inside `createblockcompilers`; no new global is added.
+
 ## 10 VOCABULARY EXPOSITION — valid values as JS data
 
 FRAMEWORK exposes the valid vocabulary of vocabulary-dependent functions and block types as frozen JS data (no text to parse). Call the global `blockvocabulary(NAME)` — it returns the frozen entry for that block type or function, or `null` when the name is unknown; `blockvocabularynames()` returns the list of published names; `BLOCKVOCABULARY` is the whole frozen table. The manifest row is `factory/blockvocabulary.js` (`SYSTEM-MAP.md`).
@@ -308,3 +320,7 @@ var overlap = vocab.rules.enums.overlap.indexOf('ban') !== -1
 ```
 
 An application that builds a `rules` object, a `domquery` command, or a trigger reads the legal values from this table (typically through a module helper bound as a block `dep`) instead of copying literals, so a vocabulary change is visible to the consumer without a custom parser per block. See `AUTHORING-COOKBOOK.md` §6c for the worked example.
+
+## HOST BOOT UPDATE — inline descriptor (C1/C2/C5 revision)
+
+The astro host declares one inline `bootapplication({...})` call in `index.html` with `rootpipelinefile`, `rootpipelineinitname`, `rootpipelineprobename`, `frontmodules`, `apiconfig: { authurl, routerurl }`, and `label`. `appinit.js` was removed by consolidation; no `window.pipelinesbase` and no `window.__API_CONFIG__` page global remain for this host. Earlier APPINIT/window-global instructions in this guide are superseded for the astro host; framework legacy fallbacks remain only for other hosts/setup paths. Line-range citations predating C1-C5 are superseded by symbol names.

@@ -176,7 +176,9 @@ function CONTAINERBIND(KIND, TYPE, MERGED, ID, SIG) {
 
 function CONTAINERCOMPILER(TYPE, KIND) {
   return function (merged, id, sig, inheritedproperties) {
-    return wrapcompiledfn(CONTAINERBIND(KIND, TYPE, merged, id, sig), KIND, id);
+    var raw = CONTAINERBIND(KIND, TYPE, merged, id, sig);
+    raw.kind = KIND;
+    return raw;
   };
 }
 

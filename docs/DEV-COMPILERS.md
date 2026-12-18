@@ -359,3 +359,9 @@ returns a one-argument function yielding a frozen trigger descriptor under key `
 (`js/factory/pipelineorchestration.js:193-247`) and the `RENDERACTOR` trigger handler
 (`js/actors/renderactorhandlerio.js:231-306,331-358`). Line citations in the five sections above predate the
 P1–P9 edits (CB12 drift notice).
+
+## COMPILER CCC AND FNENCAPSULATION CORRECTION (C3/C4/C5)
+
+The shared compiler shape is a raw function: compilers receive `(merged, id, sig, inheritedproperties)` and return a function `(env)` without manually calling `wrapcompiledfn` or `callwithstack`. `compileblock` (`js/factory/blockcompiler.js`) owns the single CCC wrap: it returns `compiler(...)` unchanged when `compiler.sync === true` (the five trigger compilers mark `.sync = true`), rejects non-functions with `[compileblock] compiler "<type>" returned no compiled function for block "<id>"`, takes the effective kind from `compiled.kind` when present (containers `KIND`, animation `'animation'`), otherwise `block.type`, and returns `wrapcompiledfn(compiled, kind, block.id)`. `wrapcompiledfn` remains defined in `js/factory/pipelineorchestration.js`; `callwithstack` remains only in the evalstack and non-block pipeline sites.
+
+`fnencapsulation` is registered in the blocktypes literal, the compiler table, the analyzer alias, and `js/typesystem.js`; its compiler `compilefnencapsulationblock` and `makefncapsulecallable` are nested inside `createblockcompilers` in `blockcompilersblocks.js`. It publishes a frozen capsule `{ contract, call }` into its single output variable. Contract keys are lowercase `{name, id, type:'fn', inputs, outputs, deps}`; validation errors use `[fnencapsulation] block "<id>" ...`; arity uses `[fnencapsulation] function "<name>" ...`. No new top-level globals are added. Line-number citations in earlier sections predate C1-C5 and are superseded by symbol names.

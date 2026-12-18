@@ -359,7 +359,8 @@ function compileanimationblock(TYPE) {
         return wrapblockresult(OUT, SIG);
       });
     };
-    return wrapcompiledfn(innerfn, 'animation', ID);
+    innerfn.kind = 'animation';
+    return innerfn;
   };
 }
 

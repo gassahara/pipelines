@@ -579,6 +579,7 @@ function createblockanalyzers(blocktypes, dnaconstants) {
     return { valid: errors.length === 0, errors: errors, warnings: [], dependencies: [], outputs: block.outputs || {}, contracts: [] };
   };
   analyzers[blocktypes.writer] = analyzers[blocktypes.fn];
+  analyzers[blocktypes.fnencapsulation] = analyzers[blocktypes.fn];
   return analyzers;
 }
 
@@ -591,7 +592,6 @@ function compilefnblock(merged, id, sig, inheritedproperties, options, runtime) 
   var blockcompilerstate = runtime.blockcompilerstate;
   var logdebug = runtime.logdebug;
   var logblockdebug = runtime.logblockdebug;
-  var callwithstack = runtime.callwithstack;
   var compilepathaccessor = runtime.compilepathaccessor;
   var buildblockproperties = runtime.buildblockproperties;
   var createerrorcontext = runtime.createerrorcontext;
@@ -604,18 +604,16 @@ function compilefnblock(merged, id, sig, inheritedproperties, options, runtime) 
     var properties = buildblockproperties(merged, inheritedproperties, sig, env);
     var inputs = properties.inputs || {};
     var deps = properties.deps || {};
-    return callwithstack(null, 'fn:' + id, 'async-await', function() {
-      return Promise.resolve(fn.apply(null, [inputs, deps, properties])).then(function(result) { return result || {}; });
-    }, [env], { context: { env: env, pipestate: env.pipestate }, capturecontinuation: true, errk: createerrorcontext(id, 'fn') })
-    .then(function(result) {
+    return Promise.resolve(fn.apply(null, [inputs, deps, properties])).then(function(result) {
+      var normalized = result || {};
       if (typeof logblockdebug === 'function') {
         logblockdebug(blockcompilerstate, '[BLOCKCOMPILER]', id, {
           inputs: inputs,
           deps: Object.keys(deps),
-          result: result
+          result: normalized
         });
       }
-      return result;
+      return normalized;
     });
   };
   blockfn.id = id;

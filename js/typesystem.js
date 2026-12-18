@@ -323,7 +323,7 @@ function validatespawncontracts(pipeline) {
 
 function validateblocktype(block) {
   var valid = ['fn', 'api', 'fetch', 'writer', 'domquery', 'io', 'crypto', 'wait', 'executionquery',
-    'triggerelement', 'triggerwindow', 'triggerlocation', 'triggerviewport', 'triggertime'];
+    'triggerelement', 'triggerwindow', 'triggerlocation', 'triggerviewport', 'triggertime', 'fnencapsulation'];
   if (!block.type || valid.indexOf(block.type) === -1) {
     return ['BLOCK TYPE: block "' + block.id + '" invalid type: ' + block.type];
   }
@@ -406,7 +406,7 @@ function validateeventstage(stage) {
 function validateexplicitblockcontract(block) {
   var errors = [];
   if (!block || typeof block !== 'object') return ['EXPLICIT CONTRACT: block is not an object'];
-  if (block.type === 'fn' || block.type === 'writer') {
+  if (block.type === 'fn' || block.type === 'writer' || block.type === 'fnencapsulation') {
     if (!Array.isArray(block.inputs)) {
       errors.push('EXPLICIT CONTRACT: block "' + (block.id || 'unknown') + '" must declare "inputs" as an array of strings');
     } else {

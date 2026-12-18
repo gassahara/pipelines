@@ -359,7 +359,7 @@ function compilehttpblock(merged, id, sig, istextual, options) {
       });
   };
 
-  return wrapcompiledfn(innerfn, istextual ? 'fetch' : 'api', id);
+  return innerfn;
 }
 
 function loaderexpressionsignature(merged, id) {
@@ -472,7 +472,7 @@ function compileloaderblock(merged, id, sig) {
     });
   };
 
-  return wrapcompiledfn(innerfn, 'loader', id);
+  return innerfn;
 }
 
 
