@@ -145,12 +145,14 @@ output.txt
 
 .modes
 
-ANALYSIS_*
-PLA_*
-INST_*
+ANALYSIS*
+PLAN*
+INST*
 TRACE_*
 CYCLE_*
 FORMAL_*
+FREEZE*
 PROOF_*
 REASONER*
 LEDGER_*
+terms*

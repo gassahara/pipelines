@@ -1,82 +1,78 @@
 # FRAMEWORK — documentation index
 
-> Project: **FRAMEWORK**
-> Mechanisms provided by `./js/`.
+This directory documents the block compiler, the boot layer, the pipeline language and the frontend
+applications built on them. It is an index and a contract map, not an implementation guide.
 
 ## Documents
 
-### USER documents — building an application on FRAMEWORK
+| document | audience | subject | state |
+|---|---|---|---|
+| README.md | everyone | index, boundary, current contract, conformance standard | current |
+| USER-APP-GUIDE.md | application author | host page, inline bootapplication descriptor, boot contract, root programs, failure catalogue, stages and triggers, fnencapsulation | current |
+| AUTHORING-COOKBOOK.md | application author | worked examples for current blocks and triggers | owed audit |
+| SYSTEM-MAP.md | framework developer | manifest rows, publishes/requires, layer map | current for contract notes; row count must be read from the manifest on edit |
+| DEV-BOOTSTRAP.md | framework developer | bootapplication, bootpipeline, mailbox layer, front modules, root program invocation, trigger path | current |
+| COMPILER-PIPELINE.md | framework developer | compile chain, compileblock seam, analyzers, compiler extensions, fnencapsulation | current |
+| DEV-COMPILERS.md | framework developer | six compiler families, raw compiler contract, central CCC, triggers, fnencapsulation integration | owed audit for legacy body; appended contract is authoritative |
+| DEV-LANGUAGE.md | framework developer | scanner, parser, type rules, fn analyzer, fnencapsulation language contract | owed audit for legacy body; appended contract is authoritative |
+| DEV-DECLARATION.md | framework developer | declaration model | owed audit |
+| DEV-KERNEL.md | framework developer | kernel and primitive model | owed audit |
+| DEV-TRANSDUCERS.md | framework developer | transducers and data transformations | owed audit |
+| DEV-STAGES.md | framework developer | stage/pipeline construction | owed audit |
+| DEV-DOMAINS.md | framework developer | domain vocabularies | owed audit |
+| DEV-ACTORS-CORE.md | framework developer | core actors | owed audit |
+| DEV-ACTORS-RENDER.md | framework developer | render actors | owed audit |
+| DEV-COMMUNICATION.md | framework developer | message and response types | owed audit |
+| PIPELINE-AUTHORING.md | pipeline author | pipeline authoring basics | owed audit |
+| PIPELINE-FLOW.md | framework developer | execution flow | owed audit |
+| BLOCK-DISCIPLINE.md | pipeline author | block declaration discipline | owed audit |
+| STYLE-WALKER.md | framework developer | style walker | owed audit |
+| AST-RENDERER.md | framework developer | AST rendering | owed audit |
+| DECISIONS.md | framework developer | standing decisions | owed audit |
+| DESIGN-PHILOSOPHY.md | framework developer | rationale, invariants, purity model | current |
+| COMPILER-PIPELINE.md (above) | framework developer | compiler extension contract | current |
 
-Audience: the application designer/implementer who builds a web app on FRAMEWORK.
+## Authority and boundary
 
-| File | Subject |
-|---|---|
-| `USER-APP-GUIDE.md` | what an APP is; the host page, the bootloader contract, the APPINIT host bootstrap, the application program, validators, API configuration, and the full stages-and-triggers reference — start here |
-| `AUTHORING-COOKBOOK.md` | worked examples for every block type and stage class, the five trigger block types, the env rules, the failure messages a user meets, and a pre-boot checklist |
+Source is authoritative for behaviour; documents describe the current contract in source symbols.
+Astro host: one inline `bootapplication({...})` descriptor in `astro/frontend/index.html`; no
+`appinit.js`, no `window.pipelinesbase`, no `window.__API_CONFIG__` page global. Framework legacy
+fallbacks (`window.pipelinesbase`, `createapiconstants()`/`window.__API_CONFIG__`) remain for other
+hosts and for the kitchen host where APIActor requires `apiBase`. Kitchen host uses inline
+`bootapplication` with its 40 frontmodules and keeps `window.__API_CONFIG__` as the documented legacy
+API configuration source.
 
-### DEV documents — the framework's internals
+## Current contract (C1-C5)
 
-Audience: the framework developer who reads, extends or audits `js/`.
+- Boot: `bootapplication(config, ondone)` in `js/bootloader.js` is the single pre-boot global; nested
+  helpers own validation, bootpipeline call, mailbox defaults/layering (20000/100/25000/5000/20000;
+  defaults -> legacy `window.APPINITBOOTLOADERMAILBOXCONFIG` -> explicit `options.mailboxconfig`),
+  progress, DOM-ready wait, `STARTWORLDMAPACTOR`, sequential front-module load with testname and
+  top-level error capture, root program witnesses, invocation with
+  `{autorun, baseenv, frontendbase, strictrefonly, roster}`, loader cleanup and failure surface
+  `The <label> did not start: <message>`.
+- Result: `{ok, phase, failures, loaded, manifestdrift, appresult, error}`; phases `framework`,
+  `worldmap`, `frontmodules`, `rootprogram`, `invoke`, `complete`.
+- CCC: `compileblock` wraps every non-sync compiled function exactly once via `wrapcompiledfn`;
+  primitive/extension compilers return raw inner functions; trigger compilers set `.sync = true`.
+- `fnencapsulation`: one-output block type publishing a frozen capsule `{contract, call}` with lowercase
+  contract fields `{name, id, type, inputs, outputs, deps}`; `call` positional in contract inputs order.
+- Triggers: `triggerelement` requires `sourceid` and event in `click,input,change,hover,mouseexit`;
+  `triggerwindow` supports `resize,orientationchange,popstate,hashchange`; `triggertime` requires
+  delay > 0 and optional boolean repeat.
+- `SYSTEM-MAP.md` row count: read the manifest in `js/bootloader.js` when editing that table; do not
+  repeat conflicting prose counts.
 
-| File | Subject |
-|---|---|
-| `SYSTEM-MAP.md` | the manifest as a table: all 76 entries, their layer, what each publishes, and which DEV document covers it |
-| `DESIGN-PHILOSOPHY.md` | the system's design and its reasons: the framework/frontend boundary, why there is no build step, purity, the env as the only channel, declarations as contracts, the invariants, what the design refuses |
-| `COMPILER-PIPELINE.md` | parsers, analysers and compilers: the chain from a declaration to a running element, the registration surface, the analyser gate, the output seam, and worked examples |
-| `DEV-KERNEL.md` | configuration, contracts, logging, string/property utilities, debug formatting, the transform set, closure consolidation, the maybe functor |
-| `DEV-LANGUAGE.md` | the scanner, the parser and its free-identifier analysis, the nineteen type-system validators, and the function-block analyser gate |
-| `DEV-DECLARATION.md` | the compiler, the pipeline/stage/block builders, the property bag, the block compilers, the theory passes, and the orchestration including the four stage classes |
-| `DEV-COMPILERS.md` | the six type-specific compilers (containers, animation, legibility, layout, ASCII, trigger blocks): one template, six instances |
-| `DEV-STAGES.md` | stages and the stage classes, the five trigger block types, and the trigger runtime end to end: slice state, observers, registry, timers, element binding, payload table, release command, failure surfaces |
-| `DEV-DOMAINS.md` | the fifteen domain vocabularies — constants, colour, legibility, message types and registry, layout directives, panel heuristics, the reflective object, motion vocabulary and language, the block vocabulary exposition, and the ASCII sheet and relation languages — one section each, in manifest order |
-| `DEV-TRANSDUCERS.md` | the eleven elements that carry a value into a tree, ordered by data flow: detect, entry, blocks, convert, projection, canonical |
-| `DEV-ACTORS-CORE.md` | the eight core actors: the mailbox, the executor, the scheduler and the dispatchers |
-| `DEV-ACTORS-RENDER.md` | the sixteen render actors: the DOM producers, the transforms and the handler containers |
-| `DEV-BOOTSTRAP.md` | the bootloader, the boot handshake, the trigger path, and the host/APPINIT boundary: manifest rows, boot gates, `bootpipeline`, and the DOM-event / relayout / actor-hook triggers |
-| `DEV-COMMUNICATION.md` | the actor message system end to end: envelope, message types, registry, consumers, routing, delivery, handlers, reply, and the message catalogue |
-| `DECISIONS.md` | the eighteen choices a reader cannot recover from the code: what was chosen, the line that decides it, the alternative, and the cost |
+## Documentation conformance standard
 
-## Reading paths
+Every document must state purpose/audience, source symbols used, typed contract tables, worked
+examples, failure catalogue with exact messages/diagnostic kinds, invariants and resolved links.
+Line-number citations are used only when verified in the same edit cycle; symbol names are preferred.
+No appended correction block may contradict earlier body text; contradictions are replaced in place.
+Owed-audit documents are listed above and are not claimed compliant until audited; blocked legacy
+behaviours (kitchen `window.__API_CONFIG__`, focus/blur/keydown legacy EVENT stages, fnencapsulation
+non-use in multi-output builders) are recorded, not waived.
 
-- **USER — implementing an application** — `USER-APP-GUIDE.md` (from scratch: host page, bootloader, APPINIT), then `AUTHORING-COOKBOOK.md` for block and stage examples.
-- **DEV — extending or auditing the framework** — `SYSTEM-MAP.md`, then the `DEV-*.md` document for the layer (`DEV-STAGES.md` for stages and the trigger runtime), `DEV-COMMUNICATION.md` for actors/messages, and `COMPILER-PIPELINE.md` for the compile chain.
-
-## Boundary
-
-The FRAMEWORK tree owns: the rule walker; the DOMQUERY command surface; the colour
-utilities; the block compiler, the analyser gate, the orchestration; the actor model, the
-mailbox, the event dispatch; and the authoring disciplines for blocks, actors, consumers.
-
-It does not own: the pipelines, stages and blocks declared by the frontend; the palettes,
-styles and rule generators; the AST renderer. Where a framework document cites a frontend
-module, it is a cross-reference, and the frontend owns that module's content.
-
-FRAMEWORK provides libraries; it is not an application. An application is the host page (`index.html`), the host bootstrap (`appinit.js`) and the user's programs, with the bootloader (`js/bootloader.js`) loading FRAMEWORK — see `USER-APP-GUIDE.md` and the host contract in `DEV-BOOTSTRAP.md`.
-
-Framework-level names in `js/` and in this documentation set are domain-neutral: a single application's name or prefix (for example `KIS`, which is one domain) belongs to that application's tree, not to FRAMEWORK globals, configuration keys or documents; host configuration is declared under neutral keys (`window.__API_CONFIG__`, `window.__FRAMEWORK_DEBUG*`).
-
-## State of this set
-
-The `docs/` directory was empty when the first three documents were written; every earlier document is absent and is
-not indexed here. Each document in this table cites **source files and lines**, not other documents, so nothing here
-points at a file that does not exist.
-
-The DEV layer is complete as a document set: all eight layer documents the map assigns exist, and `DECISIONS.md`
-carries the eighteen cross-layer choices. The four fixed axis labels are however **not yet uniform**, measured per
-file: `DEV-ACTORS-CORE` 8 of each, `DEV-ACTORS-RENDER` 16, `DEV-TRANSDUCERS` 11, `DEV-DOMAINS` 14 sections (15 label
-sets — one is named in its preamble), `DEV-KERNEL` 8, `DEV-COMPILERS` 5 — while `DEV-DECLARATION` carries **none** in
-its 8 sections and `DEV-LANGUAGE` is uneven at 5 Surface / 3 Workings / 4 Contract / 5 Arguments across 4 sections.
-Those two documents are complete in content and non-conforming in form; the repair is specified in
-`INST_documentation-axis-labels.md` and is not executed.
-
-Two documents are outside the layer map: `DEV-BOOTSTRAP.md`, a ninth DEV document covering `js/bootloader.js` (the loader, which is not a manifest row), and `DEV-COMMUNICATION.md`, the cross-layer actor-message document. The USER audience is served by `USER-APP-GUIDE.md` and `AUTHORING-COOKBOOK.md`; both are indexed above, and `USER-APP-GUIDE.md` is the entry point for an application implementer.
-
-`js/context.js` still has no manifest row and is therefore covered by no section; three manifest rows publish nothing
-(`js/bootloader.js:156`, `:202`, `:223`) and one message name is declared twice (`:255`, `:269`). Those are properties
-of the manifest, recorded in `SYSTEM-MAP.md`, not gaps in this set.
-
-
-## Source tree
-
-The framework source lives under `./js/`. These documents mirror the source's concerns and take every symbol's
-home from the manifest in `./js/bootloader.js`.
+Prose gates: heading uniqueness, every `js/` path exists, attributed symbols declared in named files,
+tables restating declarations equal the declaration field-for-field, no stale changed line ranges,
+no leftover contradictory addendum heading, file <=1000 lines for code.
