@@ -55,3 +55,13 @@ Type specs are `name` with optional trailing `?` (docs/BLOCK-CONTRACTS.md Part A
   marker `callable` (the compiler checks key presence only and writes a function into env).
 Authoring rule: string | number | object | array (+ `?` when nullable); flags number 0/1;
 never author boolean or function words; framework-owned contracts excepted.
+
+## DOMQUERY MESSAGE CONTRACT
+
+Resolved command properties are validated by the message type before the handler runs.
+For rewritestyleattrs, RULES must resolve to an array of styler rules (empty array allowed)
+and AXES to an array of axis rules; passing the layout rules object as rules fails with
+[MAILACTOR] Message validation failed for RENDERACTOR: KIND at RULES (type REWRITESTYLEATTRS,
+expected array) (mailactor.js:642) and the handler is never reached. Full 40-command table,
+contracts, layer separation (framework internals vs consumer accessors) and cookbook examples:
+docs/DOMQUERY-COMMANDS.md.

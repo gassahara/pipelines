@@ -50,3 +50,32 @@ callable marker for animation startname; fn blocks return an object carrier with
 {key: value}; CCC message [CCC:TYPEVIOLATION] return value failed type check), Part D block
 contract index (output keys per block type), Part E pipeline declaration index (worked astro
 example), Part B carrier rules, Part A type-spec grammar and exact messages.
+
+## COOKBOOK [CONSUMER ACCESSORS]
+
+getviewport (properties must be {}; id is rejected):
+```
+makeblock('lay_vp', 'domquery', null, {
+  command: { COMMAND: 'getviewport', properties: {} },
+  outputs: { currentviewport: 'object' }
+})
+```
+rewritestyleattrs GOOD (array rules and array axes) versus BAD (layout rules object):
+```
+makeblock('lay_apply_board', 'domquery', null, {
+  command: { COMMAND: 'rewritestyleattrs', properties: { id: 'scpanel-panel', rules: 'stylerules', axes: 'boardaxes' } },
+  inputs: ['stylerules', 'boardaxes'],
+  outputs: {}
+})
+// BAD: rules resolves to an object such as boardrules =>
+// [MAILACTOR] Message validation failed for RENDERACTOR: KIND at RULES (type REWRITESTYLEATTRS, expected array)
+```
+panelayout with input-resolved viewport and literal height:
+```
+makeblock('laypanel', 'domquery', null, {
+  command: { COMMAND: 'panelayout', properties: { id: 'scpanel-panel', shape: 'column', viewport: 'currentviewport', height: 'viewport' } },
+  inputs: ['currentviewport'], outputs: { panelayoutreport: 'object' }
+})
+```
+Framework internals (registry, resolver, outbound projection, mailactor validation) are kept
+separate in the [FRAMEWORK INTERNALS] section of docs/DOMQUERY-COMMANDS.md.

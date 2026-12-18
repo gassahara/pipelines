@@ -62,6 +62,7 @@ Worked parse traces:
 | io outputs | none (wrapblockresult blockcompilers.js:130-139) | - | declarative only |
 | writer outputs | none (writer requires result.id and result.html) | - | declarative |
 | domquery outputs | command reply contract | reply mapping | domquery errors |
+| domquery message members | DOMQUERYCOMMANDS MEMBERS + message type structure (mailactor.js:642) | every sendandawait in domquery (blockcompilersblocks.js:491) | [MAILACTOR] Message validation failed for RENDERACTOR: KIND at <member> (type <TYPE>, expected <kind>) |
 | animation outputs | key presence only for startname (blockcompilersanimation.js:88; env write :319) | compile / props | `block "<id>" declares startname "<name>" but its outputs do not` |
 | container outputs | CONTAINEROUT keys (blockcompilerscontainers.js:137-153) | runtime | engine / panel errors |
 | ascilayout / layoutrectify / legibilityaudit | own compilers | runtime | own refusal strings |
@@ -81,6 +82,7 @@ Worked parse traces:
 - fn blocks return an object carrier: a keyed object {key: value} for every declared output
   (primitives MUST be keyed); a single object-valued output may be the object itself (wrapped
   by pipelinecompilers.js:403-406). Arrays and primitives are not carriers; CCC rejects them.
+- rewritestyleattrs rules must resolve to a styler rule array (empty array allowed) and axes to an axis rule array; never pass the layout rules object as rules (mailactor validates RULES array before the handler).
 - Checklist: for each key ask null? undefined? array? object? number? string?; write the spec;
   check every return branch; fn returns object carrier; match fnencapsulation returns keys;
   include animation startname.
@@ -93,7 +95,7 @@ Worked parse traces:
 | io | blockcompilersblocks.js | declared inputs | none | bare one output / keyed many | declarative |
 | writer | blockcompilersblocks.js | declared inputs | targetlabel replace | result id and html | result shape checked |
 | canonical | blockcompilersblocks.js | declared inputs | none | values array | canonical converter |
-| domquery | blockcompilersblocks.js | declared inputs | command COMMAND properties | command output key | command contract |
+| domquery | blockcompilersblocks.js | declared inputs | command COMMAND properties | command output key | command contract + mailactor message-type validation of resolved members (RULES array, AXES array); see docs/DOMQUERY-COMMANDS.md |
 | fnencapsulation | blockcompilersblocks.js | name inputs returns outputs | deps optional | one capsule object | mapoutputs on returns at call |
 | panelcontainer | blockcompilerscontainers.js | declared inputs | objectname shape parent columns span gap | objectname panelid panelement panelobject panellayout panelsettle | CONTAINEROUT keys |
 | panecontainer | blockcompilerscontainers.js | declared inputs | objectname panel shape height viewport | objectname paneid panelement paneobject panecontext panecontent panelid panelayout | CONTAINEROUT keys |
@@ -166,6 +168,7 @@ Worked parse traces:
 - `block "<id>" declares startname "<name>" but its outputs do not` — blockcompilersanimation.js:89-90.
 - `[DOMQUERY] block "<id>" unknown COMMAND: <cmd>` — blockcompilersblocks.js:355.
 - `[DOMQUERY] block "<id>" command "<cmd>" rejects property "<prop>"; accepted: <list>` — blockcompilersblocks.js:366.
+- [MAILACTOR] Message validation failed for RENDERACTOR: KIND at RULES (type REWRITESTYLEATTRS, expected array) — mailactor.js:642 (non-array resolved rules; handler never reached).
 - `[PANEL] block "<id>" must declare objectname as a non-empty string` — blockcompilerscontainers.js:82.
 - `[ASCII] ...` refusals — blockcompilersascii.js.
 - `[LAYOUT] ...` refusals — blockcompilerslayout.js.
@@ -176,4 +179,4 @@ Worked parse traces:
 docs/DEV-LANGUAGE.md (type spec grammar), docs/COMPILER-PIPELINE.md (enforcement),
 docs/BLOCK-DISCIPLINE.md (arms and commands), docs/ASCII-LAYOUT.md (ascii outputs),
 docs/ANIMATION-BLOCKS.md (startname marker), docs/PIPELINE-AUTHORING.md (authoring checklist),
-docs/STYLE-WALKER.md and docs/TRANSFORMATIONS.md.
+docs/STYLE-WALKER.md, docs/TRANSFORMATIONS.md and docs/DOMQUERY-COMMANDS.md (all 40 domquery commands, contracts, cookbook).

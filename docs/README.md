@@ -95,3 +95,9 @@ docs/BLOCK-CONTRACTS.md is present and is the reference for block output/returns
 MATCHESTYPES parser grammar (`name` with optional `?`), enforcement matrix, authoring
 standard (string | number | object | array, number 0/1 flags, callable marker), 23-type block
 contract index, astro pipeline declaration index, message catalogue.
+
+## DOMQUERY COMMAND REFERENCE
+
+docs/DOMQUERY-COMMANDS.md is present: all 40 accepted domquery commands with contracts and
+specs, framework-internals vs consumer-accessors separation, refusal catalogue and cookbook
+examples.
