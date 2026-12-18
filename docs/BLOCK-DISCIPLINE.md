@@ -38,3 +38,19 @@ Refusals: `[DOMQUERY] block "<id>" unknown COMMAND: <cmd>`;
 One declared output (the capsule). `name`, `inputs` (array of strings), `returns` (object
 key -> type), `outputs` ({<capsule>:'object'}). `capsule.call(...)` requires the exact inputs
 count and returns a Promise of the returns-keyed object.
+
+## OUTPUT TYPE RULES
+
+Type specs are `name` with optional trailing `?` (docs/BLOCK-CONTRACTS.md Part A). Per arm:
+- fn: declared outputs; one output returns bare value, many outputs return keyed object;
+  outputs are declarative (no type check at compile or run).
+- io: one output returns bare value, many keyed; outputs declarative; one host operation.
+- writer: returns `{id, html}`; outputs map optional/declarative.
+- fnencapsulation: `returns` map is enforced by mapoutputs at every capsule call; null or
+  undefined requires a `?` spec (`object?`, `string?`, `number?`); the single outputs key is
+  the capsule object.
+- domquery: outputs map follows the command reply; command contract separate.
+- paneanimation / modalanimation: startname must be an output key; its entry is a presence-only
+  marker `callable` (the compiler checks key presence only and writes a function into env).
+Authoring rule: string | number | object | array (+ `?` when nullable); flags number 0/1;
+never author boolean or function words; framework-owned contracts excepted.

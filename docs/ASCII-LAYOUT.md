@@ -39,3 +39,10 @@ target: <id>, gap: <number>}; others from placed object rects; bounds from viewp
 obligations, axis). Relations are vocabulary only. Styler axis rules carry data-* attrs with
 the transform {kind: 'attrs', set: {...}}. See docs/STYLE-WALKER.md and
 docs/PIPELINE-AUTHORING.md.
+
+## OUTPUT TYPE NOTE
+
+The ascilayout outputs above follow the framework compiler contract: asciifield object,
+asciiobjects array, asciitokens array, asciicontainers array, asciirelations object and
+asciimeasured boolean (framework-owned exception: it stays boolean, not number). General type
+spec rules and the enforcement matrix are in docs/BLOCK-CONTRACTS.md.

@@ -64,3 +64,18 @@ BLOCKPROPS fail with `[DOMQUERY] block "<id>" command "<cmd>" rejects property "
 accepted: <list>`. Adding a block type: extension compiler via registerblockcompilerextension
 and a blockvocabulary entry; adding a command: DOMQUERYCOMMANDS entry with MSGTYPE and
 BLOCKPROPS. Full text: docs/BLOCK-DISCIPLINE.md.
+
+## OUTPUT TYPE ENFORCEMENT
+
+compileblock (js/factory/blockcompiler.js:150-184) performs no output type validation: it
+passes `{inputs, outputs}` to the type compiler. The only output/returns type checker is
+mapoutputs in js/factory/fnblock.js:283-323, called by the fnencapsulation callable at every
+capsule call (blockcompilersblocks.js:78); it parses specs as `name['?']` using MATCHESTYPES
+(fnblock.js:265-274): null/undefined pass only with `?`; any is non-optional; object excludes
+arrays and null; arrays use Array.isArray; other names use typeof. fn and io outputs are
+declarative; animation outputs check startname by key presence only
+(blockcompilersanimation.js:88); container outputs follow CONTAINEROUT keys;
+typesystem validateexplicitblockcontract checks only inputs/deps/outputs object shape.
+Exact failures: `[RESPONSE-SHAPE-VIOLATION] output "<key>" expected <spec>, observed
+<observed>` and `missing required output "<key>" from block result`. Full reference:
+docs/BLOCK-CONTRACTS.md.

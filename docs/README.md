@@ -88,3 +88,10 @@ docs/ANIMATION-BLOCKS.md, docs/ASCII-LAYOUT.md, docs/STYLE-WALKER.md,
 docs/PIPELINE-AUTHORING.md, docs/TRANSFORMATIONS.md. Earlier rows recording them as
 NOT PRESENT are superseded by this index. Host shape: the astro page loads bootloader.js
 then appinit.js (docs/USER-APP-GUIDE.md "HOST UPDATE — appinit.js").
+
+## BLOCK CONTRACTS REFERENCE
+
+docs/BLOCK-CONTRACTS.md is present and is the reference for block output/returns type specs:
+MATCHESTYPES parser grammar (`name` with optional `?`), enforcement matrix, authoring
+standard (string | number | object | array, number 0/1 flags, callable marker), 23-type block
+contract index, astro pipeline declaration index, message catalogue.

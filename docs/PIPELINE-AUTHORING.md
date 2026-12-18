@@ -41,3 +41,11 @@ submit. Fields render one element each; SPEC.actions is ignored.
 panelcontainer outputs must equal CONTAINEROUT panel keys for objectname:
 <objectname>, panelid, panelement, panelobject, panellayout, panelsettle. PANELBUILD creates
 #<blockid>-panel under PARENT.
+
+## TYPE AND CONTRACT CHECKLIST
+
+Before declaring outputs or returns, use docs/BLOCK-CONTRACTS.md: Part C authoring standard
+(string | number | object | array with `?` when nullable; flags number 0/1; no function word;
+callable marker for animation startname), Part D block contract index (output keys per block
+type), Part E pipeline declaration index (worked astro example), Part A type-spec grammar and
+exact refusal messages.

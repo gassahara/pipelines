@@ -49,3 +49,12 @@ makeblock('astroanimsun', 'paneanimation', null, {
   paneanimationreport: 'object', startsun: 'function' }
 })
 ```
+
+## STARTNAME OUTPUT MARKER
+
+The startname value in outputs is a presence-only marker: write `callable` (not a parsed
+type word). ANIMATIONPROPERTIES checks only that the output key exists
+(SIG.outputs hasOwnProperty startname, blockcompilersanimation.js:88) and the runtime writes
+the starter function into env at the startname key (:319). Encapsulated functions returned
+to consumers travel inside the fnencapsulation capsule object typed `object`. See
+docs/BLOCK-CONTRACTS.md Part C.

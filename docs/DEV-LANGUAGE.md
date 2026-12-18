@@ -55,3 +55,20 @@ block publishes one capsule output; `capsule.call(a, b, ...)` takes exactly the 
 window global. The bootloader still requires the four named witnesses on window:
 rootpipelineinitname (`astroprogram`), rootpipelineprobename (`astroprobe`), and each
 frontmodule `testname` (`astroview`, `astroanim`). Inline blocks never replace those names.
+
+## TYPE SPEC GRAMMAR (MATCHESTYPES)
+
+A type spec is `name` with optional trailing `?`. MATCHESTYPES (js/factory/fnblock.js:265-274):
+line 269 returns OPTIONAL for null/undefined, so null and undefined satisfy ONLY a `?` spec;
+line 270 `any` is true for non-null/undefined values; line 271 `array` is Array.isArray;
+line 272 `object` is non-null non-array; line 273 all other names compare `typeof VALUE`.
+Names: any, string, number, boolean, object, array (function by typeof; never authored).
+No coercion; no numeric range check.
+Enforcement: mapoutputs (fnblock.js:283-323) validates fnencapsulation `returns` at every
+capsule call; compileblock has no output type validation; fn and io outputs are declarative;
+typesystem validateexplicitblockcontract checks object shapes only.
+Exact errors: `[RESPONSE-SHAPE-VIOLATION] output "<key>" expected <spec>, observed <observed>`
+and `missing required output "<key>" from block result`.
+Authoring rule for astro: string | number | object | array with `?` when nullable; flags are
+number 0/1; animation startname uses the presence-only marker `callable`; capsules are object.
+Full tables, block index and pipeline index: docs/BLOCK-CONTRACTS.md.
