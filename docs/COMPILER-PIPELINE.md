@@ -72,9 +72,14 @@ passes `{inputs, outputs}` to the type compiler. The only output/returns type ch
 mapoutputs in js/factory/fnblock.js:283-323, called by the fnencapsulation callable at every
 capsule call (blockcompilersblocks.js:78); it parses specs as `name['?']` using MATCHESTYPES
 (fnblock.js:265-274): null/undefined pass only with `?`; any is non-optional; object excludes
-arrays and null; arrays use Array.isArray; other names use typeof. fn and io outputs are
-declarative; animation outputs check startname by key presence only
-(blockcompilersanimation.js:88); container outputs follow CONTAINEROUT keys;
+arrays and null; arrays use Array.isArray; other names use typeof.
+fn outputs are not type-validated but must be an object carrier: CCC attaches a default
+resultrule to label fn:<id> requiring a non-null non-array object (evalstack.js:119-125; error
+[CCC:TYPEVIOLATION] fail evalstack.js:107), and pipelinecompilers.js:389-413 rejects a non-object
+result when outputs are declared (block "<id>" declared outputs [...] but returned <kind>),
+wraps a single missing output key under the whole object, and copies defined keys only.
+io compiler wraps bare returns with wrapblockresult. Animation outputs check startname by key
+presence only (blockcompilersanimation.js:88); container outputs follow CONTAINEROUT keys;
 typesystem validateexplicitblockcontract checks only inputs/deps/outputs object shape.
 Exact failures: `[RESPONSE-SHAPE-VIOLATION] output "<key>" expected <spec>, observed
 <observed>` and `missing required output "<key>" from block result`. Full reference:

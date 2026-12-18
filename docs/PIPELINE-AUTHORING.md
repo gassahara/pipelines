@@ -46,6 +46,7 @@ panelcontainer outputs must equal CONTAINEROUT panel keys for objectname:
 
 Before declaring outputs or returns, use docs/BLOCK-CONTRACTS.md: Part C authoring standard
 (string | number | object | array with `?` when nullable; flags number 0/1; no function word;
-callable marker for animation startname), Part D block contract index (output keys per block
-type), Part E pipeline declaration index (worked astro example), Part A type-spec grammar and
-exact refusal messages.
+callable marker for animation startname; fn blocks return an object carrier with primitives keyed
+{key: value}; CCC message [CCC:TYPEVIOLATION] return value failed type check), Part D block
+contract index (output keys per block type), Part E pipeline declaration index (worked astro
+example), Part B carrier rules, Part A type-spec grammar and exact messages.

@@ -56,7 +56,9 @@ Worked parse traces:
 | declaration site | checker | when | failure |
 |---|---|---|---|
 | fnencapsulation returns | mapoutputs fnblock.js:283-323 | every capsule call (blockcompilersblocks.js:78) | RESPONSE-SHAPE-VIOLATION / missing output |
-| fn outputs | none (compilefnblock fnblock.js:590-621; compileblock blockcompiler.js:150-184) | - | declarative only |
+| fn outputs carrier | CCC default resultrule on label fn:<id> (evalstack.js:119-125) | every fn block return | CCC:TYPEVIOLATION return value failed type check (evalstack.js:107) |
+| block outputs carrier | pipelinecompilers.js:389-413 | after element settles | block "<id>" declared outputs [...] but returned <kind>; single missing key wraps object; only defined keys copied |
+| fn outputs types | none (compilefnblock fnblock.js:590-621) | - | specs declarative; shape enforced by carrier |
 | io outputs | none (wrapblockresult blockcompilers.js:130-139) | - | declarative only |
 | writer outputs | none (writer requires result.id and result.html) | - | declarative |
 | domquery outputs | command reply contract | reply mapping | domquery errors |
@@ -76,15 +78,18 @@ Worked parse traces:
   fnencapsulation capsule object (declared `object`). Animation startname outputs use the
   presence-only marker `callable`: the compiler checks only that the output key exists
   (blockcompilersanimation.js:88) and writes a function into env (:319).
-- Every key of the returned object must appear in outputs/returns with the exact spec.
+- fn blocks return an object carrier: a keyed object {key: value} for every declared output
+  (primitives MUST be keyed); a single object-valued output may be the object itself (wrapped
+  by pipelinecompilers.js:403-406). Arrays and primitives are not carriers; CCC rejects them.
 - Checklist: for each key ask null? undefined? array? object? number? string?; write the spec;
-  check every return branch; match fnencapsulation returns keys; include animation startname.
+  check every return branch; fn returns object carrier; match fnencapsulation returns keys;
+  include animation startname.
 
 ## PART D — BLOCK CONTRACT INDEX
 
 | type | compiler | inputs | properties | outputs | enforcement |
 |---|---|---|---|---|---|
-| fn | blockcompilersblocks.js | declared inputs | none | bare one output / keyed many | declarative |
+| fn | blockcompilersblocks.js | declared inputs | none | object carrier; keyed {key:value} for primitives; single object output may be the object (wrapped) | CCC object rule + carrier check; type specs declarative |
 | io | blockcompilersblocks.js | declared inputs | none | bare one output / keyed many | declarative |
 | writer | blockcompilersblocks.js | declared inputs | targetlabel replace | result id and html | result shape checked |
 | canonical | blockcompilersblocks.js | declared inputs | none | values array | canonical converter |
@@ -155,6 +160,8 @@ Worked parse traces:
 - `[RESPONSE-SHAPE-VIOLATION] output "<key>" expected <spec>, observed <observed>` — fnblock.js:307-316.
 - `missing required output "<key>" from block result` — fnblock.js:302.
 - `mapoutputs: rawresult must be an object` — fnblock.js:284-286.
+- `[CCC:TYPEVIOLATION] return value failed type check` — evalstack.js:107 (default fn: label rule, evalstack.js:119-125).
+- `block "<id>" declared outputs [...] but returned <kind>` — pipelinecompilers.js:393-401.
 - `[fnencapsulation] function "<name>" expects <n> arguments (<names>), received <m>` — blockcompilersblocks.js:90-92.
 - `block "<id>" declares startname "<name>" but its outputs do not` — blockcompilersanimation.js:89-90.
 - `[DOMQUERY] block "<id>" unknown COMMAND: <cmd>` — blockcompilersblocks.js:355.

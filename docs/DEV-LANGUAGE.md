@@ -64,8 +64,14 @@ line 270 `any` is true for non-null/undefined values; line 271 `array` is Array.
 line 272 `object` is non-null non-array; line 273 all other names compare `typeof VALUE`.
 Names: any, string, number, boolean, object, array (function by typeof; never authored).
 No coercion; no numeric range check.
-Enforcement: mapoutputs (fnblock.js:283-323) validates fnencapsulation `returns` at every
-capsule call; compileblock has no output type validation; fn and io outputs are declarative;
+Enforcement: mapoutputs (fnblock.js:283-323) validates fnencapsulation returns at every
+capsule call; compileblock performs no output type validation. Every fn block must resolve to
+a non-null non-array object: the CCC default rule on label fn:<id> (evalstack.js:119-125)
+rejects primitives and arrays with [CCC:TYPEVIOLATION] return value failed type check
+(evalstack.js:107); the output carrier rule (pipelinecompilers.js:389-413) requires an object
+carrier for declared outputs, wraps a single missing key, and copies defined keys only. io
+single-output blocks return bare values inside the behaviour; the io compiler wraps them with
+wrapblockresult (blockcompilersblocks.js:326-339). fn and io type specs are declarative;
 typesystem validateexplicitblockcontract checks object shapes only.
 Exact errors: `[RESPONSE-SHAPE-VIOLATION] output "<key>" expected <spec>, observed <observed>`
 and `missing required output "<key>" from block result`.

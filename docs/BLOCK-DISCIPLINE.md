@@ -7,8 +7,9 @@ allowundefinedinputs, targetlabel, replace, command, ...). Property keys are low
 
 ## Invocation arms
 
-- fn / writer / canonical: behaviour `(inputs, deps, properties)`; fn single output returns the
-  bare value, multiple outputs return a keyed object; writer returns `{id, html}`.
+- fn / writer / canonical: behaviour (inputs, deps, properties); fn returns an object carrier
+  (keyed {key: value} for primitives; single object output may be the object, wrapped by
+  pipelinecompilers.js:403-406); writer returns {id, html}.
 - io: behaviour `(inputs, env)`; one impure host operation; single output returns bare value.
 - domquery: `command: {COMMAND: '<DOMQUERYCOMMANDS key>', properties: {...}}`; properties must
   be a subset of that command's BLOCKPROPS; string values resolve from declared inputs or
@@ -42,8 +43,8 @@ count and returns a Promise of the returns-keyed object.
 ## OUTPUT TYPE RULES
 
 Type specs are `name` with optional trailing `?` (docs/BLOCK-CONTRACTS.md Part A). Per arm:
-- fn: declared outputs; one output returns bare value, many outputs return keyed object;
-  outputs are declarative (no type check at compile or run).
+- fn: declared outputs; returns object carrier (CCC default object rule on fn:<id>,
+  evalstack.js:119-125; carrier rule pipelinecompilers.js:389-413); type specs declarative.
 - io: one output returns bare value, many keyed; outputs declarative; one host operation.
 - writer: returns `{id, html}`; outputs map optional/declarative.
 - fnencapsulation: `returns` map is enforced by mapoutputs at every capsule call; null or
