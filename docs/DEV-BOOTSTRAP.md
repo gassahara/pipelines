@@ -65,7 +65,7 @@ no `appinit.js`, no `window.pipelinesbase`, no `window.__API_CONFIG__`.
 Kitchen host (`../../kitchen/frontend/index.html`): keeps the supabase CDN script and
 `window.__API_CONFIG__` (authUrl, routerUrl, apiBase) as the legacy API config consumed by
 `createapiconstants()`/`APIACTOR`/`KISSESSION`; bootloader script then one inline `bootapplication`
-with root `pipelines/shell.js`, init `shellpipelineprogram`, probe `shellprobe`, exact 40-entry
+with root `pipelines/shell.js`, init `shellpipelineprogram`, probe `shellprobe`, exact 41-entry
 frontmodules array (including `yj-triggerquery-helpers.js` testname `yjxsteprefusal` before
 `yj-triggerquery.js` testname `yjbuildtriggerquerystage`), `strictrefonly:true`, `autorun:true`,
 label `kitchen frontend`; no `appinit.js`, no `window.pipelinesbase`, no manual hide script.
@@ -87,3 +87,19 @@ Kitchen legacy EVENT stages retained deliberately: focus/blur stages in `shell.j
 in `yj-sectionkey.js`/`yj-inputkey.js` are not expressible in the current trigger vocabulary and
 remain unchanged until a framework extension is authorised. Astro element triggers use `sourceid`
 (not `element`); astro `statusclock`/`animations` use `triggertime` with positive delay.
+
+The frontmodules array is read from kitchen/frontend/index.html and currently has 41 entries; the testname witness order rule is unchanged. The second bootapplication argument ondone receives {ok, phase, failures, loaded, manifestdrift, appresult, error} and host pages log result.error when ok is not true.
+
+## HOST DESCRIPTOR UPDATE — astro host now uses appinit.js
+
+The astro host page loads `bootloader.js` then `appinit.js`; the descriptor lives in
+`appinit.js` and is passed to `bootapplication` there. Earlier §4 host-table sentences saying
+the astro host has "no appinit.js" and the inline descriptor description are superseded.
+Boot gates are unchanged: descriptor keys are validated by normalizeconfig
+(rootpipelinefile, rootpipelineinitname, rootpipelineprobename, frontmodules[].src/testname,
+apiconfig.authurl, apiconfig.routerurl, label). The four global function witnesses are
+`astroprogram`, `astroprobe`, `astroview`, `astroanim`; failure messages:
+`FRONT module did not define: <testname> (src: <src>)`,
+`Root pipeline program did not define: <name>`, `Root pipeline did not define: <name>`.
+Embedded fn blocks create no globals; only the four witness names are required on window.
+The astro host still sets no `window.pipelinesbase` and no `window.__API_CONFIG__`.

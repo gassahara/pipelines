@@ -1,0 +1,43 @@
+# PIPELINE-AUTHORING
+
+## Block catalogue (type -> purpose)
+
+fn, io, writer, domquery, fnencapsulation, panelcontainer, panecontainer, modalpanel,
+modalform, paneanimation, modalanimation, animationupdate, ascilayout, layoutrectify,
+legibilityaudit, api, fetch. See docs/BLOCK-DISCIPLINE.md for invocation arms and refusal
+strings, docs/ANIMATION-BLOCKS.md, docs/ASCII-LAYOUT.md, docs/STYLE-WALKER.md and
+docs/TRANSFORMATIONS.md for each contract.
+
+## Assembly direction (block-in-function inversion)
+
+Write blocks inline inside the root program (or pipeline thunk): call makeblock / makestage /
+appendblock / appendstage directly. Do not author module-global helper functions that return
+blocks, stages or pipelines. Data-only functions may build tables or strings, never blocks.
+Embedded fn behaviours are inline function expressions or fnencapsulation capsules; they
+create no globals. The only globals are the boot witnesses (root init, root probe, frontmodule
+testnames).
+
+## Stage and trigger shape
+
+st = makestage('name', null) for boot stages; makestage('name', {trigger:
+makeblock('id', 'triggerelement' | 'triggertime' | 'triggerwindow' | 'triggerlocation' |
+'triggerviewport', null, {...})}) for event/timer stages. triggerelement sourceid must equal
+an element id emitted by a writer (exact id match). triggertime delay must be a finite number
+> 0; repeat optional. Stage ids must be unique.
+
+## Blocks contract notes
+
+layoutrectify rules key set: minwidth, minheight, maxwidth, maxheight, bounds, overlap
+('ban'|'allow'), overlapallow, gap, others, obligations ({relation: left-of|right-of|above|
+below|next-to|behind|front-of, target, gap}), axis ('x-first'|'y-first'). Others entries are
+rect objects or id strings resolved from census relations. layoutrectify outputs: rectifiedid,
+rectifiedobject, rectifiedcontext, rectifiedrelations, rectifiedreport (conforms, passes,
+applied, violations, termination CONVERGED|STALLED|EXHAUSTED).
+panelayout properties: id, shape ('row'|'column'), viewport, height ('viewport' or number),
+force. Its viewport prop resolves from a declared input; height 'viewport' is literal.
+modalform spec fields read keys: id, label, name, control ('input'|'select'|'button'|...),
+type, value, disabled, required, options [{value, label}], group, inputmode, size; title and
+submit. Fields render one element each; SPEC.actions is ignored.
+panelcontainer outputs must equal CONTAINEROUT panel keys for objectname:
+<objectname>, panelid, panelement, panelobject, panellayout, panelsettle. PANELBUILD creates
+#<blockid>-panel under PARENT.

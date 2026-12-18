@@ -10,7 +10,7 @@ applications built on them. It is an index and a contract map, not an implementa
 | README.md | everyone | index, boundary, current contract, conformance standard | current |
 | USER-APP-GUIDE.md | application author | host page, inline bootapplication descriptor, boot contract, root programs, failure catalogue, stages and triggers, fnencapsulation | current |
 | AUTHORING-COOKBOOK.md | application author | worked examples for current blocks and triggers | owed audit |
-| SYSTEM-MAP.md | framework developer | manifest rows, publishes/requires, layer map | current for contract notes; row count must be read from the manifest on edit |
+| SYSTEM-MAP.md | framework developer | manifest rows, publishes/requires, layer map | NOT PRESENT - owed remediation |
 | DEV-BOOTSTRAP.md | framework developer | bootapplication, bootpipeline, mailbox layer, front modules, root program invocation, trigger path | current |
 | COMPILER-PIPELINE.md | framework developer | compile chain, compileblock seam, analyzers, compiler extensions, fnencapsulation | current |
 | DEV-COMPILERS.md | framework developer | six compiler families, raw compiler contract, central CCC, triggers, fnencapsulation integration | owed audit for legacy body; appended contract is authoritative |
@@ -23,12 +23,12 @@ applications built on them. It is an index and a contract map, not an implementa
 | DEV-ACTORS-CORE.md | framework developer | core actors | owed audit |
 | DEV-ACTORS-RENDER.md | framework developer | render actors | owed audit |
 | DEV-COMMUNICATION.md | framework developer | message and response types | owed audit |
-| PIPELINE-AUTHORING.md | pipeline author | pipeline authoring basics | owed audit |
-| PIPELINE-FLOW.md | framework developer | execution flow | owed audit |
-| BLOCK-DISCIPLINE.md | pipeline author | block declaration discipline | owed audit |
-| STYLE-WALKER.md | framework developer | style walker | owed audit |
-| AST-RENDERER.md | framework developer | AST rendering | owed audit |
-| DECISIONS.md | framework developer | standing decisions | owed audit |
+| PIPELINE-AUTHORING.md | pipeline author | pipeline authoring basics | NOT PRESENT - owed remediation |
+| PIPELINE-FLOW.md | framework developer | execution flow | NOT PRESENT - owed remediation |
+| BLOCK-DISCIPLINE.md | pipeline author | block declaration discipline | NOT PRESENT - owed remediation |
+| STYLE-WALKER.md | framework developer | style walker | NOT PRESENT - owed remediation |
+| AST-RENDERER.md | framework developer | AST rendering | NOT PRESENT - owed remediation |
+| DECISIONS.md | framework developer | standing decisions | NOT PRESENT - owed remediation |
 | DESIGN-PHILOSOPHY.md | framework developer | rationale, invariants, purity model | current |
 | COMPILER-PIPELINE.md (above) | framework developer | compiler extension contract | current |
 
@@ -39,7 +39,7 @@ Astro host: one inline `bootapplication({...})` descriptor in `astro/frontend/in
 `appinit.js`, no `window.pipelinesbase`, no `window.__API_CONFIG__` page global. Framework legacy
 fallbacks (`window.pipelinesbase`, `createapiconstants()`/`window.__API_CONFIG__`) remain for other
 hosts and for the kitchen host where APIActor requires `apiBase`. Kitchen host uses inline
-`bootapplication` with its 40 frontmodules and keeps `window.__API_CONFIG__` as the documented legacy
+`bootapplication` with its 41 frontmodules and keeps `window.__API_CONFIG__` as the documented legacy
 API configuration source.
 
 ## Current contract (C1-C5)
@@ -76,3 +76,15 @@ non-use in multi-output builders) are recorded, not waived.
 Prose gates: heading uniqueness, every `js/` path exists, attributed symbols declared in named files,
 tables restating declarations equal the declaration field-for-field, no stale changed line ranges,
 no leftover contradictory addendum heading, file <=1000 lines for code.
+
+Five index paths were probed and returned File not found; they are listed as absent, not as current.
+
+Seven probed-absent documentation paths: PIPELINE-AUTHORING.md, PIPELINE-FLOW.md, BLOCK-DISCIPLINE.md, STYLE-WALKER.md, AST-RENDERER.md, DECISIONS.md, SYSTEM-MAP.md.
+
+## CURRENT CONTRACT DOCS INDEX (supersedes earlier NOT PRESENT rows)
+
+The following documents now exist beside this README: docs/BLOCK-DISCIPLINE.md,
+docs/ANIMATION-BLOCKS.md, docs/ASCII-LAYOUT.md, docs/STYLE-WALKER.md,
+docs/PIPELINE-AUTHORING.md, docs/TRANSFORMATIONS.md. Earlier rows recording them as
+NOT PRESENT are superseded by this index. Host shape: the astro page loads bootloader.js
+then appinit.js (docs/USER-APP-GUIDE.md "HOST UPDATE — appinit.js").

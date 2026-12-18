@@ -18,19 +18,27 @@ Booting splits cleanly between what **you (the consumer)** provide on the host s
 <!-- [Consumer — Host Page] -->
 <div id="approot"></div>
 <script src="<framework-base>/js/bootloader.js"></script>
-<script>window.pipelinesbase = '<framework-base>/js/';</script>
-<script src="appinit.js"></script>
+<script>
+  bootapplication({
+    rootpipelinefile: 'pipelines/astro.js',
+    rootpipelineinitname: 'astroprogram',
+    rootpipelineprobename: 'astroprobe',
+    frontmodules: [
+      { src: 'pipelines/astroview.js', testname: 'astroview' },
+      { src: 'pipelines/astroanim.js', testname: 'astroanim' }
+    ],
+    label: 'astro frontend'
+  }, function (result) { if (!result || result.ok !== true) { console.error('[boot] ' + String((result && result.error) || 'unknown')); } });
+</script>
 ```
 
 ### What the consumer provides and invokes
 
 - **Host Page (`index.html`, `[Consumer]`):**
-  - Provides a mount element (conventionally `#approot`) and optional `window.__API_CONFIG__`.
-  - Loads `<framework-base>/js/bootloader.js`, assigns `window.pipelinesbase` if `js/` is not at `"js/"`, and loads the host bootstrap (`appinit.js`).
-- **Host Bootstrap (`appinit.js`, `[Consumer]`):**
-  - Preloads `factory/mailboxconfig.js` and optionally calls `appinitmailboxconfig(cfg)` (`js/factory/mailboxconfig.js`).
-  - Calls `bootpipeline(callback, options)` (`js/bootloader.js:604-626`) with optional `options.mailboxconfig` (`window.APPINITBOOTLOADERMAILBOXCONFIG`).
-  - Once `result.ok` is true, calls `STARTWORLDMAPACTOR(options)` (`js/actors/worldmapactor.js`), loads your front modules (verifying per-entry `testname` witnesses) and root program (`initname`/`probename`), and invokes the root program with `{autorun, baseenv, frontendbase, strictrefonly, roster}` (`docs/USER-APP-GUIDE.md` §4).
+  - Provides a mount element (conventionally `#approot`).
+  - Loads `<framework-base>/js/bootloader.js` and calls the inline `bootapplication(config, ondone)` descriptor directly; the astro and kitchen hosts have no `appinit.js` file and no `window.pipelinesbase` assignment.
+- **Inline Boot (`bootapplication`, `[Consumer]`):**
+  - Passes root file, init/probe names, frontmodules roster, label and optional lowercase `apiconfig`; `bootapplication` internally runs `bootpipeline`, mailbox layering, front-module witnesses, root program load and invocation with `{autorun, baseenv, frontendbase, strictrefonly, roster}`; the second argument `ondone(result)` receives `{ok, phase, failures, loaded, manifestdrift, appresult, error}`.
 - **Application Program (`[Consumer]`):**
   - Evaluated after boot. Uses only block-compiler builders (`pipeline`, `makestage`, `makeblock`, `appendblock`, `appendstage`, etc.) to construct a pipeline value, then invokes `run(p, options)` and reads the resolved `env` or observes DOM/network effects.
   - No `appendblock` or `appendstage` call executes anything: both return pure copies (`js/factory/pipelinecompilers.js`).
@@ -1015,3 +1023,15 @@ function initHelloApp(options) {
 1. **No FRAMEWORK internals in `hello-app.js`:** Every block uses `makeblock` / `makestage` / `makepipelineelement` / `makecontract` / `append*` / `run`, and one-shot `triggertime` self-releases without calling `SENDINSTRUCTION`.
 2. **Stage 1 (`writeHello`) runs before Stage 7 (`onBtnHover`):** `triggerelement` with `event: 'hover'` binds to `document.getElementById('hello-btn')` inside `RENDERACTOR` at registration time. Registering `onBtnHover` before `#hello-btn` exists rejects with `[registereventstage] Registration failed for onBtnHover: element not found: hello-btn`.
 3. **Stage 2 uses `makepipelineelement` to demonstrate Seam B:** Unlike Seam A (Stage 1), Seam B runs 3-argument `mapoutputs`, enforcing `'string'` on `summary` and honoring `'string?'` on the omitted `optionalTag`.
+
+## Embedded function encapsulation
+
+Use an fnencapsulation block to wrap a function under a contract {name, id, type, inputs, outputs, deps}. A consumer fn block calls inputs.<name>capsule.call(...) with positional arguments in contract order. Mismatched arity is refused with the framework message [fnencapsulation] function "<name>" expects <n> arguments (<names>), received <m>.
+
+## Style and layout feature map
+
+Styles use rewritestyleattrs with rules or axes paths and transforms (style, stylefn, tag, attrs, wrap, unwrap, text, children, replace); selectors use id, tag or category predicate including attribute state. Palette changes use palettegenerate with a function ruleset returning a palette object. Optimizers and verifiers are optimizecontrast, optimizeharmony, verifycontrast (minratio), verifyharmony and checkfocusvisibility; legibilityaudit reports contrast profiles; layoutrectify applies layoutrules (minwidth, gap, overlap); panelcontainer creates a panel id from block id plus -panel; asciilayout requires a walled ASCII design with bracketed alnum labels matching object ids.
+
+## Trigger vocabulary gap
+
+Focus, blur and keydown are not members of TRIGGERELEMENTEVENTS; they remain legacy EVENT forms until the framework adds those trigger events. Element triggers are click, input, change, hover and mouseexit.

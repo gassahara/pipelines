@@ -37,7 +37,7 @@ Order: bootloader script, then one inline descriptor script. The astro host is:
 
 The astro host has no `window.pipelinesbase` and no `window.__API_CONFIG__`. The framework keeps
 legacy fallbacks for other hosts: `createapiconstants()` reads `window.__API_CONFIG__` with camel
-keys `authUrl`, `routerUrl`, `apiBase`; the kitchen host deliberately retains that global because
+keys `authurl`, `routerurl`, `apiBase`; the kitchen host deliberately retains that global because
 APIActor needs `apiBase`, while its descriptor omits `apiconfig` and gets `baseenv.apicfg` from the
 legacy `createapiconstants()` path.
 
@@ -149,7 +149,7 @@ error `[fnencapsulation] function "<name>" expects <n> arguments (<names>), rece
 ## 7 API CONFIG PRECEDENCE
 
 Descriptor `apiconfig` -> `baseenv.apicfg` (`{authurl, routerurl}`). Framework legacy fallback:
-`createapiconstants()` reads `window.__API_CONFIG__` (`authUrl`, `routerUrl`, `apiBase`); APIActor
+`createapiconstants()` reads `window.__API_CONFIG__` (`authurl`, `routerurl`, `apiBase`); APIActor
 refuses `AUTH_URL_ABSENT`, `ROUTER_URL_ABSENT`, `API_BASE_ABSENT` when required values are empty.
 
 ## 8 PRE-BOOT CHECKLIST
@@ -169,3 +169,59 @@ names; `BLOCKVOCABULARY` is the whole frozen table (manifest row `factory/blockv
 Entries include `layoutrules`, `layoutrectify`, `domquery`, the five trigger block types, animation,
 container types, `legibilityaudit`, `asciilayout` and `executionquery`. `fnencapsulation` is a block
 type added by the compiler, not a `BLOCKVOCABULARY` entry.
+
+## Boot callback
+
+The second argument to bootapplication is an optional ondone callback. It receives the boot result object with fields ok, phase, failures, loaded, manifestdrift, appresult and error. Host pages log result.error when ok is not true.
+
+## HOST UPDATE — appinit.js (C17, supersedes earlier "no appinit.js" sentences)
+
+The astro frontend now loads `bootloader.js` and then `appinit.js`:
+```
+<script src="https://gassahara.github.io/pipelines/js/bootloader.js"></script>
+<script src="appinit.js"></script>
+```
+`appinit.js` makes exactly one `bootapplication(descriptor, ondone)` call. Its keys:
+`rootpipelinefile: 'pipelines/astro.js'`, `rootpipelineinitname: 'astroprogram'`,
+`rootpipelineprobename: 'astroprobe'`, `frontmodules` (astroview, astroanim with testnames),
+`apiconfig` (authurl, routerurl) and `label: 'astro frontend'`. The page has no inline
+`bootapplication` call, no `window.pipelinesbase` and no `window.__API_CONFIG__`.
+Every earlier sentence in this guide stating the astro host has no `appinit.js` or that the
+descriptor is inline describes the pre-update shape and is superseded by this section.
+
+## BLOCK TYPES VERSUS DOMQUERY COMMANDS (C11)
+
+A block type is a `makeblock(id, type, behaviour, attrs)` kind compiled by its own compiler
+(`fn`, `writer`, `io`, `domquery`, `api`, `fetch`, `fnencapsulation`, `panelcontainer`,
+`panecontainer`, `modalpanel`, `modalform`, `paneanimation`, `modalanimation`,
+`animationupdate`, `layoutrectify`, `legibilityaudit`, `asciilayout`, ...). A domquery COMMAND
+is a key of `DOMQUERYCOMMANDS` (js/actors/renderactorprimitives.js) passed as
+`command: {COMMAND: '<key>', properties: {...}}`. A block type is never a domquery COMMAND.
+Refusals: `[DOMQUERY] block "<id>" unknown COMMAND: <cmd>` and
+`[DOMQUERY] block "<id>" command "<cmd>" rejects property "<prop>"; accepted: <list>`.
+Property keys in block specs are lowercase; values may resolve from declared inputs.
+
+## EMBEDDED FN AND GLOBAL WITNESSES (C12)
+
+An embedded `fn` (inline function expression in a behaviour slot or a `fnencapsulation`
+producer/consumer capsule) creates no global. The bootloader still requires four global
+function witnesses: `astroprogram` (rootpipelineinitname), `astroprobe`
+(rootpipelineprobename), `astroview` and `astroanim` (frontmodules testnames). Missing ones fail
+with `FRONT module did not define: <testname> (src: <src>)`,
+`Root pipeline program did not define: <name>` or `Root pipeline did not define: <name>`.
+
+## ANIMATION, ASCII, STYLE, LAYOUT, TRANSFORMATIONS (C13-C15)
+
+See docs/ANIMATION-BLOCKS.md, docs/ASCII-LAYOUT.md, docs/STYLE-WALKER.md,
+docs/PIPELINE-AUTHORING.md, docs/BLOCK-DISCIPLINE.md and docs/TRANSFORMATIONS.md.
+
+## API CONFIG CHANNEL (C18)
+
+1. Descriptor `apiconfig` becomes `baseenv.apicfg` (pipeline env input `apicfg`).
+2. `APIACTOR` resolves `AUTHURL`/`ROUTERURL`/`APIBASE` only through `createapiconstants()`,
+   which reads `window.__API_CONFIG__` camelCase keys `authUrl`, `routerUrl`, `apiBase`
+   (js/utils.js). It does not read `baseenv.apicfg`.
+3. Therefore on a host without `window.__API_CONFIG__` (the astro host), `api` blocks refuse
+   `AUTH_URL_ABSENT` / `ROUTER_URL_ABSENT` and `fetch` blocks refuse `API_BASE_ABSENT`.
+   An `io` fetch that reads `apicfg.routerurl` remains the reachable HTTP path on such hosts.
+4. An explicit block attr `router` overrides `ROUTERURL` for `api` blocks.

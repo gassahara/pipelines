@@ -45,3 +45,13 @@ throws `[trigger:<kind>] <reason>` with `{KIND:'trigger-invalid', TRIGGERKIND:<k
 `validateblocktype` whitelist and `validateexplicitblockcontract` include fnencapsulation; block
 types not whitelisted fail compile. Consumer identifiers lowercase; no regex; no OOP; files <=1000
 lines; wording drift in validation messages is a contract break, not a style issue.
+
+## EMBEDDED FN VERSUS GLOBAL WITNESSES
+
+An embedded `fn` block takes its behaviour as an inline function expression; the analyser
+checks free identifiers and the call passes `(inputs, deps, properties)`. A `fnencapsulation`
+block publishes one capsule output; `capsule.call(a, b, ...)` takes exactly the declared
+`inputs` count and returns a Promise of the `returns`-keyed map. Neither form creates a
+window global. The bootloader still requires the four named witnesses on window:
+rootpipelineinitname (`astroprogram`), rootpipelineprobename (`astroprobe`), and each
+frontmodule `testname` (`astroview`, `astroanim`). Inline blocks never replace those names.

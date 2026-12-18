@@ -51,3 +51,16 @@ no new global. Validation messages are listed in USER-APP-GUIDE §6.
 A fnencapsulation block `addDef` with `name:'add', inputs:['a','b'], returns:{sum:'number'},
 outputs:{adder:'object'}` compiles to a block whose env output `adder` is `{contract, call}`; a later
 block calls `inputs.adder.call(2,3)` and awaits `{sum:5}` (arity errors named above).
+
+## BLOCK TYPE VERSUS DOMQUERY COMMAND
+
+Block types registered by extensions: panelcontainer, panecontainer, modalpanel, modalform,
+paneanimation, modalanimation, animationupdate, asciilayout, layoutrectify, legibilityaudit,
+fnencapsulation. Core types: fn, io, writer, canonical, domquery, api, fetch, wait, loader,
+crypto, captureerror, theory, assertion. A domquery block selects a key of DOMQUERYCOMMANDS;
+listing a block type as COMMAND fails with
+`[DOMQUERY] block "<id>" unknown COMMAND: <cmd>`. Property keys outside the command's
+BLOCKPROPS fail with `[DOMQUERY] block "<id>" command "<cmd>" rejects property "<prop>";
+accepted: <list>`. Adding a block type: extension compiler via registerblockcompilerextension
+and a blockvocabulary entry; adding a command: DOMQUERYCOMMANDS entry with MSGTYPE and
+BLOCKPROPS. Full text: docs/BLOCK-DISCIPLINE.md.
