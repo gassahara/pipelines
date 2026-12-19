@@ -4,6 +4,7 @@ var TRIGGERWINDOWEVENTS = Object.freeze(['resize', 'orientationchange', 'popstat
 var TRIGGEREVENTALIASES = Object.freeze({ hover: 'mouseenter', mouseexit: 'mouseleave' });
 
 function TRIGGERLISTCONTAINS(LIST, VALUE) {
+  if (typeof DOMEVENTALLOWED === 'function' && typeof VALUE === 'string' && DOMEVENTALLOWED(VALUE)) return true;
   for (var I = 0; I < LIST.length; I += 1) { if (LIST[I] === VALUE) return true; }
   return false;
 }
@@ -77,8 +78,32 @@ TRIGGERWINDOWCOMPILER.sync = true;
 TRIGGERLOCATIONCOMPILER.sync = true;
 TRIGGERVIEWPORTCOMPILER.sync = true;
 TRIGGERTIMECOMPILER.sync = true;
+
+// VARIABLE MONITORING trigger: stage runs when a variable meets a condition expression.
+function TRIGGERVARIABLECOMPILER(MERGED, ID, SIG, INHERITED) {
+  var VARIABLE = MERGED.variable;
+  if (typeof VARIABLE !== 'string' || VARIABLE.length === 0) {
+    throw TRIGGERFAIL('variable', 'variable must be a non-empty string');
+  }
+  var CONDITION = MERGED.condition;
+  if (CONDITION !== undefined && typeof CONDITION !== 'function') {
+    throw TRIGGERFAIL('variable', 'condition must be a function (value, env) => boolean');
+  }
+  if (MERGED.delay !== undefined && (typeof MERGED.delay !== 'number' || !isFinite(MERGED.delay) || MERGED.delay <= 0)) {
+    throw TRIGGERFAIL('variable', 'delay must be a finite number > 0');
+  }
+  var SPEC = Object.freeze({
+    KIND: 'variable', VARIABLE: VARIABLE,
+    CONDITION: CONDITION || null,
+    DELAY: (MERGED.delay === undefined) ? null : MERGED.delay
+  });
+  return function(env) { return { TRIGGER: SPEC }; };
+}
+TRIGGERVARIABLECOMPILER.sync = true;
+
 registerblockcompiler('triggerelement', TRIGGERELEMENTCOMPILER);
 registerblockcompiler('triggerwindow', TRIGGERWINDOWCOMPILER);
 registerblockcompiler('triggerlocation', TRIGGERLOCATIONCOMPILER);
 registerblockcompiler('triggerviewport', TRIGGERVIEWPORTCOMPILER);
 registerblockcompiler('triggertime', TRIGGERTIMECOMPILER);
+registerblockcompiler('triggervariable', TRIGGERVARIABLECOMPILER);

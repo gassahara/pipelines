@@ -111,17 +111,41 @@ function makecompilerconstants(options) {
 
 
 
+// Resolve `ref: '<name>'` against the encapsulated REFREGISTRYBLOCK: a saved BLOCK value
+// in another file is merged with the referencing block's overrides (id/inputs/outputs/attrs).
+function resolveblockref(block) {
+  if (!block || typeof block.ref !== 'string' || block.ref.length === 0) return block;
+  var REFD = (typeof getref === 'function') ? getref(block.ref) : null;
+  if (!REFD || REFD.element !== 'BLOCK') return block;
+  var MERGED = {};
+  Object.keys(REFD).forEach(function(k) {
+    if (k !== 'element' && k !== 'token') MERGED[k] = REFD[k];
+  });
+  Object.keys(block).forEach(function(k) {
+    if (k === 'element' || k === 'token' || k === 'ref') return;
+    if (block[k] !== undefined) MERGED[k] = block[k];
+  });
+  MERGED.element = 'BLOCK';
+  MERGED.token = block.token || REFD.token;
+  MERGED.ref = block.ref;
+  MERGED.id = block.id || REFD.id;
+  MERGED.type = (block.type && block.type !== 'ref') ? block.type : REFD.type;
+  MERGED.behaviour = (typeof block.behaviour === 'function') ? block.behaviour : REFD.behaviour;
+  MERGED.inputs = (block.inputs !== undefined) ? block.inputs : REFD.inputs;
+  MERGED.outputs = (block.outputs !== undefined) ? block.outputs : REFD.outputs;
+  return MERGED;
+}
+
 function compileblock(block, inherited, constants, options) {
   if (inherited === undefined) inherited = {};
   if (options && options.tools) setblockcompilertools(options.tools);
+  block = resolveblockref(block);
 
   if (typeof block.behaviour !== 'function' && options && options.strictrefonly === true) {
-    var hasbehaviour = typeof block.behaviour === 'function';
     var haslegacyfn = typeof block.fn === 'function';
-    var hasref = block.ref && typeof block.ref === 'string';
-    if (!hasbehaviour && (haslegacyfn || hasref)) {
+    if (haslegacyfn) {
       throw new Error('[compileblock] P5 violation: block "' + (block.id || 'unknown') +
-        '" uses inline fn: or ref:; the target program model requires behaviour: <exposed function>');
+        '" uses inline fn:; the target program model requires behaviour: <exposed function>');
     }
   }
 

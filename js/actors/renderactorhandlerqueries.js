@@ -24,6 +24,11 @@ var GETELEMENTSTYPE = messagetype('GETELEMENTS', {
   TAGNAME: optionaltype(stringtype()),
   LIMIT: optionaltype(numbertype())
 });
+// GETELEMENT returns the LIVE DOM OBJECT itself, so it can be passed as a VALUE
+// to other blocks (STYLERACTOR/LAYOUTACTOR/...).
+var GETELEMENTTYPE = messagetype('GETELEMENT', {
+  ID: stringtype()
+});
 
 
 function RENDERHANDLER_GETHTML(ENV, ARGS) {
@@ -138,8 +143,17 @@ REGISTERACTORMESSAGE('RENDERACTOR', MATCHMEDIATYPE,
 REGISTERACTORMESSAGE('RENDERACTOR', GETBODYHTMLTYPE,
   RENDERHANDLER_GETBODYHTML);
 
+function RENDERHANDLER_GETELEMENT(ENV, ARGS) {
+  var EL = requireelement(ARGS.ID, function() { return null; });
+  if (!EL) return FAILEDELEMENT(ARGS.ID);
+  return { RESPONSE: EL };
+}
+
 REGISTERACTORMESSAGE('RENDERACTOR', GETELEMENTSTYPE,
 		     RENDERHANDLER_GETELEMENTS);
+
+REGISTERACTORMESSAGE('RENDERACTOR', GETELEMENTTYPE,
+		     RENDERHANDLER_GETELEMENT);
 
 var ELEMENTCENSUSTYPE = messagetype('ELEMENTCENSUS', {
   ID: optionaltype(stringtype()),

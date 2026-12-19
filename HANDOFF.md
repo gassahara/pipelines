@@ -146,6 +146,84 @@ Still to do:
 - Tooling: `check/deadscan.js` (unreferenced declarations), `check/dropsyms.js` (declaration +
   manifest entry remover), `check/bootcheck.js` (static + `--boot` gates).
 
+## 3b. NEW REQUIREMENTS (this pass) — implemented
+
+### STAGES / SUBSTAGES
+- **RUN TYPES**: `stageruntype(stage)` (pipelineorchestration.js) — `sync` (default; the stage
+  blocks until its blocks finish) and `async` (`stage.run === 'async' | stage.async === true |
+  control.run === 'async'`; starts detached, does not block the pipeline).
+- **TRIGGERS**:
+  - `BOOT` (`command: 'BOOT'` or `stage.boot === true`) — runs sequentially at initialization.
+  - DOM triggers — `EVENT` (alias `DOM`) with a trigger block or `sourceid`+`event`; the allowed
+    events are the DOM event vocabulary `DOMEVENTVOCABULARY` / `DOMEVENTALLOWED` owned by
+    EVENTACTOR (click, change, focus, blur, input, submit, keydown, hover, mouseexit, ...);
+    registration rejects events outside the vocabulary. Trigger block `triggerelement` accepts
+    any vocabulary event now.
+  - VARIABLE monitoring — `EVENT`/`VARIABLE` stage with `control.variable`+`control.condition`
+    or trigger block `triggervariable` (`variable`, `condition(value, env) => bool`, optional
+    `delay`). Pipeline sends `REGISTERVARIABLEMONITOR` to EVENTACTOR with `VARIABLE`,
+    `CONDITION` and a `READ` function (function passing, no backchannel). EVENTACTOR stores the
+    watch in its monitor table (`ENV.events.MONITORS`), polls at `delay` (default 50 ms),
+    fires `EVENTTRIGGERED` to HYPERVISORACTOR on a falsy->truthy edge and records in the
+    event monitor stack (`EVENTMONITOR()`).
+  - DOM/event monitors and the variable monitor are all EVENTACTOR tables (MONITORS ARE ACTORS).
+- **REF for STAGES and BLOCKS**: `REFREGISTRYBLOCK` + `registerref(name, stageOrBlock)`,
+  `getref`, `hasref`, `makeblockref(id, name, attrs)`, `makestageref(id, name, attrs)`
+  (pipelinecompilers.js). `compileblock` merges a referenced BLOCK with the referencing block's
+  overrides (`resolveblockref`); `runstage` resolves a referenced STAGE
+  (`resolvestageelement`). Verified with fixtures: block ref and stage ref both execute.
+
+### RENDERACTOR LIVE DOM OBJECT
+- New message `GETELEMENT { ID }` (renderactorhandlerqueries.js) returns the live DOM element
+  as the response value (not a descriptor). Registered as a DOMQUERY command `getelement`
+  (renderactorprimitives.js) so a `domquery` block can bind the DOM object into an output.
+- `DOMWALKELEMENTS` / `DOMDESCENDANTS` helpers normalise DOM object / id / array of either.
+- Container blocks (`panelcontainer`, `panecontainer`, `modalpanel`, `modalform`) now also
+  return `<kind>dom` = the live DOM object (via `GETELEMENT`, `CONTAINERLIVE`); MODALFORM keeps
+  all its existing outputs (object, id, element id, layout, settle, parts) and adds `modalformdom`.
+- `writerapply` returns `{ dom, targetid, written, style, layout }` (live DOM object included).
+
+### STYLE / LAYOUT / OPTIMIZATION / WRITER BLOCKS
+New file `js/factory/blockcompilersstyle.js`, block parametrisation by named OBJECT or ordered
+ARRAY of objects (`PARAMORDERS`, `PARAMSTONAMED`, `BLOCKPARAMS`; array entries either carry known
+parameter names or are positional value objects):
+- `styler` — takes `dom` (DOM object/id/array), `env`, `fn(el, env)`, `rules` (DSL), `axes`;
+  dispatches `APPLYSTYLE` to STYLERACTOR, which runs the JS function and/or
+  `SUREWRITESTYLEATTRS` and records element->style in `STYLETABLEBLOCK`.
+- `layout` — same shape via `APPLYLAYOUT` to LAYOUTACTOR; applies fn and/or layout rules
+  (`{id,tag,class,props}` or `{...,fn}`) over the element subtree and records in
+  `LAYOUTTABLEBLOCK`.
+- `styleoptimize` / `layoutoptimize` — take `dom` + `goals` DSL (command strings or
+  `{goal, options, ...}`); goals map to STYLERACTOR/LAYOUTACTOR DOMQUERY messages (defaults:
+  optimizecontrast/harmony/textvisibility/buttonvisibility; correctoverflow/spacing/overlap/
+  scrollability/controlledoverlay); returns `{ scheduled, goals, results, count }`. `mode:
+  'async'` (or `run: 'async'`) makes it an actor-controlled async optimization (fire-and-forget,
+  returns `scheduled: true`); sync is the default.
+- `optimizecontrast`, `optimizeharmony`, `optimizelayout` — specific optimization blocks
+  (DOM object -> a particular optimization result).
+- `writerapply` — takes `html`/`id`/`transforms`/`style`/`layout`; writes via RENDERACTOR HTML,
+  then applies STYLERACTOR/LAYOUTACTOR rules, fetches GETELEMENT, returns live DOM + reports.
+- All registered through `registerblockcompiler` (single registration path).
+
+### STUBS / ATAVIC CODE ELIMINATED
+- Deleted 6 empty stub files (`context.js`, `renderactormetrics.js`, `callwithstack.js`,
+  `pipelinecompiler.js`, `tuning/limits.js`, `txtypes.js`) and the no-op `scheduleexecution`
+  wrapper in pipelinecompilers.js.
+- Fixture `check/fixtures/rootprogram.js` now asserts: actor routing + style table, block ref,
+  stage ref, BOOT stage, async run type, triggervariable compile, variable monitor registration
+  + fire (EVENTMONITOR), live DOM via domquery `getelement`, `styler` block (named params),
+  `layout` block (ordered array params), `styleoptimize` goals DSL, `writerapply`.
+  Both gates green (74 rows).
+
+### STILL OPEN
+- Size target 800 KB: currently 1,032,509 B / 26,415 lines / 75 files after the new features
+  (from 1,081,987 B baseline; W1-W5 dead-code/dup cleanup reached 998,761 B before this pass).
+  Remaining: W4 single descent-parser block compiler collapse (parser.js 32 KB + tokenscanner.js
+  12 KB + blockcompilers*.js consolidation) and compaction of large handler files.
+- Consumer-identifier lowercase rule: legacy APIs still use UPPER_SNAKE-style function names
+  (e.g. `SENDINSTRUCTION`, `REGISTERACTORMESSAGE`); new code follows lowercase keys. A full
+  rename is a separate mechanical pass.
+
 ## 3. Session decisions taken
 
 1. Behaviour-preserving first: every workstream must keep `check/bootcheck.js` and `--boot` green.

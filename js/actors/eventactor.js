@@ -28,9 +28,24 @@ function ENSUREEVENTSLICE(ENV) {
       TRIGGEROBSERVERS: {},
       TRIGGEROBSERVERINSTALLED: false,
       TRIGGERGCSCHEDULED: false,
+      MONITORS: {},
       GC: (typeof CREATEGARBAGECOLLECTOR === 'function' ? CREATEGARBAGECOLLECTOR() : {})
     };
   });
+}
+
+// DOM EVENTS VOCABULARY — the only events a DOM object monitor may subscribe to.
+var DOMEVENTVOCABULARY = Object.freeze({
+  click: true, change: true, focus: true, blur: true, input: true, submit: true, reset: true,
+  keydown: true, keyup: true, keypress: true, mousedown: true, mouseup: true, mousemove: true,
+  mouseover: true, mouseout: true, mouseenter: true, mouseleave: true, hover: true, mouseexit: true,
+  dblclick: true, contextmenu: true, scroll: true, wheel: true, touchstart: true, touchend: true,
+  touchmove: true, pointerdown: true, pointerup: true, pointermove: true, load: true, error: true,
+  resize: true, select: true, focusin: true, focusout: true
+});
+
+function DOMEVENTALLOWED(EVENTNAME) {
+  return typeof EVENTNAME === 'string' && DOMEVENTVOCABULARY[EVENTNAME] === true;
 }
 
 function LCISINTENTIONALCLIP(EL) {
@@ -78,7 +93,9 @@ function TRIGGERFIRE(RECORD, PAYLOAD) {
     ENV: RECORD.ENV,
     OPTIONS: RECORD.OPTIONS
   };
-  EVENTMONITORRECORD(PAYLOAD && PAYLOAD.KIND, PAYLOAD && PAYLOAD.TYPE, PAYLOAD && PAYLOAD.TARGETID, PAYLOAD && PAYLOAD.TIMESTAMP);
+  EVENTMONITORRECORD(PAYLOAD && PAYLOAD.KIND, PAYLOAD && PAYLOAD.TYPE,
+    (PAYLOAD && PAYLOAD.TARGETID) || (PAYLOAD && PAYLOAD.VARIABLE) || RECORD.SOURCEID || null,
+    (PAYLOAD && PAYLOAD.TIMESTAMP) || Date.now());
   SENDINSTRUCTION('HYPERVISORACTOR', 'EVENTTRIGGERED', EVENTTRIGGERPAYLOAD, null, 'EVENTACTOR');
   return EVENTTRIGGERPAYLOAD;
 }
@@ -237,6 +254,9 @@ function EVENTHANDLER_REGISTEREVENTLISTENER(ENV, ARGS) {
     TRIGGER = { KIND: 'element', SOURCEID: ARGS.SOURCEID, EVENT: ARGS.EVENT, DOMEVENT: ARGS.EVENT };
   }
   if (!TRIGGER) return { ENV: NEXTENV, RESPONSE: { error: '[registereventstage] trigger descriptor absent' } };
+  if (TRIGGER.KIND === 'element' && typeof TRIGGER.EVENT === 'string' && !DOMEVENTALLOWED(TRIGGER.EVENT)) {
+    return { ENV: NEXTENV, RESPONSE: { error: 'event "' + TRIGGER.EVENT + '" is not in the DOM event vocabulary' } };
+  }
   loginfo(ENV, '[EVENTACTOR]', 'REGISTEREVENTLISTENER START:', {
     SOURCEID: ARGS.SOURCEID, EVENT: ARGS.EVENT, KIND: TRIGGER.KIND,
     PIPELINEID: ARGS.PIPELINEID, STAGEID: ARGS.STAGEID
@@ -338,6 +358,90 @@ function EVENTHANDLER_UNREGISTERTRIGGER(ENV, ARGS) {
 
 REGISTERACTORMESSAGE('EVENTACTOR', REGISTEREVENTLISTENERTYPE, EVENTHANDLER_REGISTEREVENTLISTENER);
 REGISTERACTORMESSAGE('EVENTACTOR', UNREGISTERTRIGGERTYPE, EVENTHANDLER_UNREGISTERTRIGGER);
+
+// VARIABLE MONITORING: the stage runs when a variable meets a condition expression.
+var REGISTERVARIABLEMONITORTYPE = messagetype('REGISTERVARIABLEMONITOR', {
+  PIPELINEID: stringtype(),
+  STAGEID: stringtype(),
+  STAGEPATH: optionaltype(arraytype()),
+  SOURCEID: optionaltype(stringtype()),
+  EVENT: optionaltype(stringtype()),
+  TRIGGER: optionaltype(anytype()),
+  CONTROL: optionaltype(anytype()),
+  ELEMENTS: optionaltype(arraytype()),
+  BRIEFCASE: optionaltype(objecttype()),
+  OPTIONS: optionaltype(objecttype()),
+  STAGE: optionaltype(anytype()),
+  ENV: optionaltype(anytype()),
+  VARIABLE: optionaltype(stringtype()),
+  CONDITION: optionaltype(anytype()),
+  DELAY: optionaltype(anytype()),
+  READ: optionaltype(anytype())
+});
+
+function VARIABLEVALUEOF(SNAPSHOT, VARIABLE) {
+  if (typeof compilepathaccessor === 'function') return compilepathaccessor(VARIABLE)(SNAPSHOT);
+  return SNAPSHOT ? SNAPSHOT[VARIABLE] : undefined;
+}
+
+function VARIABLECONDITIONMET(CONDITION, VALUE, SNAPSHOT) {
+  if (typeof CONDITION === 'function') return CONDITION(VALUE, SNAPSHOT) === true;
+  if (CONDITION === null || CONDITION === undefined) return VALUE !== undefined && VALUE !== null && VALUE !== false;
+  if (typeof CONDITION === 'string') return String(VALUE) === CONDITION;
+  return VALUE === CONDITION;
+}
+
+function EVENTHANDLER_REGISTERVARIABLEMONITOR(ENV, ARGS) {
+  var NEXTENV = ENSUREEVENTSLICE(ENV);
+  var EVENTSLICE = NEXTENV.events;
+  if (!EVENTSLICE.TRIGGERS) EVENTSLICE.TRIGGERS = CREATETRIGGERREGISTRY();
+  if (!EVENTSLICE.MONITORS) EVENTSLICE.MONITORS = {};
+  var TRIGGER = (ARGS.TRIGGER && typeof ARGS.TRIGGER === 'object') ? ARGS.TRIGGER : {};
+  var VARIABLE = (typeof ARGS.VARIABLE === 'string' && ARGS.VARIABLE.length > 0)
+    ? ARGS.VARIABLE
+    : ((typeof TRIGGER.VARIABLE === 'string' && TRIGGER.VARIABLE.length > 0) ? TRIGGER.VARIABLE : (ARGS.SOURCEID || ''));
+  var CONDITION = (ARGS.CONDITION !== undefined && ARGS.CONDITION !== null) ? ARGS.CONDITION : (TRIGGER.CONDITION || null);
+  var DELAY = (typeof ARGS.DELAY === 'number' && ARGS.DELAY > 0)
+    ? ARGS.DELAY
+    : ((typeof TRIGGER.DELAY === 'number' && TRIGGER.DELAY > 0) ? TRIGGER.DELAY : 50);
+  var READ = (typeof ARGS.READ === 'function') ? ARGS.READ : null;
+  if (!VARIABLE) return { ENV: NEXTENV, RESPONSE: { error: '[registervariablemonitor] variable name required' } };
+  var KEY = TRIGGERKEY(ARGS.PIPELINEID, ARGS.STAGEID, ARGS.CONTROL && ARGS.CONTROL.trigger && ARGS.CONTROL.trigger.id ? ARGS.CONTROL.trigger.id : ARGS.STAGEID);
+  var PREVIOUS = GETTRIGGERMAP(EVENTSLICE.TRIGGERS)[KEY] || null;
+  if (PREVIOUS && typeof PREVIOUS.CANCEL === 'function') PREVIOUS.CANCEL();
+  var RECORD = {
+    KEY: KEY, PIPELINEID: ARGS.PIPELINEID, STAGEID: ARGS.STAGEID, STAGEPATH: ARGS.STAGEPATH || [],
+    KIND: 'variable', VARIABLE: VARIABLE, EVENT: 'variable', SOURCEID: VARIABLE, DOMEVENT: null,
+    STAGE: (ARGS.STAGE && typeof ARGS.STAGE === 'object') ? ARGS.STAGE : {},
+    ENV: ARGS.ENV || {}, OPTIONS: ARGS.OPTIONS || {}, FIRECOUNT: 0, LAST: false
+  };
+  var TICK = function() {
+    try {
+      var SNAPSHOT = READ ? READ() : {};
+      var VALUE = VARIABLEVALUEOF(SNAPSHOT, VARIABLE);
+      var MET = false;
+      try { MET = VARIABLECONDITIONMET(CONDITION, VALUE, SNAPSHOT); } catch (e) { MET = false; }
+      if (MET && RECORD.LAST !== true) {
+        RECORD.FIRECOUNT += 1;
+        TRIGGERFIRE(RECORD, { KIND: 'variable', TYPE: 'variable', VARIABLE: VARIABLE, VALUE: VALUE, TIMESTAMP: Date.now() });
+      }
+      RECORD.LAST = MET === true;
+    } catch (tickerr) {
+      RECORD.LAST = false;
+    }
+  };
+  RECORD.TIMER = setInterval(TICK, DELAY);
+  RECORD.CANCEL = function() {
+    if (RECORD.TIMER !== null) { clearInterval(RECORD.TIMER); RECORD.TIMER = null; }
+    if (typeof UNREGISTERTRIGGER === 'function') UNREGISTERTRIGGER(EVENTSLICE.TRIGGERS, KEY);
+  };
+  REGISTERTRIGGER(EVENTSLICE.TRIGGERS, KEY, RECORD);
+  if (!EVENTSLICE.MONITORS[VARIABLE]) EVENTSLICE.MONITORS[VARIABLE] = [];
+  EVENTSLICE.MONITORS[VARIABLE].push(KEY);
+  return { ENV: NEXTENV, RESPONSE: { REGISTERED: true, KIND: 'variable', VARIABLE: VARIABLE, KEY: KEY } };
+}
+
+REGISTERACTORMESSAGE('EVENTACTOR', REGISTERVARIABLEMONITORTYPE, EVENTHANDLER_REGISTERVARIABLEMONITOR);
 
 var EVENTBEHAVIOR = makebehaviour('EVENTACTOR');
 REGISTERDISPATCH('EVENTACTOR', EVENTBEHAVIOR);

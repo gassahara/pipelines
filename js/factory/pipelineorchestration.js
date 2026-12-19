@@ -189,13 +189,46 @@ function processpipelineelement(el, pipelinename, stagepath, inherited, options)
   return wrapcompiledfn(innerfn, 'pipeline', elementid, 'pipeline');
 }
 
+// Resolve `ref: '<name>'` against the REFREGISTRYBLOCK: a saved STAGE value in another
+// file is merged with the referencing stage's overrides (id/control/elements/attrs).
+function resolvestageelement(stage) {
+  if (!stage || typeof stage !== 'object') return stage;
+  if (typeof stage.ref !== 'string' || stage.ref.length === 0) return stage;
+  var REFD = (typeof getref === 'function') ? getref(stage.ref) : null;
+  if (!REFD || REFD.element !== 'STAGE') return stage;
+  var MERGED = {};
+  Object.keys(REFD).forEach(function(k) {
+    if (k !== 'element' && k !== 'token') MERGED[k] = REFD[k];
+  });
+  Object.keys(stage).forEach(function(k) {
+    if (k === 'element' || k === 'token' || k === 'ref') return;
+    if (stage[k] !== undefined) MERGED[k] = stage[k];
+  });
+  MERGED.element = 'STAGE';
+  MERGED.token = stage.token || REFD.token;
+  MERGED.ref = stage.ref;
+  MERGED.id = stage.id || REFD.id;
+  if (stage.control === null || stage.control === undefined) MERGED.control = REFD.control;
+  if (!Array.isArray(stage.elements) || stage.elements.length === 0) MERGED.elements = REFD.elements || [];
+  return MERGED;
+}
+
+// Two RUN TYPES: SYNC (default; the stage blocks until its blocks finish) and ASYNC
+// (the stage starts and does not block the pipeline).
+function stageruntype(stage) {
+  if (!stage) return 'sync';
+  if (stage.run === 'async' || stage.async === true) return 'async';
+  if (stage.control && stage.control.run === 'async') return 'async';
+  return 'sync';
+}
+
 function registereventstage(stage, pipelinename, stagepath, env, options) {
   var CONTROL = stage.control || {};
   var TRIGGER = null;
-  var DECL = CONTROL.trigger;
+  var DECL = (CONTROL.trigger !== undefined && CONTROL.trigger !== null) ? CONTROL.trigger : stage.trigger;
   if (DECL !== undefined && DECL !== null) {
     if (typeof DECL !== 'object' || DECL.element !== 'BLOCK') {
-      return Promise.reject(new Error('[registereventstage] EVENT stage control.trigger must be a block value'));
+      return Promise.reject(new Error('[registereventstage] EVENT stage trigger must be a block value'));
     }
     try {
       var constants = makecompilerconstants(options || {});
@@ -208,6 +241,11 @@ function registereventstage(stage, pipelinename, stagepath, env, options) {
     if (!TRIGGER) {
       return Promise.reject(new Error('[registereventstage] trigger block ' + String(DECL.id) + ' produced no trigger'));
     }
+  } else if (CONTROL.variable !== undefined && CONTROL.variable !== null) {
+    TRIGGER = Object.freeze({
+      KIND: 'variable', VARIABLE: String(CONTROL.variable),
+      CONDITION: CONTROL.condition || null, DELAY: CONTROL.delay || null
+    });
   } else {
     var sourceid = CONTROL.sourceid;
     var event = CONTROL.event;
@@ -216,7 +254,7 @@ function registereventstage(stage, pipelinename, stagepath, env, options) {
     }
     TRIGGER = Object.freeze({
       KIND: 'element', SOURCEID: sourceid, EVENT: event,
-      DOMEVENT: TRIGGEREVENTALIASES[event] || event
+      DOMEVENT: (typeof TRIGGEREVENTALIASES !== 'undefined' && TRIGGEREVENTALIASES[event]) ? TRIGGEREVENTALIASES[event] : event
     });
   }
   var payload = {
@@ -233,7 +271,16 @@ function registereventstage(stage, pipelinename, stagepath, env, options) {
     BRIEFCASE: stage.briefcase || {},
     OPTIONS: options || {}
   };
-  return sendandawait('EVENTACTOR', 'REGISTEREVENTLISTENER', payload, mailboxresolve('mailboxwaittimeout'), 'EVENTLISTENERREGISTERED')
+  // Variable monitoring: EVENTACTOR polls READ() for the live env and evaluates the
+  // condition function passed with the trigger; no backchannel is used.
+  var MESSAGE = (TRIGGER.KIND === 'variable') ? 'REGISTERVARIABLEMONITOR' : 'REGISTEREVENTLISTENER';
+  if (TRIGGER.KIND === 'variable') {
+    payload.READ = function() { return env || {}; };
+    payload.VARIABLE = TRIGGER.VARIABLE;
+    payload.CONDITION = TRIGGER.CONDITION;
+    payload.DELAY = TRIGGER.DELAY;
+  }
+  return sendandawait('EVENTACTOR', MESSAGE, payload, mailboxresolve('mailboxwaittimeout'), 'EVENTLISTENERREGISTERED')
     .then(function(response) {
       if (response && response.error) {
         throw new Error('[registereventstage] Registration failed for ' + stage.id + ': ' + response.error);
@@ -379,11 +426,17 @@ function runrecovery(stage, pipelinename, stagepath, env, options, runblocks) {
 
 function runstage(stage, pipelinename, stagepath, env, options, runblocks) {
   if (!stage) return Promise.resolve(env);
+  stage = resolvestageelement(stage);
   var kind = (stage.control && stage.control.command) || null;
 
-  if (kind === 'EVENT') {
+  if (kind === 'EVENT' || kind === 'DOM' || kind === 'VARIABLE') {
     return registereventstage(stage, pipelinename, stagepath, env, options)
       .then(function() { return env; });
+  }
+
+  if (kind === 'BOOT' || stage.boot === true) {
+    // BOOT stages run sequentially at initialization (sync run).
+    return orchestratestage(stage, pipelinename, env, stagepath, options, runblocks);
   }
 
   if (kind === 'LOOP') {
@@ -394,7 +447,7 @@ function runstage(stage, pipelinename, stagepath, env, options, runblocks) {
     return runrecovery(stage, pipelinename, stagepath, env, options, runblocks);
   }
 
-  if (stage.async === true) {
+  if (stageruntype(stage) === 'async') {
     return callwithstack(
       null,
       'nested-stage:' + stage.id,

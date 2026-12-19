@@ -15,6 +15,7 @@ var DOMQUERYCOMMANDS = Object.freeze({
   getscreen: Object.freeze({ CMD: "getscreen", KIND: "getter", MSGTYPE: "GETSCREEN", MEMBERS: Object.freeze([]), BLOCKPROPS: Object.freeze([]), IDEXEMPT: true, REQUIREDPROPS: Object.freeze([]) }),
   matchmedia: Object.freeze({ CMD: "matchmedia", KIND: "getter", MSGTYPE: "MATCHMEDIA", MEMBERS: Object.freeze(["QUERY"]), BLOCKPROPS: Object.freeze(["query"]), IDEXEMPT: true, REQUIREDPROPS: Object.freeze([]) }),
   getelements: Object.freeze({ CMD: "getelements", KIND: "getter", MSGTYPE: "GETELEMENTS", MEMBERS: Object.freeze(["ID","TAGNAME","LIMIT"]), BLOCKPROPS: Object.freeze(["id","tagname","limit"]), IDEXEMPT: false, REQUIREDPROPS: Object.freeze([]) }),
+  getelement: Object.freeze({ CMD: "getelement", KIND: "getter", MSGTYPE: "GETELEMENT", MEMBERS: Object.freeze(["ID"]), BLOCKPROPS: Object.freeze(["id"]), IDEXEMPT: false, REQUIREDPROPS: Object.freeze([]) }),
   checkoverflow: Object.freeze({ CMD: "checkoverflow", KIND: "getter", MSGTYPE: "CHECKOVERFLOW", MEMBERS: Object.freeze(["ID","OPTIONS"]), BLOCKPROPS: Object.freeze(["id","options"]), IDEXEMPT: false, REQUIREDPROPS: Object.freeze([]) }),
   checkspacing: Object.freeze({ CMD: "checkspacing", KIND: "getter", MSGTYPE: "CHECKSPACING", MEMBERS: Object.freeze(["ID","OPTIONS"]), BLOCKPROPS: Object.freeze(["id","options"]), IDEXEMPT: false, REQUIREDPROPS: Object.freeze([]) }),
   checkoverlap: Object.freeze({ CMD: "checkoverlap", KIND: "getter", MSGTYPE: "CHECKOVERLAP", MEMBERS: Object.freeze(["ID","OPTIONS"]), BLOCKPROPS: Object.freeze(["id","options"]), IDEXEMPT: false, REQUIREDPROPS: Object.freeze([]) }),
@@ -50,6 +51,38 @@ function DOMQUERYTABLEFROMCOMMANDS(FIELD) {
 var DOMQUERYMESSAGEFIELDS = DOMQUERYTABLEFROMCOMMANDS('MEMBERS');
 
 var DOMQUERYBLOCKPROPERTIES = DOMQUERYTABLEFROMCOMMANDS('BLOCKPROPS');
+
+// Normalise a DOM object | id string | array of either into a flat list of elements.
+function DOMWALKELEMENTS(SUBJECT) {
+  var OUT = [];
+  function add(S) {
+    if (S === null || S === undefined) return;
+    if (Array.isArray(S)) { S.forEach(add); return; }
+    if (typeof S === 'string') {
+      if (typeof document !== 'undefined' && typeof document.getElementById === 'function') {
+        var EL = document.getElementById(S);
+        if (EL) OUT.push(EL);
+      }
+      return;
+    }
+    if (typeof S === 'object') OUT.push(S);
+  }
+  add(SUBJECT);
+  return OUT;
+}
+
+// Full subtree of a DOM element (element + descendants).
+function DOMDESCENDANTS(EL) {
+  var OUT = [];
+  function walk(NODE) {
+    if (!NODE) return;
+    OUT.push(NODE);
+    var KIDS = NODE.children || [];
+    for (var I = 0; I < KIDS.length; I += 1) walk(KIDS[I]);
+  }
+  walk(EL);
+  return OUT;
+}
 
 function WITHELEMENT(ID, REJECT, FN) {
   if (!ID || typeof ID !== 'string') {

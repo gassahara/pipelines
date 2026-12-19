@@ -152,6 +152,24 @@ function CONTAINEROUT(KIND, ID, OBJECT, NAME, REPLY) {
   return OUT;
 }
 
+// Return the LIVE DOM OBJECT for the constructed container as a value usable by other
+// blocks (passed through the GETELEMENT message of RENDERACTOR).
+function CONTAINERLIVE(OUT, KIND, ELEMENTID) {
+  if (typeof ELEMENTID !== 'string' || ELEMENTID.length === 0) {
+    OUT[KIND + 'dom'] = null;
+    return Promise.resolve(OUT);
+  }
+  return sendandawait('RENDERACTOR', 'GETELEMENT', { ID: ELEMENTID }, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT')
+    .then(function (DOM) {
+      OUT[KIND + 'dom'] = (DOM && typeof DOM === 'object' && DOM.ERROR === undefined) ? DOM : null;
+      return OUT;
+    })
+    .catch(function () {
+      OUT[KIND + 'dom'] = null;
+      return OUT;
+    });
+}
+
 function CONTAINERBIND(KIND, TYPE, MERGED, ID, SIG) {
   var PROPS = (MERGED && MERGED.command && MERGED.command.properties) ? MERGED.command.properties : {};
   return function (env) {
@@ -162,13 +180,17 @@ function CONTAINERBIND(KIND, TYPE, MERGED, ID, SIG) {
       if (typeof OBJECT.settleNow !== 'function') {
         var UNSETTLED = CONTAINEROUT(KIND, ID, OBJECT, NAME, REPLY);
         UNSETTLED[KIND + 'settle'] = null;
-        return wrapblockresult(UNSETTLED, SIG);
+        return CONTAINERLIVE(UNSETTLED, KIND, UNSETTLED[KIND + 'element']).then(function (FINAL) {
+          return wrapblockresult(FINAL, SIG);
+        });
       }
       return OBJECT.settleNow().then(function (SETTLE) {
         var OUT = CONTAINEROUT(KIND, ID, OBJECT, NAME, REPLY);
         OUT[KIND + 'settle'] = SETTLE;
         if (OBJECT.layout !== null) OUT[KIND + 'layout'] = OBJECT.layout;
-        return wrapblockresult(OUT, SIG);
+        return CONTAINERLIVE(OUT, KIND, OUT[KIND + 'element']).then(function (FINAL) {
+          return wrapblockresult(FINAL, SIG);
+        });
       });
     });
   };

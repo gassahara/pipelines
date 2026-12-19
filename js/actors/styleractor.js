@@ -61,6 +61,59 @@ function ENSURESTYLESLICE(ENV) {
 var STYLEBEHAVIOR = makebehaviour('STYLERACTOR');
 REGISTERDISPATCH('STYLERACTOR', STYLEBEHAVIOR);
 
+// Rule application on the DOM: a JS function passed as a property (FN) and/or rules DSL
+// (RULES) applied through the style engine. ARGS.OBJECT is a live DOM object, id, or array.
+var APPLYSTYLETYPE = messagetype('APPLYSTYLE', {
+  OBJECT: anytype(),
+  ENV: optionaltype(anytype()),
+  FN: optionaltype(anytype()),
+  RULES: optionaltype(anytype()),
+  AXES: optionaltype(anytype())
+});
+
+function STYLESNAPSHOTOF(EL) {
+  var OUT = {};
+  if (!EL || !EL.style) return OUT;
+  try {
+    Object.keys(EL.style).forEach(function (K) { if (typeof EL.style[K] !== 'function') OUT[K] = EL.style[K]; });
+    if (typeof EL.style.length === 'number') {
+      for (var I = 0; I < EL.style.length; I += 1) {
+        var P = EL.style[I];
+        if (typeof EL.style.getPropertyValue === 'function') OUT[P] = EL.style.getPropertyValue(P);
+      }
+    }
+  } catch (E) { }
+  return OUT;
+}
+
+function STYLEHANDLER_APPLYSTYLE(ENV, ARGS) {
+  var LIST = (typeof DOMWALKELEMENTS === 'function') ? DOMWALKELEMENTS(ARGS.OBJECT) : [];
+  var APPLIED = 0;
+  var RULESAPPLIED = 0;
+  var FN = (typeof ARGS.FN === 'function') ? ARGS.FN : null;
+  var CONTEXTENV = (ARGS.ENV && typeof ARGS.ENV === 'object') ? ARGS.ENV : (ENV || {});
+  var SC = (typeof getstylizercore === 'function') ? getstylizercore() : (typeof stylizercore !== 'undefined' ? stylizercore : null);
+  var RULES = Array.isArray(ARGS.RULES) ? ARGS.RULES : [];
+  LIST.forEach(function (EL) {
+    if (FN) {
+      FN(EL, CONTEXTENV);
+      STYLETABLERECORD(EL, STYLESNAPSHOTOF(EL));
+      APPLIED += 1;
+    }
+    if (RULES.length > 0 && typeof SUREWRITESTYLEATTRS === 'function') {
+      RULESAPPLIED += SUREWRITESTYLEATTRS(EL, RULES, SC, ARGS.AXES || []);
+      STYLETABLERECORD(EL, STYLESNAPSHOTOF(EL));
+    }
+  });
+  var ENTRIES = [];
+  LIST.forEach(function (EL) {
+    if (EL && EL.id && STYLETABLEGET(EL.id)) ENTRIES.push(STYLETABLEGET(EL.id));
+  });
+  return { RESPONSE: { APPLIED: APPLIED, RULESAPPLIED: RULESAPPLIED, ENTRIES: ENTRIES } };
+}
+
+REGISTERACTORMESSAGE('STYLERACTOR', APPLYSTYLETYPE, STYLEHANDLER_APPLYSTYLE);
+
 var STYLERACTORHANDLE = null;
 function STYLERACTORHANDLEINSTANCE() {
   if (!STYLERACTORHANDLE) STYLERACTORHANDLE = CREATEACTORHANDLE('STYLERACTOR');

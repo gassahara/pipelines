@@ -60,6 +60,68 @@ function ENSURELAYOUTSLICE(ENV) {
 var LAYOUTBEHAVIOR = makebehaviour('LAYOUTACTOR');
 REGISTERDISPATCH('LAYOUTACTOR', LAYOUTBEHAVIOR);
 
+// Layout rule application: a JS function passed as property FN and/or rules DSL (RULES)
+// over a DOM object / id / array. Rules see the element's context and content.
+var APPLYLAYOUTTYPE = messagetype('APPLYLAYOUT', {
+  OBJECT: anytype(),
+  ENV: optionaltype(anytype()),
+  FN: optionaltype(anytype()),
+  RULES: optionaltype(anytype())
+});
+
+function LAYOUTSNAPSHOTOF(EL) {
+  var OUT = {};
+  if (!EL || !EL.style) return OUT;
+  try {
+    Object.keys(EL.style).forEach(function (K) { if (typeof EL.style[K] !== 'function') OUT[K] = EL.style[K]; });
+  } catch (E) { }
+  return OUT;
+}
+
+function LAYOUTRULEMATCH(RULE, EL) {
+  if (!RULE || typeof RULE !== 'object') return false;
+  if (RULE.id && EL.id !== RULE.id) return false;
+  if (RULE.tag && EL.tagName && String(EL.tagName).toLowerCase() !== String(RULE.tag).toLowerCase()) return false;
+  if (RULE.class && !(EL.classList && typeof EL.classList.contains === 'function' && EL.classList.contains(RULE.class))) return false;
+  return true;
+}
+
+function LAYOUTHANDLER_APPLYLAYOUT(ENV, ARGS) {
+  var LIST = (typeof DOMWALKELEMENTS === 'function') ? DOMWALKELEMENTS(ARGS.OBJECT) : [];
+  var APPLIED = 0;
+  var RULESAPPLIED = 0;
+  var FN = (typeof ARGS.FN === 'function') ? ARGS.FN : null;
+  var CONTEXTENV = (ARGS.ENV && typeof ARGS.ENV === 'object') ? ARGS.ENV : (ENV || {});
+  var RULES = Array.isArray(ARGS.RULES) ? ARGS.RULES : [];
+  LIST.forEach(function (ROOTEL) {
+    var TARGETS = (typeof DOMDESCENDANTS === 'function') ? DOMDESCENDANTS(ROOTEL) : [ROOTEL];
+    TARGETS.forEach(function (EL) {
+      if (FN) {
+        FN(EL, CONTEXTENV);
+        LAYOUTTABLERECORD(EL, { KIND: 'fn', PROPS: LAYOUTSNAPSHOTOF(EL) });
+        APPLIED += 1;
+      }
+      RULES.forEach(function (RULE) {
+        if (!LAYOUTRULEMATCH(RULE, EL)) return;
+        if (typeof RULE.fn === 'function') {
+          RULE.fn(EL, CONTEXTENV);
+          LAYOUTTABLERECORD(EL, { KIND: 'rule', PROPS: RULE.props || LAYOUTSNAPSHOTOF(EL) });
+          RULESAPPLIED += 1;
+          return;
+        }
+        if (RULE.props && typeof RULE.props === 'object') {
+          Object.keys(RULE.props).forEach(function (P) { EL.style[P] = RULE.props[P]; });
+          LAYOUTTABLERECORD(EL, { KIND: 'rule', PROPS: RULE.props });
+          RULESAPPLIED += 1;
+        }
+      });
+    });
+  });
+  return { RESPONSE: { APPLIED: APPLIED, RULESAPPLIED: RULESAPPLIED } };
+}
+
+REGISTERACTORMESSAGE('LAYOUTACTOR', APPLYLAYOUTTYPE, LAYOUTHANDLER_APPLYLAYOUT);
+
 var LAYOUTACTORHANDLE = null;
 function LAYOUTACTORHANDLEINSTANCE() {
   if (!LAYOUTACTORHANDLE) LAYOUTACTORHANDLE = CREATEACTORHANDLE('LAYOUTACTOR');

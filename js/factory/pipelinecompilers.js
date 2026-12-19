@@ -6,8 +6,54 @@ function makeprogram(src, provides) {
   return { src: src, provides: provides };
 }
 
-function makestage(id, control) {
-  return { element: 'STAGE', id: id, control: control, elements: [], token: GENERATETAG() };
+function makestage(id, control, attrs) {
+  var stage = { element: 'STAGE', id: id, control: control, elements: [], token: GENERATETAG() };
+  var a = attrs || {};
+  Object.keys(a).forEach(function(k) {
+    if (k === 'element' || k === 'token' || k === 'elements') return;
+    stage[k] = a[k];
+  });
+  return stage;
+}
+
+// REF registry: a STAGE or BLOCK instance saved in a file and referred to by name.
+// Encapsulated in a block so no bare global is exposed.
+var REFREGISTRYBLOCK = { current: Object.freeze({}) };
+
+function registerref(NAME, VALUE) {
+  if (typeof NAME !== 'string' || NAME.length === 0) {
+    throw new Error('[registerref] NAME must be a non-empty string');
+  }
+  if (!VALUE || typeof VALUE !== 'object' || (VALUE.element !== 'STAGE' && VALUE.element !== 'BLOCK')) {
+    throw new Error('[registerref] VALUE must be a STAGE or BLOCK value');
+  }
+  var NEXT = {};
+  Object.keys(REFREGISTRYBLOCK.current).forEach(function(k) { NEXT[k] = REFREGISTRYBLOCK.current[k]; });
+  NEXT[NAME] = VALUE;
+  REFREGISTRYBLOCK.current = Object.freeze(NEXT);
+  return VALUE;
+}
+
+function getref(NAME) {
+  if (typeof NAME !== 'string' || NAME.length === 0) return null;
+  var CURRENT = REFREGISTRYBLOCK.current;
+  return Object.prototype.hasOwnProperty.call(CURRENT, NAME) ? CURRENT[NAME] : null;
+}
+
+function hasref(NAME) {
+  return getref(NAME) !== null;
+}
+
+function makeblockref(id, refname, attrs) {
+  var b = makeblock(id || refname, 'ref', null, attrs);
+  b.ref = refname;
+  return b;
+}
+
+function makestageref(id, refname, attrs) {
+  var stage = makestage(id || refname, null, attrs);
+  stage.ref = refname;
+  return stage;
 }
 
 
@@ -160,7 +206,7 @@ function execappend(p, parentref, stage) {
     attached = rebuilt;
   }
 
-  return scheduleexecution(attached, stage);
+  return attached;
 }
 
 function insertchildbytoken(node, parenttoken, child) {
@@ -182,10 +228,6 @@ function insertchildbytoken(node, parenttoken, child) {
   return nextnode;
 }
 
-
-function scheduleexecution(p, stage) {
-  return p;
-}
 
 function appendblock(stage, block) {
   if (!stage || stage.element !== 'STAGE') {

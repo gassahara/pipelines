@@ -147,6 +147,9 @@ var pipelinesmanifest = [
       'ENSUREWINDOWTRIGGEROBSERVER', 'TRIGGERWINDOWDISPATCH', 'ENSUREWINDOWKINDS',
       'ENSUREEVENTOBSERVER', 'REGISTEREVENTLISTENERTYPE', 'UNREGISTERTRIGGERTYPE',
       'EVENTHANDLER_REGISTEREVENTLISTENER', 'EVENTHANDLER_UNREGISTERTRIGGER',
+      'DOMEVENTVOCABULARY', 'DOMEVENTALLOWED',
+      'REGISTERVARIABLEMONITORTYPE', 'EVENTHANDLER_REGISTERVARIABLEMONITOR',
+      'VARIABLEVALUEOF', 'VARIABLECONDITIONMET',
       'EVENTBEHAVIOR', 'EVENTFACADE'
     ] },
   { src: 'actors/styleractor.js',
@@ -270,7 +273,8 @@ var pipelinesmanifest = [
       'makelib', 'makeprogram', 'makestage', 'makeblock', 'makepipelineelement',
       'appendlib', 'appendprogram', 'appendstage', 'appendblock', 'appendpipelineelement',
       'nodeat',
-      'createpersistentelementwrapper'
+      'REFREGISTRYBLOCK', 'registerref', 'getref', 'hasref', 'makeblockref', 'makestageref',
+      'createpersistentelementwrapper', 'compilepathaccessor'
     ] },
   { src: 'factory/blockcompilers.js',
     source: 'factory/blockcompiler.js',
@@ -280,7 +284,7 @@ var pipelinesmanifest = [
   { src: 'factory/blockcompilersblocks.js',
     source: 'factory/blockcompiler.js',
     provides: [
-      'buildtheoriesdebug_full', 'createblockcompilers'
+      'buildtheoriesdebug_full', 'createblockcompilers', 'DOMQUERYMSGTYPEFOR', 'DOMQUERYACTORFOR'
     ] },
   { src: 'factory/blockcompilerstheory.js',
     source: 'factory/blockcompiler.js',
@@ -295,6 +299,7 @@ var pipelinesmanifest = [
       'orchestratepipeline', 'loadpipelineresources',
       'resolvenextelement', 'orchestratestage',
       'processelement', 'processpipelineelement', 'registereventstage',
+      'resolvestageelement', 'stageruntype',
       'processnestedstage'
     ] },
   { src: 'factory/pipelinediagnostics.js',
@@ -310,6 +315,7 @@ var pipelinesmanifest = [
     'registerblockcompiler',
     'makecompilerconstants',
     'compileblock',
+    'resolveblockref',
     'blockcompilertools',
     'frontendbase'
   ] },
@@ -399,6 +405,16 @@ var pipelinesmanifest = [
     provides: [
       'LAYOUTMAXPASSES', 'LAYOUTRESOLVESUBJECT', 'LAYOUTRULEIDS', 'LAYOUTSEND', 'LAYOUTCENSUSOF',
       'LAYOUTBIND', 'LAYOUTSTEP', 'compilelayoutrectifyblock'
+    ] },
+  { src: 'factory/blockcompilersstyle.js',
+    requires: ['registerblockcompiler', 'DOMQUERYMSGTYPEFOR', 'DOMQUERYACTORFOR',
+      'sendandawait', 'SENDINSTRUCTION', 'mailboxresolve', 'compilepathaccessor'],
+    provides: [
+      'PARAMORDERS', 'PARAMSTONAMED', 'BLOCKPARAMS', 'PARAMRESOLVE', 'DOMIDOF', 'PARAMSMODE',
+      'GOALCOMMANDOF', 'GOALPAYLOADSEND', 'RUNGOALS',
+      'STYLERBLOCKCOMPILER', 'LAYOUTBLOCKCOMPILER', 'OPTIMIZEBLOCKCOMPILER',
+      'WRITERAPPLYCOMPILER', 'compileStyleOptimizeBlock', 'compileLayoutOptimizeBlock',
+      'compileOptimizeContrastBlock', 'compileOptimizeHarmonyBlock', 'compileOptimizeLayoutBlock'
     ] },
   { src: 'factory/asciidesign.js',
     provides: [
