@@ -488,28 +488,51 @@ function EVENTHANDLER_REGISTEREVENTLISTENER(ENV, ARGS) {
   };
 
   if (TRIGGER.KIND === 'element') {
-    ENSUREEVENTOBSERVER(EVENTSLICE);
-    if (TRIGGER.EVENT === 'hover' || TRIGGER.EVENT === 'mouseexit') {
-      var ELEMENT = (typeof document !== 'undefined') ? document.getElementById(TRIGGER.SOURCEID) : null;
-      if (!ELEMENT) return { ENV: NEXTENV, RESPONSE: { error: 'element not found: ' + TRIGGER.SOURCEID } };
-      var LISTENER = function(EVENT) {
-        RECORD.FIRECOUNT += 1;
-        TRIGGERFIRE(RECORD, {
-          KIND: 'element', TYPE: TRIGGER.EVENT, DOMEVENT: TRIGGER.DOMEVENT,
-          TARGETID: TRIGGER.SOURCEID, TIMESTAMP: Date.now()
-        });
-      };
-      ELEMENT.addEventListener(TRIGGER.DOMEVENT, LISTENER);
+    var ELEMENT = (TRIGGER.ELEMENT && typeof TRIGGER.ELEMENT === 'object') ? TRIGGER.ELEMENT : null;
+    if (!ELEMENT && typeof document !== 'undefined' && typeof TRIGGER.SOURCEID === 'string' && TRIGGER.SOURCEID.length > 0) {
+      ELEMENT = document.getElementById(TRIGGER.SOURCEID);
+    }
+    var DOMEVENT = TRIGGER.DOMEVENT || TRIGGER.EVENT;
+    if (!ELEMENT) {
+      if (DOMEVENT === 'click' || DOMEVENT === 'input' || DOMEVENT === 'change') {
+        ENSUREEVENTOBSERVER(EVENTSLICE);
+        RECORD.CANCEL = function() {
+          if (typeof UNREGISTERTRIGGER === 'function') UNREGISTERTRIGGER(EVENTSLICE.TRIGGERS, KEY);
+        };
+      } else {
+        return { ENV: NEXTENV, RESPONSE: { error: 'element not found: ' + String(TRIGGER.SOURCEID || '') } };
+      }
+    } else {
+    var GLOBALHANDLED = (DOMEVENT === 'click' || DOMEVENT === 'input' || DOMEVENT === 'change')
+      && ELEMENT.id && typeof document !== 'undefined' && document.getElementById(ELEMENT.id) === ELEMENT;
+    if (GLOBALHANDLED) {
+      ENSUREEVENTOBSERVER(EVENTSLICE);
       RECORD.CANCEL = function() {
-        if (ELEMENT && typeof ELEMENT.removeEventListener === 'function') {
-          ELEMENT.removeEventListener(TRIGGER.DOMEVENT, LISTENER);
-        }
         if (typeof UNREGISTERTRIGGER === 'function') UNREGISTERTRIGGER(EVENTSLICE.TRIGGERS, KEY);
       };
     } else {
+      var DIRECTLISTENER = function(EVENT) {
+        RECORD.FIRECOUNT += 1;
+        var TARGET = (EVENT && EVENT.target) ? EVENT.target : ELEMENT;
+        var PAYLOAD = {
+          KIND: 'element', TYPE: TRIGGER.EVENT, DOMEVENT: DOMEVENT,
+          TARGETID: (TARGET && TARGET.id) ? TARGET.id : (TRIGGER.SOURCEID || ELEMENT.id || ''),
+          KEY: (EVENT && typeof EVENT.key === 'string') ? EVENT.key : '',
+          VALUE: (TARGET && typeof TARGET.value !== 'undefined') ? TARGET.value : null,
+          SHIFT: !!(EVENT && EVENT.shiftKey === true),
+          TIMESTAMP: Date.now()
+        };
+        TRIGGERFIRE(RECORD, PAYLOAD);
+      };
+      ELEMENT.addEventListener(DOMEVENT, DIRECTLISTENER);
+      RECORD.ELEMENT = ELEMENT;
       RECORD.CANCEL = function() {
+        if (ELEMENT && typeof ELEMENT.removeEventListener === 'function') {
+          ELEMENT.removeEventListener(DOMEVENT, DIRECTLISTENER);
+        }
         if (typeof UNREGISTERTRIGGER === 'function') UNREGISTERTRIGGER(EVENTSLICE.TRIGGERS, KEY);
       };
+    }
     }
   } else if (TRIGGER.KIND === 'window' || TRIGGER.KIND === 'location' || TRIGGER.KIND === 'viewport') {
     ENSUREWINDOWKINDS(EVENTSLICE, TRIGGER.KIND);

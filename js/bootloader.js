@@ -128,6 +128,8 @@ var pipelinesmanifest = [
       'validate',
       'stylizercore',
       'formatdebugtrace',
+      'APICONFIGBLOCK',
+      'setapiconfig',
       'createapiconstants',
       'escapehtml',
       'resolvepath',
@@ -1518,6 +1520,7 @@ var boot = (function () {
   function invokerootprogram(cfg, initfn) {
     var baseenv = copyobject(cfg.baseenv, Object.keys(cfg.baseenv), 0, {});
     if (baseenv.apicfg === undefined) baseenv.apicfg = apiurls(cfg);
+    if (typeof setapiconfig === 'function') setapiconfig(baseenv.apicfg);
     return Promise.resolve().then(function() {
       return initfn({
         autorun: cfg.autorun,

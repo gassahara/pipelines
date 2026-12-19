@@ -293,7 +293,9 @@ function CONTAINERFIELDATTRS(FIELDID, FIELD) {
 
 function CONTAINERFIELDMARKUP(FIELDID, FIELD) {
   var NAME = CONTAINERESCAPE(FIELD.name || FIELD.label || FIELDID);
-  var LABEL = '<label for="' + FIELDID + '">' + CONTAINERESCAPE(FIELD.label || FIELD.name || '') + '</label>';
+  var LABELID = CONTAINERSUFFIX(FIELDID, '-label');
+  var ROWID = CONTAINERSUFFIX(FIELDID, '-row');
+  var LABEL = '<label id="' + LABELID + '" for="' + FIELDID + '">' + CONTAINERESCAPE(FIELD.label || FIELD.name || '') + '</label>';
   var ATTRS = CONTAINERFIELDATTRS(FIELDID, FIELD);
   var CONTROL;
   if (FIELD.control === 'button') {
@@ -309,7 +311,7 @@ function CONTAINERFIELDMARKUP(FIELDID, FIELD) {
     CONTROL = '<input' + ATTRS + ' type="' + CONTAINERESCAPE(FIELD.type || 'text') +
       '" name="' + NAME + '" value="' + CONTAINERESCAPE(VALUE) + '"' + EXTRA + ' />';
   }
-  return '<p>' + LABEL + ' ' + CONTROL + '</p>';
+  return '<div id="' + ROWID + '">' + LABEL + ' ' + CONTROL + '</div>';
 }
 
 function CONTAINERFIELDIDLIST(ID, SPEC) {
@@ -317,6 +319,19 @@ function CONTAINERFIELDIDLIST(ID, SPEC) {
   return FIELDS.map(function (FIELD, INDEX) {
     return CONTAINERFIELDIDOF(ID, FIELD || {}, INDEX);
   });
+}
+
+function CONTAINERFINDBYID(ROOT, ID) {
+  if (!ROOT || !ID) return null;
+  if (ROOT.id === ID) return ROOT;
+  var KIDS = ROOT.children || [];
+  var INDEX = 0;
+  while (INDEX < KIDS.length) {
+    var FOUND = CONTAINERFINDBYID(KIDS[INDEX], ID);
+    if (FOUND) return FOUND;
+    INDEX = INDEX + 1;
+  }
+  return null;
 }
 
 function CONTAINERFIELDSMARKUP(ID, SPEC) {
@@ -951,12 +966,14 @@ function RENDERHANDLER_MODALFORM(ENV, ARGS) {
   CLOSE.setAttribute('aria-label', 'Close');
   CLOSE.appendChild(document.createTextNode('\u00d7'));
   HOST.appendChild(CLOSE);
-  var FORM = document.createElement('form');
+  var FORM = document.createElement('div');
   FORM.id = FORMID;
-  var HEADING = (SPEC.title ? '<h3>' + CONTAINERESCAPE(SPEC.title) + '</h3>' : '');
+  FORM.setAttribute('role', 'form');
+  if (SPEC.title) FORM.setAttribute('aria-label', String(SPEC.title));
+  var TITLEID = CONTAINERSUFFIX(FORMID, '-title');
+  var HEADING = (SPEC.title ? '<h3 id="' + TITLEID + '">' + CONTAINERESCAPE(SPEC.title) + '</h3>' : '');
   var BODY = CONTAINERFIELDSMARKUP(ID, SPEC);
-  var SUBMIT = '<button type="submit">' + CONTAINERESCAPE((SPEC.submit || 'Submit')) + '</button>';
-  var WRITTEN = CONTAINERAPPLYTRANSFORMERS(HEADING + BODY + SUBMIT, ARGS.TRANSFORMERS,
+  var WRITTEN = CONTAINERAPPLYTRANSFORMERS(HEADING + BODY, ARGS.TRANSFORMERS,
     CONTAINERFIELDIDLIST(ID, SPEC));
   FORM.innerHTML = WRITTEN.MARKUP;
   HOST.appendChild(FORM);
@@ -965,9 +982,38 @@ function RENDERHANDLER_MODALFORM(ENV, ARGS) {
   STATUS.setAttribute('role', 'status');
   STATUS.setAttribute('aria-live', 'polite');
   HOST.appendChild(STATUS);
+  var FIELDIDS = CONTAINERFIELDIDLIST(ID, SPEC);
+  var ELEMENTS = {};
+  var ELEMENTLIST = [];
+  var ELEMENTIDS = [];
+  function register(ELID, EL) {
+    if (!ELID) return;
+    ELEMENTS[ELID] = EL || null;
+    ELEMENTIDS.push(ELID);
+    if (EL) ELEMENTLIST.push(EL);
+  }
+  register(TITLEID, CONTAINERFINDBYID(FORM, TITLEID));
+  var FIELDS = {};
+  var LABELS = {};
+  var ROWS = {};
+  FIELDIDS.forEach(function (FID) {
+    var EL = CONTAINERFINDBYID(FORM, FID) || document.getElementById(FID);
+    var LABEL = CONTAINERFINDBYID(FORM, CONTAINERSUFFIX(FID, '-label'));
+    var ROW = CONTAINERFINDBYID(FORM, CONTAINERSUFFIX(FID, '-row'));
+    FIELDS[FID] = EL || null;
+    LABELS[FID] = LABEL || null;
+    ROWS[FID] = ROW || null;
+    register(CONTAINERSUFFIX(FID, '-row'), ROW);
+    register(CONTAINERSUFFIX(FID, '-label'), LABEL);
+    register(FID, EL);
+  });
+  register(CLOSEID, CLOSE);
+  register(STATUSID, STATUS);
   var RECORD = { HOSTID: HOSTID, BACKDROPID: WANTBACKDROP ? BACKDROPID : null,
-    CLOSEID: CLOSEID, FORMID: FORMID, STATUSID: STATUSID, FOCUSED: FOCUSED,
-    INERTEL: INERTEL, SPEC: SPEC };
+    CLOSEID: CLOSEID, FORMID: FORMID, TITLEID: TITLEID, STATUSID: STATUSID, FOCUSED: FOCUSED,
+    INERTEL: INERTEL, SPEC: SPEC, FIELDIDS: FIELDIDS, ELEMENTS: ELEMENTS,
+    ELEMENTIDS: ELEMENTIDS, FIELDS: FIELDS, LABELS: LABELS, ROWS: ROWS,
+    FORMELEMENT: FORM, HOSTELEMENT: HOST, CLOSEELEMENT: CLOSE, STATUSELEMENT: STATUS };
   CONTAINERMODALS[ID] = RECORD;
   var CLOSEFN = function () { CONTAINERCLOSEMODAL(ID); };
   if (CONTAINERHAS(CLOSEON, 'close')) CLOSE.addEventListener('click', CLOSEFN);
@@ -1016,8 +1062,23 @@ function RENDERHANDLER_MODALFORM(ENV, ARGS) {
     STATUSID: STATUSID,
     PARTS: { host: HOSTID, backdrop: WANTBACKDROP ? BACKDROPID : null, close: CLOSEID,
              form: FORMID, status: STATUSID },
-    OBJECT: { id: ID, host: HOSTID, form: FORMID, title: (SPEC.title || ''),
-              fields: (SPEC.fields && typeof SPEC.fields.length === 'number') ? SPEC.fields.length : 0 },
+    OBJECT: { id: ID, host: HOSTID, form: FORMID, close: CLOSEID, status: STATUSID,
+              title: (SPEC.title || ''), titleid: TITLEID, fieldids: FIELDIDS.slice(),
+              elementids: ELEMENTIDS.slice(),
+              fields: (SPEC.fields && typeof SPEC.fields.length === 'number') ? SPEC.fields.length : 0,
+              elements: ELEMENTS },
+    FIELDIDS: FIELDIDS.slice(),
+    ELEMENTIDS: ELEMENTIDS.slice(),
+    ELEMENTS: ELEMENTS,
+    FIELDS: FIELDS,
+    LABELS: LABELS,
+    ROWS: ROWS,
+    ELEMENTLIST: ELEMENTLIST,
+    FORMELEMENT: FORM,
+    HOSTELEMENT: HOST,
+    BACKDROPELEMENT: DIM,
+    CLOSEELEMENT: CLOSE,
+    STATUSELEMENT: STATUS,
     RULES: CONTAINERCLOSERULES(RECORD),
     TRANSFORMERS: WRITTEN.REFUSED ? 'refused' : 'applied'
   } };

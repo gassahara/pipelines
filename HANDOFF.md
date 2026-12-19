@@ -410,6 +410,60 @@ compaction (parser grammar/pruning, large handler bodies), not file consolidatio
 4. Drift rows are recorded, not silently patched: W2 removes the `owner/types` declaration rather
    than adding four more hand-maintained rows.
 
+## 3h. FRAMEWORK MODALFORM ABSTRACTION + FRONTEND MIGRATION (2026-12-19)
+
+- **MODALFORM abstraction** (`js/actors/containers.js`, `js/parser.js`):
+  - No implicit submit button; modalform renders its spec into a `role=form` container, keeps
+    the close/status parts, and gives every spec element an id (title `<formid>-title`,
+    field row `<fieldid>-row`, label `<fieldid>-label`, control `<fieldid>`).
+  - The response returns BOTH the general object and the configured elements: `FIELDIDS`,
+    `ELEMENTIDS`, `ELEMENTS` (id -> live DOM element), `FIELDS`, `LABELS`, `ROWS`,
+    `ELEMENTLIST`, `FORMELEMENT`, `HOSTELEMENT`, `BACKDROPELEMENT`, `CLOSEELEMENT`,
+    `STATUSELEMENT`. `OBJECT` carries `fieldids`, `elementids`, `elements`, form/host ids.
+  - Block outputs: `<objectname>` (general object), `modalformobject`, `modalformid`,
+    `modalformelement`, `modalformlayout`, `modalformsettle`, `modalparts`, plus unique
+    keys prefixed by the objectname: `<name>fields`, `<name>elements`, `<name>elementids`,
+    `<name>all`, `<name>labels`, `<name>rows`, `<name>formid`, `<name>titleid`,
+    `<name>hostelement`, `<name>backdropelement`, `<name>formelement`, `<name>closeelement`,
+    `<name>statuselement`.
+  - Container outputs now include unique `<objectname>dom` live DOM for every container
+    (panel/pane/modal) and `<objectname>element` for panes; pane/modal elements can be passed
+    directly to styler/layout/optimizer blocks.
+- **Stage wiring of objects** (`js/parser.js`, `js/actors/renderactors.js`):
+  - `triggerelement` accepts `source`/`sourceid` as an env path (resolves a live element
+    object, e.g. `authmodalfields.authregister`), not only a literal id; direct listeners are
+    attached for every DOM event in the vocabulary (including keydown/focus/blur), carrying
+    `KEY`, `VALUE`, `SHIFT`, `TARGETID` in `triggerevent`. click/input/change keep the global
+    observer with lazy lookup.
+  - DOMQUERY block `id` resolves env paths (to a string id or element.id); domain block
+    subjects (`asciilayout`, `layoutrectify`, `legibilityaudit`) resolve element objects to
+    their id.
+  - Optimizer blocks accept an array of live elements in `dom` and run the goals per element
+    (sync aggregates results; async schedules each).
+- **API config block** (`js/support.js`, `js/bootloader.js`): `APICONFIGBLOCK` +
+  `setapiconfig` encapsulate descriptor `apiconfig`/`baseenv.apicfg`; `createapiconstants`
+  prefers it and keeps the legacy `window.__API_CONFIG__` fallback. Both hosts now use
+  inline `boot(...)` descriptors without `appinit.js`.
+- **Astro frontend rewritten on the new framework**: `index.html` inline `boot` with
+  frontmodules `astroview.js`/`astroanim.js`; `astro.js` root; `astroview.js` 2000 lines
+  (6 plain stages + 15 EVENT stages, substage ledger rows, auth/site/theme/relayout/status,
+  modalforms wired to triggers/optimizers, pane containers collected into a `layout` block,
+  36 ASCII drawings, 9 goal-call variants); `astroanim.js` 23 verbatim glyphs validated by
+  `ANIMATIONCOMPILEMOTION` (23/23) and verbatim diff (0), registered in a variable-trigger
+  stage so no hosts are fabricated at rest.
+- **Kitchen frontend migrated**: removed obsolete `appendlib`/`appendprogram` and
+  `window.__API_CONFIG__`, added frontend compatibility deps (`transduce`, `apidebugsites`,
+  `debugactorlogs`, `apidebugdisplayplan`), event keydown payload wiring, sheet newline fix,
+  auth portal rebuilt on three modalforms (`authidentify`/`authprove`/`authregister`) wired
+  via `authidentifyfields.*`/... and fed to `styleoptimize`, shell panel container element
+  wired into domquery/domain/panelayout stages, recipe panecontainers wired into a `layout`
+  block.
+- Gates green: framework `bootcheck.js` static 12 rows + `--boot` PASS; jsdom boot harness
+  astro (`nonLogCount 0`, `windowErrors []`) and kitchen (`nonLogCount 0`, `suspectCount 0`,
+  `windowErrors []`) PASS; all pipeline files `node --check` PASS.
+- Still open: animation glyphs are declared but not yet fired contextually from in-flight
+  call state; parser/W5 size target (800 KB) unchanged by this pass.
+
 ## 4. Next act
 
 1. W4 finish: collapse `parser.js` + `tokenscanner.js` + block compilation into one

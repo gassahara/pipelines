@@ -6221,6 +6221,12 @@ function createblockcompilers(blocktypes, inheritedkeys) {
       if (!cmd) throw new Error('[DOMQUERY] requires COMMAND');
       var props = merged.command.properties || {};
 
+      var resolvedid = props.id;
+      if (typeof resolvedid === 'string' && (containspathaccessorchars(resolvedid) || (sig.inputs || []).indexOf(resolvedid) !== -1 || Object.prototype.hasOwnProperty.call(env, resolvedid))) {
+        var IDVALUE = compilepathaccessor(resolvedid)(env);
+        if (IDVALUE && typeof IDVALUE === 'object' && typeof IDVALUE.id === 'string') resolvedid = IDVALUE.id;
+        else if (typeof IDVALUE === 'string') resolvedid = IDVALUE;
+      }
       var resolvedvalue = props.value;
       if (typeof props.value === 'string' && (containspathaccessorchars(props.value) || (sig.inputs || []).indexOf(props.value) !== -1)) {
         resolvedvalue = compilepathaccessor(props.value)(env);
@@ -6278,7 +6284,7 @@ function createblockcompilers(blocktypes, inheritedkeys) {
 
       var FIELDROW = DOMQUERYMESSAGEFIELDS[cmd] || [];
       var CANDIDATE = {
-        ID: props.id,
+        ID: resolvedid,
         VALUE: resolvedvalue,
         CLASSNAME: resolvedclassname,
         RULES: resolvedrules,
@@ -6936,19 +6942,52 @@ function TRIGGERFAIL(KIND, MESSAGE) {
 }
 
 function TRIGGERELEMENTCOMPILER(MERGED, ID, SIG, INHERITED) {
-  var SOURCEID = MERGED.sourceid;
-  if (typeof SOURCEID !== 'string' || SOURCEID.length === 0) {
+  var RAW = (MERGED.source !== undefined && MERGED.source !== null) ? MERGED.source : MERGED.sourceid;
+  if (typeof RAW !== 'string') {
+    if (!(RAW && typeof RAW === 'object')) throw TRIGGERFAIL('element', 'sourceid must be a non-empty string');
+  } else if (RAW.length === 0) {
     throw TRIGGERFAIL('element', 'sourceid must be a non-empty string');
   }
   var EVENT = MERGED.event;
   if (typeof EVENT !== 'string' || !TRIGGERLISTCONTAINS(TRIGGERELEMENTEVENTS, EVENT)) {
     throw TRIGGERFAIL('element', 'event must be one of ' + TRIGGERELEMENTEVENTS.join(', '));
   }
-  var SPEC = Object.freeze({
-    KIND: 'element', SOURCEID: SOURCEID, EVENT: EVENT,
-    DOMEVENT: TRIGGEREVENTALIASES[EVENT] || EVENT
-  });
-  return function(env) { return { TRIGGER: SPEC }; };
+  var DOMEVENT = TRIGGEREVENTALIASES[EVENT] || EVENT;
+  function ELEMENTOF(VALUE) {
+    if (!VALUE || typeof VALUE !== 'object') return null;
+    if (typeof VALUE.getAttribute === 'function' || typeof VALUE.addEventListener === 'function') return VALUE;
+    return null;
+  }
+  function RESOLVE(ENV) {
+    var VALUE = RAW;
+    if (typeof RAW === 'string' && ENV && typeof ENV === 'object') {
+      var PATHLIKE = typeof containspathaccessorchars === 'function' && containspathaccessorchars(RAW);
+      var HASEY = PATHLIKE || Object.prototype.hasOwnProperty.call(ENV, RAW);
+      if (HASEY) {
+        try {
+          var RESOLVED = compilepathaccessor(RAW)(ENV);
+          if (RESOLVED !== undefined && RESOLVED !== null) VALUE = RESOLVED;
+        } catch (IGNORE) { }
+      }
+    }
+    var ELEMENT = ELEMENTOF(VALUE);
+    if (ELEMENT) {
+      var IDS = (typeof ELEMENT.id === 'string' && ELEMENT.id.length > 0) ? ELEMENT.id : '';
+      return { KIND: 'element', SOURCEID: IDS, EVENT: EVENT, DOMEVENT: DOMEVENT, ELEMENT: ELEMENT };
+    }
+    if (typeof VALUE === 'object' && VALUE && typeof VALUE.id === 'string' && VALUE.id.length > 0) {
+      return { KIND: 'element', SOURCEID: VALUE.id, EVENT: EVENT, DOMEVENT: DOMEVENT };
+    }
+    if (typeof VALUE === 'string' && VALUE.length > 0) {
+      return { KIND: 'element', SOURCEID: VALUE, EVENT: EVENT, DOMEVENT: DOMEVENT };
+    }
+    return null;
+  }
+  return function(env) {
+    var SPEC = RESOLVE(env || {});
+    if (!SPEC) SPEC = { KIND: 'element', SOURCEID: typeof RAW === 'string' ? RAW : '', EVENT: EVENT, DOMEVENT: DOMEVENT };
+    return { TRIGGER: SPEC };
+  };
 }
 
 function TRIGGERWINDOWCOMPILER(MERGED, ID, SIG, INHERITED) {
@@ -7021,7 +7060,7 @@ function TRIGGERVARIABLECOMPILER(MERGED, ID, SIG, INHERITED) {
 }
 TRIGGERVARIABLECOMPILER.sync = true;
 
-objectblock('triggerelement', ['sourceid','event'], { sourceid: 'string', event: 'string' }, TRIGGERELEMENTCOMPILER);
+objectblock('triggerelement', ['sourceid','event','source'], { sourceid: 'string', event: 'string', source: 'any' }, TRIGGERELEMENTCOMPILER);
 objectblock('triggerwindow', ['event'], { event: 'string' }, TRIGGERWINDOWCOMPILER);
 objectblock('triggerlocation', [], {}, TRIGGERLOCATIONCOMPILER);
 objectblock('triggerviewport', ['minwidthdelta','minheightdelta'], { minwidthdelta: 'number', minheightdelta: 'number' }, TRIGGERVIEWPORTCOMPILER);
@@ -7160,7 +7199,22 @@ function CONTAINERSEED(REPLY) {
 }
 
 function CONTAINEROBJECT(KIND, ID, REPLY, NAME) {
-  return REFLECTIVEOBJECT(KIND, ID, CONTAINERSENDER(ID, KIND), CONTAINERSEED(REPLY));
+  var OBJECT = REFLECTIVEOBJECT(KIND, ID, CONTAINERSENDER(ID, KIND), CONTAINERSEED(REPLY));
+  if (KIND === 'modalform' && REPLY && typeof REPLY === 'object') {
+    OBJECT.parts = REPLY.PARTS || OBJECT.parts;
+    OBJECT.fieldids = Array.isArray(REPLY.FIELDIDS) ? REPLY.FIELDIDS.slice() : [];
+    OBJECT.elementids = Array.isArray(REPLY.ELEMENTIDS) ? REPLY.ELEMENTIDS.slice() : [];
+    OBJECT.elements = REPLY.ELEMENTS || {};
+    OBJECT.fields = REPLY.FIELDS || {};
+    OBJECT.labels = REPLY.LABELS || {};
+    OBJECT.rows = REPLY.ROWS || {};
+    OBJECT.formelement = REPLY.FORMELEMENT || null;
+    OBJECT.hostelement = REPLY.HOSTELEMENT || null;
+    OBJECT.closeelement = REPLY.CLOSEELEMENT || null;
+    OBJECT.statuselement = REPLY.STATUSELEMENT || null;
+    OBJECT.formid = REPLY.FORMID || null;
+  }
+  return OBJECT;
 }
 
 function CONTAINEROUT(KIND, ID, OBJECT, NAME, REPLY) {
@@ -7176,25 +7230,61 @@ function CONTAINEROUT(KIND, ID, OBJECT, NAME, REPLY) {
     OUT.panelayout = OUT[KIND + 'layout'];
     OUT.panecontext = OBJECT.context;
     OUT.panecontent = OBJECT.content;
+    OUT[NAME + 'element'] = OUT[KIND + 'element'];
   }
   if (KIND === 'modalpanel' || KIND === 'modalform') OUT.modalparts = OBJECT.parts;
+  if (KIND === 'modalform') {
+    OUT.modalformformid = typeof R.FORMID === 'string' ? R.FORMID : null;
+    OUT.modalformtitleid = typeof R.OBJECT === 'object' && R.OBJECT && typeof R.OBJECT.titleid === 'string' ? R.OBJECT.titleid : null;
+    OUT.modalformelementids = Array.isArray(R.ELEMENTIDS) ? R.ELEMENTIDS.slice() : [];
+    OUT.modalformelements = Array.isArray(R.ELEMENTLIST) ? R.ELEMENTLIST.slice() : [];
+    OUT.modalformfields = R.FIELDS || {};
+    OUT.modalformlabels = R.LABELS || {};
+    OUT.modalformrows = R.ROWS || {};
+    OUT.modalformall = R.ELEMENTS || {};
+    OUT.modalformformelement = R.FORMELEMENT || null;
+    OUT.modalformhostelement = R.HOSTELEMENT || null;
+    OUT.modalformbackdropelement = R.BACKDROPELEMENT || null;
+    OUT.modalformcloseelement = R.CLOSEELEMENT || null;
+    OUT.modalformstatuselement = R.STATUSELEMENT || null;
+    if (typeof NAME === 'string' && NAME.length > 0) {
+      OUT[NAME + 'id'] = ID;
+      OUT[NAME + 'formid'] = OUT.modalformformid;
+      OUT[NAME + 'titleid'] = OUT.modalformtitleid;
+      OUT[NAME + 'elementids'] = OUT.modalformelementids;
+      OUT[NAME + 'elements'] = OUT.modalformelements;
+      OUT[NAME + 'fields'] = OUT.modalformfields;
+      OUT[NAME + 'labels'] = OUT.modalformlabels;
+      OUT[NAME + 'rows'] = OUT.modalformrows;
+      OUT[NAME + 'all'] = OUT.modalformall;
+      OUT[NAME + 'formelement'] = OUT.modalformformelement;
+      OUT[NAME + 'hostelement'] = OUT.modalformhostelement;
+      OUT[NAME + 'backdropelement'] = OUT.modalformbackdropelement;
+      OUT[NAME + 'closeelement'] = OUT.modalformcloseelement;
+      OUT[NAME + 'statuselement'] = OUT.modalformstatuselement;
+    }
+  }
   return OUT;
 }
 
 // Return the LIVE DOM OBJECT for the constructed container as a value usable by other
 // blocks (passed through the GETELEMENT message of RENDERACTOR).
-function CONTAINERLIVE(OUT, KIND, ELEMENTID) {
+function CONTAINERLIVE(OUT, KIND, ELEMENTID, NAME) {
   if (typeof ELEMENTID !== 'string' || ELEMENTID.length === 0) {
     OUT[KIND + 'dom'] = null;
+    if (typeof NAME === 'string' && NAME.length > 0) OUT[NAME + 'dom'] = null;
     return Promise.resolve(OUT);
   }
   return sendandawait('RENDERACTOR', 'GETELEMENT', { ID: ELEMENTID }, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT')
     .then(function (DOM) {
-      OUT[KIND + 'dom'] = (DOM && typeof DOM === 'object' && DOM.ERROR === undefined) ? DOM : null;
+      var LIVE = (DOM && typeof DOM === 'object' && DOM.ERROR === undefined) ? DOM : null;
+      OUT[KIND + 'dom'] = LIVE;
+      if (typeof NAME === 'string' && NAME.length > 0) OUT[NAME + 'dom'] = LIVE;
       return OUT;
     })
     .catch(function () {
       OUT[KIND + 'dom'] = null;
+      if (typeof NAME === 'string' && NAME.length > 0) OUT[NAME + 'dom'] = null;
       return OUT;
     });
 }
@@ -7209,7 +7299,7 @@ function CONTAINERBIND(KIND, TYPE, MERGED, ID, SIG) {
       if (typeof OBJECT.settleNow !== 'function') {
         var UNSETTLED = CONTAINEROUT(KIND, ID, OBJECT, NAME, REPLY);
         UNSETTLED[KIND + 'settle'] = null;
-        return CONTAINERLIVE(UNSETTLED, KIND, UNSETTLED[KIND + 'element']).then(function (FINAL) {
+        return CONTAINERLIVE(UNSETTLED, KIND, UNSETTLED[KIND + 'element'], NAME).then(function (FINAL) {
           return wrapblockresult(FINAL, SIG);
         });
       }
@@ -7217,7 +7307,7 @@ function CONTAINERBIND(KIND, TYPE, MERGED, ID, SIG) {
         var OUT = CONTAINEROUT(KIND, ID, OBJECT, NAME, REPLY);
         OUT[KIND + 'settle'] = SETTLE;
         if (OBJECT.layout !== null) OUT[KIND + 'layout'] = OBJECT.layout;
-        return CONTAINERLIVE(OUT, KIND, OUT[KIND + 'element']).then(function (FINAL) {
+        return CONTAINERLIVE(OUT, KIND, OUT[KIND + 'element'], NAME).then(function (FINAL) {
           return wrapblockresult(FINAL, SIG);
         });
       });
@@ -7641,6 +7731,7 @@ function DOMAINRESOLVESUBJECT(PROPS, ENV, SIG, CFG) {
     return { FORM: CFG.form, SUBJECT: V, ERROR: null };
   }
   var IDV = CONTAINERRESOLVEPROPERTY(PROPS.id, ENV, SIG);
+  if (IDV && typeof IDV === 'object' && typeof IDV.id === 'string') IDV = IDV.id;
   if (typeof IDV !== 'string' || IDV.length === 0) {
     return { FORM: 'element', SUBJECT: null, ERROR: 'id must resolve to a non-empty string' };
   }
@@ -8071,6 +8162,23 @@ function OPTIMIZEBLOCKCOMPILER(BLOCKTYPE, DEFAULTGOALS) {
       if (DOM === null || DOM === undefined) throw new Error('[' + BLOCKTYPE + '] block "' + ID + '" requires a dom value');
       var GOALS = (Array.isArray(PARAMS.goals) && PARAMS.goals.length > 0) ? PARAMS.goals : DEFAULTGOALS;
       var MODE = PARAMSMODE(MERGED, PARAMS);
+      if (Array.isArray(DOM)) {
+        if (MODE === 'async') {
+          DOM.forEach(function (ONE) { if (ONE !== null && ONE !== undefined) RUNGOALS(GOALS, ONE, PARAMS, env, 'async'); });
+          return Promise.resolve({ scheduled: true, goals: GOALS, results: [], count: 0 });
+        }
+        var ALL = [];
+        return DOM.reduce(function (CHAIN, ONE) {
+          return CHAIN.then(function () {
+            if (ONE === null || ONE === undefined) return;
+            return RUNGOALS(GOALS, ONE, PARAMS, env, 'sync').then(function (R) {
+              if (R && Array.isArray(R.results)) R.results.forEach(function (ROW) { ALL.push(ROW); });
+            });
+          });
+        }, Promise.resolve()).then(function () {
+          return { scheduled: false, goals: GOALS, results: ALL, count: ALL.length };
+        });
+      }
       return RUNGOALS(GOALS, DOM, PARAMS, env, MODE);
     };
   };

@@ -896,18 +896,36 @@ function apidebugenabled(callsiteid, endpoint) {
   return master;
 }
 
+var APICONFIGBLOCK = { current: null };
+
+function setapiconfig(cfg) {
+  if (!cfg || typeof cfg !== 'object' || Array.isArray(cfg)) {
+    APICONFIGBLOCK.current = null;
+    return null;
+  }
+  var NEXT = {
+    authurl: (typeof cfg.authurl === 'string' && cfg.authurl.length > 0) ? cfg.authurl : ((typeof cfg.authUrl === 'string') ? cfg.authUrl : ''),
+    routerurl: (typeof cfg.routerurl === 'string' && cfg.routerurl.length > 0) ? cfg.routerurl : ((typeof cfg.routerUrl === 'string') ? cfg.routerUrl : ''),
+    apibase: (typeof cfg.apibase === 'string' && cfg.apibase.length > 0) ? cfg.apibase : ((typeof cfg.apiBase === 'string') ? cfg.apiBase : '')
+  };
+  APICONFIGBLOCK.current = Object.freeze(NEXT);
+  return APICONFIGBLOCK.current;
+}
+
 function createapiconstants() {
-  var api = (typeof window !== 'undefined' && window.__API_CONFIG__ && typeof window.__API_CONFIG__ === 'object')
-    ? window.__API_CONFIG__
-    : {};
-  function pick(key) {
+  var api = (APICONFIGBLOCK.current !== null && typeof APICONFIGBLOCK.current === 'object')
+    ? APICONFIGBLOCK.current
+    : ((typeof window !== 'undefined' && window.__API_CONFIG__ && typeof window.__API_CONFIG__ === 'object') ? window.__API_CONFIG__ : {});
+  function pick(key, alt) {
     var value = (typeof api[key] === 'string' && api[key] !== '') ? api[key] : '';
     if (value !== '') return value;
+    var altvalue = (typeof api[alt] === 'string' && api[alt] !== '') ? api[alt] : '';
+    if (altvalue !== '') return altvalue;
     return '';
   }
-  var AUTHURL = pick('authUrl');
-  var ROUTERURL = pick('routerUrl');
-  var APIBASE = pick('apiBase');
+  var AUTHURL = pick('authurl', 'authUrl');
+  var ROUTERURL = pick('routerurl', 'routerUrl');
+  var APIBASE = pick('apibase', 'apiBase');
   return Object.freeze({
     AUTHURL: AUTHURL,
     ROUTERURL: ROUTERURL,
