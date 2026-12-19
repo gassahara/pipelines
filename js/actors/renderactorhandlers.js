@@ -30,7 +30,6 @@ var GETELEMENTTYPE = messagetype('GETELEMENT', {
   ID: stringtype()
 });
 
-
 function RENDERHANDLER_GETHTML(ENV, ARGS) {
   var EL = requireelement(ARGS.ID, function() { return null; });
   if (!EL) return FAILEDELEMENT(ARGS.ID);
@@ -163,7 +162,6 @@ var ELEMENTCENSUSTYPE = messagetype('ELEMENTCENSUS', {
   SIBLINGS: optionaltype(booleantype()),
   CHILDREN: optionaltype(booleantype())
 });
-
 
 function SUCENSUSRECORD(EL) {
   if (!EL || typeof EL.getBoundingClientRect !== 'function') return null;
@@ -335,7 +333,6 @@ var SETLAYOUTTYPE = messagetype('SETLAYOUT', {
 var RESTOREBODYHTMLTYPE = messagetype('RESTOREBODYHTML', {
   HTML: stringtype()
 });
-
 
 function RENDERHANDLER_RENDER(ENV, ARGS) {
   var TARGET = ARGS.ID ? document.getElementById(ARGS.ID) : null;
@@ -554,7 +551,6 @@ var CHECKFOCUSVISIBILITYTYPE = messagetype('CHECKFOCUSVISIBILITY', {
   ID: stringtype()
 });
 
-
 function RENDERHANDLER_PALETTEGENERATE(ENV, ARGS) {
   if (typeof ARGS.RULESET !== 'function') return { RESPONSE: { ERROR: 'PALETTEGENERATE requires RULESET as a function' } };
   return { RESPONSE: { PALETTE: ARGS.RULESET(ARGS.OVERRIDES || {}) } };
@@ -719,13 +715,6 @@ var LOADINGINDICATORTYPE = messagetype('LOADINGINDICATOR', {
   ID: optionaltype(stringtype())
 });
 
-
-
-
-
-
-
-
 function RENDERHANDLER_PING(ENV, ARGS) { return true; }
 
 function RENDERHANDLER_CRYPTO(ENV, ARGS) {
@@ -784,8 +773,6 @@ function RENDERHANDLER_PROPERTY(ENV, ARGS) {
   if (typeof FN !== 'function') return { RESPONSE: { ERROR: 'property "' + ARGS.NAME + '" is not a function' } };
   try { return { RESPONSE: FN.apply(EL, ARGS.ARGUMENTS || []) }; } catch (E) { return { RESPONSE: { ERROR: E.message } }; }
 }
-
-
 
 function RENDERHANDLER_GEOLOCATION(ENV, ARGS) {
   return new Promise(function(RESOLVE) {
@@ -878,8 +865,6 @@ function RENDERHANDLER_LOADINGINDICATOR(ENV, ARGS) {
   return { RESPONSE: { ERROR: 'LOADINGINDICATOR requires ACTION SHOW|HIDE' } };
 }
 
-
-
 REGISTERACTORMESSAGE('RENDERACTOR', PINGTYPE,
   RENDERHANDLER_PING);
 
@@ -912,7 +897,6 @@ REGISTERACTORMESSAGE('RENDERACTOR', RECOVERTYPE,
 
 REGISTERACTORMESSAGE('RENDERACTOR', LOADINGINDICATORTYPE,
   RENDERHANDLER_LOADINGINDICATOR);
-
 
 function FAILEDELEMENT(ID) {
   return { RESPONSE: { ERROR: 'element not found: ' + ID } };
@@ -1264,7 +1248,6 @@ var PANEANIMATETYPE = messagetype('PANEANIMATE', {
   DWELL: optionaltype(numbertype()),
   RESTART: optionaltype(anytype())
 });
-
 
 var ANIMATIONSURFACES = {};
 

@@ -990,7 +990,6 @@ var MOTIONUNITVALUES = Object.freeze((function () {
   return OUT;
 })());
 
-
 var MOTIONEASERFUNCTIONS = Object.freeze((function () {
   var OUT = {};
   OUT[MOTIONEASINGS.LINEAR] = function (PHASE) { return PHASE; };

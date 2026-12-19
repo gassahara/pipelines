@@ -1,486 +1,3 @@
-function makelib(src, provides) {
-  return { src: src, provides: provides };
-}
-
-function makeprogram(src, provides) {
-  return { src: src, provides: provides };
-}
-
-function makestage(id, control, attrs) {
-  var stage = { element: 'STAGE', id: id, control: control, elements: [], token: GENERATETAG() };
-  var a = attrs || {};
-  Object.keys(a).forEach(function(k) {
-    if (k === 'element' || k === 'token' || k === 'elements') return;
-    stage[k] = a[k];
-  });
-  return stage;
-}
-
-// REF registry: a STAGE or BLOCK instance saved in a file and referred to by name.
-// Encapsulated in a block so no bare global is exposed.
-var REFREGISTRYBLOCK = { current: Object.freeze({}) };
-
-function registerref(NAME, VALUE) {
-  if (typeof NAME !== 'string' || NAME.length === 0) {
-    throw new Error('[registerref] NAME must be a non-empty string');
-  }
-  if (!VALUE || typeof VALUE !== 'object' || (VALUE.element !== 'STAGE' && VALUE.element !== 'BLOCK')) {
-    throw new Error('[registerref] VALUE must be a STAGE or BLOCK value');
-  }
-  var NEXT = {};
-  Object.keys(REFREGISTRYBLOCK.current).forEach(function(k) { NEXT[k] = REFREGISTRYBLOCK.current[k]; });
-  NEXT[NAME] = VALUE;
-  REFREGISTRYBLOCK.current = Object.freeze(NEXT);
-  return VALUE;
-}
-
-function getref(NAME) {
-  if (typeof NAME !== 'string' || NAME.length === 0) return null;
-  var CURRENT = REFREGISTRYBLOCK.current;
-  return Object.prototype.hasOwnProperty.call(CURRENT, NAME) ? CURRENT[NAME] : null;
-}
-
-function hasref(NAME) {
-  return getref(NAME) !== null;
-}
-
-function makeblockref(id, refname, attrs) {
-  var b = makeblock(id || refname, 'ref', null, attrs);
-  b.ref = refname;
-  return b;
-}
-
-function makestageref(id, refname, attrs) {
-  var stage = makestage(id || refname, null, attrs);
-  stage.ref = refname;
-  return stage;
-}
-
-
-function makeblock(id, type, behaviour, attrs) {
-  var a = attrs || {};
-  var b = {};
-  Object.keys(a).forEach(function(k) { b[k] = a[k]; });
-  b.element = 'BLOCK';
-  b.id = id;
-  b.type = type;
-  b.token = GENERATETAG();
-  if (behaviour !== null && behaviour !== undefined) b.behaviour = behaviour;
-  return b;
-}
-
-
-function makegenerator(type, wrapped, behaviour, attrs) {
-  if (!wrapped || wrapped.element !== 'BLOCK') {
-    throw new Error('[makegenerator] wrapped must be a block value');
-  }
-  if (typeof behaviour !== 'function') {
-    throw new Error('[makegenerator] behaviour must be a function');
-  }
-  var a = attrs || {};
-  var b = {};
-  Object.keys(a).forEach(function(k) { b[k] = a[k]; });
-  b.element = 'BLOCK';
-  b.id = (wrapped.id || 'unknown') + type;
-  b.type = type;
-  b.token = GENERATETAG();
-  b.behaviour = behaviour;
-  b.wrapped = wrapped;
-  
-  
-  
-  
-  
-  
-  b.outputs = wrapped.outputs;
-  return b;
-}
-
-function makepipelineelement(id, childstate, attrs) {
-  var a = attrs || {};
-  var b = { element: 'PIPELINE', id: id, childstate: childstate };
-  Object.keys(a).forEach(function(k) { b[k] = a[k]; });
-  return b;
-}
-
-
-
-
-
-
-function pipeline(type, name, options) {
-  var opts = options || {};
-  var dnaconstants = creatednaserializerconstants();
-  var compilerconstants = makecompilerconstants(opts);
-  return {
-    type: type,
-    name: name,
-    libs: [],
-    programs: [],
-    elements: [],
-    env: opts.baseenv || {},
-    compileonly: opts.compileonly === true,
-    pending: null,
-    compilerconstants: compilerconstants,
-    dnaconstants: dnaconstants,
-    compileroptions: opts
-  };
-}
-
-function pipelinewith(p, elements) {
-  var next = {};
-  Object.keys(p).forEach(function(k) { next[k] = p[k]; });
-  next.elements = elements;
-  return next;
-}
-
-function appendat(elements, level, i, child) {
-  if (i >= level.length) return elements.concat([child]);
-  var idx = level[i];
-  var target = elements[idx];
-  if (!target || !target.elements) {
-    throw new Error('[append] path does not address a node with an elements array');
-  }
-  return elements.map(function(node, j) {
-    if (j !== idx) return node;
-    var extended = {};
-    Object.keys(node).forEach(function(k) { extended[k] = node[k]; });
-    extended.elements = appendat(node.elements, level, i + 1, child);
-    return extended;
-  });
-}
-
-function nodeat(p, path) {
-  return nodeatat(p, path, 0);
-}
-
-function nodeatat(node, path, index) {
-  if (index >= path.length) return node;
-  return nodeatat(node.elements[path[index]], path, index + 1);
-}
-
-function appendstage() {
-  if (arguments.length === 2) {
-    var stage = arguments[0];
-    var child = arguments[1];
-    if (!stage || stage.element !== 'STAGE') {
-      throw new Error('[appendstage] first argument must be a stage value');
-    }
-    if (!child || child.element !== 'STAGE') {
-      throw new Error('[appendstage] second argument must be a stage value');
-    }
-    var next = {};
-    Object.keys(stage).forEach(function(k) { next[k] = stage[k]; });
-    next.elements = (stage.elements || []).concat([child]);
-    return next;
-  }
-  if (arguments.length === 3) {
-    return execappend(arguments[0], arguments[1], arguments[2]);
-  }
-  throw new Error('[appendstage] expects 2 or 3 arguments, received ' + arguments.length);
-}
-
-function execappend(p, parentref, stage) {
-  if (!p || typeof p !== 'object' || !Array.isArray(p.elements)) {
-    throw new Error('[execappend] first argument must be a pipeline value');
-  }
-  if (!stage || stage.element !== 'STAGE') {
-    throw new Error('[execappend] third argument must be a stage value');
-  }
-
-  var attached;
-  if (parentref === null || parentref === undefined) {
-    var nextelements = (p.elements || []).concat([stage]);
-    var nextp = {};
-    Object.keys(p).forEach(function(k) { nextp[k] = p[k]; });
-    nextp.elements = nextelements;
-    attached = nextp;
-  } else {
-    if (!parentref.token) {
-      throw new Error('[execappend] parentref must be a stage value carrying a token');
-    }
-    var rebuilt = insertchildbytoken(p, parentref.token, stage);
-    if (rebuilt === p) {
-      throw new Error('[execappend] parentref token not found in pipeline: ' + parentref.token);
-    }
-    attached = rebuilt;
-  }
-
-  return attached;
-}
-
-function insertchildbytoken(node, parenttoken, child) {
-  if (!node || typeof node !== 'object') return node;
-  if (node.element === 'STAGE' && node.token === parenttoken) {
-    var next = {};
-    Object.keys(node).forEach(function(k) { next[k] = node[k]; });
-    next.elements = (node.elements || []).concat([child]);
-    return next;
-  }
-  var children = node.elements;
-  if (!Array.isArray(children)) return node;
-  var nextchildren = children.map(function(c) { return insertchildbytoken(c, parenttoken, child); });
-  var haschange = nextchildren.some(function (c, idx) { return c !== children[idx]; });
-  if (!haschange) return node;
-  var nextnode = {};
-  Object.keys(node).forEach(function(k) { nextnode[k] = node[k]; });
-  nextnode.elements = nextchildren;
-  return nextnode;
-}
-
-
-function appendblock(stage, block) {
-  if (!stage || stage.element !== 'STAGE') {
-    throw new Error('[appendblock] first argument must be a stage value');
-  }
-  if (!block || block.element !== 'BLOCK') {
-    throw new Error('[appendblock] second argument must be a block value');
-  }
-  var next = {};
-  Object.keys(stage).forEach(function(k) { next[k] = stage[k]; });
-  next.elements = (stage.elements || []).concat([block]);
-  return next;
-}
-
-function appendpipelineelement(p, level, child) {
-  if (level.length === 0) {
-    throw new Error('[appendpipelineelement] level must address a stage (not the pipeline root)');
-  }
-  if (child.element !== 'PIPELINE') {
-    throw new Error('[appendpipelineelement] child must be a pipelineelement value');
-  }
-  return pipelinewith(p, appendat(p.elements, level, 0, child));
-}
-
-function appendlib(p, parent, child) {
-  if (parent !== null) {
-    throw new Error('[appendlib] libs attach only at pipeline level (parent must be null)');
-  }
-  var next = {};
-  Object.keys(p).forEach(function(k) { next[k] = p[k]; });
-  next.libs = p.libs.concat([child]);
-  return next;
-}
-
-function appendprogram(p, parent, child) {
-  if (parent !== null) {
-    throw new Error('[appendprogram] programs attach only at pipeline level (parent must be null)');
-  }
-  var next = {};
-  Object.keys(p).forEach(function(k) { next[k] = p[k]; });
-  next.programs = p.programs.concat([child]);
-  return next;
-}
-
-
-
-
-
-function walkentries(source, acc, step) {
-  var keys = Object.keys(source || {});
-  for (var i = 0; i < keys.length; i++) {
-    acc = step(acc, keys[i], source[keys[i]]);
-  }
-  return acc;
-}
-
-function cloneobject(obj) {
-  return cloneobj(obj || {});
-}
-
-function stripquotes(str) {
-  return str.split('').reduce(function(out, ch) {
-    return ch !== '"' && ch !== "'" ? out + ch : out;
-  }, '');
-}
-
-function splitpathsegments(pathstr) {
-  function scan(i, current, parts) {
-    if (i >= pathstr.length) {
-      if (current) parts.push(current);
-      return parts;
-    }
-    var ch = pathstr.charAt(i);
-    if (ch === '[' || ch === ']' || ch === '.') {
-      if (current) parts.push(current);
-      return scan(i + 1, '', parts);
-    }
-    return scan(i + 1, current + ch, parts);
-  }
-  return scan(0, '', []);
-}
-
-function containspathaccessorchars(str) {
-  return str.split('').reduce(function(found, c) {
-    return found || c === '.' || c === '[' || c === ']';
-  }, false);
-}
-
-function compilepathaccessor(pathstr) {
-  if (typeof pathstr !== 'string') {
-    return function() { return pathstr; };
-  }
-  var segments = pathstr.split('.').reduce(function(acc, dotpart) {
-    return acc.concat(splitpathsegments(dotpart).map(function(seg) { return stripquotes(seg); }));
-  }, []);
-  return function(env) {
-    return segments.reduce(function(curr, key) { return (curr != null ? curr[key] : undefined); }, env);
-  };
-}
-
-function setblockcompilertools(tools) {
-  if (!tools || typeof tools !== 'object') return;
-  if (typeof tools.parsesource === 'function') blockcompilertools.parsesource = tools.parsesource;
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-function createpersistentelementwrapper(compiledelement, elementdef, stagepath, pipelinename, options) {
-  var elementid = elementdef.id || compiledelement.id || 'elementunknown';
-  function wrapper(env) {
-    var path = stagepath;
-    var execenv = env;
-    var executor = function(executioncontext) {
-      var effectiveenv = executioncontext.ENV || execenv;
-      return compiledelement(effectiveenv);
-    };
-    var blockinputs = elementdef && elementdef.inputs ? elementdef.inputs : [];
-    var blockoutputs = elementdef && elementdef.outputs ? elementdef.outputs : {};
-    logdebug(blockcompilerstate, '[BLOCKCOMPILER]', 'submitting element:', elementid, 'pipeline:', pipelinename, 'stagepath:', JSON.stringify(stagepath));
-    var tag = GENERATETAG();
-    var descriptor = {
-      PIPELINEID: pipelinename,
-      PATH: path,
-      ELEMENTID: elementid,
-      ENV: execenv,
-      SIGNATURE: { INPUTS: blockinputs, OUTPUTS: blockoutputs },
-      EXECUTOR: executor,
-      PROPERTIES: elementdef || {},
-      ORIGIN: compiledelement.origin || null,
-      TOKEN: elementdef.token || null
-    };
-
-    var waitduration = (elementdef && typeof elementdef.timeout === 'number' && elementdef.timeout > 0)
-      ? elementdef.timeout
-      : mailboxresolve('mailboxwaittimeout');
-    var catchtimeout = (elementdef && elementdef.catchtimeout === true);
-
-    
-    
-    
-    
-    var SUBMISSIONTYPES = EXECUTIONACTORSUBMISSIONTYPES();
-    return exchange('EXECUTIONACTOR', SUBMISSIONTYPES.ELEMENT, descriptor, waitduration, SUBMISSIONTYPES.RESPONSE, tag)
-      .then(function(mailboxmessage) {
-        
-        
-        
-        
-        
-        var isEnvelope = (mailboxmessage && typeof mailboxmessage === 'object' && mailboxmessage.PAYLOAD && typeof mailboxmessage.PAYLOAD === 'object');
-        var carrier = isEnvelope ? mailboxmessage.PAYLOAD : (mailboxmessage || {});
-        var outer = (carrier.RESULT !== undefined) ? carrier.RESULT : ((carrier.result !== undefined) ? carrier.result : carrier);
-        var result = (outer && typeof outer === 'object' && outer.RESULT !== undefined) ? outer.RESULT : ((outer && typeof outer === 'object' && outer.result !== undefined) ? outer.result : outer);
-        if (result && typeof result === 'object' && result.ERROR !== undefined) {
-          var failurediagnostic = (result.ERROR && typeof result.ERROR === 'object' && result.ERROR.DIAGNOSTIC)
-            ? result.ERROR.DIAGNOSTIC
-            : {};
-          var failuremessage = (result.ERROR && typeof result.ERROR === 'object' && typeof result.ERROR.MESSAGE === 'string')
-            ? result.ERROR.MESSAGE
-            : (typeof result.ERROR === 'string'
-                ? result.ERROR
-                : (result.ERROR && typeof result.ERROR.message === 'string'
-                    ? result.ERROR.message
-                    : String(result.ERROR)));
-          var failureError = new Error(failuremessage);
-          failureError.diagnostic = failureError.diagnostic || {};
-          failureError.diagnostic.BLOCKID = elementid;
-          failureError.diagnostic.PIPELINEID = pipelinename;
-          failureError.diagnostic.TASKID = result.TASKID || null;
-          if (failurediagnostic.RETRYTOKEN !== undefined) failureError.diagnostic.RETRYTOKEN = failurediagnostic.RETRYTOKEN;
-          if (failurediagnostic.CONTINUATION !== undefined) failureError.diagnostic.CONTINUATION = failurediagnostic.CONTINUATION;
-          if (failurediagnostic.KIND !== undefined) failureError.diagnostic.KIND = failurediagnostic.KIND;
-          if (failurediagnostic.PHASE !== undefined) failureError.diagnostic.PHASE = failurediagnostic.PHASE;
-          if (failurediagnostic.STATUS !== undefined) failureError.diagnostic.STATUS = failurediagnostic.STATUS;
-          if (failurediagnostic.CODE !== undefined) failureError.diagnostic.CODE = failurediagnostic.CODE;
-          if (failurediagnostic.MESSAGE !== undefined) failureError.diagnostic.MESSAGE = failurediagnostic.MESSAGE;
-          if (failurediagnostic.CONTEXT !== undefined) failureError.diagnostic.CONTEXT = failurediagnostic.CONTEXT;
-          if (failurediagnostic.CONTRACT_FAIL !== undefined) failureError.diagnostic.CONTRACT_FAIL = failurediagnostic.CONTRACT_FAIL;
-          if (failurediagnostic.values !== undefined) failureError.diagnostic.values = failurediagnostic.values;
-          if (failurediagnostic.table !== undefined) failureError.diagnostic.table = failurediagnostic.table;
-          throw failureError;
-        }
-        var outputkeys = Object.keys(blockoutputs || {});
-        var iscarrier = (result !== null && typeof result === 'object' && !Array.isArray(result));
-        var carrierkind = (result === null) ? 'null' : (Array.isArray(result) ? 'array' : typeof result);
-        if (outputkeys.length > 0 && iscarrier !== true) {
-          var carriererr = new Error('block "' + elementid + '" declared outputs [' +
-            outputkeys.join(', ') + '] but returned ' + carrierkind);
-          carriererr.diagnostic = {
-            KIND: 'output-carrier-not-object',
-            ELEMENTID: elementid,
-            DECLARED: outputkeys.slice(),
-            OBSERVED: carrierkind
-          };
-          throw carriererr;
-        }
-        var carriershape = (iscarrier === true && outputkeys.length === 1 &&
-          result[outputkeys[0]] === undefined)
-          ? wrapblockresult(result, { outputs: blockoutputs })
-          : result;
-        var demandkeys = outputkeys.filter(function(k) {
-          return iscarrier === true && carriershape[k] !== undefined;
-        });
-        var mapped = mapoutputs(carriershape, demandkeys);
-        Object.keys(mapped).forEach(function(k) { execenv[k] = mapped[k]; });
-        logdebug(blockcompilerstate, '[BLOCKCOMPILER]', 'element completed:', elementid, 'pipeline:', pipelinename);
-        return result;
-      })
-      .catch(function(err) {
-        if (err && typeof err === 'object') {
-          if (!err.diagnostic || typeof err.diagnostic !== 'object') {
-            err.diagnostic = {};
-          }
-          if (err.diagnostic.PIPELINEID === undefined) err.diagnostic.PIPELINEID = pipelinename;
-          if (err.diagnostic.STAGEPATH === undefined) err.diagnostic.STAGEPATH = stagepath;
-          if (err.diagnostic.ELEMENTID === undefined) err.diagnostic.ELEMENTID = elementid;
-        }
-
-        var istimeout = catchtimeout
-          && err
-          && err.diagnostic
-          && err.diagnostic.KIND === 'mailbox-wait-timeout';
-        if (!istimeout) throw err;
-        var timeoutenv = { ERROR: 'timeout', TAG: tag, KIND: 'mailbox-wait-timeout' };
-        var outputkeys2 = Object.keys(blockoutputs || {});
-        outputkeys2.forEach(function(k) { execenv[k] = timeoutenv; });
-        logwarn(blockcompilerstate, '[BLOCKCOMPILER]', 'element timed out (caught):', elementid, 'pipeline:', pipelinename);
-        return timeoutenv;
-      });
-  }
-  wrapper.id = elementid;
-  wrapper.kind = 'element';
-  if (compiledelement.blockmeta) wrapper.blockmeta = compiledelement.blockmeta;
-  return wrapper;
-}
 function buildproperties(merged, inherited) {
   if (inherited === undefined) inherited = {};
   return Object.keys(merged).reduce(function(result, key) {
@@ -515,24 +32,7 @@ function buildblockproperties(merged, inherited, io, env) {
   properties.outputs = io.outputs || {};
 
   if (merged && merged.deps) {
-    if (Array.isArray(merged.deps)) {
-      var depsmap = (typeof window !== 'undefined') ? window : (typeof globalThis !== 'undefined' ? globalThis : {});
-      var resolveddeps = {};
-      var missingdeps = [];
-      merged.deps.forEach(function(name) {
-        if (typeof depsmap[name] !== 'undefined') {
-          resolveddeps[name] = depsmap[name];
-        } else {
-          missingdeps.push(name);
-        }
-      });
-      if (missingdeps.length > 0) {
-        throw new Error('[buildblockproperties] Missing dependencies for block "' + merged.id + '": ' + missingdeps.join(', '));
-      }
-      properties.deps = resolveddeps;
-    } else {
-      properties.deps = merged.deps;
-    }
+    properties.deps = Array.isArray(merged.deps) ? RESOLVEDEPSLIST(merged.deps, merged.id) : merged.deps;
   }
 
   if (merged.type === 'fn' || merged.type === 'writer') {
@@ -558,6 +58,21 @@ function buildblockproperties(merged, inherited, io, env) {
   }
 
   return properties;
+}
+
+// Resolve a declared dependency list from the host scope (shared by fn analysis paths).
+function RESOLVEDEPSLIST(names, id) {
+  var scoped = (typeof window !== 'undefined') ? window : (typeof globalThis !== 'undefined' ? globalThis : {});
+  var out = {};
+  var missing = [];
+  (names || []).forEach(function (name) {
+    if (typeof scoped[name] !== 'undefined') out[name] = scoped[name];
+    else missing.push(name);
+  });
+  if (missing.length > 0) {
+    throw new Error('[buildblockproperties] Missing dependencies for block "' + id + '": ' + missing.join(', '));
+  }
+  return out;
 }
 
 function buildpayload(mappingobj, data) {
@@ -620,10 +135,6 @@ function wrapblockresult(response, sig) {
   }
   return response;
 }
-
-
-
-
 
 function makecaptureerror(wrapped, policy) {
   if (!wrapped || wrapped.element !== 'BLOCK') {
@@ -753,10 +264,6 @@ function submitwrapped(block, env) {
   return wrapper(submissionenv);
 }
 
-
-
-
-
 function compilehttpblock(merged, id, sig, istextual, options) {
   var debugsite = istextual ? merged.endpoint : (merged.route || merged.endpoint);
   if (typeof REGISTERAPIDEBUGSITE === 'function') REGISTERAPIDEBUGSITE(id, debugsite);
@@ -788,7 +295,6 @@ function compilehttpblock(merged, id, sig, istextual, options) {
     });
 
     var timeout = merged.timeout || mailboxresolve('mailboxwaittimeout');
-
 
     var message;
     if (istextual) {
@@ -880,7 +386,6 @@ function compileloaderblock(merged, id, sig) {
     var efftimeout = (timeout !== null) ? timeout : mailboxresolve('expectationtimeout');
     var starttime = Date.now();
 
-
     function resolvestate() {
       var state = {};
       inputnames.forEach(function(name) {
@@ -955,10 +460,6 @@ function compileloaderblock(merged, id, sig) {
   return innerfn;
 }
 
-
-
-
-
 function buildtheoriesdebug_full(theories_block, original_input, deps, mode, fixpoint_result) {
     var snapshot_input = original_input;
     if (mode === 'name' && Array.isArray(original_input) && original_input.length > 0 && Array.isArray(original_input[0])) {
@@ -990,53 +491,20 @@ function DOMQUERYACTORFOR(MSGTYPE) {
   return 'RENDERACTOR';
 }
 
-function createblockcompilers(blocktypes, inheritedkeys, options) {
+function createblockcompilers(blocktypes, inheritedkeys) {
   var compilers = {};
-  function fncopyarray(list, i, out) {
-    if (i >= list.length) return out;
-    out.push(list[i]);
-    return fncopyarray(list, i + 1, out);
-  }
-  function fncopyobject(obj, keys, i, out) {
-    if (i >= keys.length) return out;
-    out[keys[i]] = obj[keys[i]];
-    return fncopyobject(obj, keys, i + 1, out);
-  }
   function fncheckinputarray(list) {
-    if (!Array.isArray(list)) return false;
-    function step(i) {
-      if (i >= list.length) return true;
-      if (typeof list[i] !== 'string' || list[i].length === 0) return false;
-      return step(i + 1);
-    }
-    return step(0);
+    return Array.isArray(list) && list.every(function (x) { return typeof x === 'string' && x.length > 0; });
   }
   function fncheckreturns(obj) {
     if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return false;
     var keys = Object.keys(obj);
-    if (keys.length === 0) return false;
-    function step(i) {
-      if (i >= keys.length) return true;
-      if (keys[i].length === 0 || typeof obj[keys[i]] !== 'string') return false;
-      return step(i + 1);
-    }
-    return step(0);
+    return keys.length > 0 && keys.every(function (k) { return k.length > 0 && typeof obj[k] === 'string'; });
   }
   function fnerror(kind, id, message) {
     var err = new Error(message);
     err.diagnostic = { KIND: kind, BLOCKID: id };
     return err;
-  }
-  function fnresolvedeps(names, id, depsmap, i) {
-    if (i >= names.length) return depsmap;
-    var key = names[i];
-    var scoped = (typeof window !== 'undefined') ? window : (typeof globalThis !== 'undefined' ? globalThis : {});
-    var value = scoped[key];
-    if (value === undefined) {
-      throw new Error('[buildblockproperties] Missing dependencies for block "' + id + '": ' + names.slice(i).join(', '));
-    }
-    depsmap[key] = value;
-    return fnresolvedeps(names, id, depsmap, i + 1);
   }
   function makefncapsulecallable(merged, name, sig, inheritedproperties, depsmap, contract) {
     function innerfn(packed) {
@@ -1049,11 +517,8 @@ function createblockcompilers(blocktypes, inheritedkeys, options) {
         .then(function(result) { return mapoutputs(result, Object.keys(merged.returns), merged.returns); });
     }
     var wrapped = wrapcompiledfn(innerfn, 'fn', name);
-    function buildinputs(names, values, i) {
-      if (i >= names.length) return {};
-      var out = buildinputs(names, values, i + 1);
-      out[names[i]] = values[i];
-      return out;
+    function buildinputs(names, values) {
+      return names.reduce(function (out, n, i) { out[n] = values[i]; return out; }, {});
     }
     function callable(values) {
       var vals = Array.prototype.slice.call(arguments);
@@ -1062,7 +527,7 @@ function createblockcompilers(blocktypes, inheritedkeys, options) {
           '[fnencapsulation] function "' + name + '" expects ' + contract.inputs.length +
           ' arguments (' + contract.inputs.join(', ') + '), received ' + vals.length);
       }
-      var inputsmap = buildinputs(contract.inputs, vals, 0);
+      var inputsmap = buildinputs(contract.inputs, vals);
       return wrapped({ inputs: inputsmap, properties: null });
     }
     return callable;
@@ -1090,7 +555,7 @@ function createblockcompilers(blocktypes, inheritedkeys, options) {
       throw fnerror('fnencapsulation-deps', id, '[fnencapsulation] block "' + id + '" must declare "deps" as an array of non-empty strings');
     }
     var depnames = merged.deps === undefined ? [] : merged.deps;
-    var depsmap = fnresolvedeps(depnames, id, {}, 0);
+    var depsmap = RESOLVEDEPSLIST(depnames, id);
     var analysis = analyzefnblock(merged, depsmap, {}, blockcompilertools.parsesource);
     if (analysis.valid !== true) {
       var violations = analysis.violations || [];
@@ -1105,9 +570,9 @@ function createblockcompilers(blocktypes, inheritedkeys, options) {
       name: name,
       id: id,
       type: 'fn',
-      inputs: Object.freeze(fncopyarray(merged.inputs, 0, [])),
-      outputs: Object.freeze(fncopyobject(merged.returns, Object.keys(merged.returns), 0, {})),
-      deps: Object.freeze(fncopyarray(depnames, 0, []))
+      inputs: Object.freeze(merged.inputs.slice()),
+      outputs: Object.freeze(Object.keys(merged.returns).reduce(function (o, k) { o[k] = merged.returns[k]; return o; }, {})),
+      deps: Object.freeze(depnames.slice())
     });
     var callable = makefncapsulecallable(merged, name, sig, inheritedproperties, depsmap, contract);
     var capsule = Object.freeze({ contract: contract, call: callable });
@@ -1118,7 +583,7 @@ function createblockcompilers(blocktypes, inheritedkeys, options) {
     };
   }
 
-  compilers[blocktypes.fn] = function(merged, id, sig, inheritedproperties) {
+  compilers[blocktypes.fn] = function(merged, id, sig, inheritedproperties, opts) {
     var runtime = {
       blockcompilerstate: blockcompilerstate,
       logdebug: logdebug,
@@ -1127,14 +592,14 @@ function createblockcompilers(blocktypes, inheritedkeys, options) {
       buildblockproperties: buildblockproperties,
       createerrorcontext: createerrorcontext
     };
-    return compilefnblock(merged, id, sig, inheritedproperties, options, runtime);
+    return compilefnblock(merged, id, sig, inheritedproperties, opts, runtime);
   };
   compilers[blocktypes.fnencapsulation] = function(merged, id, sig, inheritedproperties) { return compilefnencapsulationblock(merged, id, sig, inheritedproperties); };
 
-  compilers[blocktypes.api] = function(merged, id, sig) { return compilehttpblock(merged, id, sig, false, options); };
-  compilers[blocktypes.fetch] = function(merged, id, sig) { return compilehttpblock(merged, id, sig, true, options); };
+  compilers[blocktypes.api] = function(merged, id, sig, inherited, opts) { return compilehttpblock(merged, id, sig, false, opts); };
+  compilers[blocktypes.fetch] = function(merged, id, sig, inherited, opts) { return compilehttpblock(merged, id, sig, true, opts); };
 
-  compilers[blocktypes.writer] = function(merged, id, sig, inheritedproperties) {
+  compilers[blocktypes.writer] = function(merged, id, sig, inheritedproperties, opts) {
     if (inheritedproperties === undefined) inheritedproperties = {};
     logdebug(blockcompilerstate, '[BLOCKCOMPILER]', 'compiling WRITER block:', id);
     var innerfn = function(env) {
@@ -1159,11 +624,11 @@ function createblockcompilers(blocktypes, inheritedkeys, options) {
           ? getwritertransformerset()
           : null;
         var baseTransformers = defaultTransformers;
-        if (options && options.writertransformers !== undefined && options.writertransformers !== null) {
+        if (opts && opts.writertransformers !== undefined && opts.writertransformers !== null) {
           if (baseTransformers && typeof mergewritertransformers === 'function') {
-            baseTransformers = mergewritertransformers(baseTransformers, options.writertransformers);
-          } else if (typeof options.writertransformers === 'object') {
-            baseTransformers = options.writertransformers;
+            baseTransformers = mergewritertransformers(baseTransformers, opts.writertransformers);
+          } else if (typeof opts.writertransformers === 'object') {
+            baseTransformers = opts.writertransformers;
           }
         }
         var activeTransformers = baseTransformers;
@@ -1174,7 +639,6 @@ function createblockcompilers(blocktypes, inheritedkeys, options) {
             activeTransformers = merged.transformers;
           }
         }
-
 
         var htmlPayload = {
           ID: target,
@@ -1420,7 +884,6 @@ function createblockcompilers(blocktypes, inheritedkeys, options) {
         resolvedviewport = compilepathaccessor(props.viewport)(env);
       }
 
-
       var msgtype = DOMQUERYMSGTYPEFOR(cmd);
       if (!msgtype) throw new Error('[DOMQUERY] unknown COMMAND: ' + cmd);
 
@@ -1505,7 +968,6 @@ function createblockcompilers(blocktypes, inheritedkeys, options) {
       var bytes = merged.bytes === undefined ? 512 : merged.bytes;
       if (typeof bytes !== 'number' || bytes <= 0) throw new Error('[crypto] bytes must be a positive number');
 
-
       return sendandawait('RENDERACTOR', 'CRYPTO', { BYTES: bytes }, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT')
         .then(function(r) { return wrapblockresult(r, sig); });
     };
@@ -1527,7 +989,6 @@ function createblockcompilers(blocktypes, inheritedkeys, options) {
       var command = merged.command || {};
       var cmd = command.COMMAND;
       var args = command.args || {};
-
 
       var responsetype = 'TASKRESULT';
       var msgtype;
@@ -1776,143 +1237,4 @@ function createblockcompilerconstants() {
     },
     inheritedkeys: ['authsessionaccesstoken', 'currenttheme', 'themetokens', 'cssprefix', 'agents']
   };
-}
-
-
-
-
-
-var blockcompilerextensionsref = {
-  current: Object.freeze({
-    blocktypes: Object.freeze({}),
-    compilers: Object.freeze({}),
-    analyzers: Object.freeze({})
-  })
-};
-
-function getblockcompilerextensions() {
-  return blockcompilerextensionsref.current;
-}
-
-
-// SINGLE BLOCK REGISTRATION PATH: one call registers a block type, its compiler (4-arg
-// function) and optionally its analyzer (1-arg function). Replaces the old separate
-// blocktypes / compilers / analyzers registrations.
-function registerblockcompiler(TYPE, COMPILER, ANALYZER) {
-  if (typeof TYPE !== 'string' || TYPE.length === 0) {
-    throw new Error('[registerblockcompiler] TYPE must be a non-empty string');
-  }
-  if (typeof COMPILER !== 'function') {
-    throw new Error('[registerblockcompiler] COMPILER for ' + TYPE + ' must be a function');
-  }
-  if (ANALYZER !== undefined && typeof ANALYZER !== 'function') {
-    throw new Error('[registerblockcompiler] ANALYZER for ' + TYPE + ' must be a function');
-  }
-  var CURRENT = blockcompilerextensionsref.current;
-  var NEXTBT = {};
-  Object.keys(CURRENT.blocktypes).forEach(function (K) { NEXTBT[K] = CURRENT.blocktypes[K]; });
-  NEXTBT[TYPE] = TYPE;
-  var NEXTCP = {};
-  Object.keys(CURRENT.compilers).forEach(function (K) { NEXTCP[K] = CURRENT.compilers[K]; });
-  NEXTCP[TYPE] = COMPILER;
-  var NEXTAN = CURRENT.analyzers;
-  if (ANALYZER !== undefined) {
-    var AN = {};
-    Object.keys(CURRENT.analyzers).forEach(function (K) { AN[K] = CURRENT.analyzers[K]; });
-    AN[TYPE] = ANALYZER;
-    NEXTAN = Object.freeze(AN);
-  }
-  blockcompilerextensionsref.current = Object.freeze({
-    blocktypes: Object.freeze(NEXTBT),
-    compilers: Object.freeze(NEXTCP),
-    analyzers: NEXTAN
-  });
-  return true;
-}
-
-function makecompilerconstants(options) {
-  var constants = createblockcompilerconstants();
-  var dnaconstants = creatednaserializerconstants();
-  var extensions = getblockcompilerextensions();
-
-  var blocktypes = {};
-  Object.keys(constants.blocktypes).forEach(function (K) { blocktypes[K] = constants.blocktypes[K]; });
-  Object.keys(extensions.blocktypes).forEach(function (K) { blocktypes[K] = extensions.blocktypes[K]; });
-
-  var analyzers = createblockanalyzers(blocktypes, dnaconstants);
-  Object.keys(extensions.analyzers).forEach(function (K) { analyzers[K] = extensions.analyzers[K]; });
-
-  var compilers = createblockcompilers(blocktypes, constants.inheritedkeys, options || {});
-  Object.keys(extensions.compilers).forEach(function (K) { compilers[K] = extensions.compilers[K]; });
-
-  return {
-    blocktypes: blocktypes,
-    inheritedkeys: constants.inheritedkeys,
-    analyzers: analyzers,
-    compilers: compilers
-  };
-}
-
-
-
-
-
-// Resolve `ref: '<name>'` against the encapsulated REFREGISTRYBLOCK: a saved BLOCK value
-// in another file is merged with the referencing block's overrides (id/inputs/outputs/attrs).
-function resolveblockref(block) {
-  if (!block || typeof block.ref !== 'string' || block.ref.length === 0) return block;
-  var REFD = (typeof getref === 'function') ? getref(block.ref) : null;
-  if (!REFD || REFD.element !== 'BLOCK') return block;
-  var MERGED = {};
-  Object.keys(REFD).forEach(function(k) {
-    if (k !== 'element' && k !== 'token') MERGED[k] = REFD[k];
-  });
-  Object.keys(block).forEach(function(k) {
-    if (k === 'element' || k === 'token' || k === 'ref') return;
-    if (block[k] !== undefined) MERGED[k] = block[k];
-  });
-  MERGED.element = 'BLOCK';
-  MERGED.token = block.token || REFD.token;
-  MERGED.ref = block.ref;
-  MERGED.id = block.id || REFD.id;
-  MERGED.type = (block.type && block.type !== 'ref') ? block.type : REFD.type;
-  MERGED.behaviour = (typeof block.behaviour === 'function') ? block.behaviour : REFD.behaviour;
-  MERGED.inputs = (block.inputs !== undefined) ? block.inputs : REFD.inputs;
-  MERGED.outputs = (block.outputs !== undefined) ? block.outputs : REFD.outputs;
-  return MERGED;
-}
-
-function compileblock(block, inherited, constants, options) {
-  if (inherited === undefined) inherited = {};
-  if (options && options.tools) setblockcompilertools(options.tools);
-  block = resolveblockref(block);
-
-  if (typeof block.behaviour !== 'function' && options && options.strictrefonly === true) {
-    var haslegacyfn = typeof block.fn === 'function';
-    if (haslegacyfn) {
-      throw new Error('[compileblock] P5 violation: block "' + (block.id || 'unknown') +
-        '" uses inline fn:; the target program model requires behaviour: <exposed function>');
-    }
-  }
-
-  if (block.ref && typeof block.ref === 'string' && typeof block.behaviour !== 'function') {
-    var refTarget = (typeof window !== 'undefined') ? window[block.ref] : (typeof globalThis !== 'undefined' ? globalThis[block.ref] : undefined);
-    if (typeof refTarget === 'function') block.behaviour = refTarget;
-  }
-
-  var compiler = constants.compilers[block.type];
-  if (!compiler) throw new Error('[compileblock] Unknown block type: ' + block.type);
-  var analyzer = constants.analyzers[block.type];
-  if (analyzer) {
-    var check = analyzer(block);
-    if (!check.valid) throw new Error('[compileblock] Analysis failed: ' + check.errors.join(', '));
-  }
-  var blockio = { inputs: block.inputs || [], outputs: block.outputs || {} };
-  var compiled = compiler(block, block.id, blockio, inherited);
-  if (compiler.sync === true) return compiled;
-  if (typeof compiled !== 'function') {
-    throw new Error('[compileblock] compiler "' + block.type + '" returned no compiled function for block "' + (block.id || 'unknown') + '"');
-  }
-  var kind = (typeof compiled.kind === 'string' && compiled.kind.length > 0) ? compiled.kind : block.type;
-  return wrapcompiledfn(compiled, kind, block.id);
 }

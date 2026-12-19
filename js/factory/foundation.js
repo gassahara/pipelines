@@ -48,16 +48,6 @@ function bootloadermailboxconfig(cfg) { return mailboxconfigapply(cfg); }
 
 var fnmaxsourcechars = 50000;
 
-
-
-
-
-
-
-
-
-
-
 function makecontract(assertions) {
   if (!Array.isArray(assertions)) {
     var err = new Error('[makecontract] assertions must be an array');
@@ -102,37 +92,6 @@ function makecontract(assertions) {
     assertions: Object.freeze(frozen)
   });
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 function isvalidtheoryfunction(value) {
     return value !== null
@@ -356,10 +315,6 @@ function setaccent(selector, accentref, palette, prop) {
 
   var cssprop = prop || 'color';
 
-  
-  
-  
-
   SENDINSTRUCTION('STYLERACTOR', 'SETACCENT', {
     SELECTOR: selector,
     PROP: cssprop,
@@ -368,41 +323,9 @@ function setaccent(selector, accentref, palette, prop) {
   }, GENERATETAG(), 'BLOCKCOMPILER');
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 function emitinitializationroster(p) {
   if (!p || !Array.isArray(p.elements)) return;
   if (typeof SENDINSTRUCTION !== 'function') return;
-
-  
-  
-  
-  
 
   function emitline(kind, id, blocktype) {
     SENDINSTRUCTION('DEBUGACTOR', 'LOGLINE', {
@@ -432,13 +355,6 @@ function emitinitializationroster(p) {
   walk(p.elements);
 }
 
-
-
-
-
-
-
-
 var hasown = Object.prototype.hasOwnProperty;
 
 function trampoline(fn) {
@@ -466,10 +382,6 @@ function contains(arr, item) {
   return arr.indexOf(item) !== -1;
 }
 
-
-
-
-
 function iswhitespace(ch) {
   return ch === ' ' || ch === '\t' || ch === '\n' || ch === '\r' || ch === '\v' || ch === '\f' || ch === '\ufeff';
 }
@@ -489,10 +401,6 @@ function isidentifierstart(ch) {
 function isidentifierpart(ch) {
   return isidentifierstart(ch) || isdigit(ch);
 }
-
-
-
-
 
 var reserved = (function() {
   var words = [
@@ -520,10 +428,6 @@ var builtins = (function() {
 
 function isreserved(word) { return has(reserved, word); }
 function isbuiltin(word) { return has(builtins, word); }
-
-
-
-
 
 var punctuators = [
   ['===','binary'], ['!==','binary'], ['>>>','binary'], ['**=','assignment'],
@@ -559,10 +463,6 @@ function matchpunctuator(source, i) {
   return found;
 }
 
-
-
-
-
 function skiplinecomment(source, i) {
   function loop(j) {
     if (j < source.length && source.charAt(j) !== '\n') {
@@ -581,10 +481,6 @@ function skipblockcomment(source, i) {
   }
   return trampoline(loop)(i);
 }
-
-
-
-
 
 function scanregexp(source, start) {
   if (source.charAt(start) !== '/') return null;
@@ -687,20 +583,12 @@ function scannumber(source, start) {
   return result;
 }
 
-
-
-
-
 function maketoken(type, value, kind, extra) {
   var token = { type: type, value: value };
   if (kind !== undefined) token.kind = kind;
   if (extra !== undefined) token.extra = extra;
   return token;
 }
-
-
-
-
 
 function tokenize(source) {
   var tokens = [];
@@ -816,10 +704,6 @@ function tokenize(source) {
   return tokens;
 }
 
-
-
-
-
 function createstate(tokens) {
   return {
     tokens: tokens,
@@ -831,20 +715,6 @@ function createstate(tokens) {
     tentativestack: []
   };
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 function peek(state) {
   if (!state || !state.tokens || !Array.isArray(state.tokens)) {
@@ -883,18 +753,10 @@ function assertparserstate(value, production, hintindex) {
   throw asserterr;
 }
 
-
-
-
-
 function nextis(state, kind, value) {
   var t = peek(state);
   return t.type === kind && (value === undefined || t.value === value);
 }
-
-
-
-
 
 function iteratestates(start, done, step, label, hintindex) {
   function loop(s) {
@@ -903,10 +765,6 @@ function iteratestates(start, done, step, label, hintindex) {
   }
   return assertparserstate(trampoline(loop)(start), label, hintindex);
 }
-
-
-
-
 
 function advance(state) {
   var next = cloneobj(state);
@@ -961,19 +819,11 @@ function isdeclared(scopes, id) {
   return scan(scopes.length - 1);
 }
 
-
-
-
-
 function declareifidentifier(state) {
   var t = peek(state);
   if (t.type !== 'identifier') return state;
   return advance(declare(state, t.value));
 }
-
-
-
-
 
 function pushcontext(state, ctx) {
   var next = cloneobj(state);
@@ -1047,11 +897,6 @@ function isasyncarrowstart(state) {
   return false;
 }
 
-
-
-
-
-
 function parseprogram(state) {
   function done(s) { return nextis(s, 'eof'); }
   function step(s) {
@@ -1062,7 +907,6 @@ function parseprogram(state) {
     return has(finalstate.freevars, k);
   });
 }
-
 
 function parsestatement(state) {
   var t = peek(state);
@@ -1118,7 +962,6 @@ function parsestatement(state) {
   return consumesemicolon(state);
 }
 
-
 function parseblock(state) {
   state = expectpunctuator(state, '{');
   state = pushscope(state);
@@ -1130,7 +973,6 @@ function parseblock(state) {
   state = expectpunctuator(state, '}');
   return popscope(state);
 }
-
 
 function parsevariabledeclaration(state) {
   state = advance(state);
@@ -1162,7 +1004,6 @@ function parsevariabledeclaration(state) {
   return consumesemicolon(state);
 }
 
-
 function parsebindingpattern(state) {
   function loop(s, depth) {
     var t = peek(s);
@@ -1182,13 +1023,11 @@ function parsebindingpattern(state) {
   return assertparserstate(trampoline(loop)(state, 0), 'parsebindingpattern', state && state.index);
 }
 
-
 function parsefunctiondeclaration(state) {
   state = advance(state);
   state = declareifidentifier(state);
   return assertparserstate(parsefunctionbody(state), 'parsefunctiondeclaration.parsefunctionbody', state && state.index);
 }
-
 
 function parsefunctionbody(state) {
   state = pushscope(state);
@@ -1222,7 +1061,6 @@ function parsefunctionbody(state) {
   return popscope(state);
 }
 
-
 function parseifstatement(state) {
   state = advance(state);
   if (nextis(state, 'punctuator', '(')) {
@@ -1237,7 +1075,6 @@ function parseifstatement(state) {
   }
   return state;
 }
-
 
 function parseforstatement(state) {
   state = advance(state);
@@ -1278,7 +1115,6 @@ function parseforstatement(state) {
   return popscope(state);
 }
 
-
 function parsewhilestatement(state) {
   state = advance(state);
   if (nextis(state, 'punctuator', '(')) {
@@ -1288,7 +1124,6 @@ function parsewhilestatement(state) {
   }
   return assertparserstate(parsestatement(state), 'parsewhilestatement.parsestatement', state && state.index);
 }
-
 
 function parsedostatement(state) {
   state = advance(state);
@@ -1301,7 +1136,6 @@ function parsedostatement(state) {
   }
   return consumesemicolon(state);
 }
-
 
 function parsetrystatement(state) {
   state = advance(state);
@@ -1327,7 +1161,6 @@ function parsetrystatement(state) {
   }
   return state;
 }
-
 
 function parseswitchstatement(state) {
   state = advance(state);
@@ -1356,7 +1189,6 @@ function parseswitchstatement(state) {
   }
   return state;
 }
-
 
 function parseclassdeclaration(state) {
   state = advance(state);
@@ -1404,13 +1236,11 @@ function parseclassdeclaration(state) {
   return state;
 }
 
-
 function parseexpression(state, stoptokens) {
   state = pushcontext(state, 'expression');
   state = assertparserstate(parseassignmentexpression(state, stoptokens), 'parseexpression.parseassignmentexpression', state && state.index);
   return popcontext(state);
 }
-
 
 function parseassignmentexpression(state, stoptokens) {
   state = assertparserstate(state, 'parseassignmentexpression.entry', state && state.index);
@@ -1422,7 +1252,6 @@ function parseassignmentexpression(state, stoptokens) {
   }
   return state;
 }
-
 
 function parseconditionalexpression(state, stoptokens) {
   state = assertparserstate(state, 'parseconditionalexpression.entry', state && state.index);
@@ -1436,7 +1265,6 @@ function parseconditionalexpression(state, stoptokens) {
   }
   return state;
 }
-
 
 function parsebinaryexpression(state, stoptokens) {
   state = assertparserstate(state, 'parsebinaryexpression.entry', state && state.index);
@@ -1457,7 +1285,6 @@ function parsebinaryexpression(state, stoptokens) {
   return iteratestates(state, done, step, 'parsebinaryexpression', state && state.index);
 }
 
-
 function parseunaryexpression(state) {
   state = assertparserstate(state, 'parseunaryexpression.entry', state && state.index);
   var t = peek(state);
@@ -1472,14 +1299,12 @@ function parseunaryexpression(state) {
   return assertparserstate(parsepostfixexpression(state), 'parseunaryexpression.postfix', state && state.index);
 }
 
-
 function parsepostfixexpression(state) {
   state = assertparserstate(parseprimaryandmemberandcall(state), 'parsepostfixexpression.initial', state && state.index);
   var t = peek(state);
   if (t.type === 'punctuator' && (t.value === '++' || t.value === '--')) state = advance(state);
   return state;
 }
-
 
 function parseprimaryandmemberandcall(state) {
   var t = peek(state);
@@ -1539,13 +1364,12 @@ function parseprimaryandmemberandcall(state) {
       nextstate2 = assertparserstate(parseexpression(nextstate2, [']']), 'parseprimaryandmemberandcall.loopmember.bracket', nextstate2 && nextstate2.index);
       return expectpunctuator(nextstate2, ']');
     }
-    
+
     var nextstate3 = advance(s);
     return assertparserstate(parsearguments(nextstate3), 'parseprimaryandmemberandcall.loopmember.call', nextstate3 && nextstate3.index);
   }
   return iteratestates(state, done, step, 'parseprimaryandmemberandcall', state && state.index);
 }
-
 
 function parsetemplatetoken(state) {
   var token = peek(state);
@@ -1564,7 +1388,6 @@ function parsetemplatetoken(state) {
   }
   return state;
 }
-
 
 function parseobjectliteral(state) {
   state = expectpunctuator(state, '{');
@@ -1601,7 +1424,6 @@ function parseobjectliteral(state) {
   return expectpunctuator(state, '}');
 }
 
-
 function parsearrayliteral(state) {
   state = expectpunctuator(state, '[');
   function done(s) { return nextis(s, 'punctuator', ']') || nextis(s, 'eof'); }
@@ -1615,7 +1437,6 @@ function parsearrayliteral(state) {
   return expectpunctuator(state, ']');
 }
 
-
 function parsearguments(state) {
   function done(s) { return nextis(s, 'punctuator', ')') || nextis(s, 'eof'); }
   function step(s) {
@@ -1627,10 +1448,6 @@ function parsearguments(state) {
   state = iteratestates(state, done, step, 'parsearguments', state && state.index);
   return expectpunctuator(state, ')');
 }
-
-
-
-
 
 function parsearrowfunctionfromtokens(state) {
   state = pushscope(state);
@@ -1670,18 +1487,10 @@ function parsearrowfunctionfromtokens(state) {
   return popscope(state);
 }
 
-
-
-
-
 function consumesemicolon(state) {
   if (nextis(state, 'punctuator', ';')) return advance(state);
   return state;
 }
-
-
-
-
 
 function expect(state, kind, value) {
   var t = peek(state);
@@ -1693,10 +1502,6 @@ function expect(state, kind, value) {
 
 function expectpunctuator(state, value) { return expect(state, 'punctuator', value); }
 function expectkeyword(state, value) { return expect(state, 'keyword', value); }
-
-
-
-
 
 function detectfreeidentifiers(source) {
   var tokens = tokenize(source);
@@ -1718,6 +1523,130 @@ function parsesource(source) {
   }
 }
 
+// TYPED BLOCK INTERFACES — blocks are described by typed interface values, not by
+// registration side effects. Each interface declares its parametrization (named OBJECT or
+// ordered ARRAY of value objects: object/string/number/boolean/function when declared),
+// optional analyzer, and the translation function (compile). The parser (compileblock)
+// looks the interface up, validates the parameters against the declaration, then translates.
 
+var BLOCKINTERFACESBLOCK = { current: Object.freeze({}) };
 
+function blockparams(MODE, ORDER, TYPES) {
+  if (MODE !== 'object' && MODE !== 'array' && MODE !== 'both') {
+    throw new Error('[blockparams] MODE must be object, array or both');
+  }
+  if (ORDER !== undefined && ORDER !== null && !Array.isArray(ORDER)) {
+    throw new Error('[blockparams] ORDER must be an array of parameter names');
+  }
+  if (TYPES !== undefined && TYPES !== null && (typeof TYPES !== 'object' || Array.isArray(TYPES))) {
+    throw new Error('[blockparams] TYPES must be a name -> type map');
+  }
+  return Object.freeze({
+    mode: MODE,
+    order: Object.freeze((ORDER || []).slice()),
+    types: Object.freeze(Object.keys(TYPES || {}).reduce(function (acc, K) { acc[K] = TYPES[K]; return acc; }, {}))
+  });
+}
 
+function blockparamallowed(TYPE, VALUE) {
+  if (TYPE === 'any' || TYPE === undefined || TYPE === null) return true;
+  if (TYPE === 'object') return VALUE !== null && typeof VALUE === 'object' && !Array.isArray(VALUE);
+  if (TYPE === 'array') return Array.isArray(VALUE);
+  if (TYPE === 'string') return typeof VALUE === 'string';
+  if (TYPE === 'number') return typeof VALUE === 'number';
+  if (TYPE === 'boolean') return typeof VALUE === 'boolean';
+  if (TYPE === 'function') return typeof VALUE === 'function';
+  return false;
+}
+
+function makeblockinterface(TYPE, SPEC) {
+  if (typeof TYPE !== 'string' || TYPE.length === 0) {
+    throw new Error('[makeblockinterface] TYPE must be a non-empty string');
+  }
+  if (!SPEC || typeof SPEC !== 'object') {
+    throw new Error('[makeblockinterface] SPEC for ' + TYPE + ' must be an object');
+  }
+  if (typeof SPEC.compile !== 'function') {
+    throw new Error('[makeblockinterface] SPEC for ' + TYPE + ' must declare compile as a function');
+  }
+  if (SPEC.analyze !== undefined && SPEC.analyze !== null && typeof SPEC.analyze !== 'function') {
+    throw new Error('[makeblockinterface] SPEC for ' + TYPE + ' analyze must be a function');
+  }
+  var PARAMS = SPEC.params || blockparams('both', [], {});
+  if (!PARAMS || typeof PARAMS !== 'object' || typeof PARAMS.mode !== 'string') {
+    throw new Error('[makeblockinterface] SPEC for ' + TYPE + ' params must come from blockparams');
+  }
+  return Object.freeze({
+    TYPE: TYPE,
+    params: PARAMS,
+    analyze: (typeof SPEC.analyze === 'function') ? SPEC.analyze : null,
+    compile: SPEC.compile,
+    sync: SPEC.sync === true || SPEC.compile.sync === true
+  });
+}
+
+function blockinterface(TYPE, SPEC) {
+  var IFACE = makeblockinterface(TYPE, SPEC);
+  var CURRENT = BLOCKINTERFACESBLOCK.current;
+  if (Object.prototype.hasOwnProperty.call(CURRENT, TYPE)) {
+    throw new Error('[blockinterface] duplicate block type: ' + TYPE);
+  }
+  var NEXT = {};
+  Object.keys(CURRENT).forEach(function (K) { NEXT[K] = CURRENT[K]; });
+  NEXT[TYPE] = IFACE;
+  BLOCKINTERFACESBLOCK.current = Object.freeze(NEXT);
+  return IFACE;
+}
+
+function getblockinterface(TYPE) {
+  var CURRENT = BLOCKINTERFACESBLOCK.current;
+  return Object.prototype.hasOwnProperty.call(CURRENT, TYPE) ? CURRENT[TYPE] : null;
+}
+
+function getblockinterfaces() {
+  return BLOCKINTERFACESBLOCK.current;
+}
+
+function blockinterfacetypes() {
+  return Object.freeze(Object.keys(BLOCKINTERFACESBLOCK.current));
+}
+
+function validateblockparams(IFACE, BLOCK) {
+  if (!IFACE || !BLOCK) return true;
+  var P = IFACE.params;
+  var RAW = BLOCK.params;
+  if (RAW === undefined || RAW === null) return true;
+  if (Array.isArray(RAW)) {
+    if (P.mode === 'object') {
+      throw new Error('[BLOCKPARAMS] block type "' + IFACE.TYPE + '" is named-object only (object parametrization)');
+    }
+    for (var I = 0; I < RAW.length; I += 1) {
+      var ENTRY = RAW[I];
+      if (ENTRY === null || (typeof ENTRY !== 'object' && typeof ENTRY !== 'string' && typeof ENTRY !== 'number' && typeof ENTRY !== 'boolean')) {
+        throw new Error('[BLOCKPARAMS] block type "' + IFACE.TYPE + '" ordered parameter ' + I + ' must be an object, string or number');
+      }
+      if (typeof ENTRY === 'object' && !Array.isArray(ENTRY)) {
+        Object.keys(ENTRY).forEach(function (K) {
+          var DECL = P.types[K];
+          if (DECL && !blockparamallowed(DECL, ENTRY[K])) {
+            throw new Error('[BLOCKPARAMS] block type "' + IFACE.TYPE + '" parameter "' + K + '" must be ' + DECL);
+          }
+        });
+      }
+    }
+    return true;
+  }
+  if (typeof RAW !== 'object') {
+    throw new Error('[BLOCKPARAMS] block type "' + IFACE.TYPE + '" parameters must be an object or an array of objects');
+  }
+  if (P.mode === 'array') {
+    throw new Error('[BLOCKPARAMS] block type "' + IFACE.TYPE + '" is ordered-array only (array parametrization)');
+  }
+  Object.keys(RAW).forEach(function (K) {
+    var DECL = P.types[K];
+    if (DECL && !blockparamallowed(DECL, RAW[K])) {
+      throw new Error('[BLOCKPARAMS] block type "' + IFACE.TYPE + '" parameter "' + K + '" must be ' + DECL);
+    }
+  });
+  return true;
+}

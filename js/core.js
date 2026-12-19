@@ -515,7 +515,6 @@ function logblockdebug(state, prefix, blockid, values) {
   logdebug(state, prefix, blockid + ' ' + serialized);
 }
 
-
 function verbositylevel(OPTIONS) {
   if (typeof OPTIONS === 'number') return OPTIONS;
   if (OPTIONS && OPTIONS.VERBOSITY !== undefined) return OPTIONS.VERBOSITY;
@@ -620,8 +619,6 @@ function snapshotstack(state) {
     return state.slice();
 }
 
-
-
 var callstackstate = initialevalstack();
 
 function safeshallowclone(obj) {
@@ -713,10 +710,6 @@ function callwithstack(initialstate, label, type, fn, args, options) {
         if (context && context.callerid) meta.callerid = context.callerid;
         callstackstate = pushframe(callstackstate, wrappedfn, args, context && context.pipestate, k, meta);
 
-        
-        
-        
-        
         var onsuccess = function(result) {
             var popped = popframe(callstackstate);
             callstackstate = popped.state;
@@ -730,19 +723,6 @@ function callwithstack(initialstate, label, type, fn, args, options) {
             var popped = popframe(callstackstate);
             callstackstate = popped.state;
 
-            
-            
-            
-            
-            
-            
-            
-            
-            
-            
-            
-            
-            
             if (!options.suppressshow) {
                 var sendinstfn = (typeof SENDINSTRUCTION === 'function') ? SENDINSTRUCTION : null;
                 var gentagfn = (typeof GENERATETAG === 'function') ? GENERATETAG : function() { return 'tag'; };
@@ -785,30 +765,6 @@ function rangemap(count, fn) {
 function ishexdigit(ch) {
   return (ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f') || (ch >= 'A' && ch <= 'F');
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 var colorcore = {
   createcolorconstants: function() {
@@ -895,17 +851,12 @@ var colorcore = {
     return isNaN(dec) || dec < 0 || dec > 255 ? null : dec;
   },
 
-  
-  
-  
   linearchannel: function(c) {
     var v = c / 255;
     if (v <= 0.04045) return v / 12.92;
     return Math.pow((v + 0.055) / 1.055, 2.4);
   },
 
-  
-  
   linearrgbtooklab: function(r, g, b) {
     var l = 0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b;
     var m = 0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b;
@@ -920,8 +871,6 @@ var colorcore = {
     ];
   },
 
-  
-  
   oklabtolinearrgb: function(L, a, b) {
     var l_ = L + 0.3963377774 * a + 0.2158037573 * b;
     var m_ = L - 0.1055613458 * a - 0.0638541728 * b;
@@ -936,10 +885,6 @@ var colorcore = {
     ];
   },
 
-  
-  
-  
-  
   oklchtorgb: function(L, chroma, h, chromasteps) {
     var cap = (typeof chromasteps === 'number' && chromasteps > 0) ? chromasteps : 60;
     var radians = h * Math.PI / 180;
@@ -977,8 +922,6 @@ var colorcore = {
     };
   },
 
-  
-  
   rgbtooklch: function(r, g, b) {
     var lr = colorcore.linearchannel(r);
     var lg = colorcore.linearchannel(g);
@@ -1334,19 +1277,8 @@ var colorcontrast = {
   }
 };
 
-
-
-
-
-
-
-
 var colorpalettes = {
-  
-  
-  
-  
-  
+
   lcurve: function(anchors, h) {
     if (!anchors || anchors.length < 2) {
       throw new Error('[colorpalettes.lcurve] anchors must be at least two pairs');
@@ -1365,23 +1297,12 @@ var colorpalettes = {
     return anchors[anchors.length - 1][1];
   },
 
-  
   clamp: function(v, lo, hi) {
     if (v < lo) return lo;
     if (v > hi) return hi;
     return v;
   },
 
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
   solvel: function(h, chroma, bg, target, options) {
     var opts = options || {};
     var samples = (typeof opts.samples === 'number' && opts.samples > 1) ? opts.samples : 5;
@@ -1439,8 +1360,6 @@ var colorpalettes = {
     return { L: Lfinal, approximate: false };
   },
 
-  
-  
   generate: function(rulesetFn, overrides) {
     if (typeof rulesetFn !== 'function') {
       throw new Error('[colorpalettes.generate] ruleset must be a function');
@@ -1711,18 +1630,6 @@ function legibilityfamilystate(family, profile) {
   return inscope === 0 ? 'UNCHECKED' : 'CHECKED';
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
 var FRAMEWORKBLOCKREGISTRY = {};
 
 function registerframeworkblock(id, spec) {
@@ -1766,22 +1673,12 @@ function frameworkblockfn(id) {
     return FRAMEWORKBLOCKREGISTRY[id].fn;
 }
 
-function frameworkblock(id) {
-    if (!Object.prototype.hasOwnProperty.call(FRAMEWORKBLOCKREGISTRY, id)) return null;
-    return FRAMEWORKBLOCKREGISTRY[id];
-}
-
 function frameworkblockids() {
     var out = [];
     var keys = Object.keys(FRAMEWORKBLOCKREGISTRY);
     for (var i = 0; i < keys.length; i++) out.push(keys[i]);
     return out;
 }
-
-
-
-
-
 
 function yjnodekind(n) {
     if (!n || typeof n !== 'object') return 'unknown';
@@ -1790,20 +1687,16 @@ function yjnodekind(n) {
     return 'unknown';
 }
 
-
 function yjtagof(n) {
     if (yjnodekind(n) === 'element') return n.tag;
     return '';
 }
-
 
 function yjattrsof(n) {
     if (yjnodekind(n) !== 'element') return {};
     if (n.attrs && typeof n.attrs === 'object' && !Array.isArray(n.attrs)) return n.attrs;
     return {};
 }
-
-
 
 function yjtextof(n) {
     if (!n || typeof n !== 'object') return '';
@@ -1816,16 +1709,11 @@ function yjtextof(n) {
     return '';
 }
 
-
 function yjsubnodes(n) {
     if (yjnodekind(n) !== 'element') return [];
     if (Array.isArray(n.children)) return n.children;
     return [];
 }
-
-
-
-
 
 registerframeworkblock('yjnodekind', {
     type: 'fn', inputs: { n: 'node' }, outputs: { kind: 'string' }, purity: 'pure' });
@@ -1937,13 +1825,6 @@ function yjtruletable(rules) {
         }));
     }
     return Object.freeze(out);
-}
-
-function yjrulestagetable(rules, stage) {
-    var list = Array.isArray(rules) ? rules : [];
-    var out = [];
-    for (var i = 0; i < list.length; i++) if (list[i] && list[i].stage === stage) out.push(list[i]);
-    return out;
 }
 
 registerframeworkblock('rule.validate', {

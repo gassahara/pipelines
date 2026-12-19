@@ -55,18 +55,6 @@ var PANELAYOUTTYPE = messagetype('PANELAYOUT', {
   FORCE: optionaltype(booleantype())
 });
 
-
-
-
-
-
-
-
-
-
-
-
-
 function RENDERHANDLER_CHECKOVERFLOW(ENV, ARGS) {
   var ROOT = requireelement(ARGS.ID, function() { return null; });
   if (!ROOT) return SKIPPEDELEMENT(ARGS.ID);
@@ -246,7 +234,6 @@ var LAYOUTRECTIFYTYPE = messagetype('LAYOUTRECTIFY', {
   VALUE: optionaltype(objecttype()),
   PASS: optionaltype(numbertype())
 });
-
 
 var LAYOUTRULEDEFAULTS = Object.freeze({
     minwidth: 0,
@@ -653,7 +640,6 @@ var LEGIBILITYAUDITTYPE = messagetype('LEGIBILITYAUDIT', {
   CORRECT: optionaltype(booleantype()),
   CENSUS: optionaltype(objecttype())
 });
-
 
 function LEGIBILITYNUMBER(value, fallback) {
   var parsed = parseFloat(value);
@@ -1199,7 +1185,6 @@ function SUCHECKCONTENT(root, rows, sc) {
   });
   return found;
 }
-
 
 function LEGIBILITYCHECKDISPATCH(metric) {
   if (typeof LEGIBILITYROWTYPE === 'undefined' || LEGIBILITYROWTYPE.METRICS.indexOf(metric) === -1) return null;

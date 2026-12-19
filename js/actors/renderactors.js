@@ -147,7 +147,6 @@ function REINJECTSCRIPTTAGS(SCRIPTTAGS) {
   });
 }
 
-
 function SUDETECTVIEWPORTWIDTH() {
   if (typeof document !== 'undefined' && document.documentElement && document.documentElement.clientWidth > 0) {
     return document.documentElement.clientWidth;
@@ -951,8 +950,6 @@ function SUAPPLYSTEP(nodes, step, filterfn, stylizercore) {
     }, []);
 }
 
-
-
 function isaxis(x) {
     return !!(x && typeof x === 'object' && Array.isArray(x.path) && Array.isArray(x.transforms));
 }
@@ -1057,8 +1054,6 @@ function applyaxes(root, axes) {
     });
     return applied;
 }
-
-
 
 function sukindof(EL) {
     var t = EL && EL.tagName ? EL.tagName.toLowerCase() : '';
@@ -1377,20 +1372,6 @@ function SUHARMONYSCORE(fg, bg, sc) {
     return 0.7;
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 var SRSAMARKERPREFIX = '__srsa_step_';
 
 function hasstepfields(rule) {
@@ -1410,11 +1391,6 @@ function buildstep(rule) {
     if (rule.content !== undefined) step.content = rule.content;
     return step;
 }
-
-
-
-
-
 
 function buildplan(root, rules, sc, sink) {
     return rules.reduce(function(plan, rule, ri) {
@@ -1461,7 +1437,6 @@ function applystyle(EL, style) {
     if (typeof STYLETABLERECORD === 'function') STYLETABLERECORD(EL, style);
 }
 
-
 function applyentry(EL, entry, counter) {
     if (!matchentry(EL, entry)) return counter;
     if (typeof entry.rule.stylefn === 'function') {
@@ -1493,8 +1468,6 @@ function walknode(EL, plan, counter) {
     var afterplan = applyplan(EL, plan, counter);
     return walkchildren(Array.prototype.slice.call(EL.children), 0, plan, afterplan);
 }
-
-
 
 function cleanup(plan) {
     plan.forEach(function(entry) {
@@ -1748,7 +1721,6 @@ function convergeloop(ROOT, CHECK, KEYFN, FIXFN, LIMIT) {
     trampoline(STEP)(0);
     return { applied: APPLIED, converged: CONVERGED };
 }
-
 
 function LCGETCANDIDATEELEMENTS(root, stylizercore) {
     var sc = stylizercore || (typeof stylizercore !== 'undefined' ? stylizercore : null);

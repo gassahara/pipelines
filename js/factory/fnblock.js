@@ -4,10 +4,6 @@ function creatednaserializerconstants() {
   });
 }
 
-
-
-
-
 function containsidentifier(src, target) {
   var len = src.length;
 
@@ -30,9 +26,6 @@ function containsidentifier(src, target) {
 
   return scan(0);
 }
-
-
-
 
 function stripcomments(src) {
   var out = '';
@@ -65,10 +58,6 @@ function stripcomments(src) {
   return out;
 }
 
-
-
-
-
 function checkfnvalue(fn, label, defaultfnkeys) {
   var errors = [];
   var src = fn.toString();
@@ -98,10 +87,6 @@ function validaterevivablefunctionblock(block, blocktypes, constants) {
   var label = 'block "' + block.id + '"';
   return checkfnvalue(fn, label, constants.defaultfnkeys);
 }
-
-
-
-
 
 function containsstyleaccess(source) {
   if (typeof source !== 'string') return false;
@@ -181,11 +166,7 @@ function containsstyleaccess(source) {
     if (isidchar(source.charAt(j))) return function() { return scanident(j + 1); };
     return j;
   }
-  
-  
-  
-  
-  
+
   function pass2(i) {
     if (i >= len) return null;
     if (masked[i]) return function() { return pass2(i + 1); };
@@ -242,25 +223,6 @@ function containsstyleaccess(source) {
   }
   return trampoline(pass3)(0);
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 function MATCHESTYPES(VALUE, SPEC) {
   if (typeof SPEC !== 'string' || SPEC.length === 0) return true;
@@ -322,10 +284,6 @@ function mapoutputs(rawresult, outputkeys, outputtypes) {
   return scan(0, {});
 }
 
-
-
-
-
 function assertdefinedinputs(blockid, iokeys, env, accessor, allowundefined) {
   if (allowundefined === true) return;
   var keys = iokeys || [];
@@ -347,10 +305,6 @@ function assertdefinedinputs(blockid, iokeys, env, accessor, allowundefined) {
     throw err;
   }
 }
-
-
-
-
 
 function analyzecontainerusage(src, container, declared, opts) {
   if (opts === undefined) opts = {};
@@ -508,8 +462,7 @@ function analyzefnblock(block, depsmap, env, parser) {
   (block.inputs || []).forEach(function(k) { declared[k] = true; });
   var builtinsarr = ['console','window','document','globalThis','Math','JSON','Object','Array','String','Number','Boolean','Promise','Date','RegExp','Error','parseInt','parseFloat','isNaN','isFinite','encodeURIComponent','decodeURIComponent'];
   builtinsarr.forEach(function(k) { declared[k] = true; });
-  
-  
+
   if (typeof frameworkblockids === 'function') {
     frameworkblockids().forEach(function(k) { declared[k] = true; });
   }
@@ -543,10 +496,6 @@ function analyzefnblock(block, depsmap, env, parser) {
   };
 }
 
-
-
-
-
 function createblockanalyzers(blocktypes, dnaconstants) {
   var analyzers = {};
   analyzers[blocktypes.fn] = function(block) {
@@ -564,10 +513,6 @@ function createblockanalyzers(blocktypes, dnaconstants) {
   analyzers[blocktypes.fnencapsulation] = analyzers[blocktypes.fn];
   return analyzers;
 }
-
-
-
-
 
 function compilefnblock(merged, id, sig, inheritedproperties, options, runtime) {
   if (inheritedproperties === undefined) inheritedproperties = {};

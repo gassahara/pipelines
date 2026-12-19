@@ -160,10 +160,14 @@ window.testrootinit = function (opts) {
       })
       .then(function (envwr) {
         probes.writerapply = envwr.written === true && envwr.targetid === 'probe';
+        var typedreject = false;
+        try { compileblock(makeblock('badstyler', 'styler', null, { params: { fn: 'not-a-function' } }), {}, makecompilerconstants({}), {}); }
+        catch (terr) { typedreject = String(terr && terr.message ? terr.message : terr).indexOf('BLOCKPARAMS') !== -1; }
+        probes.typedinterface = typedreject;
         var allprobes = probes.styled && probes.routed && probes.blockref && probes.stageref &&
           probes.bootstage && probes.asyncruntype && probes.triggervariablecompile &&
           probes.varmonitorregistered && probes.varmonitorfired &&
-          probes.livedom && probes.styler && probes.layout && probes.styleoptimize && probes.writerapply;
+          probes.livedom && probes.styler && probes.layout && probes.styleoptimize && probes.writerapply && probes.typedinterface;
         return {
           ok: env0.answer === 42 && allprobes === true,
           answer: env0.answer,

@@ -4,6 +4,7 @@ var pipelinesmanifest = [
 
     ],
     provides: [
+      'BLOCKINTERFACESBLOCK', 'blockparams', 'blockparamallowed', 'makeblockinterface', 'blockinterface', 'getblockinterface', 'getblockinterfaces', 'blockinterfacetypes', 'validateblockparams',
       'MAILBOXCONFIG',
       'MAILBOXCONFIGFIELDORDER',
       'MAILBOXCONFIGBLOCK',
@@ -78,7 +79,6 @@ var pipelinesmanifest = [
       'legibilityrows',
       'legibilityfamilystate',
       'registerframeworkblock',
-      'frameworkblock',
       'frameworkblockids',
       'frameworkblockfn',
       'yjnodekind',
@@ -92,7 +92,6 @@ var pipelinesmanifest = [
       'yjtruletagalias',
       'yjtrulecheck',
       'yjtruletable',
-      'yjrulestagetable'
     ] },
   { src: 'support.js',
     requires: [
@@ -491,9 +490,32 @@ var pipelinesmanifest = [
       'EXPECTELEMENT',
     ] },
   { src: 'nodes/tx.js', provides: ['TXSHAPEDESC', 'TXBLOCKS', 'txregister', 'txnodekind', 'txtext', 'txelem', 'txkids', 'txattrs', 'txtag', 'txtextof', 'txcopy', 'txfreeze', 'txmarked', 'txmark', 'txshapedescok'] },
-  { src: 'factory/blockcompilercore.js',
-    requires: [
-    ],
+  { src: 'factory/blockcompilers.js',
+    requires: [],
+    provides: [
+      'buildproperties',
+      'buildblockproperties',
+      'buildpayload',
+      'buildresponse',
+      'createerrorcontext',
+      'unwrap',
+      'wrapblockresult',
+      'makecaptureerror',
+      'submitwrapped',
+      'compilehttpblock',
+      'loaderexpressionsignature',
+      'compileloaderblock',
+      'buildtheoriesdebug_full',
+      'DOMQUERYMSGTYPEFOR',
+      'DOMQUERYACTORFOR',
+      'createblockcompilers',
+      'blockcompilerstate',
+      'frontendbase',
+      'blockcompilertools',
+      'createblockcompilerconstants'
+    ] },
+  { src: 'parser.js',
+    requires: [],
     provides: [
       'pipeline',
       'makelib',
@@ -515,28 +537,9 @@ var pipelinesmanifest = [
       'makestageref',
       'createpersistentelementwrapper',
       'compilepathaccessor',
-      'buildblockproperties',
-      'wrapblockresult',
-      'buildtheoriesdebug_full',
-      'createblockcompilers',
-      'DOMQUERYMSGTYPEFOR',
-      'DOMQUERYACTORFOR',
-      'createblockcompilerconstants',
-      'blockcompilerstate',
-      'blockcompilerextensionsref',
-      'getblockcompilerextensions',
-      'registerblockcompiler',
       'makecompilerconstants',
       'compileblock',
       'resolveblockref',
-      'blockcompilertools',
-      'frontendbase'
-    ] },
-  { src: 'factory/pipelineorchestration.js',
-    requires: [
-
-    ],
-    provides: [
       'TXVERBS',
       'TXNORMAL',
       'txapplydeep',
@@ -576,7 +579,10 @@ var pipelinesmanifest = [
       'registereventstage',
       'resolvestageelement',
       'stageruntype',
-      'processnestedstage'
+      'processnestedstage',
+      'shallowclone',
+      'appendelement',
+      'COREBLOCKPARAMS'
     ] },
   { src: 'factory/design.js',
     requires: [
@@ -740,7 +746,7 @@ var pipelinesmanifest = [
     ] },
   { src: 'factory/blockcompilersdomains.js',
     requires: [
-      'registerblockcompiler',
+      'blockinterface', 'blockparams', 'getblockinterface',
       'REFLECTIVEOBJECT',
       'PANELDECIDE',
       'PANELCANONICAL',
@@ -826,7 +832,7 @@ var pipelinesmanifest = [
       'LAYOUTBIND',
       'LAYOUTSTEP',
       'compilelayoutrectifyblock',
-      'PARAMORDERS',
+      'BLOCKPARAMORDER',
       'PARAMSTONAMED',
       'BLOCKPARAMS',
       'PARAMRESOLVE',

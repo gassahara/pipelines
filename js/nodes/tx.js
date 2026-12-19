@@ -145,15 +145,10 @@ var TXCANONICAL = Object.freeze({
     ])
 });
 
-function getcanonicaldefinition() {
-    return TXCANONICAL;
-}
-
 function getmemberdef(member) {
     var m = TXCANONICAL.members[String(member)];
     return m || null;
 }
-
 
 var TXKINDS = Object.freeze(['map', 'entry', 'list', 'scalar', 'text', 'block']);
 
@@ -232,7 +227,6 @@ function txproject(n) {
     return txtext('');
 }
 
-
 function txjsonplainwhy(v, path, seen) {
     if (v === null) return null;
     var t = typeof v;
@@ -275,11 +269,6 @@ function isplaincanonical(v) {
     return { ok: false, path: why.path, reason: why.reason };
 }
 
-function iscanonical(v) {
-    return isplaincanonical(v);
-}
-
-
 function txelement(v) {
     if (!v || typeof v !== 'object' || Array.isArray(v)) return false;
     if (typeof v.tag !== 'string') return false;
@@ -309,12 +298,6 @@ function txistreewhy(v, path) {
         if (!why.ok) return why;
     }
     return { ok: true, path: '', reason: '' };
-}
-
-function txcanonicalwhy(v, path) {
-    var r = txistree(v, path);
-    if (r.ok) return null;
-    return { path: r.path, reason: r.reason };
 }
 
 function txisfragment(v) {
@@ -387,43 +370,6 @@ function iscanonicalmember(v, member, param) {
     else shape = { ok: false, path: '/', reason: 'unknown-member' };
     return { ok: shape.ok, path: shape.path, reason: shape.reason, member: def.id };
 }
-
-function txcanonicalisefragment(nodes) {
-    if (typeof nodes === 'string') throw new Error('[CANON] not-a-node: a string is not a read-side list');
-    if (iscanonicalmember(nodes, 'tx-fragment@1').ok === true || iscanonicalmember(nodes, 'tx-tree@1').ok === true) {
-        throw new Error('[CANON] already-canonical: this value is already across the boundary');
-    }
-    if (!Array.isArray(nodes)) throw new Error('[CANON] not-a-node: expected a list of read-side nodes');
-    if (nodes.length === 0) throw new Error('[CANON] empty-fragment: absence is not a fragment');
-
-    function convert(n) {
-        if (!n || typeof n !== 'object') throw new Error('[CANON] not-a-node: entry is not a node');
-        if (typeof n.text === 'string') return { text: n.text };
-        if (typeof n.tag !== 'string' || n.tag.length === 0) throw new Error('[CANON] not-a-node: element without a tag');
-        var a = {};
-        if (n.attrs && typeof n.attrs === 'object') {
-            Object.keys(n.attrs).forEach(function (k) { a[k] = n.attrs[k]; });
-        }
-        var kids = Array.isArray(n.children) ? n.children : [];
-        var built = [];
-        for (var i = 0; i < kids.length; i++) built.push(convert(kids[i]));
-        return { tag: n.tag, attrs: a, children: built };
-    }
-
-    var out = [];
-    for (var j = 0; j < nodes.length; j++) {
-        var n = nodes[j];
-        if (n && typeof n === 'object' && typeof n.text === 'string' && n.text.trim().length === 0) continue;
-        out.push(convert(n));
-    }
-    if (out.length === 0) throw new Error('[CANON] empty-fragment: only whitespace between elements');
-    var verdict = iscanonicalmember(out, 'tx-fragment@1');
-    if (verdict.ok !== true) {
-        throw new Error('[CANON] not-a-node: the conversion did not produce a tx-fragment@1 (' + verdict.reason + ')');
-    }
-    return out;
-}
-var TXFORMATS = Object.freeze(['canonical', 'json', 'html', 'md', 'unknown']);
 
 function txtrimleft(s) {
     var i = 0;
@@ -523,13 +469,6 @@ function txismembertext(s) {
     return f === 'md' || f === 'json';
 }
 
-function txismembernode(n) {
-    if (!n || typeof n !== 'object') return false;
-    if (typeof n.text !== 'string') return false;
-    return txismembertext(n.text);
-}
-var TXINPUTKINDS = Object.freeze(['value', 'json-text', 'markdown', 'html-text', 'plain-text']);
-
 function txismdline(line) {
     var t = String(line);
     var i = 0;
@@ -545,23 +484,6 @@ var TXSTRUCT = Object.freeze(['{', '}', '[', ']', ',', '"']);
 var TXENTITIES = Object.freeze([
     ['&quot;', '"'], ['&#39;', "'"], ['&amp;', '&'], ['&lt;', '<'], ['&gt;', '>']
 ]);
-
-function txdecodetext(s) {
-    var t = String(s === undefined || s === null ? '' : s);
-    var out = '', i = 0, k, lit, hit;
-    while (i < t.length) {
-        if (t.charAt(i) !== '&') { out = out + t.charAt(i); i = i + 1; continue; }
-        hit = null;
-        for (k = 0; k < TXENTITIES.length; k++) {
-            lit = TXENTITIES[k][0];
-            if (t.substr(i, lit.length) === lit) { hit = TXENTITIES[k]; break; }
-        }
-        if (hit === null) { out = out + '&'; i = i + 1; continue; }
-        out = out + hit[1];
-        i = i + hit[0].length;
-    }
-    return out;
-}
 
 function txisnumbertext(t) {
     var s = String(t);
@@ -837,19 +759,6 @@ function txclassifyvalue(s) {
     return out;
 }
 
-function txinputkind(v) {
-    var t = typeof v;
-    if (v === null || t === 'object' || t === 'number' || t === 'boolean') return 'value';
-    if (t !== 'string') return 'plain-text';
-    if (txdoc(v)) return 'json-text';
-    if (v.indexOf('\n') !== -1) {
-        var lines = v.split('\n');
-        for (var i = 0; i < lines.length; i++) if (txismdline(lines[i])) return 'markdown';
-    }
-    if (v.trim().charAt(0) === '<') return 'html-text';
-    return 'plain-text';
-}
-
 function txentrynode(label, value) { return { kind: 'entry', label: String(label), value: value }; }
 function txtextnode(t) { return { kind: 'text', text: String(t) }; }
 function txscalarnode(v) { return { kind: 'scalar', value: v }; }
@@ -1103,10 +1012,6 @@ var TXDEFAULTRULES = Object.freeze([
         emits: 'that child' })
 ]);
 
-function gettxtransformset() {
-    return TXDEFAULTRULES;
-}
-
 function txtrulekey(rule) {
     if (!rule || typeof rule !== 'object') return '';
     if (typeof rule.op !== 'string') return '';
@@ -1152,7 +1057,6 @@ function txtcommandsfromrules(rules, textlen) {
     }
     return out;
 }
-
 
 function txtypewhy(name, value) {
     if (name === 'tx-canonical-tree') {
@@ -1210,12 +1114,6 @@ function txsamecanonical(a, b) {
     return txshapecanon(a) === txshapecanon(b);
 }
 
-function txconvertdeep(tree, env, commands) {
-    return txapplydeep(tree, function (node) {
-        return txruncommands(node, env, commands).tree;
-    }, '');
-}
-
 function txconvertpass(tree, env, commands) {
     var applied = [];
     var out = txapplydeep(tree, function (node) {
@@ -1265,15 +1163,10 @@ function txconvert(tree, env, commands) {
     };
 }
 
-
 var TXFIELDVOCAB = Object.freeze({
     from: Object.freeze(['pair', 'list', 'heading']),
     pick: Object.freeze(['text', 'number', 'text[]'])
 });
-
-function gettxfieldvocab() {
-    return TXFIELDVOCAB;
-}
 
 function txinlist(list, value) {
     for (var i = 0; i < list.length; i++) {
@@ -1332,7 +1225,6 @@ function txisheading(n) {
     var t = n.tag;
     return t.length === 2 && t.charAt(0) === 'h' && t.charAt(1) >= '1' && t.charAt(1) <= '6';
 }
-
 
 function txpairvalue(tree, key) {
     var want = txlabelnormal(key);
@@ -1408,7 +1300,6 @@ function txlisttexts(list) {
     return out;
 }
 
-
 function txclonefield(rule) {
     var out = {};
     var keys = Object.keys(rule);
@@ -1416,97 +1307,8 @@ function txclonefield(rule) {
     return Object.freeze(out);
 }
 
-function mergeyjrules(table, overrides) {
-    var base = (table && Array.isArray(table.fields)) ? table.fields : [];
-    var out = [];
-    var i, j, seen;
-    for (i = 0; i < base.length; i++) out.push(txclonefield(base[i]));
-    var list = Array.isArray(overrides) ? overrides : [];
-    for (i = 0; i < list.length; i++) {
-        var o = list[i];
-        if (!o || typeof o.id !== 'string') continue;
-        seen = -1;
-        for (j = 0; j < out.length; j++) if (out[j].id === o.id) seen = j;
-        if (o.enabled === false) {
-            if (seen !== -1) out.splice(seen, 1);
-            continue;
-        }
-        if (seen === -1) { out.push(txclonefield(o)); continue; }
-        out[seen] = txclonefield(o);
-    }
-    return Object.freeze({
-        id: table && table.id ? table.id : '',
-        version: table && table.version ? table.version : '',
-        member: table && table.member ? table.member : 'record@1',
-        fields: Object.freeze(out)
-    });
-}
-
-
 function txpicktext(node) {
     if (!node) return null;
     var t = txtextof(node).trim();
     return t.length === 0 ? null : t;
-}
-
-function recordfromtree(tree, table, numeric) {
-    var iselement = function (x) { return !!x && typeof x === 'object' && !Array.isArray(x); };
-    if (Array.isArray(tree)) {
-        for (var e = 0; e < tree.length; e++) {
-            if (!iselement(tree[e])) {
-                return { ok: false, refusal: { unrepresentable: { field: '', reason: 'not-a-fragment' } } };
-            }
-        }
-    } else if (!iselement(tree)) {
-        return { ok: false, refusal: { unrepresentable: { field: '', reason: 'no-tree' } } };
-    }
-    if (!table || !Array.isArray(table.fields)) {
-        return { ok: false, refusal: { unrepresentable: { field: '', reason: 'no-table' } } };
-    }
-    if (table.member && table.member !== 'record@1') {
-        return { ok: false, refusal: { unrepresentable: { field: '', reason: 'wrong-member' } } };
-    }
-    var i;
-    for (i = 0; i < table.fields.length; i++) {
-        var why = txfieldwhy(table.fields[i]);
-        if (why !== '') return { ok: false, refusal: { unrepresentable: { field: table.fields[i].id || '', reason: why } } };
-    }
-    var record = {};
-    var declared = [];
-    for (i = 0; i < table.fields.length; i++) {
-        var f = table.fields[i];
-        declared.push(f.id);
-        var value = null;
-        if (f.from === 'pair') {
-            var dd = txpairvalue(tree, f.key);
-            if (f.pick === 'text[]') value = txlisttexts(txlistitems(dd));
-            else value = txpicktext(dd);
-        } else if (f.from === 'list') {
-            var list = txlistfromtree(tree, f.key);
-            if (f.pick === 'text[]') value = txlisttexts(list);
-            else value = txpicktext(list);
-        } else {
-            value = txpicktext(txheadingvalue(tree, f.key));
-        }
-        if (f.pick === 'number' && value !== null) {
-            if (typeof numeric !== 'function') {
-                return { ok: false, refusal: { unrepresentable: { field: f.id, reason: 'declared-predicate-required' } } };
-            }
-            if (numeric(value) !== true) {
-                return { ok: false, refusal: { unrepresentable: { field: f.id, reason: 'not-numeric' } } };
-            }
-            value = Number(value);
-        }
-        if (value === null && f.required === true) {
-            return { ok: false, refusal: { unrepresentable: { field: f.id, reason: 'missing' } } };
-        }
-        record[f.id] = value;
-    }
-    var keys = Object.keys(record);
-    for (i = 0; i < keys.length; i++) {
-        if (declared.indexOf(keys[i]) === -1) {
-            return { ok: false, refusal: { unrepresentable: { field: keys[i], reason: 'undeclared-field' } } };
-        }
-    }
-    return { ok: true, record: Object.freeze(record) };
 }

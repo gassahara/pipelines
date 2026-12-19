@@ -224,6 +224,49 @@ parameter names or are positional value objects):
   (e.g. `SENDINSTRUCTION`, `REGISTERACTORMESSAGE`); new code follows lowercase keys. A full
   rename is a separate mechanical pass.
 
+## 3d. TYPED BLOCK INTERFACES + PARSER/RUNNER CONSOLIDATION (function-level)
+
+- **Typed block interfaces replace registration** (`factory/foundation.js`):
+  `blockparams(mode, order, types)`, `makeblockinterface`, `blockinterface`, `getblockinterface`,
+  `getblockinterfaces`, `blockinterfacetypes`, `validateblockparams`, `BLOCKINTERFACESBLOCK`.
+  A block type is a frozen typed interface descriptor `{ TYPE, params:{mode,order,types},
+  analyze, compile, sync }` — no `registerblockcompiler` side-effect registry
+  (`blockcompilerextensionsref`/`getblockcompilerextensions` deleted).
+  - Domain block types (triggers, containers, animation, legibility, layoutrectify,
+    styler/layout/optimize/writerapply, asciilayout) declare their typed interfaces with
+    parameter modes ('object' | 'array' | 'both'), ordered parameter names and parameter types.
+  - Core block types (`COREBLOCKPARAMS` in `parser.js`) declare typed parameter specs; core
+    compilers are pure translators `(block, id, io, inherited, options)` (options no longer
+    captured in a closure).
+  - `validateblockparams(iface, block)` enforces parametrization mode and parameter value types
+    (object/string/number/boolean/function when declared); default `block.params` parametrization
+    is validated on compile.
+- **Single stage/block parser + runner module** (`js/parser.js`, 1953 lines):
+  stage/block language builders (`pipeline`, `makestage`, `makeblock`, `append*`, REF registry,
+  `createpersistentelementwrapper`), typed-interface dispatch (`COREBLOCKPARAMS`,
+  `makecompilerconstants`, `resolveblockref`, `compileblock`), TX block commands (`tx*`, TXVERBS,
+  TXNORMAL), and orchestration/runner accessors (`run`, `compile`, `sendandawait`,
+  `wrapcompiledfn`, `runstage`, `orchestrat*`, `registereventstage`, loading).
+  Core translator implementations remain in `js/factory/blockcompilers.js` (1241 lines).
+- **Function-level consolidation / dedup**:
+  - shared immutable node helpers `shallowclone` + `appendelement` replace repeated copy/concat
+    blocks across `pipelinewith`, `appendat`, `appendstage`, `execappend`, `insertchildbytoken`,
+    `appendblock`, `appendlib`, `appendprogram`.
+  - `RESOLVEDEPSLIST` replaces duplicated dependency-resolution recusion in
+    `buildblockproperties` and fnencapsulation; native `slice`/`every`/`reduce` replace
+    recursive `fncopyarray`/`fncopyobject`/`fncheckinputarray`/`fncheckreturns`/`buildinputs`.
+  - `APPLYBLOCKCOMPILER` unifies the duplicated `STYLERBLOCKCOMPILER`/`LAYOUTBLOCKCOMPILER`.
+  - `GOALPAYLOAD` unifies sync/async goal payload building in `GOALPAYLOADSEND`/`RUNGOALS`.
+  - diagnostic field copying loop replaces 11 hand-written `if` copies in
+    `createpersistentelementwrapper`.
+  - removed dead TX exports and internal dead helpers (18 declarations, manifest updated).
+  - whitespace compaction: max one consecutive blank line, trailing whitespace trimmed
+    (-928 lines).
+- Gates green: static 17 rows; boot 16/16 probes incl. new `typedinterface` probe (invalid
+  parametrization rejected with BLOCKPARAMS).
+- Size: 1,014,994 B / 25,365 lines / 18 files (17 modules + bootloader). 800 KB target still
+  open; remaining reduction requires compaction of large handler/engine bodies.
+
 ## 3c. CONSOLIDATION ITERATION (files packed to <=2k lines)
 
 Consolidated 75 files -> 18 files (17 manifest modules + bootloader.js), 74 manifest rows -> 17.

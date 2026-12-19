@@ -125,18 +125,6 @@ function buildtheoriesdebug(block, leafast, deps) {
     };
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
 function removenodefromast(ast, node) {
     if (!Array.isArray(ast)) return ast;
     if (!node || typeof node !== 'object') return ast;
@@ -171,9 +159,6 @@ function removenodefromast(ast, node) {
     return step(0);
 }
 
-
-
-
 function countnodes(ast) {
     if (!Array.isArray(ast)) return 0;
     function step(i, count) {
@@ -187,12 +172,6 @@ function countnodes(ast) {
     }
     return step(0, 0);
 }
-
-
-
-
-
-
 
 function runregionfixpoint(theories, initial_ast, deps) {
     if (!Array.isArray(initial_ast)) {
@@ -233,11 +212,6 @@ function runregionfixpoint(theories, initial_ast, deps) {
     loop();
     return { regions: accumulator, iterations: iteration, iteration_trace: iteration_trace };
 }
-
-
-
-
-
 
 function runnamefixpoint(theories, leaf_value, deps) {
     var regions = [];
@@ -314,11 +288,6 @@ function runnamefixpoint(theories, leaf_value, deps) {
     step(0);
     return { names: all_names, iterations: total_iterations, iteration_trace: iteration_trace };
 }
-
-
-
-
-
 
 var TRIGGERELEMENTEVENTS = Object.freeze(['click', 'input', 'change', 'hover', 'mouseexit']);
 var TRIGGERWINDOWEVENTS = Object.freeze(['resize', 'orientationchange', 'popstate', 'hashchange']);
@@ -422,12 +391,12 @@ function TRIGGERVARIABLECOMPILER(MERGED, ID, SIG, INHERITED) {
 }
 TRIGGERVARIABLECOMPILER.sync = true;
 
-registerblockcompiler('triggerelement', TRIGGERELEMENTCOMPILER);
-registerblockcompiler('triggerwindow', TRIGGERWINDOWCOMPILER);
-registerblockcompiler('triggerlocation', TRIGGERLOCATIONCOMPILER);
-registerblockcompiler('triggerviewport', TRIGGERVIEWPORTCOMPILER);
-registerblockcompiler('triggertime', TRIGGERTIMECOMPILER);
-registerblockcompiler('triggervariable', TRIGGERVARIABLECOMPILER);
+blockinterface('triggerelement', { params: blockparams('object', ['sourceid','event'], { sourceid: 'string', event: 'string' }), compile: TRIGGERELEMENTCOMPILER, sync: true });
+blockinterface('triggerwindow', { params: blockparams('object', ['event'], { event: 'string' }), compile: TRIGGERWINDOWCOMPILER, sync: true });
+blockinterface('triggerlocation', { params: blockparams('object', [], {}), compile: TRIGGERLOCATIONCOMPILER, sync: true });
+blockinterface('triggerviewport', { params: blockparams('object', ['minwidthdelta','minheightdelta'], { minwidthdelta: 'number', minheightdelta: 'number' }), compile: TRIGGERVIEWPORTCOMPILER, sync: true });
+blockinterface('triggertime', { params: blockparams('object', ['delay','repeat'], { delay: 'number', repeat: 'boolean' }), compile: TRIGGERTIMECOMPILER, sync: true });
+blockinterface('triggervariable', { params: blockparams('object', ['variable','condition','delay'], { variable: 'string', condition: 'function', delay: 'number' }), compile: TRIGGERVARIABLECOMPILER, sync: true });
 function CONTAINERRESOLVEPROPERTY(VALUE, ENV, SIG) {
   if (typeof VALUE !== 'string' || VALUE.length === 0) return VALUE;
   var INPUTS = (SIG && SIG.inputs) ? SIG.inputs : [];
@@ -639,10 +608,10 @@ var compilepanecontainerblock = CONTAINERCOMPILER('PANEBUILD', 'pane');
 var compilemodalpanelblock = CONTAINERCOMPILER('MODALPANEL', 'modalpanel');
 var compilemodalformblock = CONTAINERCOMPILER('MODALFORM', 'modalform');
 
-registerblockcompiler('panelcontainer', compilepanelcontainerblock);
-registerblockcompiler('panecontainer', compilepanecontainerblock);
-registerblockcompiler('modalpanel', compilemodalpanelblock);
-registerblockcompiler('modalform', compilemodalformblock);
+blockinterface('panelcontainer', { params: blockparams('object', ['command'], { command: 'object' }), compile: compilepanelcontainerblock });
+blockinterface('panecontainer', { params: blockparams('object', ['command'], { command: 'object' }), compile: compilepanecontainerblock });
+blockinterface('modalpanel', { params: blockparams('object', ['command'], { command: 'object' }), compile: compilemodalpanelblock });
+blockinterface('modalform', { params: blockparams('object', ['command'], { command: 'object' }), compile: compilemodalformblock });
 function ANIMATIONDESCRIBE(RECORD) {
   var PARTS = (RECORD && RECORD.parts) ? RECORD.parts : {};
   return {
@@ -1012,9 +981,9 @@ var compilemodalanimationblock = compileanimationblock('modalanimation');
 var compilepaneanimationblock = compileanimationblock('paneanimation');
 var compileanimationupdateblock = compileanimationblock('animationupdate');
 
-registerblockcompiler('modalanimation', compilemodalanimationblock);
-registerblockcompiler('paneanimation', compilepaneanimationblock);
-registerblockcompiler('animationupdate', compileanimationupdateblock);
+blockinterface('modalanimation', { params: blockparams('object', [], {}), compile: compilemodalanimationblock });
+blockinterface('paneanimation', { params: blockparams('object', [], {}), compile: compilepaneanimationblock });
+blockinterface('animationupdate', { params: blockparams('object', [], {}), compile: compileanimationupdateblock });
 var LEGIBILITYMAXPASSES = 8;
 
 // Shared subject resolver for the domain blocks (legibility/layout/ascii). CFG:
@@ -1162,7 +1131,7 @@ function compilelegibilityauditblock(MERGED, ID, SIG, INHERITEDPROPERTIES) {
   return innerfn;
 }
 
-registerblockcompiler('legibilityaudit', compilelegibilityauditblock);
+blockinterface('legibilityaudit', { params: blockparams('object', ['id','value','fn','correct','options'], { id: 'string', fn: 'function', options: 'object' }), compile: compilelegibilityauditblock });
 var LAYOUTMAXPASSES = 32;
 
 function LAYOUTRESOLVESUBJECT(PROPS, ENV, SIG) {
@@ -1284,7 +1253,7 @@ function compilelayoutrectifyblock(MERGED, ID, SIG, INHERITEDPROPERTIES) {
   return innerfn;
 }
 
-registerblockcompiler('layoutrectify', compilelayoutrectifyblock);
+blockinterface('layoutrectify', { params: blockparams('object', ['rules','census','pass'], { rules: 'object', census: 'object', pass: 'number' }), compile: compilelayoutrectifyblock });
 // Style / layout / optimization / writer-application block types.
 //
 // PARAMETRIZATION: blocks are function application. A block gets its parameters either as
@@ -1292,19 +1261,13 @@ registerblockcompiler('layoutrectify', compilelayoutrectifyblock);
 // objects (ordered parametrization — parameter i is the i-th entry). Parameter values are
 // values only (object / string / number), never references.
 
-var PARAMORDERS = {
-  styler: ['dom', 'env', 'fn', 'rules', 'axes', 'goals', 'options', 'mode'],
-  layout: ['dom', 'env', 'fn', 'rules', 'goals', 'options', 'mode'],
-  styleoptimize: ['dom', 'env', 'goals', 'options', 'mode'],
-  layoutoptimize: ['dom', 'env', 'goals', 'options', 'mode'],
-  writerapply: ['html', 'id', 'env', 'transforms', 'style', 'layout', 'mode'],
-  optimizecontrast: ['dom', 'options', 'mode'],
-  optimizeharmony: ['dom', 'options', 'mode'],
-  optimizelayout: ['dom', 'options', 'mode']
-};
+function BLOCKPARAMORDER(BLOCKTYPE) {
+  var IFACE = (typeof getblockinterface === 'function') ? getblockinterface(BLOCKTYPE) : null;
+  return (IFACE && IFACE.params && Array.isArray(IFACE.params.order)) ? IFACE.params.order : [];
+}
 
 function PARAMSTONAMED(BLOCKTYPE, PARAMS) {
-  var ORDER = PARAMORDERS[BLOCKTYPE] || [];
+  var ORDER = BLOCKPARAMORDER(BLOCKTYPE);
   if (Array.isArray(PARAMS)) {
     var OUT = {};
     for (var I = 0; I < PARAMS.length; I += 1) {
@@ -1339,7 +1302,7 @@ function BLOCKPARAMS(BLOCK, BLOCKTYPE) {
     return PARAMSTONAMED(BLOCKTYPE, BLOCK.params);
   }
   var RAW = {};
-  var ORDER = PARAMORDERS[BLOCKTYPE] || [];
+  var ORDER = BLOCKPARAMORDER(BLOCKTYPE);
   ORDER.forEach(function (K) { if (BLOCK[K] !== undefined) RAW[K] = BLOCK[K]; });
   return RAW;
 }
@@ -1377,9 +1340,7 @@ function GOALCOMMANDOF(GOAL) {
   throw new Error('[OPTIMIZE] goal must be a command string or an object with a goal property');
 }
 
-function GOALPAYLOADSEND(CMD, DOM, GOAL, PARAMS, ENV) {
-  var MSGTYPE = (typeof DOMQUERYMSGTYPEFOR === 'function') ? DOMQUERYMSGTYPEFOR(CMD) : null;
-  if (!MSGTYPE) throw new Error('[OPTIMIZE] unknown goal command: ' + CMD);
+function GOALPAYLOAD(CMD, DOM, GOAL, PARAMS) {
   var FIELDS = (typeof DOMQUERYMESSAGEFIELDS !== 'undefined' && DOMQUERYMESSAGEFIELDS[CMD]) ? DOMQUERYMESSAGEFIELDS[CMD] : [];
   var OPTIONS = (GOAL && GOAL.options) ? GOAL.options : (PARAMS.options || {});
   var OUT = {};
@@ -1396,8 +1357,14 @@ function GOALPAYLOADSEND(CMD, DOM, GOAL, PARAMS, ENV) {
     else if (F === 'MINRATIO') OUT.MINRATIO = (GOAL && GOAL.minratio !== undefined) ? GOAL.minratio : PARAMS.minratio;
     else if (F === 'FORCE') OUT.FORCE = (GOAL && GOAL.force !== undefined) ? GOAL.force : PARAMS.force;
   });
+  return OUT;
+}
+
+function GOALPAYLOADSEND(CMD, DOM, GOAL, PARAMS, ENV) {
+  var MSGTYPE = (typeof DOMQUERYMSGTYPEFOR === 'function') ? DOMQUERYMSGTYPEFOR(CMD) : null;
+  if (!MSGTYPE) throw new Error('[OPTIMIZE] unknown goal command: ' + CMD);
   var ACTOR = (typeof DOMQUERYACTORFOR === 'function') ? DOMQUERYACTORFOR(MSGTYPE) : 'STYLERACTOR';
-  return sendandawait(ACTOR, MSGTYPE, OUT, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT')
+  return sendandawait(ACTOR, MSGTYPE, GOALPAYLOAD(CMD, DOM, GOAL, PARAMS), mailboxresolve('mailboxwaittimeout'), 'DOMRESULT')
     .then(function (RESULT) { return { goal: CMD, result: RESULT }; });
 }
 
@@ -1407,15 +1374,8 @@ function RUNGOALS(GOALS, DOM, PARAMS, ENV, MODE) {
       var SPEC = GOALCOMMANDOF(G);
       var MSGTYPE = (typeof DOMQUERYMSGTYPEFOR === 'function') ? DOMQUERYMSGTYPEFOR(SPEC.cmd) : null;
       if (!MSGTYPE) return;
-      var FIELDS = (typeof DOMQUERYMESSAGEFIELDS !== 'undefined' && DOMQUERYMESSAGEFIELDS[SPEC.cmd]) ? DOMQUERYMESSAGEFIELDS[SPEC.cmd] : [];
-      var OUT = {};
-      FIELDS.forEach(function (F) {
-        if (F === 'ID') OUT.ID = DOMIDOF(DOM);
-        else if (F === 'OPTIONS') OUT.OPTIONS = SPEC.options || PARAMS.options || {};
-        else if (F === 'RULES') OUT.RULES = SPEC.rules || PARAMS.rules;
-      });
       var ACTOR = (typeof DOMQUERYACTORFOR === 'function') ? DOMQUERYACTORFOR(MSGTYPE) : 'STYLERACTOR';
-      SENDINSTRUCTION(ACTOR, MSGTYPE, OUT, GENERATETAG(), 'BLOCKCOMPILER', { responsetype: 'DOMRESULT' });
+      SENDINSTRUCTION(ACTOR, MSGTYPE, GOALPAYLOAD(SPEC.cmd, DOM, SPEC, PARAMS), GENERATETAG(), 'BLOCKCOMPILER', { responsetype: 'DOMRESULT' });
     });
     return Promise.resolve({ scheduled: true, goals: GOALS, results: [] });
   }
@@ -1430,56 +1390,35 @@ function RUNGOALS(GOALS, DOM, PARAMS, ENV, MODE) {
   });
 }
 
-// --- primitive styler block: (dom, env, fn, rules) applied by STYLERACTOR ---
-function STYLERBLOCKCOMPILER(MERGED, ID, SIG, INHERITED) {
-  return function (env) {
-    var PARAMS = BLOCKPARAMS(MERGED, 'styler');
-    var DOM = PARAMRESOLVE(PARAMS.dom, env, SIG);
-    var ENVV = (PARAMS.env && typeof PARAMS.env === 'object') ? PARAMS.env : env;
-    var RULES = PARAMRESOLVE(PARAMS.rules, env, SIG);
-    var AXES = PARAMRESOLVE(PARAMS.axes, env, SIG);
-    var FN = (typeof PARAMS.fn === 'function') ? PARAMS.fn : null;
-    if (FN === null && !Array.isArray(RULES)) {
-      throw new Error('[STYLER] block "' + ID + '" requires fn or rules');
-    }
-    var MODE = PARAMSMODE(MERGED, PARAMS);
-    var PAYLOAD = { OBJECT: DOM, ENV: ENVV, FN: FN, RULES: RULES, AXES: AXES };
-    if (MODE === 'async') {
-      SENDINSTRUCTION('STYLERACTOR', 'APPLYSTYLE', PAYLOAD, GENERATETAG(), 'BLOCKCOMPILER', { responsetype: 'DOMRESULT' });
-      return Promise.resolve({ scheduled: true, applied: 0, rulesapplied: 0, entries: [] });
-    }
-    return sendandawait('STYLERACTOR', 'APPLYSTYLE', PAYLOAD, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT')
-      .then(function (R) {
-        var RESULT = (R && typeof R === 'object') ? R : {};
-        return { applied: RESULT.APPLIED || 0, rulesapplied: RESULT.RULESAPPLIED || 0, entries: RESULT.ENTRIES || [] };
-      });
+// --- primitive styler / layout blocks: (dom, env, fn, rules) applied by the actor ---
+function APPLYBLOCKCOMPILER(ACTOR, MSGTYPE, BLOCKTYPE) {
+  return function (MERGED, ID, SIG, INHERITED) {
+    return function (env) {
+      var PARAMS = BLOCKPARAMS(MERGED, BLOCKTYPE);
+      var DOM = PARAMRESOLVE(PARAMS.dom, env, SIG);
+      var ENVV = (PARAMS.env && typeof PARAMS.env === 'object') ? PARAMS.env : env;
+      var RULES = PARAMRESOLVE(PARAMS.rules, env, SIG);
+      var FN = (typeof PARAMS.fn === 'function') ? PARAMS.fn : null;
+      if (FN === null && !Array.isArray(RULES)) {
+        throw new Error('[' + BLOCKTYPE.toUpperCase() + '] block "' + ID + '" requires fn or rules');
+      }
+      var PAYLOAD = { OBJECT: DOM, ENV: ENVV, FN: FN, RULES: RULES };
+      if (MSGTYPE === 'APPLYSTYLE') PAYLOAD.AXES = PARAMRESOLVE(PARAMS.axes, env, SIG);
+      var MODE = PARAMSMODE(MERGED, PARAMS);
+      if (MODE === 'async') {
+        SENDINSTRUCTION(ACTOR, MSGTYPE, PAYLOAD, GENERATETAG(), 'BLOCKCOMPILER', { responsetype: 'DOMRESULT' });
+        return Promise.resolve({ scheduled: true, applied: 0, rulesapplied: 0, entries: [] });
+      }
+      return sendandawait(ACTOR, MSGTYPE, PAYLOAD, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT')
+        .then(function (R) {
+          var RESULT = (R && typeof R === 'object') ? R : {};
+          return { applied: RESULT.APPLIED || 0, rulesapplied: RESULT.RULESAPPLIED || 0, entries: RESULT.ENTRIES || [] };
+        });
+    };
   };
 }
-
-// --- primitive layout block: (dom, env, fn, rules) applied by LAYOUTACTOR ---
-function LAYOUTBLOCKCOMPILER(MERGED, ID, SIG, INHERITED) {
-  return function (env) {
-    var PARAMS = BLOCKPARAMS(MERGED, 'layout');
-    var DOM = PARAMRESOLVE(PARAMS.dom, env, SIG);
-    var ENVV = (PARAMS.env && typeof PARAMS.env === 'object') ? PARAMS.env : env;
-    var RULES = PARAMRESOLVE(PARAMS.rules, env, SIG);
-    var FN = (typeof PARAMS.fn === 'function') ? PARAMS.fn : null;
-    if (FN === null && !Array.isArray(RULES)) {
-      throw new Error('[LAYOUT] block "' + ID + '" requires fn or rules');
-    }
-    var MODE = PARAMSMODE(MERGED, PARAMS);
-    var PAYLOAD = { OBJECT: DOM, ENV: ENVV, FN: FN, RULES: RULES };
-    if (MODE === 'async') {
-      SENDINSTRUCTION('LAYOUTACTOR', 'APPLYLAYOUT', PAYLOAD, GENERATETAG(), 'BLOCKCOMPILER', { responsetype: 'DOMRESULT' });
-      return Promise.resolve({ scheduled: true, applied: 0, rulesapplied: 0 });
-    }
-    return sendandawait('LAYOUTACTOR', 'APPLYLAYOUT', PAYLOAD, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT')
-      .then(function (R) {
-        var RESULT = (R && typeof R === 'object') ? R : {};
-        return { applied: RESULT.APPLIED || 0, rulesapplied: RESULT.RULESAPPLIED || 0 };
-      });
-  };
-}
+var STYLERBLOCKCOMPILER = APPLYBLOCKCOMPILER('STYLERACTOR', 'APPLYSTYLE', 'styler');
+var LAYOUTBLOCKCOMPILER = APPLYBLOCKCOMPILER('LAYOUTACTOR', 'APPLYLAYOUT', 'layout');
 
 // --- optimization blocks: goals DSL over a DOM object ---
 var STYLEOPTIMIZEGOALS = ['optimizecontrast', 'optimizeharmony', 'optimizetextvisibility', 'optimizebuttonvisibility'];
@@ -1550,14 +1489,14 @@ function WRITERAPPLYCOMPILER(MERGED, ID, SIG, INHERITED) {
   };
 }
 
-registerblockcompiler('styler', STYLERBLOCKCOMPILER);
-registerblockcompiler('layout', LAYOUTBLOCKCOMPILER);
-registerblockcompiler('styleoptimize', compileStyleOptimizeBlock);
-registerblockcompiler('layoutoptimize', compileLayoutOptimizeBlock);
-registerblockcompiler('optimizecontrast', compileOptimizeContrastBlock);
-registerblockcompiler('optimizeharmony', compileOptimizeHarmonyBlock);
-registerblockcompiler('optimizelayout', compileOptimizeLayoutBlock);
-registerblockcompiler('writerapply', WRITERAPPLYCOMPILER);
+blockinterface('styler', { params: blockparams('both', ['dom','env','fn','rules','axes','goals','options','mode'], { dom: 'any', env: 'object', fn: 'function', rules: 'array', axes: 'array', goals: 'array', options: 'object', mode: 'string' }), compile: STYLERBLOCKCOMPILER });
+blockinterface('layout', { params: blockparams('both', ['dom','env','fn','rules','goals','options','mode'], { dom: 'any', env: 'object', fn: 'function', rules: 'array', axes: 'array', goals: 'array', options: 'object', mode: 'string' }), compile: LAYOUTBLOCKCOMPILER });
+blockinterface('styleoptimize', { params: blockparams('both', ['dom','env','goals','options','mode'], { dom: 'any', env: 'object', goals: 'array', options: 'object', mode: 'string' }), compile: compileStyleOptimizeBlock });
+blockinterface('layoutoptimize', { params: blockparams('both', ['dom','env','goals','options','mode'], { dom: 'any', env: 'object', goals: 'array', options: 'object', mode: 'string' }), compile: compileLayoutOptimizeBlock });
+blockinterface('optimizecontrast', { params: blockparams('both', ['dom','options','mode'], { dom: 'any', options: 'object', mode: 'string' }), compile: compileOptimizeContrastBlock });
+blockinterface('optimizeharmony', { params: blockparams('both', ['dom','options','mode'], { dom: 'any', options: 'object', mode: 'string' }), compile: compileOptimizeHarmonyBlock });
+blockinterface('optimizelayout', { params: blockparams('both', ['dom','options','mode'], { dom: 'any', options: 'object', mode: 'string' }), compile: compileOptimizeLayoutBlock });
+blockinterface('writerapply', { params: blockparams('both', ['html','id','env','transforms','style','layout','mode'], { html: 'any', id: 'string', env: 'object', transforms: 'object', style: 'object', layout: 'object', mode: 'string' }), compile: WRITERAPPLYCOMPILER });
 function ASCIIRESOLVESUBJECT(PROPS, ENV, SIG) {
   return DOMAINRESOLVESUBJECT(PROPS, ENV, SIG, { key: 'objects', keykind: 'array', form: 'listed', allowfn: false, label: 'one of objects: or id:' });
 }
@@ -1669,4 +1608,4 @@ function compileasciilayoutblock(MERGED, ID, SIG, INHERITEDPROPERTIES) {
   return innerfn;
 }
 
-registerblockcompiler('asciilayout', compileasciilayoutblock);
+blockinterface('asciilayout', { params: blockparams('object', ['objects','id','design','bounds','cells','relations'], { objects: 'array', id: 'string', design: 'object' }), compile: compileasciilayoutblock });

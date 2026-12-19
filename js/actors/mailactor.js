@@ -19,17 +19,6 @@ REGISTERMESSAGETYPE(DBRESULTTYPE);
 
 REGISTERRESPONSETYPE('DBRESULT');
 
-
-
-
-
-
-
-
-
-
-
-
 var DBTAGCOUNTER = 0;
 
 function GENERATEDBTAG() {
@@ -132,27 +121,6 @@ function PERSIST(STORE) {
   return PERSISTATTEMPT(STORE, ROOT, STORAGE);
 }
 
-
-
-function DNAREPLACER(KEY, VALUE) { if (typeof VALUE === 'function') return { SERIALIZEDFUNCTION: true, SOURCE: VALUE.toString() }; return VALUE; }
-
-function DNAREVIVER(KEY, VALUE) {
-  if (VALUE && typeof VALUE === 'object' && VALUE.SERIALIZEDFUNCTION === true) {
-    try {
-      if (VALUE.DEPS) {
-        var DEPS = VALUE.DEPS;
-        var REVIVED = new Function('return (' + VALUE.SOURCE + ')')();
-        return function() { var ARGS = Array.prototype.slice.call(arguments); return REVIVED.apply(null, ARGS.concat([DEPS])); };
-      }
-      return new Function('return (' + VALUE.SOURCE + ')')();
-    } catch (ERR) { return function() { throw new Error('revived function failed'); }; }
-  }
-  return VALUE;
-}
-
-
-
-
 var PAIRSTORE = {};
 var PAIRCOUNTER = 0;
 
@@ -239,10 +207,6 @@ function DBBEHAVIORRESTORE(ENV, MESSAGE) {
   return { ENV: NEXTENV, RESPONSE: { RESULT: RESTOREDVALUE } };
 }
 
-
-
-
-
 function DBBEHAVIORLIST(ENV, MESSAGE) {
   var NEXTENV = ENSUREDBSLICE(ENV);
   var STORE = NEXTENV.db.STORE;
@@ -267,11 +231,6 @@ function DBBEHAVIORDEFAULT(ENV, MESSAGE) {
   return { ENV: ENV, RESPONSE: { ERROR: '[DBACTOR] unknown message type' } };
 }
 
-
-
-
-
-
 function DBBEHAVIORDISPATCH(ENV, MESSAGE) {
   switch (MESSAGE.TYPE) {
     case 'STORE':   return DBBEHAVIORSTORE(ENV, MESSAGE);
@@ -288,10 +247,6 @@ function DBBEHAVIOR(ENV, MESSAGE) {
 }
 
 REGISTERDISPATCH('DBACTOR', DBBEHAVIOR);
-
-
-
-
 
 function makedbverb(verb, buildpayload, fallback) {
   return function(KEY, VALUE) {
@@ -311,17 +266,6 @@ function DBRESTORE(KEY) { return DBRESTORESEND(KEY); }
 function DBLIST() { return DBLISTSEND(); }
 function DBLISTPREFIX(PREFIX) { return DBLISTPREFIXSEND(PREFIX); }
 function DBDELETE(KEY) { return DBDELETESEND(KEY); }
-
-
-
-
-
-
-
-
-
-
-
 
 function STARTDBACTOR(OPTIONS) {
   if (OPTIONS !== undefined) {
@@ -584,20 +528,7 @@ function INVOKEHANDLER(ACTORNAME, ENV, MESSAGE) {
   return OUT;
 }
 
-
-
-
-
-
-
-
-
-
 var EXPECTATIONS = {};
-
-
-
-
 
 var BROADCASTTYPESREF = { current: Object.freeze({}) };
 
@@ -634,19 +565,6 @@ function REGISTERMAILBOXEXEMPT(RECIPIENT) {
 }
 
 REGISTERMAILBOXEXEMPT('BROADCAST');
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 function CREATEEXPECTATION(TAG, RECIPIENT, SENDER, TYPE, CONTEXT, RESPONSESPEC) {
   if (EXPECTATIONS[TAG] && EXPECTATIONS[TAG].STATUS === 'PENDING') {
@@ -730,20 +648,6 @@ function REJECTEXPECTATION(TAG, ERROR) {
   });
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 var BLOCKEXECUTEDTYPE = messagetype('BLOCKEXECUTED', {
   PIPELINEID: optionaltype(stringtype()),
   STAGEPATH: optionaltype(arraytype()),
@@ -762,11 +666,6 @@ var BLOCKFAILEDTYPE = messagetype('BLOCKFAILED', {
   DIAGNOSTIC: objecttype()
 });
 REGISTERACTORMESSAGE('BROADCAST', BLOCKFAILEDTYPE, null);
-
-
-
-
-
 
 function WAITFORMAILBOX(FILTER, TIMEOUT) {
   if (TIMEOUT === undefined) TIMEOUT = mailboxresolve('expectationtimeout');
@@ -796,16 +695,6 @@ function WAITFORMAILBOX(FILTER, TIMEOUT) {
     }, TIMEOUT);
   });
 }
-
-
-
-
-
-
-
-
-
-
 
 var BROADCASTSUBSCRIPTIONS = {};
 var BROADCASTSUBCOUNTER = 0;
@@ -857,45 +746,9 @@ function DISPATCHBROADCAST(MESSAGE) {
   }, Promise.resolve());
 }
 
-
-
-
-
 function GENERATETAG() {
   return 'TAG' + Date.now() + Math.random().toString(36).slice(2, 10);
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 function SENDINSTRUCTION(RECIPIENT, TYPEARG, PAYLOAD, TAG, SENDER, RESPONSESPEC, CONTEXT, WAITMODE) {
   if (TAG === undefined) TAG = GENERATETAG();
@@ -1082,10 +935,6 @@ function MAILDELIVER(MESSAGE) {
   logwarn(MAILSTATE, '[MAILACTOR]', 'DISCARDED UNROUTABLE ENVELOPE:', TYPE, TAG);
 }
 
-
-
-
-
 var MAILCONSUMERINTERVALID = null;
 
 function MAILCONSUMERSCHEDULE() {
@@ -1096,5 +945,3 @@ function MAILCONSUMERSCHEDULE() {
 }
 
 MAILCONSUMERSCHEDULE();
-
-

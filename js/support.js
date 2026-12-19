@@ -84,8 +84,6 @@ function SETACTORSTATE(ACTORNAME, ENV) {
   return ENV;
 }
 
-
-
 function ENSUREENVSLICE(ENV, SLICENAME, INITFN) {
   var E = ENV || {};
   if (E[SLICENAME] !== undefined && E[SLICENAME] !== null) return E;
@@ -166,9 +164,6 @@ function DISPATCHIMMUTABLE(ACTORNAME, BEHAVIOR, MESSAGE) {
     return BEHAVIOR(ENV, MESSAGE);
   });
 }
-
-
-
 
 function SETRENDERACTOR(REGISTRY, ACTOR) {
   if (!REGISTRY || typeof REGISTRY !== 'object') {
@@ -289,8 +284,6 @@ function COLLECTENDED(GC) {
   return BEFORE - NEXT.length;
 }
 
-
-
 var SCRIPTLOADTIMEOUTREF = { current: 5000 };
 
 function GETSCRIPTLOADTIMEOUT() { return SCRIPTLOADTIMEOUTREF.current; }
@@ -306,8 +299,6 @@ function SETSCRIPTLOADTIMEOUT(MS) {
   SCRIPTLOADTIMEOUTREF.current = MS;
   return MS;
 }
-
-
 
 var POLLERRECIPIENTSREF = { current: Object.freeze({ BLOCKCOMPILER: true }) };
 
@@ -347,8 +338,6 @@ function SETBATCHWINDOW(TYPE, MS) {
   return MS;
 }
 
-
-
 var VERBOSITYTHRESHOLDREF = { current: Object.freeze({ LOGLINE: 'DEBUG' }) };
 
 function GETVERBOSITYTHRESHOLD() { return VERBOSITYTHRESHOLDREF.current; }
@@ -363,8 +352,6 @@ function SETVERBOSITYTHRESHOLD(TYPE, LEVEL) {
   VERBOSITYTHRESHOLDREF.current = Object.freeze(NEXT);
   return LEVEL;
 }
-
-
 
 function INFERDISPATCHSTRATEGY(RECIPIENT, TYPE, PAYLOAD, SENDER, TAG, RESPONSESPEC) {
   var POLLERS = GETPOLLERRECIPIENTS();
@@ -402,13 +389,6 @@ function INFERDISPATCHSTRATEGY(RECIPIENT, TYPE, PAYLOAD, SENDER, TAG, RESPONSESP
   }
   return { route: 'mailbox', batch: false, suppress: false, reason: 'fallback' };
 }
-
-
-
-
-
-
-
 
 var RESPONSETYPESREF = { current: Object.freeze({}) };
 
@@ -450,10 +430,6 @@ function CCCNOTIFY(TOKEN, SIGNAL) {
   if (typeof HANDLER !== 'function') return;
   try { HANDLER(SIGNAL); } catch (E) {  }
 }
-
-
-
-
 
 var BATCHBUFFERS = {};
 
@@ -647,30 +623,6 @@ var validate = function(value, schemaname) {
     : { tag: 'success' };
 };
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 function scannumberend(str, i) {
   if (i >= str.length) return i;
   var c = str.charAt(i);
@@ -823,13 +775,6 @@ var stylizercore = {
     };
   },
 
-  
-  
-  
-  
-  
-  
-  
   computepanemaxwidth: function(viewportwidth, panerole) {
     if (typeof viewportwidth !== 'number' || viewportwidth <= 0) viewportwidth = 1024;
     if (panerole === undefined) panerole = 'reading-column';
@@ -865,23 +810,11 @@ var stylizercore = {
   }
 };
 
-
 stylizercore.color = {
   core: colorcore,
   harmony: colorharmony,
   contrast: colorcontrast
 };
-
-
-
-
-
-
-
-
-
-
-
 
 function formatdebugtrace(error, framelist) {
   if (framelist === undefined) framelist = frames;
@@ -949,8 +882,6 @@ var deepmerge = function(target, source) {
   }, out);
 };
 
-
-
 function apidebugenabled(callsiteid, endpoint) {
   var master = (typeof window !== 'undefined' && window.__FRAMEWORK_DEBUG__ === true);
   var sites = (typeof window !== 'undefined' && window.__FRAMEWORK_DEBUG_CALLSITES__) || null;
@@ -964,11 +895,6 @@ function apidebugenabled(callsiteid, endpoint) {
   }
   return master;
 }
-
-
-
-
-
 
 function createapiconstants() {
   var api = (typeof window !== 'undefined' && window.__API_CONFIG__ && typeof window.__API_CONFIG__ === 'object')
@@ -988,9 +914,6 @@ function createapiconstants() {
     APIBASE: APIBASE
   });
 }
-
-
-
 
 function escapehtml(str) {
   if (typeof str !== 'string') return '';
@@ -1075,20 +998,6 @@ function createnodefromtemplate(templateobj, doc) {
   return (typeof just === 'function') ? just(container) : { tag: 'JUST', value: container };
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 function hasobj(obj, key) {
   return !!obj && typeof obj === 'object' && Object.prototype.hasOwnProperty.call(obj, key);
 }
@@ -1136,10 +1045,6 @@ function wtmakenode(tag, rawtag, attrs, children, selfclose) {
   if (selfclose === true) node.selfclose = true;
   return node;
 }
-
-
-
-
 
 var WTVOIDTAGS = Object.freeze({
   area: true, base: true, br: true, col: true, embed: true,
@@ -1436,10 +1341,6 @@ function wtserializenode(nodeOrNodes) {
   return wtserializesingle(nodeOrNodes);
 }
 
-
-
-
-
 function wtvalidaterule(entry) {
   if (!entry || typeof entry !== 'object') {
     throw new Error('[writertransformers] rule entry must be an object');
@@ -1529,8 +1430,6 @@ function replacewritertransformer(set, name, patch) {
   nextRules[name] = wtvalidaterule(nextSpec);
   return wtbuildset(set.order, nextRules);
 }
-
-
 
 function wrapwritertransformer(set, name, wrapperFn) {
   if (!iswritertransformerset(set)) {
@@ -1624,10 +1523,6 @@ function mergewritertransformers(baseSet, overrideArg) {
   }, baseSet);
 }
 
-
-
-
-
 function wtcomputechildstats(node) {
   var children = (node && wtisarray(node.children)) ? node.children : [];
   return children.reduce(function (acc, child) {
@@ -1672,8 +1567,6 @@ function wtislistcontext(ctx) {
   return false;
 }
 
-
-
 var WTRULE_ENCLOSINGDIV = {
   name: 'enclosingdiv',
   scope: 'root',
@@ -1693,7 +1586,6 @@ var WTRULE_ENCLOSINGDIV = {
     return wtmakenode(node.tag, node.rawtag, nextAttrs, node.children, node.selfclose);
   }
 };
-
 
 var WTRULE_NESTEDLIST = {
   name: 'nestedlist',
@@ -1724,7 +1616,6 @@ var WTRULE_NESTEDLIST = {
     return rebuilt;
   }
 };
-
 
 var WTRULE_INNERDIVS = {
   name: 'innerdivs',
@@ -1760,10 +1651,6 @@ var WT_DEFAULT_TRANSFORMER_SET = makewritertransformerset([
   WTRULE_NESTEDLIST,
   WTRULE_INNERDIVS
 ]);
-
-
-
-
 
 var WRITERTRANSFORMERSETREF = { current: WT_DEFAULT_TRANSFORMER_SET };
 
@@ -1847,8 +1734,6 @@ function wtrunruleonnodes(nodes, rule, domCtx) {
     return applynode(n, targetTag, [], 0, i, nodes.length);
   }));
 }
-
-
 
 function wtstepnodes(list, step) {
   var op = step.op || 'child';
