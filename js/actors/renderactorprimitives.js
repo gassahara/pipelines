@@ -51,23 +51,6 @@ var DOMQUERYMESSAGEFIELDS = DOMQUERYTABLEFROMCOMMANDS('MEMBERS');
 
 var DOMQUERYBLOCKPROPERTIES = DOMQUERYTABLEFROMCOMMANDS('BLOCKPROPS');
 
-var DOMQUERYCOMMANDREGISTRY = Object.freeze((function () {
-  var GETTERS = [];
-  var SETTERS = [];
-  var MESSAGES = [];
-  var IDEXEMPT = [];
-  var SETTERREQS = {};
-  Object.keys(DOMQUERYCOMMANDS).forEach(function (C) {
-    var R = DOMQUERYCOMMANDS[C];
-    if (R.KIND === 'getter') GETTERS.push(C);
-    if (R.KIND === 'setter') SETTERS.push(C);
-    if (R.IDEXEMPT === true) IDEXEMPT.push(C);
-    else MESSAGES.push(C);
-    if (R.KIND === 'setter' && R.REQUIREDPROPS.length > 0) SETTERREQS[C] = R.REQUIREDPROPS;
-  });
-  return { getters: Object.freeze(GETTERS), setters: Object.freeze(SETTERS), messages: Object.freeze(MESSAGES), idexempt: Object.freeze(IDEXEMPT), setterreqs: Object.freeze(SETTERREQS) };
-})());
-
 function VALIDATEDOMQUERYCOMMAND(CMD, PROPS) {
   var ERRORS = [];
   if (!CMD || typeof CMD !== 'string') {

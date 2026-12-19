@@ -64,28 +64,3 @@ function txconvert(tree, env, commands) {
     };
 }
 
-function txsettle(value, env, rules) {
-    var kind = txinputkind(value);
-    var node = txnode(value);
-    var shape = Array.isArray(node) ? 'fragment' : 'tree';
-    var root = Array.isArray(node) ? txelem('div', {}, node.map(txproject)) : txproject(node);
-    if (txnodekind(root) !== 'element') root = txelem('div', {}, [root]);
-    var textlen = txtreetextlen(root);
-    var cmds = txtcommandsfromrules((Array.isArray(rules) && rules.length > 0) ? rules : TXDEFAULTRULES, textlen);
-    var passes = 0;
-    var closed = false;
-    var applied = [];
-    var current = root;
-    while (passes < TXCONVERTMAXPASSES) {
-        var pass = txconvertpass(current, env, cmds);
-        passes++;
-        for (var i = 0; i < pass.applied.length; i++) {
-            if (applied.indexOf(pass.applied[i]) === -1) applied.push(pass.applied[i]);
-        }
-        if (txsamecanonical(pass.tree, current)) { closed = true; break; }
-        current = pass.tree;
-    }
-    var out = (shape === 'fragment' && Array.isArray(current.children)) ? current.children : current;
-    return { tree: out, passes: passes, closed: closed, bound: TXCONVERTMAXPASSES, applied: applied, kind: kind,
-             shape: shape, member: (shape === 'fragment') ? 'tx-fragment@1' : 'tx-tree@1' };
-}

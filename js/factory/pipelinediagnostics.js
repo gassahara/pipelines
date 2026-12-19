@@ -94,40 +94,6 @@ function setaccent(selector, accentref, palette, prop) {
 
 
 
-function showbootloader() {
-  if (typeof SENDINSTRUCTION !== 'function') return;
-  var bootloadermarkup =
-      '<style>'
-      + '@keyframes bootloaderpulse{0%,100%{opacity:0.4;transform:scale(0.9);}50%{opacity:1.0;transform:scale(1.0);}}'
-      + '</style>'
-      + '<div role="status" aria-live="polite" aria-label="Initialising application"'
-      + ' style="position:fixed;top:0;left:0;width:100vw;height:100vh;'
-      + 'background:rgba(0,0,0,0.85);z-index:9999;'
-      + 'display:flex;align-items:center;justify-content:center;gap:10px">'
-      + '<span style="display:inline-block;width:12px;height:12px;border-radius:50%;'
-      + 'background:#f59e0b;animation:bootloaderpulse 1.2s ease-in-out infinite"></span>'
-      + '<span style="display:inline-block;width:12px;height:12px;border-radius:50%;'
-      + 'background:#f59e0b;animation:bootloaderpulse 1.2s ease-in-out 0.2s infinite"></span>'
-      + '<span style="display:inline-block;width:12px;height:12px;border-radius:50%;'
-      + 'background:#f59e0b;animation:bootloaderpulse 1.2s ease-in-out 0.4s infinite"></span>'
-      + '</div>';
-  SENDINSTRUCTION('RENDERACTOR', 'LOADINGINDICATOR', {
-    ACTION: 'SHOW',
-    ID: 'bootloadingindicator',
-    MARKUP: bootloadermarkup
-  }, null, 'BLOCKCOMPILER');
-}
-
-function hidebootloader() {
-  if (typeof SENDINSTRUCTION !== 'function') return;
-  SENDINSTRUCTION('RENDERACTOR', 'LOADINGINDICATOR', {
-    ACTION: 'HIDE',
-    ID: 'bootloadingindicator'
-  }, null, 'BLOCKCOMPILER');
-}
-
-
-
 function emitinitializationroster(p) {
   if (!p || !Array.isArray(p.elements)) return;
   if (typeof SENDINSTRUCTION !== 'function') return;

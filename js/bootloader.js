@@ -13,87 +13,76 @@ var pipelinesmanifest = [
   { src: 'factory/fnblock.js', provides: [
     'containsidentifier', 'creatednaserializerconstants',
     'validaterevivablefunctionblock', 'containsstyleaccess', 'mapoutputs',
-    'analyzefnblock', 'createblockanalyzer', 'createblockanalyzers',
+    'analyzefnblock',  'createblockanalyzers',
     'compilefnblock'
-  ] },
-  { src: 'factory/domqueryconstants.js', provides: [
-    'domquerygetters', 'domquerysetters', 'domquerymessages'
   ] },
   { src: 'factory/theory.js', provides: [
     'maketheoryfunction', 'makewitness', 'maketheory',
     'maketheoryblock', 'addtheoryfunction', 'addtheory', 'runtheories'
   ] },
   { src: 'messagetypes.js', provides: [
-    'DYNAMICMESSAGETYPESREF', 'GETDYNAMICMESSAGETYPES',
-    'REGISTERMESSAGETYPE', 'UNREGISTERMESSAGETYPE', 'MESSAGETYPEEXISTS',
+    'DYNAMICMESSAGETYPESREF', 
+    'REGISTERMESSAGETYPE',  'MESSAGETYPEEXISTS',
     'messagetype', 'stringtype', 'numbertype', 'booleantype', 'objecttype', 'arraytype',
     'functiontype', 'anytype', 'optionaltype', 'replyonlytype', 'defaultedtype',
     'MAILPARSE', 'MESSAGEENVELOPEKEYS'
   ] },
   { src: 'verbosity.js', provides: [
-    'createverbosityconstants', 'getverbosity', 'setverbosity',
-    'logcritical', 'logerror', 'logwarn', 'loginfo', 'logdebug', 'getverbosityname'
+    'createverbosityconstants', 'getverbosity', 
+    'logerror', 'logwarn', 'loginfo', 'logdebug'
   ] },
   { src: 'functorial/maybe.js', provides: ['just', 'nothing', 'fromnullable', 'getorelselazy', 'maybealgebra'] },
   { src: 'evalstack.js', provides: [
-    'evalstackidentity', 'initialevalstack', 'evalstackstate',
-    'pushframe', 'popframe', 'peekframe', 'snapshotstack', 'restorestack',
-    'currentcontinuation', 'chaincontinuations', 'getcurrentcallerid'
+    'evalstackidentity', 'initialevalstack',
+    'pushframe', 'popframe', 'peekframe', 'snapshotstack', 
   ] },
 
   { src: 'factory/colorutils.js', provides: ['colorcore', 'colorharmony', 'colorcontrast', 'colorpalettes'] },
   { src: 'factory/legibilityprofile.js', provides: [
-    'LEGIBILITYPROFILE', 'legibilityfixnames', 'legibilityscopes', 'legibilityfamilies', 'legibilityrow',
-    'legibilitythreshold', 'legibilitylevels', 'legibilityrows', 'legibilityisrow',
-    'legibilityisclaimed', 'legibilityfamilystate'
+    'LEGIBILITYPROFILE', 'legibilityfixnames', 'legibilityscopes',  'legibilityrow',
+     'legibilitylevels', 'legibilityrows', 
+     'legibilityfamilystate'
   ] },
 
-  { src: 'factory/closureconsolidator.js', provides: ['consolidateclosures'] },
   { src: 'actors/actorcore.js', provides: [
     'REGISTERDISPATCH',
     'ACTORCONSUMERS',
-    'CREATEGARBAGECOLLECTOR', 'REGISTEROBJECT', 'UPDATESTATUS', 'INCREMENTSENT',
-    'INCREMENTRECEIVED', 'COLLECTENDED', 'LISTOBJECTS',
+    'CREATEGARBAGECOLLECTOR', 'REGISTEROBJECT',  'INCREMENTSENT',
+     'COLLECTENDED', 'LISTOBJECTS',
     'REGISTERACTORSTATE', 'GETACTORSTATE', 'SETACTORSTATE',
     'DISPATCHIMMUTABLE', 'DISPATCHTOACTOR', 'ENSUREENVSLICE',
-    'CREATEMESSAGEVALIDATOR', 'PINGACTOR',
-    'GETACTORREGISTRY', 'CREATEACTORREGISTRY', 'SETRENDERACTOR', 'GETRENDERACTOR',
+      'SETRENDERACTOR', 'GETRENDERACTOR',
     'CREATETRIGGERREGISTRY', 'REGISTERTRIGGER', 'UNREGISTERTRIGGER',
-    'REVALIDATEALL', 'GETTRIGGERMAP', 'CREATEACTORHANDLE',
+     'GETTRIGGERMAP', 'CREATEACTORHANDLE',
     'DISPATCHPROJECT', 'DISPATCHPUBLISH', 'DISPATCHRESPOND', 'DISPATCHINSTALL',
     'INFERDISPATCHSTRATEGY',
     'POLLERRECIPIENTSREF', 'GETPOLLERRECIPIENTS',
-    'REGISTERPOLLERRECIPIENT', 'UNREGISTERPOLLERRECIPIENT',
+    'REGISTERPOLLERRECIPIENT', 
     'BROADCASTRECIPIENTSREF', 'GETBROADCASTRECIPIENTS',
-    'REGISTERBROADCASTRECIPIENT', 'UNREGISTERBROADCASTRECIPIENT',
+    'REGISTERBROADCASTRECIPIENT', 
     'SUPPRESSIBLETYPESREF', 'GETSUPPRESSIBLETYPES',
-    'REGISTERSUPPRESSIBLETYPE', 'UNREGISTERSUPPRESSIBLETYPE',
+    'REGISTERSUPPRESSIBLETYPE', 
     'BATCHABLETYPESREF', 'GETBATCHABLETYPES',
-    'REGISTERBATCHABLETYPE', 'UNREGISTERBATCHABLETYPE',
+    'REGISTERBATCHABLETYPE', 
     'BATCHWINDOWSREF', 'GETBATCHWINDOWS', 'SETBATCHWINDOW',
     'VERBOSITYTHRESHOLDREF', 'GETVERBOSITYTHRESHOLD', 'SETVERBOSITYTHRESHOLD',
-    'BATCHBUFFERS', 'BATCHKEY', 'ENQUEUEBATCH', 'FLUSHBATCH', 'FLUSHALLBATCHES',
+    'BATCHBUFFERS', 'BATCHKEY', 'ENQUEUEBATCH', 'FLUSHBATCH', 
     'SCRIPTLOADTIMEOUTREF', 'GETSCRIPTLOADTIMEOUT', 'SETSCRIPTLOADTIMEOUT',
     'RESPONSETYPESREF', 'GETRESPONSETYPES',
-    'REGISTERRESPONSETYPE', 'UNREGISTERRESPONSETYPE',
-    'CCCREGISTRYREF', 'GETCCCREGISTRY',
+    'REGISTERRESPONSETYPE', 
+    'CCCREGISTRYREF', 
     'REGISTERCCCHANDLER', 'UNREGISTERCCCHANDLER', 'CCCNOTIFY',
     'makeactorfacade', 'makebehaviour'
   ] },
-  { src: 'factory/layoutdirectives.js', provides: ['createlayoutdirectives'] },
   { src: 'fundamental/domref.js', provides: ['getrawelement', 'createdomref', 'removeref', 'isvaliddomref'] },
   { src: 'typesystem.js', provides: [
-    'typeschema', 'validatefields', 'validate', 'validatecall', 'validateschema',
-    'validateformalblock', 'validatestageflow', 'validatemonadalgebra',
-    'validateblockio', 'validateblockfnio', 'validatecontainerrefs', 'validatespawncontracts',
-    'validateblocktype', 'validatedomqueryblock', 'validateexecutionqueryblock',
-    'validatestorequeryblock', 'validateblockproperties', 'validateeventstage'
+    'typeschema', 'validatefields', 'validate',  'validateschema',
   ] },
   { src: 'factory/stylizerutilities.js', provides: ['stylizercore'] },
   { src: 'debugformatter.js', provides: ['formatdebugtrace'] },
   { src: 'utils.js', provides: [
-    'createapiconstants', 'escapehtml', 'markdowntohtml', 'formataitext',
-    'resolvepath', 'getprop', 'getproperty', 'getfunction', 'setproperty',
+    'createapiconstants', 'escapehtml',  
+    'resolvepath',    
     'createnodefromtemplate', 'deepmerge'
   ] },
   { src: 'factory/writertransformers.js', provides: [
@@ -102,7 +91,7 @@ var pipelinesmanifest = [
     'addwritertransformer', 'removewritertransformer',
     'mergewritertransformers', 'getwritertransformerset',
     'setwritertransformerset', 'updatewritertransformerset',
-    'resetwritertransformerset', 'applywritertransformers',
+     'applywritertransformers',
     'wtparsehtml', 'wtserializenode'
   ] },
   { src: 'actors/dbactor.js', provides: [
@@ -112,11 +101,11 @@ var pipelinesmanifest = [
   ], exemptFromL1L2: true },
   { src: 'actors/mailactor.js', provides: [
     'GENERATETAG', 'SENDINSTRUCTION', 'SENDRESPONSE',
-    'WAITFORMAILBOX', 'MAILGETACTIONSTATUS',
+    'WAITFORMAILBOX', 
     'MAILACTORVOCABULARY', 'REGISTERACTORMESSAGE', 'RESOLVEHANDLER', 'EXTRACTPAYLOAD', 'INVOKEHANDLER',
     'ACTORTYPEBOUND', 'ACTORFORTYPE', 'GETBROADCASTTYPES', 'REGISTERBROADCASTTYPE',
     'MAILACTORVALIDATE', 'MAILACTORINTERFACES', 'MAILACTORENVELOPEKEYS',
-    'MAILACTORBUILD', 'MAILACTORINTERFACE'
+    'MAILACTORBUILD'
   ] },
   { src: 'actors/worldmapactor.js', provides: [
     'WORLDMAPBEHAVIOR', 'STARTWORLDMAPACTOR', 'SENDWORLDMAPPATCH',
@@ -140,7 +129,7 @@ var pipelinesmanifest = [
     'ENQUEUEEXECUTIONSTOPTASK', 'ENQUEUEEXECUTIONGETSTATUS', 'ENQUEUEEXECUTIONENVUPDATED',
     'ENQUEUEEXECUTIONCCCABORT', 'ENQUEUEEXECUTIONCCCCONTINUE', 'ENQUEUEEXECUTIONCCCRETRY',
     'ENQUEUEEXECUTIONREGISTERPIPELINE', 'ENQUEUEEXECUTIONRECOVER', 'ENQUEUEEXECUTIONPING',
-    'STARTEXECUTIONACTOR', 'ENSUREEXECUTIONACTORREADY',
+    'STARTEXECUTIONACTOR', 
     'EXECUTIONACTORSUBMISSIONTYPES',
     'SUBMIT', 'EXPECT', 'GETACTIONRESULT', 'EXECUTIONFACADE'
   ] },
@@ -148,7 +137,7 @@ var pipelinesmanifest = [
   { src: 'actors/renderactorprimitives.js',
     source: 'actors/renderactor.js',
     provides: [
-      'VALIDATEDOMQUERYCOMMAND', 'DOMQUERYCOMMANDREGISTRY', 'DOMQUERYCOMMANDS'
+      'VALIDATEDOMQUERYCOMMAND', 'DOMQUERYCOMMANDS'
     ] },
   { src: 'actors/eventactor.js',
     provides: [
@@ -227,10 +216,10 @@ var pipelinesmanifest = [
       'SUCHECKTEXTCONTRAST', 'SUCHECKNONTEXTCONTRAST', 'SUCHECKTEXTSPACING',
       'LEGIBILITYEFFECTIVESIZE', 'LEGIBILITYINLINE', 'SUCHECKTARGETSIZE', 'SUCHECKFOCUS',
       'SUCHECKSTRUCTURE', 'LEGIBILITYACCESSIBLENAME', 'SUCHECKSEMANTICS', 'SUCHECKCONTENT',
-      'LEGIBILITYCHECKDISPATCH', 'SULEGIBILITYCHECK', 'SULEGIBILITYSCORE',
+      'LEGIBILITYCHECKDISPATCH', 'SULEGIBILITYCHECK', 
       'LEGIBILITYSOLVEFOREGROUND', 'LEGIBILITYAPPLY', 'SULEGIBILITYCORRECT',
       'LEGIBILITYPATH', 'LEGIBILITYAT', 'LEGIBILITYPATHEQUAL', 'LEGIBILITYBINDREPORT',
-      'LEGIBILITYTEXTOF', 'LEGIBILITYELEMENTBYID', 'LEGIBILITYDERIVEKIND', 'SULEGIBILITYSEMANTICS',
+      'LEGIBILITYTEXTOF',  'LEGIBILITYDERIVEKIND', 'SULEGIBILITYSEMANTICS',
       'LEGIBILITYFAMILYVERDICTS', 'LEGIBILITYOBJECTROOT', 'LEGIBILITYOBJECTEXPORT',
       'RENDERHANDLER_LEGIBILITYAUDIT'
     ] },
@@ -245,7 +234,7 @@ var pipelinesmanifest = [
     provides: [
       'RELAYOUTSTATE', 'RELAYOUTRECORD', 'RELAYOUTTRIGGERTYPES',
       'RELAYOUTCONTEXT', 'RELAYOUTCENSUS', 'RELAYOUTMEASURE',
-      'RELAYOUTPASS', 'RELAYOUTSCHEDULE', 'RELAYOUTLAST',
+      'RELAYOUTPASS', 'RELAYOUTSCHEDULE', 
       'RELAYOUTTYPE', 'RENDERHANDLER_RELAYOUT',
       'RENDERRELAYOUTAFTER', 'RENDERRELAYOUTWATCH'
     ] },
@@ -312,22 +301,20 @@ var pipelinesmanifest = [
     source: 'factory/blockcompiler.js',
     provides: [
       'setaccent',
-      'showbootloader', 'hidebootloader'
     ] },
   { src: 'factory/blockcompiler.js', provides: [
     'createblockcompilerconstants',
     'blockcompilerstate',
     'blockcompilerextensionsref',
     'getblockcompilerextensions',
-    'registerblockcompilerextension',
-    'unregisterblockcompilerextension',
+    'registerblockcompiler',
     'makecompilerconstants',
     'compileblock',
     'blockcompilertools',
     'frontendbase'
   ] },
   { src: 'factory/blockcompilerstriggers.js',
-    requires: ['registerblockcompilerextension'],
+    requires: ['registerblockcompiler'],
     provides: [
       'TRIGGERBLOCKKINDS', 'TRIGGERELEMENTEVENTS', 'TRIGGERWINDOWEVENTS',
       'TRIGGEREVENTALIASES', 'TRIGGERLISTCONTAINS', 'TRIGGERFAIL',
@@ -360,7 +347,7 @@ var pipelinesmanifest = [
       'REFLECTIVESTATE', 'REFLECTIVECONVERGE', 'REFLECTIVEDESCRIBE', 'REFLECTIVEOBJECT'
     ] },
   { src: 'factory/blockcompilerscontainers.js',
-    requires: ['registerblockcompilerextension', 'REFLECTIVEOBJECT', 'PANELDECIDE', 'PANELCANONICAL', 'PANELORDER'],
+    requires: ['registerblockcompiler', 'REFLECTIVEOBJECT', 'PANELDECIDE', 'PANELCANONICAL', 'PANELORDER'],
     provides: [
       'CONTAINERRESOLVEPROPERTY', 'CONTAINEROUTBOUND', 'CONTAINEROPTION', 'CONTAINERPAYLOAD',
       'CONTAINERSEND', 'CONTAINERLAYOUTOF', 'CONTAINEROBJECTNAME', 'CONTAINERSENDER',
@@ -371,19 +358,13 @@ var pipelinesmanifest = [
   { src: 'factory/motionvocabulary.js',
     provides: [
       'MOTIONKINDS', 'MOTIONCMDS', 'MOTIONCLOCKS', 'MOTIONEASINGS', 'MOTIONDEFAULTS',
-      'MOTIONDESUGARED', 'MOTIONNATIVE', 'MOTIONCOMMANDSPEC', 'MOTIONDAYMILLIS',
+      'MOTIONNATIVE', 'MOTIONCOMMANDSPEC', 'MOTIONDAYMILLIS',
       'MOTIONKIND', 'MOTIONCOMMAND', 'MOTIONROUTABLE', 'MOTIONACCUMULABLE',
       'MOTIONMOD', 'MOTIONCLAMP', 'MOTIONNUMBER', 'MOTIONFORMAT',
-      'ANIMATIONEASE', 'ANIMATIONLERP', 'ANIMATIONINTERPOLATE', 'ANIMATIONPHASE',
+      'ANIMATIONEASE', 'ANIMATIONLERP',  'ANIMATIONPHASE',
       'MOTIONSTEP', 'MOTIONFRAMEINDEX', 'MOTIONCLOCKREAD',
       'ASTROUTE', 'ASTCMD', 'ASTSTATE', 'ASTSTART', 'ASTTIMELINE', 'MOTIONDESUGAR'
     ] },
-  { src: 'factory/blockvocabulary.js',
-    requires: ['DOMQUERYCOMMANDS', 'LAYOUTRULEDEFAULTS', 'LAYOUTRELATIONS', 'LAYOUTRECTKEYS',
-      'TRIGGERBLOCKKINDS', 'TRIGGERELEMENTEVENTS', 'TRIGGERWINDOWEVENTS', 'TRIGGEREVENTALIASES',
-      'MOTIONKINDS', 'MOTIONCMDS', 'MOTIONCLOCKS', 'MOTIONEASINGS', 'MOTIONDEFAULTS',
-      'MOTIONCOMMANDSPEC'],
-    provides: ['BLOCKVOCABULARY', 'blockvocabulary', 'blockvocabularynames'] },
   { src: 'factory/motionlanguage.js',
     requires: ['MOTIONCLOCKS', 'MOTIONEASINGS', 'MOTIONCMDS', 'MOTIONKINDS', 'MOTIONDEFAULTS',
       'MOTIONDESUGAR', 'MOTIONNATIVE', 'MOTIONROUTABLE', 'MOTIONACCUMULABLE',
@@ -397,7 +378,7 @@ var pipelinesmanifest = [
       'ANIMATIONCOMPILEMOTION'
     ] },
   { src: 'factory/blockcompilersanimation.js',
-    requires: ['registerblockcompilerextension', 'CONTAINERRESOLVEPROPERTY', 'wrapblockresult',
+    requires: ['registerblockcompiler', 'CONTAINERRESOLVEPROPERTY', 'wrapblockresult',
       'wrapcompiledfn', 'ACTORTYPEBOUND', 'mailboxresolve', 'sendandawait',
       'ANIMATIONCOMPILEMOTION', 'MOTIONDEFAULTS'],
     provides: [
@@ -408,13 +389,13 @@ var pipelinesmanifest = [
       'compileanimationupdateblock'
     ] },
   { src: 'factory/blockcompilerslegibility.js',
-    requires: ['registerblockcompilerextension'],
+    requires: ['registerblockcompiler'],
     provides: [
       'LEGIBILITYMAXPASSES', 'LEGIBILITYRESOLVESUBJECT', 'LEGIBILITYAUDITBIND',
       'LEGIBILITYCENSUSOF', 'LEGIBILITYSEND', 'LEGIBILITYSTEP', 'compilelegibilityauditblock'
     ] },
   { src: 'factory/blockcompilerslayout.js',
-    requires: ['registerblockcompilerextension', 'CONTAINERRESOLVEPROPERTY'],
+    requires: ['registerblockcompiler', 'CONTAINERRESOLVEPROPERTY'],
     provides: [
       'LAYOUTMAXPASSES', 'LAYOUTRESOLVESUBJECT', 'LAYOUTRULEIDS', 'LAYOUTSEND', 'LAYOUTCENSUSOF',
       'LAYOUTBIND', 'LAYOUTSTEP', 'compilelayoutrectifyblock'
@@ -436,7 +417,7 @@ var pipelinesmanifest = [
       'relneighbours', 'relbandfacts', 'relcontainers', 'relrelate'
     ] },
   { src: 'factory/blockcompilersascii.js',
-    requires: ['registerblockcompilerextension', 'CONTAINERRESOLVEPROPERTY', 'wrapblockresult',
+    requires: ['registerblockcompiler', 'CONTAINERRESOLVEPROPERTY', 'wrapblockresult',
       'ACTORTYPEBOUND', 'mailboxresolve', 'asciiplan',
       'asciiplace', 'asciiids', 'relrelate'],
     provides: [

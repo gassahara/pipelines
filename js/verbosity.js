@@ -55,20 +55,6 @@ function getverbosity(state) {
   return constants.debug;
 }
 
-function setverbosity(state, level) {
-  var lvl = resolvelevel(level);
-  if (lvl !== null) {
-    if (state && typeof state === 'object') {
-      var copy = Object.keys(state).reduce(function(acc, k) { acc[k] = state[k]; return acc; }, {});
-      copy.level = lvl;
-      copy.verbosity = lvl;
-      return copy;
-    }
-    return { level: lvl, verbosity: lvl };
-  }
-  return state;
-}
-
 function emit(level, state, prefix, args) {
   if (getverbosity(state) >= level) {
     var full = prefix ? [prefix].concat(args) : args;
@@ -88,24 +74,10 @@ function makeloglevel(level) {
   };
 }
 
-var logcritical = makeloglevel(constants.none);
 var logerror = makeloglevel(constants.error);
 var logwarn = makeloglevel(constants.warn);
 var loginfo = makeloglevel(constants.info);
 var logdebug = makeloglevel(constants.debug);
-
-function getverbosityname(levelvalue) {
-  var lvl = resolvelevel(levelvalue);
-  switch (lvl) {
-    case constants.none: return 'none';
-    case constants.error: return 'error';
-    case constants.warn: return 'warn';
-    case constants.info: return 'info';
-    case constants.debug: return 'debug';
-    default: return 'unknown';
-  }
-}
-
 
 function logblockdebug(state, prefix, blockid, values) {
   if (getverbosity(state) < constants.debug) return;

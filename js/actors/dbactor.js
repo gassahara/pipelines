@@ -150,8 +150,6 @@ function DNAREVIVER(KEY, VALUE) {
   return VALUE;
 }
 
-var SERIALIZEDNA = function(DNA) { return JSON.stringify(DNA, DNAREPLACER); };
-var DESERIALIZEDNA = function(JSONSTR) { return JSON.parse(JSONSTR, DNAREVIVER); };
 
 
 
@@ -227,84 +225,6 @@ function DESERIALIZEPAIRSTORE(JSONSTR) {
 }
 
 function MEASURELENGTH(OBJ) { return JSON.stringify(OBJ).length; }
-
-function OPTIMIZESERIALIZEDDNA(JSONSTRING) {
-  Object.keys(PAIRSTORE).forEach(function(KEY) { delete PAIRSTORE[KEY]; });
-  PAIRCOUNTER = 0;
-  var OBJ = JSON.parse(JSONSTRING);
-
-  var PASSOBJECTPAIRDEDUP = function(NODE) {
-    if (Array.isArray(NODE)) return NODE.map(PASSOBJECTPAIRDEDUP);
-    if (NODE && typeof NODE === 'object') {
-      if (NODE.PAIRREFERENCE || NODE.pairReference) return NODE;
-      if (NODE.ELEMENT === 'BLOCK') {
-        Object.keys(NODE).forEach(function(KEY) {
-          if (KEY === 'ELEMENTS') return;
-          var IDENTITY = PAIRIDENTITY(KEY, NODE[KEY]);
-          var REFID = PAIRSTORE[IDENTITY];
-          if (!REFID) { PAIRCOUNTER += 1; REFID = 'PAIR' + PAIRCOUNTER; PAIRSTORE[IDENTITY] = REFID; PAIRSTORE['REF:' + REFID] = { KEY: KEY, VALUE: NODE[KEY] }; }
-          NODE[KEY] = { PAIRREFERENCE: REFID };
-        });
-        return NODE;
-      }
-      if (NODE.BRIEFCASE && typeof NODE.BRIEFCASE === 'object') {
-        Object.keys(NODE.BRIEFCASE).forEach(function(KEY) {
-          var IDENTITY = PAIRIDENTITY(KEY, NODE.BRIEFCASE[KEY]);
-          var REFID = PAIRSTORE[IDENTITY];
-          if (!REFID) { PAIRCOUNTER += 1; REFID = 'PAIR' + PAIRCOUNTER; PAIRSTORE[IDENTITY] = REFID; PAIRSTORE['REF:' + REFID] = { KEY: KEY, VALUE: NODE.BRIEFCASE[KEY] }; }
-          NODE.BRIEFCASE[KEY] = { PAIRREFERENCE: REFID };
-        });
-      }
-      Object.keys(NODE).forEach(function(KEY) { NODE[KEY] = PASSOBJECTPAIRDEDUP(NODE[KEY]); });
-      return NODE;
-    }
-    return NODE;
-  };
-
-  var PASSINNERDEDUP = function(NODE) {
-    if (Array.isArray(NODE)) return NODE.map(PASSINNERDEDUP);
-    if (NODE && typeof NODE === 'object') {
-      if ((NODE.SERIALIZEDFUNCTION === true || NODE.serializedFunction === true) && typeof NODE.SOURCE === 'string') return NODE;
-      Object.keys(NODE).forEach(function(KEY) { NODE[KEY] = PASSINNERDEDUP(NODE[KEY]); });
-      return NODE;
-    }
-    return NODE;
-  };
-
-  function OPTIMIZECYCLE(CURRENT) {
-    var BEFORE = MEASURELENGTH(CURRENT);
-    var CANDIDATE = PASSINNERDEDUP(PASSOBJECTPAIRDEDUP(JSON.parse(JSON.stringify(CURRENT))));
-    if (MEASURELENGTH(CANDIDATE) < BEFORE) return OPTIMIZECYCLE(CANDIDATE);
-    return CURRENT;
-  }
-
-  var OPTIMIZED = OPTIMIZECYCLE(OBJ);
-  OPTIMIZED.FRAMEWORKPAIRSTORE = SERIALIZEPAIRSTORE();
-  return JSON.stringify(OPTIMIZED);
-}
-
-function DEOPTIMIZESERIALIZEDDNA(JSONSTRING) {
-  var OBJ = JSON.parse(JSONSTRING);
-  var STOREDATA = OBJ.FRAMEWORKPAIRSTORE;
-  if (STOREDATA) { DESERIALIZEPAIRSTORE(STOREDATA); delete OBJ.FRAMEWORKPAIRSTORE; }
-  var RESOLVENODE = function(NODE) {
-    if (Array.isArray(NODE)) return NODE.map(RESOLVENODE);
-    if (NODE && typeof NODE === 'object') {
-      var REFID = NODE.PAIRREFERENCE;
-      if (REFID) { var ENTRY = PAIRSTORE['REF:' + REFID]; return ENTRY ? ENTRY.VALUE : undefined; }
-      Object.keys(NODE).forEach(function(KEY) { NODE[KEY] = RESOLVENODE(NODE[KEY]); });
-      return NODE;
-    }
-    return NODE;
-  };
-  return JSON.stringify(RESOLVENODE(OBJ));
-}
-
-
-
-
-
-
 
 function DBBEHAVIORSTORE(ENV, MESSAGE) {
   logdebug(ENV, '[DBACTOR]', 'ACTION STORE KEY:', MESSAGE.KEY);

@@ -40,42 +40,6 @@ var TRANSDUCEKINDS = Object.freeze({
   html: function (value) { return String(value === undefined || value === null ? '' : value); }
 });
 
-function transduce(canonical, target, deps) {
-  if (typeof canonical === 'string') return { unrepresentable: 'text-input' };
-  var kind = (canonical && canonical.kind) ? String(canonical.kind) : '';
-  var render = TRANSDUCEKINDS[kind];
-  if (!render) return { unrepresentable: kind };
-  var value = canonical ? canonical.value : undefined;
-  var html = render(value, target, deps || {});
-  return {
-    id: (typeof target === 'string' && target.length > 0) ? target : null,
-    timeout: (canonical && typeof canonical.timeout === 'number') ? canonical.timeout : 5000,
-    html: String(html === undefined || html === null ? '' : html)
-  };
-}
-
-
-
-
-function apidebugdisplayplan(endpointmap, master, entries, callsitemap) {
-  var map = (endpointmap !== null && typeof endpointmap === 'object') ? endpointmap : {};
-  var sites = (callsitemap !== null && typeof callsitemap === 'object') ? callsitemap : {};
-  var shown = [];
-  for (var i = 0; i < entries.length; i++) {
-    var e = entries[i] || {};
-    var cs = String(e.callsite || '');
-    var ep = String(e.endpoint || '');
-    var on = Object.prototype.hasOwnProperty.call(sites, cs)
-      ? (sites[cs] === true)
-      : (Object.prototype.hasOwnProperty.call(map, ep) ? (map[ep] === true) : (master === true));
-    if (on) { shown.push(e); }
-  }
-  
-  
-  
-  return { visible: shown.length > 0, entries: shown, count: shown.length };
-}
-
 function createapiconstants() {
   var api = (typeof window !== 'undefined' && window.__API_CONFIG__ && typeof window.__API_CONFIG__ === 'object')
     ? window.__API_CONFIG__
@@ -143,45 +107,6 @@ function parseline(line) {
   return trimmed;
 }
 
-function markdowntohtml(md) {
-  if (!md) return '';
-  var raw = escapehtml(md);
-  var lines = raw.split('\n').map(function(l) { return l.trim(); });
-  var processed = lines.map(function(l) {
-    return formatinlinetext(parseline(l));
-  });
-  var blocks = processed.reduce(function(acc, line) {
-    if (line === '') {
-      acc.push([]);
-    } else {
-      if (acc.length === 0) acc.push([]);
-      acc[acc.length - 1].push(line);
-    }
-    return acc;
-  }, [[]]).filter(function(b) { return b.length > 0; });
-
-  return blocks.map(function(group) {
-    var first = group[0];
-    if (first.indexOf('<h2') === 0 || first.indexOf('<h3') === 0 || first.indexOf('<h4') === 0) {
-      return group.join('\n');
-    }
-    if (first.indexOf('<li>') === 0) {
-      return '<ul>' + group.join('') + '</ul>';
-    }
-    return '<p>' + group.join('<br>') + '</p>';
-  }).join('\n');
-}
-
-function formataitext(text) {
-  if (!text) return '';
-  var raw = escapehtml(text);
-  var paras = raw.split('\n\n').map(function(p) { return p.trim(); }).filter(function(p) { return p.length > 0; });
-  return paras.map(function(p) {
-    var content = formatinlinetext(p).split('\n').join('<br>');
-    return '<p>' + content + '</p>';
-  }).join('');
-}
-
 function resolvepath(path, source) {
   if (!path || typeof path !== 'string') return source;
   var keys = path.split('.');
@@ -191,42 +116,6 @@ function resolvepath(path, source) {
     return walk(index + 1, current[keys[index]]);
   }
   return walk(0, source);
-}
-
-function getprop(path, source, schemaname) {
-  if (schemaname === undefined) schemaname = null;
-  var value = resolvepath(path, source);
-  if (schemaname) {
-    var validatefn = (typeof validate === 'function') ? validate : function() { return { tag: 'success' }; };
-    var result = validatefn(value, schemaname);
-    if (result.tag === 'failure') {
-      throw new Error('[typesystem] Property "' + path + '" failed validation: ' + result.message);
-    }
-  }
-  return value;
-}
-
-function getproperty(obj, prop) {
-  if (obj && prop in obj && typeof obj[prop] !== 'function') {
-    return (typeof just === 'function') ? just(obj[prop]) : { tag: 'JUST', value: obj[prop] };
-  }
-  return (typeof nothing === 'function') ? nothing() : { tag: 'NOTHING' };
-}
-
-function getfunction(obj, prop) {
-  if (obj && typeof obj[prop] === 'function') {
-    return (typeof just === 'function') ? just(obj[prop]) : { tag: 'JUST', value: obj[prop] };
-  }
-  return (typeof nothing === 'function') ? nothing() : { tag: 'NOTHING' };
-}
-
-function setproperty(obj, prop, value) {
-  var out = Object.keys(obj).reduce(function(acc, key) {
-    acc[key] = obj[key];
-    return acc;
-  }, {});
-  out[prop] = value;
-  return out;
 }
 
 function createnodefromtemplate(templateobj, doc) {

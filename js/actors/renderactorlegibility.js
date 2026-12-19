@@ -603,17 +603,6 @@ function SULEGIBILITYCHECK(root, rows, profile, sc) {
   return findings;
 }
 
-function SULEGIBILITYSCORE(report, EL) {
-  var id = LEGIBILITYELEMENTID(EL);
-  var violated = 0;
-  report.violations.forEach(function(finding) {
-    if (finding.ELEMENT === id) violated = violated + 1;
-  });
-  var measured = report.measured || 0;
-  if (measured === 0) return 0;
-  return (measured - violated) / measured;
-}
-
 function LEGIBILITYSOLVEFOREGROUND(bghex, threshold, sc) {
   var core = colorcoreof(sc);
   var harmony = (sc && sc.color && sc.color.harmony) || (typeof colorharmony !== 'undefined' ? colorharmony : null);
@@ -714,17 +703,6 @@ function SULEGIBILITYCORRECT(root, violations, profile, sc) {
     }
   });
   return { applied: applied, stalled: applied === 0 && violations.length > 0 };
-}
-
-function LEGIBILITYELEMENTBYID(root, elementid) {
-  if (!elementid) return null;
-  var elements = LEGIBILITYELEMENTS(root);
-  var found = null;
-  elements.forEach(function(EL) {
-    if (found !== null) return;
-    if (LEGIBILITYELEMENTID(EL) === elementid) found = EL;
-  });
-  return found;
 }
 
 function LEGIBILITYDERIVEKIND(EL) {

@@ -117,16 +117,34 @@ Single strongly typed registration path is in place and enforced by the gates:
   recorded `color:red` plus ACTORFORTYPE maps SETSTYLES->STYLERACTOR, SETLAYOUT->LAYOUTACTOR,
   REGISTEREVENTLISTENER->EVENTACTOR, RENDER->RENDERACTOR. Both gates green (77 rows).
 
-### W4 COMPILER (single descent-parser blockcompiler) — NOT STARTED
-Current chain: `compileblock` (blockcompiler.js:150) -> `constants.compilers[type]` -> `wrapcompiledfn`
-(pipelineorchestration.js:87) -> `createpersistentelementwrapper` (pipelinecompilers.js:314) ->
-`exchange('EXECUTIONACTOR', 'EXECUTEELEMENT', ...)`. Sparse spots catalogued by the compiler map:
-`scheduleexecution` no-op, 30 `registerblockcompilerextension` 2-line pairs, the duplicated
-BLOCK/PIPELINE/STAGE ladder (`pipelineorchestration.js:317` and `:464`), 13 copy-pasted path
-resolver blocks (`blockcompilersblocks.js:404-453`), the four `*RESOLVESUBJECT` twins, three
-separate block-type lists (blockcompiler.js, typesystem.js `validateblocktype`, blockvocabulary).
-Target: one file, descent parser, blocks as function application (named object / ordered array),
-message orchestration inside it.
+### W4 COMPILER CONSOLIDATION — PARTIAL
+Done:
+- `blockcompiler.js`: `registerblockcompiler(type, compiler, analyzer)` — one call registers the
+  block type + its compiler (+ optional analyzer); replaced `registerblockcompilerextension`
+  (three-kind registry) and the 30 call sites collapsed to 15 single calls in the 6
+  blockcompiler files. Manifest provides/requires renamed to `registerblockcompiler`.
+- Block-type validation list in `typesystem.js` deleted (`validateblocktype` and 14 sibling
+  dead validators); block vocabulary duplicate (`blockvocabulary.js`) deleted.
+Still to do:
+- Inline `parser.js` + `tokenscanner.js` into one descent-parser compiler file and re-express
+  blocks as plain function application with named-object / ordered-array parametrisation
+  (values only: object/string/number, no referencing).
+- Collapse `blockcompilers*.js` orchestration into the single compiler file.
+
+### W5 SIZE / LOC — IN PROGRESS
+- Baseline 1,081,987 B / 28,265 lines / 83 files.
+- Now ~1,007,122 B / 25,929 lines / 80 files (target 800,000 B).
+- Cut so far: dead declarations (81 functions, 58 manifest entries), `typesystem.js` dead
+  validators, `blockvocabulary.js`, `domqueryconstants.js`, `closureconsolidator.js`,
+  `layoutdirectives.js` (hasobj moved into writertransformers), `renderactorevents.js`,
+  `messageregistry.js`, 118 duplicate `REGISTERMESSAGETYPE` calls, 6 manifest `owner/types`
+  blocks, 5 duplicate name tables, 4 duplicate broadcast-type registrations, dead
+  `ACTORSURFACEREGISTRY`/`AGGREGATEBEHAVIOR` primitives.
+- Remaining gap requires W4's parser/compiler collapse and compaction of the large handler
+  files; `check/deadscan.js` lists the remaining unreferenced declarations (consumer API such
+  as `ENQUEUE*`/`make*`/`START*` is intentionally kept).
+- Tooling: `check/deadscan.js` (unreferenced declarations), `check/dropsyms.js` (declaration +
+  manifest entry remover), `check/bootcheck.js` (static + `--boot` gates).
 
 ## 3. Session decisions taken
 

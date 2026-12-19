@@ -138,5 +138,4 @@ function compilelayoutrectifyblock(MERGED, ID, SIG, INHERITEDPROPERTIES) {
   return innerfn;
 }
 
-registerblockcompilerextension('blocktypes', 'layoutrectify', 'layoutrectify');
-registerblockcompilerextension('compilers', 'layoutrectify', compilelayoutrectifyblock);
+registerblockcompiler('layoutrectify', compilelayoutrectifyblock);

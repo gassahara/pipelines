@@ -144,5 +144,4 @@ function compilelegibilityauditblock(MERGED, ID, SIG, INHERITEDPROPERTIES) {
   return innerfn;
 }
 
-registerblockcompilerextension('blocktypes', 'legibilityaudit', 'legibilityaudit');
-registerblockcompilerextension('compilers', 'legibilityaudit', compilelegibilityauditblock);
+registerblockcompiler('legibilityaudit', compilelegibilityauditblock);

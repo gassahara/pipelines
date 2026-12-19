@@ -48,77 +48,42 @@ function getblockcompilerextensions() {
   return blockcompilerextensionsref.current;
 }
 
-var BLOCKCOMPILEREXTENSIONKINDS = Object.freeze({
-  blocktypes: 'blocktypes',
-  compilers: 'compilers',
-  analyzers: 'analyzers'
-});
-
 var blockcompilerextensionreport = { rows: [] };
 
-function BLOCKCOMPILEREXTENSIONVALUEVALID(KIND, VALUE) {
-  var ERRORS = [];
-  if (KIND === 'blocktypes') {
-    if (typeof VALUE !== 'string' || VALUE.length === 0) ERRORS.push('blocktypes value must be a non-empty type name string');
-  } else if (KIND === 'compilers') {
-    if (typeof VALUE !== 'function') ERRORS.push('compilers value must be a function');
-    else if (VALUE.length !== 4) ERRORS.push('compilers value must declare 4 parameters (BLOCK, ID, BLOCKIO, INHERITED), got ' + VALUE.length);
-  } else if (KIND === 'analyzers') {
-    if (typeof VALUE !== 'function') ERRORS.push('analyzers value must be a function');
-    else if (VALUE.length !== 1) ERRORS.push('analyzers value must declare 1 parameter (BLOCK), got ' + VALUE.length);
-  } else {
-    ERRORS.push('KIND must be blocktypes, compilers, or analyzers');
+// SINGLE BLOCK REGISTRATION PATH: one call registers a block type, its compiler (4-arg
+// function) and optionally its analyzer (1-arg function). Replaces the old separate
+// blocktypes / compilers / analyzers registrations.
+function registerblockcompiler(TYPE, COMPILER, ANALYZER) {
+  if (typeof TYPE !== 'string' || TYPE.length === 0) {
+    throw new Error('[registerblockcompiler] TYPE must be a non-empty string');
   }
-  return { valid: ERRORS.length === 0, errors: ERRORS };
-}
-
-function registerblockcompilerextension(KIND, KEY, VALUE) {
-  if (KIND !== 'blocktypes' && KIND !== 'compilers' && KIND !== 'analyzers') {
-    throw new Error('[REGISTERBLOCKCOMPILEREXTENSION] KIND must be blocktypes, compilers, or analyzers');
+  if (typeof COMPILER !== 'function') {
+    throw new Error('[registerblockcompiler] COMPILER for ' + TYPE + ' must be a function');
   }
-  if (typeof KEY !== 'string' || KEY.length === 0) {
-    throw new Error('[REGISTERBLOCKCOMPILEREXTENSION] KEY must be a non-empty string');
-  }
-  var VALID = BLOCKCOMPILEREXTENSIONVALUEVALID(KIND, VALUE);
-  if (VALID.valid !== true) {
-    blockcompilerextensionreport.rows.push({ KIND: KIND, KEY: KEY, ERRORS: VALID.errors });
+  if (ANALYZER !== undefined && typeof ANALYZER !== 'function') {
+    throw new Error('[registerblockcompiler] ANALYZER for ' + TYPE + ' must be a function');
   }
   var CURRENT = blockcompilerextensionsref.current;
-  var NEXTKIND = {};
-  Object.keys(CURRENT[KIND]).forEach(function (K) { NEXTKIND[K] = CURRENT[KIND][K]; });
-  NEXTKIND[KEY] = VALUE;
-  var NEXT = {
-    blocktypes: KIND === 'blocktypes' ? Object.freeze(NEXTKIND) : CURRENT.blocktypes,
-    compilers:  KIND === 'compilers'  ? Object.freeze(NEXTKIND) : CURRENT.compilers,
-    analyzers:  KIND === 'analyzers'  ? Object.freeze(NEXTKIND) : CURRENT.analyzers
-  };
-  blockcompilerextensionsref.current = Object.freeze(NEXT);
-  return VALID;
-}
-
-function unregisterblockcompilerextension(KIND, KEY) {
-  if (KIND !== 'blocktypes' && KIND !== 'compilers' && KIND !== 'analyzers') return false;
-  if (typeof KEY !== 'string' || KEY.length === 0) return false;
-  var CURRENT = blockcompilerextensionsref.current;
-  if (CURRENT[KIND][KEY] === undefined) return false;
-  var NEXTKIND = {};
-  Object.keys(CURRENT[KIND]).forEach(function (K) {
-    if (K !== KEY) NEXTKIND[K] = CURRENT[KIND][K];
+  var NEXTBT = {};
+  Object.keys(CURRENT.blocktypes).forEach(function (K) { NEXTBT[K] = CURRENT.blocktypes[K]; });
+  NEXTBT[TYPE] = TYPE;
+  var NEXTCP = {};
+  Object.keys(CURRENT.compilers).forEach(function (K) { NEXTCP[K] = CURRENT.compilers[K]; });
+  NEXTCP[TYPE] = COMPILER;
+  var NEXTAN = CURRENT.analyzers;
+  if (ANALYZER !== undefined) {
+    var AN = {};
+    Object.keys(CURRENT.analyzers).forEach(function (K) { AN[K] = CURRENT.analyzers[K]; });
+    AN[TYPE] = ANALYZER;
+    NEXTAN = Object.freeze(AN);
+  }
+  blockcompilerextensionsref.current = Object.freeze({
+    blocktypes: Object.freeze(NEXTBT),
+    compilers: Object.freeze(NEXTCP),
+    analyzers: NEXTAN
   });
-  var NEXT = {
-    blocktypes: KIND === 'blocktypes' ? Object.freeze(NEXTKIND) : CURRENT.blocktypes,
-    compilers:  KIND === 'compilers'  ? Object.freeze(NEXTKIND) : CURRENT.compilers,
-    analyzers:  KIND === 'analyzers'  ? Object.freeze(NEXTKIND) : CURRENT.analyzers
-  };
-  blockcompilerextensionsref.current = Object.freeze(NEXT);
   return true;
 }
-
-
-
-
-
-
 
 function makecompilerconstants(options) {
   var constants = createblockcompilerconstants();

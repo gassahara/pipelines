@@ -171,14 +171,6 @@ function DISPATCHIMMUTABLE(ACTORNAME, BEHAVIOR, MESSAGE) {
 
 var ACTORREGISTRYREF = { current: Object.freeze({}) };
 
-function CREATEACTORREGISTRY() {
-  return { current: Object.freeze({}) };
-}
-
-function GETACTORREGISTRY() {
-  return ACTORREGISTRYREF.current;
-}
-
 function SETRENDERACTOR(REGISTRY, ACTOR) {
   if (!REGISTRY || typeof REGISTRY !== 'object') {
     throw new Error('[SETRENDERACTOR] REGISTRY must be an object');
@@ -195,17 +187,6 @@ function GETRENDERACTOR(REGISTRY) {
   if (!REGISTRY || typeof REGISTRY !== 'object' || !REGISTRY.current) return null;
   return REGISTRY.current.RENDERACTOR || null;
 }
-
-function PINGACTOR(ACTORNAME, RESPONSESPEC) {
-  if (typeof SENDINSTRUCTION !== 'function') {
-    return null;
-  }
-  var TAG = (typeof GENERATETAG === 'function') ? GENERATETAG() : ('PING' + Date.now());
-  SENDINSTRUCTION(ACTORNAME, 'PING', {}, TAG, 'system', RESPONSESPEC);
-  return TAG;
-}
-
-
 
 function CREATETRIGGERREGISTRY() {
   return { current: Object.freeze({}) };
@@ -244,47 +225,6 @@ function GETTRIGGERMAP(REGISTRY) {
   return REGISTRY.current || {};
 }
 
-function REVALIDATEALL(REGISTRY) {
-  if (!REGISTRY || typeof REGISTRY !== 'object' || !REGISTRY.current) return {};
-  var CURRENT = REGISTRY.current;
-  var NEXT = {};
-  copykeys(CURRENT, NEXT);
-  REGISTRY.current = Object.freeze(NEXT);
-  return NEXT;
-}
-
-
-
-function CREATEMESSAGEVALIDATOR(SCHEMA) {
-  var S = SCHEMA || {};
-  return function (MESSAGE) {
-    if (!MESSAGE || typeof MESSAGE !== 'object') {
-      return { valid: false, error: 'message must be a non-null object' };
-    }
-    var KEYS = Object.keys(S);
-    var INVALID = null;
-    KEYS.forEach(function (K) {
-      if (INVALID) return;
-      var SPEC = S[K];
-      var OPT = SPEC.charAt(SPEC.length - 1) === '?';
-      var EXPECTED = OPT ? SPEC.slice(0, -1) : SPEC;
-      var VAL = MESSAGE[K];
-      if (VAL === undefined || VAL === null) {
-        if (!OPT) INVALID = { valid: false, error: 'missing required field ' + K };
-        return;
-      }
-      if (EXPECTED === 'any') return;
-      var ACTUAL = Array.isArray(VAL) ? 'array' : typeof VAL;
-      if (ACTUAL !== EXPECTED) {
-        INVALID = { valid: false, error: 'field ' + K + ' expected ' + EXPECTED + ' got ' + ACTUAL };
-      }
-    });
-    return INVALID || { valid: true, error: null };
-  };
-}
-
-
-
 function CREATEGARBAGECOLLECTOR() {
   return { OBJECTS: Object.freeze([]), NEXTID: 1 };
 }
@@ -322,18 +262,6 @@ function gcfindobject(GC, ID) {
   return FOUND;
 }
 
-function UPDATESTATUS(GC, ID, STATUS) {
-  var O = gcfindobject(GC, ID);
-  if (!O) return null;
-  var NEXT = {};
-  Object.keys(O).forEach(function (K) { NEXT[K] = O[K]; });
-  NEXT.STATUS = STATUS;
-  GC.OBJECTS = Object.freeze(GC.OBJECTS.map(function (X) {
-    return (X && X.ID === ID) ? NEXT : X;
-  }));
-  return STATUS;
-}
-
 function INCREMENTSENT(GC, ID, N) {
   var O = gcfindobject(GC, ID);
   if (!O) return 0;
@@ -345,19 +273,6 @@ function INCREMENTSENT(GC, ID, N) {
     return (X && X.ID === ID) ? NEXT : X;
   }));
   return NEXT.SENTCOUNT;
-}
-
-function INCREMENTRECEIVED(GC, ID, N) {
-  var O = gcfindobject(GC, ID);
-  if (!O) return 0;
-  var DELTA = (typeof N === 'number' && N > 0) ? N : 1;
-  var NEXT = {};
-  Object.keys(O).forEach(function (K) { NEXT[K] = O[K]; });
-  NEXT.RECEIVEDCOUNT = (O.RECEIVEDCOUNT || 0) + DELTA;
-  GC.OBJECTS = Object.freeze(GC.OBJECTS.map(function (X) {
-    return (X && X.ID === ID) ? NEXT : X;
-  }));
-  return NEXT.RECEIVEDCOUNT;
 }
 
 function COLLECTENDED(GC) {
@@ -488,40 +403,21 @@ var POLLERRECIPIENTSREF = { current: Object.freeze({ BLOCKCOMPILER: true }) };
 function GETPOLLERRECIPIENTS() { return POLLERRECIPIENTSREF.current; }
 var POLLERRECIPIENTSET = makesetregistry(POLLERRECIPIENTSREF, 'REGISTERPOLLERRECIPIENT');
 function REGISTERPOLLERRECIPIENT(NAME) { return POLLERRECIPIENTSET.REGISTER(NAME); }
-function UNREGISTERPOLLERRECIPIENT(NAME) { return POLLERRECIPIENTSET.UNREGISTER(NAME); }
-
-
-
 var BROADCASTRECIPIENTSREF = { current: Object.freeze({ BROADCAST: true }) };
 
 function GETBROADCASTRECIPIENTS() { return BROADCASTRECIPIENTSREF.current; }
 var BROADCASTRECIPIENTSET = makesetregistry(BROADCASTRECIPIENTSREF, 'REGISTERBROADCASTRECIPIENT');
 function REGISTERBROADCASTRECIPIENT(NAME) { return BROADCASTRECIPIENTSET.REGISTER(NAME); }
-function UNREGISTERBROADCASTRECIPIENT(NAME) { return BROADCASTRECIPIENTSET.UNREGISTER(NAME); }
-
-
-
 var SUPPRESSIBLETYPESREF = { current: Object.freeze({}) };
 
 function GETSUPPRESSIBLETYPES() { return SUPPRESSIBLETYPESREF.current; }
 var SUPPRESSIBLETYPESET = makesetregistry(SUPPRESSIBLETYPESREF, 'REGISTERSUPPRESSIBLETYPE');
 function REGISTERSUPPRESSIBLETYPE(TYPE) { return SUPPRESSIBLETYPESET.REGISTER(TYPE); }
-function UNREGISTERSUPPRESSIBLETYPE(TYPE) { return SUPPRESSIBLETYPESET.UNREGISTER(TYPE); }
-
-
-
 var BATCHABLETYPESREF = { current: Object.freeze({}) };
 
 function GETBATCHABLETYPES() { return BATCHABLETYPESREF.current; }
 var BATCHABLETYPESET = makesetregistry(BATCHABLETYPESREF, 'REGISTERBATCHABLETYPE');
 function REGISTERBATCHABLETYPE(TYPE) { return BATCHABLETYPESET.REGISTER(TYPE); }
-function UNREGISTERBATCHABLETYPE(TYPE) { return BATCHABLETYPESET.UNREGISTER(TYPE); }
-
-
-
-
-
-
 var BATCHWINDOWSREF = { current: Object.freeze({}) };
 
 function GETBATCHWINDOWS() { return BATCHWINDOWSREF.current; }
@@ -609,25 +505,7 @@ function GETRESPONSETYPES() { return RESPONSETYPESREF.current; }
 
 var RESPONSETYPESET = makesetregistry(RESPONSETYPESREF, 'REGISTERRESPONSETYPE');
 function REGISTERRESPONSETYPE(TYPE) { return RESPONSETYPESET.REGISTER(TYPE); }
-function UNREGISTERRESPONSETYPE(TYPE) { return RESPONSETYPESET.UNREGISTER(TYPE); }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 var CCCREGISTRYREF = { current: Object.freeze({}) };
-
-function GETCCCREGISTRY() { return CCCREGISTRYREF.current; }
 
 function REGISTERCCCHANDLER(TOKEN, HANDLER) {
   if (typeof TOKEN !== 'string' || TOKEN.length === 0) {
@@ -708,22 +586,6 @@ function FLUSHBATCH(KEY) {
     SENDINSTRUCTION(BUF.RECIPIENT, BUF.TYPE, FLAT, FLAT.TAG, FLAT.SENDER);
   }
 }
-
-function FLUSHALLBATCHES() {
-  var KEYS = Object.keys(BATCHBUFFERS);
-  KEYS.forEach(function (K) {
-    if (BATCHBUFFERS[K] && BATCHBUFFERS[K].TIMER !== null) {
-      clearTimeout(BATCHBUFFERS[K].TIMER);
-      BATCHBUFFERS[K].TIMER = null;
-    }
-    FLUSHBATCH(K);
-  });
-}
-
-
-
-
-
 
 function makesetregistry(ref, tag) {
   function register(name) {

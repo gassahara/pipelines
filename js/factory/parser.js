@@ -128,14 +128,6 @@ function isdeclared(scopes, id) {
 
 
 
-function withscope(state, body) {
-  return popscope(body(pushscope(state)));
-}
-
-
-
-
-
 function declareifidentifier(state) {
   var t = peek(state);
   if (t.type !== 'identifier') return state;
@@ -157,21 +149,6 @@ function popcontext(state) {
   next.contextstack = state.contextstack.slice(0, -1);
   return next;
 }
-
-function setexpectexpression(state, value) {
-  var next = cloneobj(state);
-  next.expectexpression = value;
-  return next;
-}
-
-
-
-
-
-
-
-
-
 
 function isarrowfunctionstart(state) {
   var idx = state.index;

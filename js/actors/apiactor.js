@@ -33,8 +33,6 @@ function REGISTERAPIDEBUGSITE(id, endpoint) {
 function APIDEBUGSITES() {
   return Object.freeze(APIDEBUGSITEREF.current.slice());
 }
-function apidebugsites() { return APIDEBUGSITES(); }
-
 function EMITAPIDEBUG(ENV, ARGS, PHASE, STATUS, BYTES) {
   if (typeof SENDINSTRUCTION !== 'function' || !ACTORTYPEBOUND('DEBUGACTOR', 'LOGLINE')) return;
   try {

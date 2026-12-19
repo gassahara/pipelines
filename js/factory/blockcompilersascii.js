@@ -139,5 +139,4 @@ function compileasciilayoutblock(MERGED, ID, SIG, INHERITEDPROPERTIES) {
   return innerfn;
 }
 
-registerblockcompilerextension('blocktypes', 'asciilayout', 'asciilayout');
-registerblockcompilerextension('compilers', 'asciilayout', compileasciilayoutblock);
+registerblockcompiler('asciilayout', compileasciilayoutblock);

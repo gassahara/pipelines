@@ -555,8 +555,6 @@ function RELAYOUTSCHEDULE(ROOTORID, OPTIONS) {
   return TOKEN;
 }
 
-function RELAYOUTLAST() { return RELAYOUTSTATE.LAST; }
-
 function RENDERRELAYOUTAFTER(ENV, MESSAGE, OUT) {
   if (!MESSAGE || typeof MESSAGE !== 'object') return ENV;
   var TYPE = String(MESSAGE.TYPE || '');

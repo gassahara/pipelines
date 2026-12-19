@@ -51,13 +51,6 @@ var YJPREDICATES = Object.freeze({
     iselement: function (node) { return !!(node && typeof node.tag === 'string'); }
 });
 
-function yjtpredicatenames() {
-    var out = [];
-    var keys = Object.keys(YJPREDICATES);
-    for (var i = 0; i < keys.length; i++) out.push(keys[i]);
-    return out;
-}
-
 function yjtpredicate(name) {
     if (!Object.prototype.hasOwnProperty.call(YJPREDICATES, name)) {
         throw new Error('[RULE] unknown predicate: ' + String(name));

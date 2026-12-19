@@ -80,24 +80,6 @@ function ENSUREHYPERVISORSLICE(ENV) {
 }
 
 
-function SWEEPHYPERVISORSLICE(SLICE) {
-  if (!SLICE || typeof SLICE !== 'object') return SLICE;
-  var OUT = {};
-  Object.keys(SLICE).forEach(function(K) {
-    if (HYPERVISORPERSISTENTFIELDS[K] === true) OUT[K] = SLICE[K];
-  });
-  return OUT;
-}
-
-function CREATEHYPERVISORERRORCONTEXT(LABEL) {
-  return function(ERR) {
-    if (!ERR) ERR = new Error('unknown hypervisor error');
-    if (!ERR.DIAGNOSTIC) ERR.DIAGNOSTIC = {};
-    ERR.DIAGNOSTIC.HYPERVISORSTAGE = LABEL;
-    throw ERR;
-  };
-}
-
 function REGISTERHYPERVISORPIPELINE(HYPERSLICE, PIPELINEID) {
   if (!HYPERSLICE.ACTIVEPIPELINES) HYPERSLICE.ACTIVEPIPELINES = HYPERSLICE.ACTIVEPIPELINES || [];
   if (HYPERSLICE.ACTIVEPIPELINES.indexOf(PIPELINEID) === -1) {

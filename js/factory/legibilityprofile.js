@@ -213,21 +213,12 @@ function legibilityscopes() {
   return Object.freeze(['SELF', 'CONTEXT', 'CONTENT', 'STATE', 'PROCESS']);
 }
 
-function legibilityfamilies() {
-  return LEGIBILITYPROFILE.families;
-}
-
 function legibilityrow(rowid) {
   var found = null;
   LEGIBILITYPROFILE.rows.forEach(function(row) {
     if (row.ROW === rowid) found = row;
   });
   return found;
-}
-
-function legibilitythreshold(rowid) {
-  var row = legibilityrow(rowid);
-  return row === null ? null : row.THRESHOLD;
 }
 
 function legibilitylevels(profile) {
@@ -251,62 +242,6 @@ function legibilityrows(profile) {
     else if (levels.indexOf(row.LEVEL) !== -1) enabled.push(row);
   });
   return enabled;
-}
-
-function legibilityisrow(row) {
-  var errors = [];
-  if (row === null || typeof row !== 'object') {
-    return { valid: false, errors: ['row must be an object'] };
-  }
-  var LABEL = 'row ' + String(row.ROW);
-  if (typeof row.THRESHOLD !== 'number' || !isFinite(row.THRESHOLD)) {
-    errors.push(LABEL + ' has no numeric threshold');
-  }
-  if (LEGIBILITYROWTYPE.SCOPES.indexOf(row.SCOPE) === -1) {
-    errors.push(LABEL + ' has no known scope');
-  }
-  if (row.STATUS === 'VERIFIED' && (typeof row.EVIDENCE !== 'string' || row.EVIDENCE.length === 0)) {
-    errors.push(LABEL + ' is VERIFIED without evidence');
-  }
-  if (row.FIX !== null && LEGIBILITYROWTYPE.FIXES.indexOf(row.FIX) === -1) {
-    errors.push(LABEL + ' carries an unknown FIX');
-  }
-  if (LEGIBILITYROWTYPE.METRICS.indexOf(row.METRIC) === -1) {
-    errors.push(LABEL + ' carries an unknown METRIC ' + String(row.METRIC));
-  }
-  if (LEGIBILITYROWTYPE.LEVELS.indexOf(row.LEVEL) === -1) {
-    errors.push(LABEL + ' carries an unknown LEVEL ' + String(row.LEVEL));
-  }
-  if (LEGIBILITYROWTYPE.STATUSES.indexOf(row.STATUS) === -1) {
-    errors.push(LABEL + ' carries an unknown STATUS ' + String(row.STATUS));
-  }
-  if (LEGIBILITYROWTYPE.UNITS.indexOf(row.UNIT) === -1) {
-    errors.push(LABEL + ' carries an unknown UNIT ' + String(row.UNIT));
-  }
-  if (!Array.isArray(row.EXEMPT)) {
-    errors.push(LABEL + ' carries no EXEMPT list');
-  } else {
-    for (var E = 0; E < row.EXEMPT.length; E += 1) {
-      if (LEGIBILITYROWTYPE.EXEMPTTOKENS.indexOf(row.EXEMPT[E]) === -1) {
-        errors.push(LABEL + ' carries an unknown EXEMPT token ' + String(row.EXEMPT[E]));
-      }
-    }
-  }
-  return { valid: errors.length === 0, errors: errors };
-}
-
-function legibilityisclaimed(rowid) {
-  var infamily = 0;
-  LEGIBILITYPROFILE.families.forEach(function(family) {
-    if (family.ROWS.indexOf(rowid) !== -1) infamily = infamily + 1;
-  });
-  var inextra = 0;
-  LEGIBILITYPROFILE.extra.forEach(function(entry) {
-    if (entry.ROW === rowid) inextra = inextra + 1;
-  });
-  var byfamily = infamily > 0 && inextra === 0;
-  var byextra = infamily === 0 && inextra === 1;
-  return { claimed: byfamily || byextra, infamily: infamily, inextra: inextra };
 }
 
 function legibilityfamilystate(family, profile) {

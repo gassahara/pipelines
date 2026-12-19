@@ -66,22 +66,6 @@ function MAILACTORRESOLVETYPE(ACTORNAME, TYPE) {
   return null;
 }
 
-function MAILACTORTYPEDECLARATION(TYPEVALUE) {
-  if (typeof TYPEVALUE !== 'function' || typeof TYPEVALUE.typename !== 'string' || TYPEVALUE.typename.length === 0) return null;
-  if (!TYPEVALUE.iface || typeof TYPEVALUE.iface !== 'object') return null;
-  return Object.freeze({
-    NAME: TYPEVALUE.typename,
-    IFACE: TYPEVALUE.iface,
-    STRUCTURE: (typeof TYPEVALUE.structure === 'function') ? TYPEVALUE.structure() : null
-  });
-}
-
-function MAILACTORINTERFACE(ACTORNAME, TYPE) {
-  var TYPEVALUE = MAILACTORRESOLVETYPE(ACTORNAME, TYPE);
-  if (!TYPEVALUE || typeof TYPEVALUE.structure !== 'function') return null;
-  return TYPEVALUE.structure();
-}
-
 function MAILACTORVALIDATE(ACTORNAME, MESSAGE) {
   var RESULT = {
     valid: false, error: null, type: null, recipient: ACTORNAME, reason: null,
@@ -298,29 +282,7 @@ function REGISTERBROADCASTTYPE(TYPE) {
   return TYPE;
 }
 
-function UNREGISTERBROADCASTTYPE(TYPE) {
-  if (typeof TYPE !== 'string' || TYPE.length === 0) return false;
-  var CURRENT = BROADCASTTYPESREF.current;
-  if (CURRENT[TYPE] === undefined) return false;
-  var NEXT = {};
-  Object.keys(CURRENT).forEach(function (K) {
-    if (K !== TYPE) NEXT[K] = CURRENT[K];
-  });
-  BROADCASTTYPESREF.current = Object.freeze(NEXT);
-  return true;
-}
-
-
-
-
-
-
-
 var MAILBOXEXEMPTREF = { current: Object.freeze({}) };
-
-function GETMAILBOXEXEMPT() {
-  return MAILBOXEXEMPTREF.current;
-}
 
 function REGISTERMAILBOXEXEMPT(RECIPIENT) {
   if (typeof RECIPIENT !== 'string' || RECIPIENT.length === 0) {
@@ -333,18 +295,6 @@ function REGISTERMAILBOXEXEMPT(RECIPIENT) {
   NEXT[RECIPIENT] = true;
   MAILBOXEXEMPTREF.current = Object.freeze(NEXT);
   return RECIPIENT;
-}
-
-function UNREGISTERMAILBOXEXEMPT(RECIPIENT) {
-  if (typeof RECIPIENT !== 'string' || RECIPIENT.length === 0) return false;
-  var CURRENT = MAILBOXEXEMPTREF.current;
-  if (CURRENT[RECIPIENT] === undefined) return false;
-  var NEXT = {};
-  Object.keys(CURRENT).forEach(function (K) {
-    if (K !== RECIPIENT) NEXT[K] = CURRENT[K];
-  });
-  MAILBOXEXEMPTREF.current = Object.freeze(NEXT);
-  return true;
 }
 
 REGISTERMAILBOXEXEMPT('BROADCAST');
@@ -721,47 +671,6 @@ function SENDRESPONSE(RECIPIENT, TAG, RESULT, SENDER, RESPONSETYPE) {
   var PAYLOAD = { RESULT: RESULT };
   SENDINSTRUCTION(RECIPIENT, TYPEVALUE, PAYLOAD, TAG, SENDER, undefined, null, 'mailbox');
 }
-
-function MAILGETACTIONSTATUS(ID) {
-  if (typeof ID !== 'string' || ID.length === 0) return null;
-  var EXP = EXPECTATIONS[ID];
-  if (EXP) {
-    if (EXP.STATUS === 'PENDING') return { STATUS: 'PENDING', RESULT: null, ERROR: null };
-    if (EXP.STATUS === 'TIMEOUT') return { STATUS: 'EXPIRED', RESULT: null, ERROR: EXP.ERROR || null };
-  }
-  return null;
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 var MAILUNOPENEDCOUNT = 0;
 var MAILOPENEDCOUNT = 0;

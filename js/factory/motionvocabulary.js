@@ -40,14 +40,6 @@ var MOTIONDEFAULTS = Object.freeze({
   DWELL: 240
 });
 
-var MOTIONDESUGARED = Object.freeze({
-  spin: true,
-  roll: true,
-  translate: true,
-  dash: true,
-  fade: true
-});
-
 var MOTIONNATIVE = Object.freeze({
   pulse: true,
   colour: true,
@@ -172,72 +164,6 @@ function PARSEMOTIONNUMBER(SOURCE) {
   return { ok: true, value: { value: SIGN * PARSED, unit: SOURCE.slice(INDEX) }, error: null };
 }
 
-function PARSEMOTIONVALUE(SOURCE) {
-  if (typeof SOURCE === 'string' || typeof SOURCE === 'number') {
-    var NUMBER = PARSEMOTIONNUMBER(SOURCE);
-    if (NUMBER.ok !== true) return NUMBER;
-    if (Object.prototype.hasOwnProperty.call(MOTIONUNITVALUES, NUMBER.value.unit) !== true) {
-      return MOTIONPARSEFAIL('ENUM', 'unit', MOTIONTYPES.UNITS, NUMBER.value.unit);
-    }
-    return NUMBER;
-  }
-  if (!SOURCE || typeof SOURCE !== 'object' || Array.isArray(SOURCE)) {
-    return MOTIONPARSEFAIL('KIND', 'value', 'motion value object', SOURCE === null ? 'null' : (Array.isArray(SOURCE) ? 'array' : typeof SOURCE));
-  }
-  var KEYS = Object.keys(SOURCE);
-  var I;
-  for (I = 0; I < KEYS.length; I += 1) {
-    if (MOTIONTYPES.FIELDS.indexOf(KEYS[I]) === -1) {
-      return MOTIONPARSEFAIL('UNDECLARED', KEYS[I], MOTIONTYPES.FIELDS, typeof SOURCE[KEYS[I]]);
-    }
-  }
-  var OUT = {};
-  if (SOURCE.kind !== undefined) {
-    if (typeof SOURCE.kind !== 'string' || Object.prototype.hasOwnProperty.call(MOTIONKINDVALUES, SOURCE.kind) !== true) {
-      return MOTIONPARSEFAIL('ENUM', 'kind', MOTIONTYPES.KINDS, String(SOURCE.kind));
-    }
-    OUT.kind = MOTIONKINDVALUES[SOURCE.kind];
-  }
-  if (SOURCE.command !== undefined) {
-    if (typeof SOURCE.command !== 'string' || Object.prototype.hasOwnProperty.call(MOTIONCMDVALUES, SOURCE.command) !== true) {
-      return MOTIONPARSEFAIL('ENUM', 'command', MOTIONTYPES.CMDS, String(SOURCE.command));
-    }
-    OUT.command = MOTIONCMDVALUES[SOURCE.command];
-  }
-  if (SOURCE.clock !== undefined) {
-    if (typeof SOURCE.clock !== 'string' || Object.prototype.hasOwnProperty.call(MOTIONCLOCKVALUES, SOURCE.clock) !== true) {
-      return MOTIONPARSEFAIL('ENUM', 'clock', MOTIONTYPES.CLOCKS, String(SOURCE.clock));
-    }
-    OUT.clock = MOTIONCLOCKVALUES[SOURCE.clock];
-  }
-  if (SOURCE.easing !== undefined) {
-    if (typeof SOURCE.easing !== 'string' || Object.prototype.hasOwnProperty.call(MOTIONEASINGVALUES, SOURCE.easing) !== true) {
-      return MOTIONPARSEFAIL('ENUM', 'easing', MOTIONTYPES.EASINGS, String(SOURCE.easing));
-    }
-    OUT.easing = MOTIONEASINGVALUES[SOURCE.easing];
-  }
-  var NUMFIELDS = ['duration', 'cadence', 'distance', 'dwell'];
-  for (I = 0; I < NUMFIELDS.length; I += 1) {
-    var FIELD = NUMFIELDS[I];
-    if (SOURCE[FIELD] === undefined) continue;
-    var NUM = PARSEMOTIONNUMBER(SOURCE[FIELD]);
-    if (NUM.ok !== true) return MOTIONPARSEFAIL(NUM.error.reason, FIELD, 'non-negative number or number+unit', String(SOURCE[FIELD]));
-    if (Object.prototype.hasOwnProperty.call(MOTIONUNITVALUES, NUM.value.unit) !== true) {
-      return MOTIONPARSEFAIL('ENUM', FIELD, MOTIONTYPES.UNITS, String(NUM.value.unit));
-    }
-    if (NUM.value.value < 0) return MOTIONPARSEFAIL('RANGE', FIELD, '>= 0', String(NUM.value.value));
-    OUT[FIELD] = (typeof SOURCE[FIELD] === 'number') ? NUM.value.value : NUM.value;
-  }
-  if (SOURCE.opacity !== undefined) {
-    var OPACITY = PARSEMOTIONNUMBER(SOURCE.opacity);
-    if (OPACITY.ok !== true) return MOTIONPARSEFAIL(OPACITY.error.reason, 'opacity', 'number in [0,1]', String(SOURCE.opacity));
-    if (OPACITY.value.unit !== '') return MOTIONPARSEFAIL('ENUM', 'opacity', '', String(OPACITY.value.unit));
-    if (OPACITY.value.value < 0 || OPACITY.value.value > 1) return MOTIONPARSEFAIL('RANGE', 'opacity', '0..1', String(OPACITY.value.value));
-    OUT.opacity = OPACITY.value.value;
-  }
-  return { ok: true, value: OUT, error: null };
-}
-
 function MOTIONKIND(NAME) {
   if (typeof NAME !== 'string') return null;
   return Object.prototype.hasOwnProperty.call(MOTIONKINDVALUES, NAME) ? MOTIONKINDVALUES[NAME] : null;
@@ -297,18 +223,6 @@ function ANIMATIONLERP(FROM, TO, K) {
     return PHASE >= 0.5 ? TO : FROM;
   }
   return MOTIONFORMAT(LOW.VALUE + (HIGH.VALUE - LOW.VALUE) * PHASE, HIGH.UNIT);
-}
-
-function ANIMATIONINTERPOLATE(FROM, TO, K) {
-  var OUT = {};
-  var SOURCE = (FROM && typeof FROM === 'object') ? FROM : {};
-  var TARGET = (TO && typeof TO === 'object') ? TO : {};
-  Object.keys(TARGET).forEach(function (KEY) {
-    OUT[KEY] = Object.prototype.hasOwnProperty.call(SOURCE, KEY)
-      ? ANIMATIONLERP(SOURCE[KEY], TARGET[KEY], K)
-      : TARGET[KEY];
-  });
-  return OUT;
 }
 
 function ANIMATIONPHASE(ELAPSED, DURATION, LOOP) {

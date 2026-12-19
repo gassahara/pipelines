@@ -11,20 +11,11 @@ var MESSAGEENVELOPEKEYS = Object.freeze({
   CONTEXT: true
 });
 
-function GETDYNAMICMESSAGETYPES() {
-  return DYNAMICMESSAGETYPESREF.current;
-}
 function GETMESSAGETYPE(NAME) {
   if (typeof NAME !== 'string' || NAME.length === 0) return null;
   var VALUES = MESSAGETYPEVALUESREF.current;
   if (!Object.prototype.hasOwnProperty.call(VALUES, NAME)) return null;
   return VALUES[NAME];
-}
-
-function GETTYPESTRUCTURE(NAME) {
-  var V = GETMESSAGETYPE(NAME);
-  if (V === null) return null;
-  return V.structure();
 }
 
 function MESSAGETYPEEXISTS(TYPE) {
@@ -334,30 +325,6 @@ function REGISTERMESSAGETYPE(TYPEVALUE) {
     DYNAMICMESSAGETYPESREF.current = Object.freeze(NEXT);
   }
   return NAME;
-}
-
-function UNREGISTERMESSAGETYPE(TYPE) {
-  if (typeof TYPE !== 'string' || TYPE.length === 0) return false;
-  var VALUES = MESSAGETYPEVALUESREF.current;
-  var REMOVED = false;
-  if (Object.prototype.hasOwnProperty.call(VALUES, TYPE)) {
-    var NEXTVALUES = {};
-    Object.keys(VALUES).forEach(function (K) {
-      if (K !== TYPE) NEXTVALUES[K] = VALUES[K];
-    });
-    MESSAGETYPEVALUESREF.current = NEXTVALUES;
-    REMOVED = true;
-  }
-  var CURRENT = DYNAMICMESSAGETYPESREF.current;
-  if (CURRENT[TYPE] !== undefined) {
-    var NEXT = {};
-    Object.keys(CURRENT).forEach(function (K) {
-      if (K !== TYPE) NEXT[K] = CURRENT[K];
-    });
-    DYNAMICMESSAGETYPESREF.current = Object.freeze(NEXT);
-    REMOVED = true;
-  }
-  return REMOVED;
 }
 
 function MAILPARSEFAIL(REASON, PATH, EXPECTED, RECEIVED) {

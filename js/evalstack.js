@@ -37,31 +37,6 @@ function snapshotstack(state) {
     return state.slice();
 }
 
-function restorestack(state, saved) {
-    return saved.slice();
-}
-
-function currentcontinuation(state) {
-    return state.length
-        ? (state[state.length - 1].cont || evalstackidentity)
-        : evalstackidentity;
-}
-
-function chaincontinuations(state) {
-    if (state.length === 0) return evalstackidentity;
-    return state.slice().reverse().reduce(function(inner, f) {
-        return function(v) {
-            return (f.cont || evalstackidentity)(inner(v));
-        };
-    }, evalstackidentity);
-}
-
-function getcurrentcallerid(state) {
-    var top = peekframe(state);
-    return (top && top.meta && top.meta.callerid) || 'system';
-}
-
-var evalstackstate = initialevalstack();
 
 
 var callstackstate = initialevalstack();

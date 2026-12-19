@@ -26,9 +26,6 @@ function DEBUGACTORSHOWTYPENAME() { return 'SHOW'; }
 
 
 
-function debugactorlogs() { return DEBUGLOGSMIRROR.slice(); }
-
-
 SETBATCHWINDOW('LOGLINE', 250);
 
 

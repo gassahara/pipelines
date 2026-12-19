@@ -367,9 +367,6 @@ var compilemodalanimationblock = compileanimationblock('modalanimation');
 var compilepaneanimationblock = compileanimationblock('paneanimation');
 var compileanimationupdateblock = compileanimationblock('animationupdate');
 
-registerblockcompilerextension('blocktypes', 'modalanimation', 'modalanimation');
-registerblockcompilerextension('compilers', 'modalanimation', compilemodalanimationblock);
-registerblockcompilerextension('blocktypes', 'paneanimation', 'paneanimation');
-registerblockcompilerextension('compilers', 'paneanimation', compilepaneanimationblock);
-registerblockcompilerextension('blocktypes', 'animationupdate', 'animationupdate');
-registerblockcompilerextension('compilers', 'animationupdate', compileanimationupdateblock);
+registerblockcompiler('modalanimation', compilemodalanimationblock);
+registerblockcompiler('paneanimation', compilepaneanimationblock);
+registerblockcompiler('animationupdate', compileanimationupdateblock);

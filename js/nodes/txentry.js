@@ -320,21 +320,6 @@ function txinputkind(v) {
     return 'plain-text';
 }
 
-function txmdtoTree(text) {
-    var lines = String(text).split('\n');
-    var out = [];
-    lines.forEach(function (line) {
-        if (String(line).trim().length === 0) return;
-        var raw = String(line);
-        var j = 0;
-        while (j < raw.length && raw.charAt(j) === ' ') j++;
-        var h = (typeof txmdheading === 'function') ? txmdheading(raw.slice(j)) : null;
-        if (h) { out.push(txelem('h' + String(h.level), {}, [txtext(h.text)])); return; }
-        out.push(txelem('p', {}, [txtext(String(line).trim())]));
-    });
-    return txelem('div', {}, out);
-}
-
 function txentrynode(label, value) { return { kind: 'entry', label: String(label), value: value }; }
 function txtextnode(t) { return { kind: 'text', text: String(t) }; }
 function txscalarnode(v) { return { kind: 'scalar', value: v }; }

@@ -187,11 +187,7 @@ var compilepanecontainerblock = CONTAINERCOMPILER('PANEBUILD', 'pane');
 var compilemodalpanelblock = CONTAINERCOMPILER('MODALPANEL', 'modalpanel');
 var compilemodalformblock = CONTAINERCOMPILER('MODALFORM', 'modalform');
 
-registerblockcompilerextension('blocktypes', 'panelcontainer', 'panelcontainer');
-registerblockcompilerextension('compilers', 'panelcontainer', compilepanelcontainerblock);
-registerblockcompilerextension('blocktypes', 'panecontainer', 'panecontainer');
-registerblockcompilerextension('compilers', 'panecontainer', compilepanecontainerblock);
-registerblockcompilerextension('blocktypes', 'modalpanel', 'modalpanel');
-registerblockcompilerextension('compilers', 'modalpanel', compilemodalpanelblock);
-registerblockcompilerextension('blocktypes', 'modalform', 'modalform');
-registerblockcompilerextension('compilers', 'modalform', compilemodalformblock);
+registerblockcompiler('panelcontainer', compilepanelcontainerblock);
+registerblockcompiler('panecontainer', compilepanecontainerblock);
+registerblockcompiler('modalpanel', compilemodalpanelblock);
+registerblockcompiler('modalform', compilemodalformblock);

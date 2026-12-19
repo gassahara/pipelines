@@ -547,24 +547,6 @@ function analyzefnblock(block, depsmap, env, parser) {
 
 
 
-function createblockanalyzer(rules) {
-  return function(block) {
-    var errors = [];
-    rules.forEach(function(rule) {
-      var value = block[rule.field];
-      if (rule.required && (value === undefined || value === null)) {
-        errors.push(rule.message);
-      } else if (value !== undefined && value !== null) {
-        if (rule.type && typeof value !== rule.type) {
-          errors.push(rule.message + ' (expected ' + rule.type + ', got ' + typeof value + ')');
-        }
-        if (rule.custom && !rule.custom(value, block)) errors.push(rule.message);
-      }
-    });
-    return { valid: errors.length === 0, errors: errors, warnings: [], dependencies: [], outputs: block.outputs || {}, contracts: [] };
-  };
-}
-
 function createblockanalyzers(blocktypes, dnaconstants) {
   var analyzers = {};
   analyzers[blocktypes.fn] = function(block) {

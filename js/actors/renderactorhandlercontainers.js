@@ -49,18 +49,6 @@ function CONTAINERSUFFIX(ID, SUFFIX) {
   return String(ID) + SUFFIX;
 }
 
-function CONTAINERVIEWPORT(ARGS) {
-  var VP = (ARGS && ARGS.VIEWPORT && typeof ARGS.VIEWPORT === 'object') ? ARGS.VIEWPORT : null;
-  if (VP) {
-    return { W: CONTAINERNUM(VP.VIEWPORTWIDTH, 0), H: CONTAINERNUM(VP.VIEWPORTHEIGHT, 0) };
-  }
-  var DOC = (typeof document !== 'undefined') ? document.documentElement : null;
-  return {
-    W: DOC ? CONTAINERNUM(DOC.clientWidth, 0) : 0,
-    H: DOC ? CONTAINERNUM(DOC.clientHeight, 0) : 0
-  };
-}
-
 function CONTAINERCONTEXT(EL, PANELID) {
   var CTX = (typeof RELAYOUTCONTEXT === 'function') ? RELAYOUTCONTEXT(document.body || null) : {};
   var PANEL = (PANELID && typeof document !== 'undefined') ? document.getElementById(PANELID) : null;

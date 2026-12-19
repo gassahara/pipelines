@@ -13,6 +13,10 @@
 
 
 
+function hasobj(obj, key) {
+  return !!obj && typeof obj === 'object' && Object.prototype.hasOwnProperty.call(obj, key);
+}
+
 function wttrampoline(fn) {
   return trampoline(fn);
 }
@@ -711,15 +715,6 @@ function updatewritertransformerset(updaterFn) {
   }
   return setwritertransformerset(updaterFn);
 }
-
-function resetwritertransformerset() {
-  WRITERTRANSFORMERSETREF.current = WT_DEFAULT_TRANSFORMER_SET;
-  return WRITERTRANSFORMERSETREF.current;
-}
-
-
-
-
 
 function wtflattenresults(arr) {
   return (arr || []).reduce(function (acc, item) {

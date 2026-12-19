@@ -78,14 +78,6 @@ function txtcommandsfromrules(rules, textlen) {
 
 var TXTYPES = Object.freeze(['tx-canonical-tree', 'tx-env', 'tx-commands', 'rule-table']);
 
-function txtypeschema(name) {
-    if (TXTYPES.indexOf(String(name)) === -1) throw new Error('[TXTYPE] unknown type: ' + String(name));
-    if (name === 'tx-canonical-tree') return { kind: 'object', carries: 'txnode', optional: false };
-    if (name === 'tx-env') return { kind: 'object', fields: ['context', 'content'], optional: false };
-    if (name === 'tx-commands') return { kind: 'array', items: 'op', optional: false };
-    return { kind: 'array', items: 'effect', optional: false };
-}
-
 function txtypewhy(name, value) {
     if (name === 'tx-canonical-tree') {
         if (txnodekind(value) !== 'element') return 'not a canonical root';
@@ -113,12 +105,6 @@ function txtypewhy(name, value) {
         if (typeof rule.effect !== 'string') return 'rule ' + String(j) + ' declares no effect';
     }
     return '';
-}
-
-function txtypevalidate(name, value) {
-    var why = txtypewhy(name, value);
-    if (why.length > 0) throw new Error('[TXTYPE] ' + String(name) + ': ' + why);
-    return true;
 }
 
 function txtypecheck(value, schema) {
