@@ -1,6 +1,7 @@
 var pipelinesmanifest = [
   { src: 'factory/mailboxconfig.js', provides: [
-    'MAILBOXCONFIG', 'mailboxresolve', 'bootloadermailboxconfig', 'appinitmailboxconfig'
+    'MAILBOXCONFIG', 'MAILBOXCONFIGFIELDORDER', 'MAILBOXCONFIGBLOCK',
+    'mailboxconfigapply', 'mailboxresolve', 'bootloadermailboxconfig'
   ] },
   { src: 'factory/contract.js', provides: ['makecontract'] },
   { src: 'factory/tokenscanner.js', provides: [
@@ -49,9 +50,7 @@ var pipelinesmanifest = [
 
   { src: 'factory/closureconsolidator.js', provides: ['consolidateclosures'] },
   { src: 'actors/actorcore.js', provides: [
-    'ACTORSURFACEREGISTRY', 'AGGREGATEBEHAVIOR',
-    'REGISTERACTORSURFACE',
-    'GETACTORSURFACE', 'GETAGGREGATEBEHAVIOR', 'REGISTERACTORHANDLER',
+    'REGISTERDISPATCH',
     'ACTORCONSUMERS',
     'CREATEGARBAGECOLLECTOR', 'REGISTEROBJECT', 'UPDATESTATUS', 'INCREMENTSENT',
     'INCREMENTRECEIVED', 'COLLECTENDED', 'LISTOBJECTS',
@@ -80,9 +79,6 @@ var pipelinesmanifest = [
     'CCCREGISTRYREF', 'GETCCCREGISTRY',
     'REGISTERCCCHANDLER', 'UNREGISTERCCCHANDLER', 'CCCNOTIFY',
     'makeactorfacade', 'makebehaviour'
-  ] },
-  { src: 'messageregistry.js', provides: [
-    'MESSAGETYPES', 'MAILBOXFILTERTYPES', 'MESSAGEREGISTRY'
   ] },
   { src: 'factory/layoutdirectives.js', provides: ['createlayoutdirectives'] },
   { src: 'fundamental/domref.js', provides: ['getrawelement', 'createdomref', 'removeref', 'isvaliddomref'] },
@@ -117,25 +113,26 @@ var pipelinesmanifest = [
   { src: 'actors/mailactor.js', provides: [
     'GENERATETAG', 'SENDINSTRUCTION', 'SENDRESPONSE',
     'WAITFORMAILBOX', 'MAILGETACTIONSTATUS',
-    'REGISTERACTORMESSAGE', 'RESOLVEHANDLER', 'EXTRACTPAYLOAD', 'INVOKEHANDLER',
-    'BROADCASTNAMES', 'MAILACTORVALIDATE', 'MAILACTORINTERFACES', 'MAILACTORENVELOPEKEYS',
+    'MAILACTORVOCABULARY', 'REGISTERACTORMESSAGE', 'RESOLVEHANDLER', 'EXTRACTPAYLOAD', 'INVOKEHANDLER',
+    'ACTORTYPEBOUND', 'GETBROADCASTTYPES', 'REGISTERBROADCASTTYPE',
+    'MAILACTORVALIDATE', 'MAILACTORINTERFACES', 'MAILACTORENVELOPEKEYS',
     'MAILACTORBUILD', 'MAILACTORINTERFACE'
   ] },
   { src: 'actors/worldmapactor.js', provides: [
     'WORLDMAPBEHAVIOR', 'STARTWORLDMAPACTOR', 'SENDWORLDMAPPATCH',
     'UPDATEWORLDMAPFN', 'OBSERVEWORLDMAP', 'UNOBSERVEWORLDMAP', 'GETWORLDMAP',
     'SUBMIT', 'EXPECT', 'GETACTIONRESULT', 'WORLDMAPFACADE'
-  ], owner: 'WORLDMAPACTOR', types: ['UPDATE', 'UPDATEFN', 'OBSERVE', 'UNOBSERVE', 'GETWORLDMAP'] },
+  ] },
   { src: 'actors/apiactor.js', provides: [
     'APIBEHAVIOR', 'ENQUEUEAPI', 'ENQUEUEFETCH',
     'SUBMIT', 'EXPECT', 'GETACTIONRESULT',
-    'APIACTORNAMES', 'APIFACADE'
-  ], owner: 'APIACTOR', types: ['API', 'FETCH'] },
+    'APIFACADE'
+  ] },
   { src: 'actors/debugactor.js', provides: [
     'DEBUGBEHAVIOR', 'ENQUEUEDEBUGPING', 'ENQUEUEDEBUGRECOVER',
-    'DEBUGACTORSHOWTYPENAME', 'DEBUGACTORNAMES',
+    'DEBUGACTORSHOWTYPENAME',
     'SUBMIT', 'EXPECT', 'GETACTIONRESULT', 'DEBUGFACADE'
-  ], owner: 'DEBUGACTOR', types: ['INITOVERLAY', 'SHOW', 'HIDE', 'RECOVER', 'PING', 'LOGLINE'] },
+  ] },
   { src: 'actors/executionactor.js', provides: [
     'EXECUTIONBEHAVIOR',
     'ENQUEUEEXECUTIONPIPELINELOADED', 'ENQUEUEEXECUTIONSUBMIT', 'ENQUEUEEXECUTIONAWAITTASK',
@@ -144,11 +141,9 @@ var pipelinesmanifest = [
     'ENQUEUEEXECUTIONCCCABORT', 'ENQUEUEEXECUTIONCCCCONTINUE', 'ENQUEUEEXECUTIONCCCRETRY',
     'ENQUEUEEXECUTIONREGISTERPIPELINE', 'ENQUEUEEXECUTIONRECOVER', 'ENQUEUEEXECUTIONPING',
     'STARTEXECUTIONACTOR', 'ENSUREEXECUTIONACTORREADY',
-    'EXECUTIONACTORSUBMISSIONTYPES', 'EXECUTIONACTORNAMES',
+    'EXECUTIONACTORSUBMISSIONTYPES',
     'SUBMIT', 'EXPECT', 'GETACTIONRESULT', 'EXECUTIONFACADE'
-  ], owner: 'EXECUTIONACTOR', types: ['PIPELINELOADED', 'ENVUPDATED', 'GETSTATUS', 'EXECUTEELEMENT',
-    'AWAITTASK', 'GETTASKS', 'GETTASKSTATUS', 'CANCELTASK', 'STOPTASK', 'CCCABORT',
-    'CCCCONTINUE', 'CCCRETRY', 'TASKSETTLED', 'RECOVER', 'REGISTERPIPELINE', 'PING'] },
+  ] },
 
   { src: 'actors/renderactorprimitives.js',
     source: 'actors/renderactor.js',
@@ -249,26 +244,7 @@ var pipelinesmanifest = [
     'ENQUEUEGETVIEWPORT', 'ENQUEUEGETSCREEN', 'ENQUEUEMATCHMEDIA',
     'STARTRENDERACTOR', 'EXPECTELEMENT',
     'SUBMIT', 'EXPECT', 'GETACTIONRESULT',
-    'RENDERACTORNAMES', 'RENDERFACADE'
-  ], owner: 'RENDERACTOR', types: [
-    'RENDER', 'CLEAR', 'HTML', 'REMOVE', 'SETSTYLES', 'SETATTR', 'TOGGLECLASS',
-    'CRYPTO', 'GEOLOCATION', 'PERSISTENCE', 'CREATEELEMENT', 'CREATECONTAINER',
-    'CREATEFROMHTML', 'PROPERTY', 'GETHTML', 'GETVALUE', 'GETSTYLE', 'GETPOSITION',
-    'GETLAYOUT', 'SETHTML', 'SETPOSITION', 'SETSTYLE', 'SETVALUE', 'SETLAYOUT',
-    'GETVIEWPORT', 'GETSCREEN', 'MATCHMEDIA', 'GETBODYHTML', 'RESTOREBODYHTML',
-    'RECOVER', 'PING', 'REGISTEREVENTLISTENER', 'UNREGISTERTRIGGER',
-    'GETELEMENTS',
-    'CHECKOVERFLOW', 'CHECKSPACING', 'CHECKOVERLAP', 'CHECKSCROLLABILITY',
-    'CHECKCONTROLLEDOVERLAY', 'CORRECTOVERFLOW', 'CORRECTSPACING', 'CORRECTOVERLAP',
-    'CORRECTSCROLLABILITY', 'CORRECTCONTROLLEDOVERLAY',
-    'REWRITESTYLEATTRS', 'CONSOLIDATESTYLES', 'CANONICAL', 'PANELAYOUT', 'PALETTEGENERATE', 'SETACCENT', 'OPTIMIZECONTRAST', 'OPTIMIZEHARMONY',
-    'OPTIMIZETEXTVISIBILITY', 'OPTIMIZEBUTTONVISIBILITY',
-    'VERIFYCONTRAST', 'VERIFYTEXTVISIBILITY', 'VERIFYBUTTONVISIBILITY',
-    'VERIFYHARMONY', 'CHECKFOCUSVISIBILITY',
-    'LEGIBILITYAUDIT',
-    'LOADSCRIPT', 'LOADINGINDICATOR', 'RELAYOUT',
-    'PANELBUILD', 'PANEBUILD', 'MODALFORM', 'ELEMENTCENSUS', 'LAYOUTRECTIFY',
-    'MODALANIMATE', 'PANEANIMATE', 'PANELEDIT', 'PANELMEASURE', 'GETLAYOUT', 'MODALPANEL'
+    'RENDERFACADE'
   ] },
 
   { src: 'frameworkblocks.js', provides: ['registerframeworkblock', 'frameworkblock', 'frameworkblockids', 'frameworkblockfn', 'yjnodekind', 'yjtagof', 'yjattrsof', 'yjtextof', 'yjsubnodes'] },
@@ -405,7 +381,7 @@ var pipelinesmanifest = [
     ] },
   { src: 'factory/blockcompilersanimation.js',
     requires: ['registerblockcompilerextension', 'CONTAINERRESOLVEPROPERTY', 'wrapblockresult',
-      'wrapcompiledfn', 'RENDERACTORNAMES', 'mailboxresolve', 'sendandawait',
+      'wrapcompiledfn', 'ACTORTYPEBOUND', 'mailboxresolve', 'sendandawait',
       'ANIMATIONCOMPILEMOTION', 'MOTIONDEFAULTS'],
     provides: [
       'ANIMATIONERROR', 'ANIMATIONRESOLVE', 'ANIMATIONLINE', 'ANIMATIONCONDITION',
@@ -444,7 +420,7 @@ var pipelinesmanifest = [
     ] },
   { src: 'factory/blockcompilersascii.js',
     requires: ['registerblockcompilerextension', 'CONTAINERRESOLVEPROPERTY', 'wrapblockresult',
-      'RENDERACTORNAMES', 'mailboxresolve', 'asciiplan',
+      'ACTORTYPEBOUND', 'mailboxresolve', 'asciiplan',
       'asciiplace', 'asciiids', 'relrelate'],
     provides: [
       'ASCIIRESOLVESUBJECT', 'ASCIISEND', 'ASCIICENSUSOF', 'ASCIIOBJECTS',
@@ -471,14 +447,6 @@ var pipelinesmanifest = [
     'ENQUEUEHYPERVISORACTIVATEACTORS',
     'STARTHYPERVISORACTOR',
     'SUBMIT', 'EXPECT', 'GETACTIONRESULT', 'HYPERVISORFACADE'
-  ], owner: 'HYPERVISORACTOR', types: [
-    'LOAD', 'SAVE', 'GETENV', 'SETENV', 'GETLATESTENV',
-    'GETRENDERHTML', 'SETRENDERHTML',
-    'GETEXECUTIONSTACK', 'SETEXECUTIONSTACK',
-    'GETROUTE', 'SETROUTE', 'GETACTIVEPIPELINES',
-    'REGISTERPIPELINE', 'UNREGISTERPIPELINE',
-    'SETPROGRAM', 'GETPROGRAM', 'MARKBOOT',
-    'EVENTTRIGGERED', 'PING', 'RECOVER', 'ACTIVATEACTORS'
   ] }
 ];
 
@@ -495,50 +463,40 @@ function checkexistence(entry) {
   return { ok: missing.length === 0, missing: missing };
 }
 
-function checkregistration(entry) {
-  if (!entry.owner) return { ok: true, missing: [] };
-  var missing = [];
-  entry.types.forEach(function(type) {
-    var TYPEVALUE = (typeof MAILACTORRESOLVETYPE === 'function') ? MAILACTORRESOLVETYPE(entry.owner, type) : null;
-    var hasIface = !!(TYPEVALUE && TYPEVALUE.iface && typeof TYPEVALUE.iface === 'object');
-    var HANDLER = (typeof RESOLVEHANDLER === 'function') ? RESOLVEHANDLER(entry.owner, type) : null;
-    if (!hasIface || typeof HANDLER !== 'function') missing.push(type);
-  });
-  return { ok: missing.length === 0, missing: missing };
-}
-
-function checkmanifesttypes(list) {
-  var entries = list || pipelinesmanifest;
-  var MAN = {};
-  var REG = {};
+// SINGLE REGISTRATION GATE: the manifest no longer declares ownership — the live actor
+// vocabulary built by REGISTERACTORMESSAGE is the only source of truth. This walks it and
+// demands every binding be strongly typed: an interface object plus a handler function.
+function checkvocabulary() {
   var ROWS = [];
-  entries.forEach(function(entry) {
-    if (!entry.owner) return;
-    (entry.types || []).forEach(function(type) {
-      MAN[entry.owner + ':' + type] = { OWNER: entry.owner, TYPE: type };
-    });
-  });
-  if (typeof MAILACTORVOCABULARY !== 'undefined' && MAILACTORVOCABULARY) {
-    Object.keys(MAILACTORVOCABULARY).forEach(function(owner) {
-      var ENTRY = MAILACTORVOCABULARY[owner] || {};
-      Object.keys(ENTRY).forEach(function(type) {
-        REG[owner + ':' + type] = { OWNER: owner, TYPE: type };
-      });
-    });
+  if (typeof MAILACTORVOCABULARY === 'undefined' || !MAILACTORVOCABULARY) {
+    return [{ ACTOR: 'bootloader', TYPE: '-', KIND: 'no-vocabulary' }];
   }
-  Object.keys(MAN).forEach(function(KEY) {
-    if (!REG[KEY]) ROWS.push({ OWNER: MAN[KEY].OWNER, TYPE: MAN[KEY].TYPE, KIND: 'manifest-only' });
-  });
-  Object.keys(REG).forEach(function(KEY) {
-    if (!MAN[KEY]) ROWS.push({ OWNER: REG[KEY].OWNER, TYPE: REG[KEY].TYPE, KIND: 'registry-only' });
+  Object.keys(MAILACTORVOCABULARY).forEach(function (actor) {
+    var ENTRY = MAILACTORVOCABULARY[actor] || {};
+    Object.keys(ENTRY).forEach(function (type) {
+      var BINDING = ENTRY[type];
+      if (!BINDING || typeof BINDING !== 'object') {
+        ROWS.push({ ACTOR: actor, TYPE: type, KIND: 'binding-not-object' });
+        return;
+      }
+      if (!BINDING.type || typeof BINDING.type !== 'function' || typeof BINDING.type.typename !== 'string') {
+        ROWS.push({ ACTOR: actor, TYPE: type, KIND: 'type-not-strongly-typed' });
+      } else if (!BINDING.type.iface || typeof BINDING.type.iface !== 'object') {
+        ROWS.push({ ACTOR: actor, TYPE: type, KIND: 'missing-iface' });
+      }
+      if (typeof BINDING.handler !== 'function') {
+        // a null handler is legal only for broadcast types, which are consumed by
+        // subscription fan-out rather than by an actor handler
+        var isbroadcast = typeof GETBROADCASTTYPES === 'function' && GETBROADCASTTYPES()[type] === true;
+        if (!isbroadcast) ROWS.push({ ACTOR: actor, TYPE: type, KIND: 'missing-handler' });
+      }
+    });
   });
   return ROWS;
 }
 
-function checkstateregistration(entry) {
-  if (!entry.owner) return { ok: true };
-  if (entry.owner !== 'WORLDMAPACTOR') return { ok: true };
-  var state = GETACTORSTATE('WORLDMAPACTOR');
+function checkworldmapstate() {
+  var state = (typeof GETACTORSTATE === 'function') ? GETACTORSTATE('WORLDMAPACTOR') : undefined;
   return { ok: state !== undefined, missing: state === undefined ? 'WORLDMAPACTOR' : null };
 }
 
@@ -578,16 +536,14 @@ function runpipelineboot(loadprogram, report, manifest) {
 
   function aggregate() {
     var regfailures = [];
-    entries.forEach(function(entry) {
-      if (entry.owner) {
-        var reg = checkregistration(entry);
-        if (!reg.ok) regfailures.push({ src: entry.src, missingtypes: reg.missing });
-        var st = checkstateregistration(entry);
-        if (!st.ok) regfailures.push({ src: entry.src, missingstate: st.missing });
-      }
+    var vocabulary = checkvocabulary();
+    vocabulary.forEach(function (row) {
+      regfailures.push({ src: 'vocabulary', actor: row.ACTOR, type: row.TYPE, kind: row.KIND });
     });
+    var st = checkworldmapstate();
+    if (!st.ok) regfailures.push({ src: 'worldmap', missingstate: st.missing });
     var reqfailures = checkrequirements(entries);
-    var manifestdrift = checkmanifesttypes(entries);
+    var manifestdrift = [];
     var allfailures = loadfailures
       .concat(existencefailures)
       .concat(regfailures)
@@ -613,35 +569,27 @@ function runpipelineboot(loadprogram, report, manifest) {
   loadnext();
 }
 
-var pipelinesbase = "js/";
+var PIPELINESBASEBLOCK = {
+  current: (typeof window !== 'undefined' && typeof window.pipelinesbase === 'string' && window.pipelinesbase.length > 0)
+    ? window.pipelinesbase
+    : 'js/'
+};
+function getframeworkbase() { return PIPELINESBASEBLOCK.current; }
+function setframeworkbase(base) {
+  if (typeof base === 'string' && base.length > 0) PIPELINESBASEBLOCK.current = base;
+}
 function bootpipeline(ondone, options) {
-  var mailboxdefaults = Object.freeze({
-    expectationtimeout: 20000,
-    pollinterval: 100,
-    mailboxwaittimeout: 25000,
-    scriptwitnesstimeout: 5000,
-    storewaittimeout: 20000
-  });
   var mailboxapplied = false;
-  function applymailboxconfig(cfg) {
-    if (cfg && typeof cfg === 'object' && typeof bootloadermailboxconfig === 'function') {
-      bootloadermailboxconfig(cfg);
-    }
-  }
   function applymailbox() {
     if (mailboxapplied) return;
     mailboxapplied = true;
-    applymailboxconfig(mailboxdefaults);
-    if (typeof window !== 'undefined' && window.APPINITBOOTLOADERMAILBOXCONFIG && typeof window.APPINITBOOTLOADERMAILBOXCONFIG === 'object') {
-      applymailboxconfig(window.APPINITBOOTLOADERMAILBOXCONFIG);
-    }
     if (options && options.mailboxconfig && typeof options.mailboxconfig === 'object') {
-      applymailboxconfig(options.mailboxconfig);
+      bootloadermailboxconfig(options.mailboxconfig);
     }
   }
   function loadscript(entry, done) {
     var s = document.createElement('script');
-    s.src = pipelinesbase + entry.src;
+    s.src = getframeworkbase() + entry.src;
     s.onload = function() { applymailbox(); done(null); };
     s.onerror = function() { done(new Error('failed to load ' + entry.src)); };
     document.head.appendChild(s);
@@ -655,7 +603,7 @@ function bootpipeline(ondone, options) {
     if (typeof ondone === 'function') ondone(result);
   });
 }
-var bootapplication = (function () {
+var boot = (function () {
   var selfbase = (function () {
     var s = (typeof document !== 'undefined' && document.currentScript && document.currentScript.src) ? document.currentScript.src : '';
     if (s && s.lastIndexOf('/') !== -1) return s.slice(0, s.lastIndexOf('/') + 1);
@@ -728,10 +676,9 @@ var bootapplication = (function () {
       if (!mailboxconfig || typeof mailboxconfig !== 'object' || Array.isArray(mailboxconfig)) throw new Error('[bootloader] boot config mailboxconfig must be an object');
       checkmailboxfields(['expectationtimeout', 'pollinterval', 'mailboxwaittimeout', 'scriptwitnesstimeout', 'storewaittimeout'], mailboxconfig, 0);
     }
-    var roster = false;
-    if (typeof config.roster === 'boolean') roster = config.roster;
-    else if (typeof window !== 'undefined' && window.APPINITINITLOADER && typeof window.APPINITINITLOADER === 'object') roster = window.APPINITINITLOADER.debug === true;
-    var defaultframework = (typeof pipelinesbase === 'string' && pipelinesbase !== 'js/') ? pipelinesbase : selfbase;
+    var roster = config.roster === true;
+    var currentbase = getframeworkbase();
+    var defaultframework = (currentbase !== 'js/') ? currentbase : selfbase;
     return {
       rootpipelinefile: config.rootpipelinefile,
       rootpipelineinitname: config.rootpipelineinitname,
@@ -899,7 +846,7 @@ var bootapplication = (function () {
     if (typeof STARTWORLDMAPACTOR !== 'function') return Promise.reject(new Error('[bootloader] STARTWORLDMAPACTOR is not available'));
     return Promise.resolve(STARTWORLDMAPACTOR());
   }
-  return function bootapplication(config, ondone) {
+  return function boot(config, ondone) {
     if (state.started) return state.promise;
     state.started = true;
     state.promise = new Promise(function (resolve, reject) {
@@ -913,7 +860,7 @@ var bootapplication = (function () {
         showfailure(cfg, message);
         finish({ ok: false, phase: phase, failures: failures || [], loaded: loaded || 0, manifestdrift: manifestdrift || [], appresult: null, error: message });
       }
-      pipelinesbase = cfg.frameworkbase;
+      setframeworkbase(cfg.frameworkbase);
       bootpipeline(function(result) {
         if (!result.ok) {
           fail('framework', result.failures, result.loaded, result.manifestdrift, 'shared boot failed: ' + failuresummary(result.failures));
@@ -946,3 +893,6 @@ var bootapplication = (function () {
     return state.promise;
   };
 })();
+
+// boot is the parametrized entry point; bootapplication is kept as the host alias.
+var bootapplication = boot;

@@ -64,7 +64,6 @@ function LEGIBILITYAUDITBIND(RESPONSE) {
 }
 
 function LEGIBILITYSEND(SUBJECT, PROPS, PASS, CENSUS) {
-  var RNAMES = RENDERACTORNAMES();
   var payload = {
     OPTIONS: (PROPS.options === undefined ? {} : PROPS.options),
     PASS: PASS,
@@ -73,15 +72,15 @@ function LEGIBILITYSEND(SUBJECT, PROPS, PASS, CENSUS) {
   };
   if (SUBJECT.FORM === 'element') payload.ID = SUBJECT.SUBJECT;
   else payload.VALUE = SUBJECT.SUBJECT;
-  return sendandawait('RENDERACTOR', RNAMES.LEGIBILITYAUDIT, payload, mailboxresolve('mailboxwaittimeout'), RNAMES.DOMRESULT);
+  return sendandawait('RENDERACTOR', 'LEGIBILITYAUDIT', payload, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT');
 }
 
 function LEGIBILITYCENSUSOF(SUBJECT) {
   var PAYLOAD = { ANCESTORS: 3, SIBLINGS: false };
   if (SUBJECT.FORM === 'element') PAYLOAD.ID = SUBJECT.SUBJECT;
   else PAYLOAD.VALUE = SUBJECT.SUBJECT;
-  return sendandawait('RENDERACTOR', RENDERACTORNAMES().ELEMENTCENSUS, PAYLOAD,
-    mailboxresolve('mailboxwaittimeout'), RENDERACTORNAMES().DOMRESULT)
+  return sendandawait('RENDERACTOR', 'ELEMENTCENSUS', PAYLOAD,
+    mailboxresolve('mailboxwaittimeout'), 'DOMRESULT')
     .then(function (RESPONSE) {
       if (RESPONSE && typeof RESPONSE === 'object' && RESPONSE.ERROR !== undefined) {
         var FAILED = new Error('[LEGIBILITY] ELEMENTCENSUS failed: ' + String(RESPONSE.ERROR));

@@ -23,9 +23,8 @@ function ASCIIRESOLVESUBJECT(PROPS, ENV, SIG) {
 }
 
 function ASCIISEND(TYPE, PAYLOAD) {
-  var RNAMES = RENDERACTORNAMES();
-  return sendandawait('RENDERACTOR', RNAMES[TYPE], PAYLOAD,
-    mailboxresolve('mailboxwaittimeout'), RNAMES.DOMRESULT)
+  return sendandawait('RENDERACTOR', TYPE, PAYLOAD,
+    mailboxresolve('mailboxwaittimeout'), 'DOMRESULT')
     .then(function (RESPONSE) {
       if (RESPONSE && typeof RESPONSE === 'object' && RESPONSE.ERROR !== undefined) {
         var FAILED = new Error('[ASCII] ' + TYPE + ' failed: ' + String(RESPONSE.ERROR));

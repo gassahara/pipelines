@@ -44,9 +44,8 @@ function LAYOUTRULEIDS(RULES) {
 }
 
 function LAYOUTSEND(TYPE, PAYLOAD) {
-  var RNAMES = RENDERACTORNAMES();
-  return sendandawait('RENDERACTOR', RNAMES[TYPE], PAYLOAD,
-    mailboxresolve('mailboxwaittimeout'), RNAMES.DOMRESULT)
+  return sendandawait('RENDERACTOR', TYPE, PAYLOAD,
+    mailboxresolve('mailboxwaittimeout'), 'DOMRESULT')
     .then(function (RESPONSE) {
       if (RESPONSE && typeof RESPONSE === 'object' && RESPONSE.ERROR !== undefined) {
         var FAILED = new Error('[LAYOUT] ' + TYPE + ' failed: ' + String(RESPONSE.ERROR));

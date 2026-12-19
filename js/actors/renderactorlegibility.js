@@ -8,7 +8,6 @@ var LEGIBILITYAUDITTYPE = messagetype('LEGIBILITYAUDIT', {
   CENSUS: optionaltype(objecttype())
 });
 
-REGISTERMESSAGETYPE(LEGIBILITYAUDITTYPE);
 
 function LEGIBILITYNUMBER(value, fallback) {
   var parsed = parseFloat(value);

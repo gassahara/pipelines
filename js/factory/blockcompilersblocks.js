@@ -11,11 +11,13 @@ function buildtheoriesdebug_full(theories_block, original_input, deps, mode, fix
     return snapshot;
 }
 
-function DOMQUERYMSGTYPEFOR(cmd, NAMES) {
+// A DOMQUERY command resolves to a message type; the type must actually be bound to
+// RENDERACTOR in the single vocabulary (no hand-maintained name table in between).
+function DOMQUERYMSGTYPEFOR(cmd) {
   if (typeof cmd !== 'string' || cmd.length === 0) return null;
   if (typeof DOMQUERYCOMMANDS === 'undefined' || !Object.prototype.hasOwnProperty.call(DOMQUERYCOMMANDS, cmd)) return null;
   var MSGTYPE = DOMQUERYCOMMANDS[cmd].MSGTYPE;
-  if (NAMES && typeof NAMES === 'object') return NAMES[MSGTYPE];
+  if (typeof ACTORTYPEBOUND === 'function' && !ACTORTYPEBOUND('RENDERACTOR', MSGTYPE)) return null;
   return MSGTYPE;
 }
 
@@ -204,7 +206,6 @@ function createblockcompilers(blocktypes, inheritedkeys, options) {
           }
         }
 
-        var RNAMES = RENDERACTORNAMES();
 
         var htmlPayload = {
           ID: target,
@@ -216,7 +217,7 @@ function createblockcompilers(blocktypes, inheritedkeys, options) {
           htmlPayload.TRANSFORMERS = activeTransformers;
         }
 
-        return sendandawait('RENDERACTOR', RNAMES.HTML, htmlPayload, mailboxresolve('mailboxwaittimeout'), RNAMES.DOMRESULT)
+        return sendandawait('RENDERACTOR', 'HTML', htmlPayload, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT')
           .then(function(response) {
             if (response && typeof response === 'object' && response.ERROR !== undefined) {
               var htmlErr = new Error('[WRITER] HTML action failed for "' + target + '": ' +
@@ -269,12 +270,11 @@ function createblockcompilers(blocktypes, inheritedkeys, options) {
         if (!result || typeof result !== 'object' || !Array.isArray(result.values)) {
           throw new Error('[CANONICAL] Block "' + id + '" returned no values array');
         }
-        var RNAMES = RENDERACTORNAMES();
         var payload = { VALUES: result.values };
         if (typeof result.format === 'string' && result.format.length > 0) payload.FORMAT = result.format;
 
-        return sendandawait('RENDERACTOR', RNAMES.CANONICAL, payload,
-          mailboxresolve('mailboxwaittimeout'), RNAMES.DOMRESULT)
+        return sendandawait('RENDERACTOR', 'CANONICAL', payload,
+          mailboxresolve('mailboxwaittimeout'), 'DOMRESULT')
           .then(function(response) {
             var reply = (response && response.RESPONSE !== undefined) ? response.RESPONSE : response;
 
@@ -349,8 +349,7 @@ function createblockcompilers(blocktypes, inheritedkeys, options) {
         throw new Error('[DOMQUERY] palettegenerate block "' + id + '" requires command.properties.ruleset as a function or a non-empty resolveable string, got ' + (gaters === undefined ? 'undefined' : (Array.isArray(gaters) ? 'array' : typeof gaters)));
       }
     }
-    var CHECKNAMES = RENDERACTORNAMES();
-    var CHECKMSGTYPE = DOMQUERYMSGTYPEFOR(gatecmd, CHECKNAMES);
+    var CHECKMSGTYPE = DOMQUERYMSGTYPEFOR(gatecmd);
     if (typeof gatecmd === 'string' && gatecmd.length > 0 && !CHECKMSGTYPE) {
       var UNKNOWNCMD = new Error('[DOMQUERY] block "' + id + '" unknown COMMAND: ' + gatecmd);
       UNKNOWNCMD.diagnostic = { KIND: 'domquery-command-unknown', BLOCKID: id, CMD: gatecmd };
@@ -452,9 +451,8 @@ function createblockcompilers(blocktypes, inheritedkeys, options) {
         resolvedviewport = compilepathaccessor(props.viewport)(env);
       }
 
-      var RNAMES = RENDERACTORNAMES();
 
-      var msgtype = DOMQUERYMSGTYPEFOR(cmd, RNAMES);
+      var msgtype = DOMQUERYMSGTYPEFOR(cmd);
       if (!msgtype) throw new Error('[DOMQUERY] unknown COMMAND: ' + cmd);
 
       var FIELDROW = DOMQUERYMESSAGEFIELDS[cmd] || [];
@@ -488,7 +486,7 @@ function createblockcompilers(blocktypes, inheritedkeys, options) {
         if (Object.prototype.hasOwnProperty.call(CANDIDATE, FK)) outbound[FK] = CANDIDATE[FK];
       });
 
-      return sendandawait('RENDERACTOR', msgtype, outbound, mailboxresolve('mailboxwaittimeout'), RNAMES.DOMRESULT, { BLOCKID: id, CMD: cmd, ORIGIN: 'domquery' })
+      return sendandawait('RENDERACTOR', msgtype, outbound, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT', { BLOCKID: id, CMD: cmd, ORIGIN: 'domquery' })
         .then(function(r) {
           if (r && typeof r === 'object' && !Array.isArray(r) &&
               Object.prototype.hasOwnProperty.call(r, 'GC') &&
@@ -538,9 +536,8 @@ function createblockcompilers(blocktypes, inheritedkeys, options) {
       var bytes = merged.bytes === undefined ? 512 : merged.bytes;
       if (typeof bytes !== 'number' || bytes <= 0) throw new Error('[crypto] bytes must be a positive number');
 
-      var RNAMES = RENDERACTORNAMES();
 
-      return sendandawait('RENDERACTOR', RNAMES.CRYPTO, { BYTES: bytes }, mailboxresolve('mailboxwaittimeout'), RNAMES.DOMRESULT)
+      return sendandawait('RENDERACTOR', 'CRYPTO', { BYTES: bytes }, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT')
         .then(function(r) { return wrapblockresult(r, sig); });
     };
     return innerfn;
@@ -562,17 +559,16 @@ function createblockcompilers(blocktypes, inheritedkeys, options) {
       var cmd = command.COMMAND;
       var args = command.args || {};
 
-      var ENAMES = EXECUTIONACTORNAMES();
 
-      var responsetype = ENAMES.TASKRESULT;
+      var responsetype = 'TASKRESULT';
       var msgtype;
       switch (cmd) {
-        case 'get': msgtype = ENAMES.GETSTATUS; break;
-        case 'tasks': msgtype = ENAMES.GETTASKS; break;
-        case 'taskstatus': msgtype = ENAMES.GETTASKSTATUS; break;
-        case 'awaittask': msgtype = ENAMES.AWAITTASK; break;
-        case 'canceltask': msgtype = ENAMES.CANCELTASK; break;
-        case 'stoptask': msgtype = ENAMES.STOPTASK; break;
+        case 'get': msgtype = 'GETSTATUS'; break;
+        case 'tasks': msgtype = 'GETTASKS'; break;
+        case 'taskstatus': msgtype = 'GETTASKSTATUS'; break;
+        case 'awaittask': msgtype = 'AWAITTASK'; break;
+        case 'canceltask': msgtype = 'CANCELTASK'; break;
+        case 'stoptask': msgtype = 'STOPTASK'; break;
         default: throw new Error('[executionquery] unknown command: ' + cmd);
       }
       return sendandawait('EXECUTIONACTOR', msgtype, args, mailboxresolve('mailboxwaittimeout'), responsetype)
@@ -709,10 +705,9 @@ function createblockcompilers(blocktypes, inheritedkeys, options) {
             if (has_debug_output) {
                 out.theoriesdebug = report;
             }
-            if (typeof SENDINSTRUCTION === 'function' && typeof DEBUGACTORNAMES === 'function') {
+            if (typeof SENDINSTRUCTION === 'function' && ACTORTYPEBOUND('DEBUGACTOR', 'LOGLINE')) {
                 try {
-                    var DNAMES = DEBUGACTORNAMES();
-                    SENDINSTRUCTION('DEBUGACTOR', DNAMES.LOGLINE, {
+                    SENDINSTRUCTION('DEBUGACTOR', 'LOGLINE', {
                         LEVEL: 'info',
                         MESSAGE: 'theory-debug',
                         DATA: { blockid: id, mode: mode, report: report },

@@ -123,12 +123,11 @@ function ANIMATIONPROPERTIES(PROPS, SIG, TYPE) {
 }
 
 function ANIMATIONSEND(TYPE, PAYLOAD) {
-  var RNAMES = RENDERACTORNAMES();
-  if (!RNAMES || RNAMES[TYPE] === undefined) {
+  if (!ACTORTYPEBOUND('RENDERACTOR', TYPE)) {
     throw ANIMATIONERROR('message type not registered: ' + TYPE, 'animation-message', { TYPE: TYPE });
   }
-  return sendandawait('RENDERACTOR', RNAMES[TYPE], PAYLOAD,
-    mailboxresolve('mailboxwaittimeout'), RNAMES.DOMRESULT)
+  return sendandawait('RENDERACTOR', TYPE, PAYLOAD,
+    mailboxresolve('mailboxwaittimeout'), 'DOMRESULT')
     .then(function (RESPONSE) {
       if (RESPONSE && typeof RESPONSE === 'object' && RESPONSE.ERROR !== undefined) {
         throw ANIMATIONERROR(TYPE + ' failed: ' + String(RESPONSE.ERROR), 'animation-renderactor-failed', { TYPE: TYPE, RESPONSE: RESPONSE });

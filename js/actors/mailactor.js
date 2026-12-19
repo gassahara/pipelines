@@ -15,7 +15,6 @@ var ACKTYPE = messagetype('ACK', {
   IDS: arraytype()
 });
 
-REGISTERMESSAGETYPE(PINGTYPE);
 REGISTERMESSAGETYPE(RESPONSETYPE);
 REGISTERMESSAGETYPE(SENDTYPE);
 REGISTERMESSAGETYPE(ACKTYPE);
@@ -24,6 +23,14 @@ REGISTERRESPONSETYPE('RESPONSE');
 var MAILACTORVOCABULARY = {};
 
 var MAILACTORENVELOPEKEYS = MESSAGEENVELOPEKEYS;
+
+// Is TYPE bound to ACTORNAME in the single vocabulary? Used by senders as a cheap,
+// strongly typed pre-flight check instead of a hand-maintained name table.
+function ACTORTYPEBOUND(ACTORNAME, TYPE) {
+  if (typeof MAILACTORVOCABULARY === 'undefined' || !MAILACTORVOCABULARY) return false;
+  var ENTRY = MAILACTORVOCABULARY[ACTORNAME];
+  return !!(ENTRY && Object.prototype.hasOwnProperty.call(ENTRY, TYPE));
+}
 
 function MAILACTORINTERFACES(ACTORNAME) {
   var ENTRY = MAILACTORVOCABULARY[ACTORNAME] || {};
@@ -166,6 +173,11 @@ function MAILACTORBUILD(ACTORNAME, TYPEARG, PAYLOAD) {
   return { TYPE: TYPE, PAYLOAD: OUT };
 }
 
+// SINGLE REGISTRATION PATH.
+//   handler function -> the actor consumes the type itself (request)
+//   handler null     -> the type is a broadcast: consumed by subscription fan-out
+// One call registers the type globally AND binds it to the actor AND, for broadcasts,
+// marks it as a broadcast type. Nothing else needs a second registration.
 function REGISTERACTORMESSAGE(ACTORNAME, TYPEVALUE, HANDLERFN) {
   if (typeof ACTORNAME !== 'string' || ACTORNAME.length === 0) {
     throw new Error('[REGISTERACTORMESSAGE] ACTORNAME must be a non-empty string');
@@ -173,6 +185,11 @@ function REGISTERACTORMESSAGE(ACTORNAME, TYPEVALUE, HANDLERFN) {
   if (typeof TYPEVALUE !== 'function' || typeof TYPEVALUE.typename !== 'string' || TYPEVALUE.typename.length === 0) {
     throw new Error('[REGISTERACTORMESSAGE] TYPEVALUE must be a type value produced by messagetype');
   }
+  if (HANDLERFN !== null && HANDLERFN !== undefined && typeof HANDLERFN !== 'function') {
+    throw new Error('[REGISTERACTORMESSAGE] handler for ' + TYPEVALUE.typename + ' must be a function or null');
+  }
+  REGISTERMESSAGETYPE(TYPEVALUE);
+  if (HANDLERFN === null || HANDLERFN === undefined) REGISTERBROADCASTTYPE(TYPEVALUE.typename);
   var ENTRY = MAILACTORVOCABULARY[ACTORNAME];
   if (!ENTRY) {
     ENTRY = {};
@@ -278,9 +295,6 @@ function UNREGISTERBROADCASTTYPE(TYPE) {
 }
 
 
-
-REGISTERBROADCASTTYPE('BLOCKEXECUTED');
-REGISTERBROADCASTTYPE('BLOCKFAILED');
 
 
 
@@ -435,7 +449,6 @@ var BLOCKEXECUTEDTYPE = messagetype('BLOCKEXECUTED', {
   TOKEN: optionaltype(stringtype()),
   RESULT: objecttype()
 });
-REGISTERMESSAGETYPE(BLOCKEXECUTEDTYPE);
 REGISTERACTORMESSAGE('BROADCAST', BLOCKEXECUTEDTYPE, null);
 
 var BLOCKFAILEDTYPE = messagetype('BLOCKFAILED', {
@@ -446,25 +459,7 @@ var BLOCKFAILEDTYPE = messagetype('BLOCKFAILED', {
   ERROR: stringtype(),
   DIAGNOSTIC: objecttype()
 });
-REGISTERMESSAGETYPE(BLOCKFAILEDTYPE);
 REGISTERACTORMESSAGE('BROADCAST', BLOCKFAILEDTYPE, null);
-
-
-
-
-
-
-function BROADCASTNAMES() {
-  return Object.freeze({
-    BLOCKEXECUTED: 'BLOCKEXECUTED',
-    BLOCKFAILED: 'BLOCKFAILED'
-  });
-}
-
-
-
-
-
 
 
 

@@ -53,14 +53,13 @@ function CONTAINERSEND(TYPE, ARG, PROPS, SIG, ENV) {
   if (typeof ARG === 'string') {
     PAYLOAD = CONTAINERPAYLOAD(ARG, PROPS || {}, SIG, ENV || {});
   }
-  var RNAMES = RENDERACTORNAMES();
-  if (!RNAMES || RNAMES[TYPE] === undefined) {
+  if (!ACTORTYPEBOUND('RENDERACTOR', TYPE)) {
     var UNKNOWN = new Error('[CONTAINER] message type not registered: ' + TYPE);
     UNKNOWN.diagnostic = { KIND: 'container-message', TYPE: TYPE };
     throw UNKNOWN;
   }
-  return sendandawait('RENDERACTOR', RNAMES[TYPE], PAYLOAD,
-    mailboxresolve('mailboxwaittimeout'), RNAMES.DOMRESULT)
+  return sendandawait('RENDERACTOR', TYPE, PAYLOAD,
+    mailboxresolve('mailboxwaittimeout'), 'DOMRESULT')
     .then(function (RESPONSE) {
       if (RESPONSE && typeof RESPONSE === 'object' && RESPONSE.ERROR !== undefined) {
         var FAILED = new Error('[CONTAINER] ' + TYPE + ' failed for "' + String(PAYLOAD.ID) + '": ' + String(RESPONSE.ERROR));

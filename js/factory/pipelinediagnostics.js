@@ -58,9 +58,8 @@ function setaccent(selector, accentref, palette, prop) {
   
   
   
-  var RNAMES = RENDERACTORNAMES();
 
-  SENDINSTRUCTION('RENDERACTOR', RNAMES.SETACCENT, {
+  SENDINSTRUCTION('RENDERACTOR', 'SETACCENT', {
     SELECTOR: selector,
     PROP: cssprop,
     HEX: hex,
@@ -137,10 +136,9 @@ function emitinitializationroster(p) {
   
   
   
-  var DNAMES = DEBUGACTORNAMES();
 
   function emitline(kind, id, blocktype) {
-    SENDINSTRUCTION('DEBUGACTOR', DNAMES.LOGLINE, {
+    SENDINSTRUCTION('DEBUGACTOR', 'LOGLINE', {
       LEVEL: 'info',
       MESSAGE: 'set',
       DATA: { kind: kind, blockid: id, blocktype: blocktype || null },

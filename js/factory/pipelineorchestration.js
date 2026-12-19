@@ -63,11 +63,10 @@ function loadscriptwithwitness(entry, basepath, timeout) {
   
   
   
-  var RNAMES = RENDERACTORNAMES();
-  return sendandawait('RENDERACTOR', RNAMES.LOADSCRIPT,
+  return sendandawait('RENDERACTOR', 'LOADSCRIPT',
                       { SRC: basepath + entry.src },
                       mailboxresolve('mailboxwaittimeout'),
-                      RNAMES.SCRIPTLOADED)
+                      'SCRIPTLOADED')
     .then(function(response) {
       if (response && response.ERROR) throw new Error(response.ERROR);
       if (entry.provides && entry.provides.length > 0) {
@@ -128,7 +127,7 @@ function processelement(el, pipelinename, stagepath, inherited, constants, dnaco
 function loadpipelinedependencies(pipelineslice, options) {
   var libs = (pipelineslice && pipelineslice.libs) || [];
   var deps = (pipelineslice && pipelineslice.programs) || [];
-  var frameworkbase = (typeof pipelinesbase !== 'undefined') ? pipelinesbase : '';
+  var frameworkbase = (typeof getframeworkbase === 'function') ? getframeworkbase() : '';
   var frontbase = options && options.frontendbase ? options.frontendbase : (typeof frontendbase !== 'undefined' ? frontendbase : '');
   var witnesstimeout = options && options.witnesstimeout ? options.witnesstimeout : mailboxresolve('scriptwitnesstimeout');
 
@@ -234,8 +233,7 @@ function registereventstage(stage, pipelinename, stagepath, env, options) {
     BRIEFCASE: stage.briefcase || {},
     OPTIONS: options || {}
   };
-  var RNAMES = RENDERACTORNAMES();
-  return sendandawait('RENDERACTOR', RNAMES.REGISTEREVENTLISTENER, payload, mailboxresolve('mailboxwaittimeout'), RNAMES.EVENTLISTENERREGISTERED)
+  return sendandawait('RENDERACTOR', 'REGISTEREVENTLISTENER', payload, mailboxresolve('mailboxwaittimeout'), 'EVENTLISTENERREGISTERED')
     .then(function(response) {
       if (response && response.error) {
         throw new Error('[registereventstage] Registration failed for ' + stage.id + ': ' + response.error);

@@ -230,13 +230,12 @@ function makecaptureerror(wrapped, policy) {
       resolvepromise = resolve;
       rejectpromise = reject;
 
-      var BNAMES = BROADCASTNAMES();
       subfailed = SUBSCRIBEBROADCAST(
-        { TYPE: BNAMES.BLOCKFAILED, TOKEN: innertoken },
+        { TYPE: 'BLOCKFAILED', TOKEN: innertoken },
         handlefailure
       );
       subexecuted = SUBSCRIBEBROADCAST(
-        { TYPE: BNAMES.BLOCKEXECUTED, TOKEN: innertoken },
+        { TYPE: 'BLOCKEXECUTED', TOKEN: innertoken },
         handlesuccess
       );
 
@@ -307,7 +306,6 @@ function compilehttpblock(merged, id, sig, istextual, options) {
 
     var timeout = merged.timeout || mailboxresolve('mailboxwaittimeout');
 
-    var ANAMES = APIACTORNAMES();
 
     var message;
     if (istextual) {
@@ -330,8 +328,8 @@ function compilehttpblock(merged, id, sig, istextual, options) {
       if (typeof router === 'string' && router !== '') message.ROUTER = router;
     }
 
-    return sendandawait('APIACTOR', istextual ? ANAMES.FETCH : ANAMES.API, message,
-      timeout, istextual ? ANAMES.FETCHRESULT : ANAMES.APIRESULT)
+    return sendandawait('APIACTOR', istextual ? 'FETCH' : 'API', message,
+      timeout, istextual ? 'FETCHRESULT' : 'APIRESULT')
       .then(function(result) {
         if (result && result.error) throw new Error(result.error);
         var finalresult = result && result.data !== undefined ? result.data : result;
@@ -399,7 +397,6 @@ function compileloaderblock(merged, id, sig) {
     var efftimeout = (timeout !== null) ? timeout : mailboxresolve('expectationtimeout');
     var starttime = Date.now();
 
-    var RNAMES = RENDERACTORNAMES();
 
     function resolvestate() {
       var state = {};
@@ -422,7 +419,7 @@ function compileloaderblock(merged, id, sig) {
       var payload = { ACTION: action, ID: overlayid };
       if (action === 'SHOW' && markup !== null) payload.MARKUP = markup;
       if (typeof SENDINSTRUCTION === 'function') {
-        SENDINSTRUCTION('RENDERACTOR', RNAMES.LOADINGINDICATOR, payload, tag, 'BLOCKCOMPILER');
+        SENDINSTRUCTION('RENDERACTOR', 'LOADINGINDICATOR', payload, tag, 'BLOCKCOMPILER');
       }
       return Promise.resolve();
     }

@@ -1,0 +1,119 @@
+# HANDOFF — pipelines refactor (session-managed; docs/ is readonly design reference)
+
+Mode: IMPLEMENTATION. Only `js/**` is edited by the session; `docs/**` is never edited.
+Gate: `node check/bootcheck.js` (static manifest load) and `node check/bootcheck.js --boot`
+(real `boot()` E2E: manifest -> worldmap -> frontmodule -> root program -> `run()` -> fn block
+through EXECUTIONACTOR -> env assertion). Both must exit 0 before any hand-off.
+
+## 0. Design constraints (binding, from the operator)
+
+CODE: functional recursive/declarative; no OO-isms; **no regex** (already 0 in the tree — keep 0);
+consumer identifiers lowercase with no dashes/underscores, ACTOR identifiers UPPERCASE with no
+dashes/underscores; files <=2000 lines but consolidated as large as possible; descent parsers and
+function application preferred to JSON objects transmitting values; no backchannel (values not
+references, no globals, no `data-*`), functions fully decoupled; pipelines use only deps/inputs/
+outputs; when a global is unavoidable it is encapsulated in a block.
+ACTORS speak only through messages (MAILACTOR): RENDERACTOR (DOM draw/maintain, screen ids),
+EVENTACTOR (event registration + a monitor table/stack of events feeding dispatchers),
+STYLERACTOR (style application, element<->style table, sees context + content of the styled
+element for conditional/context-aware rules), LAYOUTACTOR (same for layout).
+COMPILER: one single descent-parser BLOCKCOMPILER file holding parser + translation + message
+orchestration; blocks are function application; two parametrizations — single OBJECT (named) or
+ARRAY (ordered); parameter values are OBJECT/STRING/NUMBER only (no referencing); registration is
+done once, strongly type validated: actors own their own tables, the blockcompiler owns block
+registration, everything else has a single registration path (kills the extension +
+MESSAGETYPE registration sprawl).
+BOOT: `appinit` must not be necessary; the bootloader exposes a parametrized `boot(...)`.
+TARGETS: 800 KB total (baseline 1 081 987 B), abstraction, sparsity/readability, fewer LOC
+(baseline 28 265 lines), decoupling (functions know nothing about each other).
+
+## 1. Baseline measured (2026-12-19)
+
+- 83 JS files, 28 265 lines, 1 081 987 bytes; largest file `renderactorhandlercontainers.js` 1050.
+- 0 regex literals, 0 `new RegExp`, 0 classes, 0 user prototypes (only `Object.prototype.*`).
+- 76 manifest rows; 6 one-line stub files (`context.js`, `renderactormetrics.js`, `callwithstack.js`,
+  `pipelinecompiler.js`, `factory/tuning/limits.js`, `nodes/txtypes.js`).
+- No tests/CI/build: `check/bootcheck.js` was written by this session as the gate.
+- Known manifest drift (pre-existing, 4 rows): `BROADCAST:BLOCKEXECUTED`, `BROADCAST:BLOCKFAILED`,
+  `WORLDMAPACTOR:GETENV`, `DEBUGACTOR:GETLOGS` — all registry-only (registered by actors, absent
+  from manifest `owner/types` rows). Workstream 2 removes this class of drift by construction.
+
+## 2. Workstreams
+
+### W1 BOOT — DONE
+- `js/bootloader.js`: entry is now `boot(config, ondone)` (IIFE result), `var bootapplication = boot`
+  keeps the host alias; `bootpipeline(ondone, options)` unchanged in shape.
+- appinit removed: no `window.APPINIT*`, no `window.APPINITBOOTLOADERMAILBOXCONFIG`, no
+  `window.APPINITINITLOADER` roster read; `appinitmailboxconfig` deleted from manifest row 1.
+- `js/factory/mailboxconfig.js` rewritten (83 -> 45 lines): one encapsulated block
+  `MAILBOXCONFIGBLOCK {current}` + `mailboxconfigapply(cfg)` copy-on-write; `mailboxresolve` reads
+  the block only. Defaults live in exactly one place (`MAILBOXCONFIG`, pollinterval 100 preserved
+  from the old bootpipeline override). No window writes/reads.
+- `pipelinesbase` bare global replaced by `PIPELINESBASEBLOCK` + `getframeworkbase()` /
+  `setframeworkbase()` (initial value still honours a host-set `window.pipelinesbase`);
+  `pipelineorchestration.js` reads the accessor.
+
+### W2 MESSAGE REGISTRATION — DONE
+Single strongly typed registration path is in place and enforced by the gates:
+
+- `REGISTERACTORMESSAGE(actor, type, handler)` (`js/actors/mailactor.js`) is THE entry point:
+  it registers the type globally (`REGISTERMESSAGETYPE`), binds it into
+  `MAILACTORVOCABULARY[actor][type]`, and when `handler === null` registers it as a broadcast
+  type (`REGISTERBROADCASTTYPE`). 118 standalone `REGISTERMESSAGETYPE(<var>)` calls for
+  actor-bound types were deleted; only protocol/reply/db types (`APIRESULT`, `FETCHRESULT`,
+  `TASKRESULT`, `DBRESULT`, `RESPONSE`, `SEND`, `ACK`, `DOMRESULT`, `EVENTLISTENERREGISTERED`,
+  `SCRIPTLOADED`, `STORE`, `RESTORE`, `LIST`, `DELETE`) remain globally registered because no
+  actor handles them.
+- `ACTORTYPEBOUND(actor, type)` added; senders (`ANIMATIONSEND`, `CONTAINERSEND`,
+  `DOMQUERYMSGTYPEFOR`, debug guards) validate against the vocabulary instead of a name table.
+- Deleted the double-spelled tables: `RENDERACTORNAMES`, `APIACTORNAMES`, `DEBUGACTORNAMES`,
+  `EXECUTIONACTORNAMES`, `BROADCASTNAMES` (35 static uses rewritten to literals, all tables
+  were identity maps); deleted real `MESSAGEREGISTRY`/`MESSAGETYPES`/`MAILBOXFILTERTYPES`
+  (`js/messageregistry.js` removed; it was dead code with `owner:TYPE` + lowercase duplicate).
+- Manifest `owner:`/`types:` declarations deleted from all 6 rows (49 lines), and from the
+  bootloader: `checkregistration`/`checkmanifesttypes` replaced by one `checkvocabulary()` gate
+  (every binding must carry a strongly typed `type` with `.iface` object + handler function, or
+  be a broadcast type) and `checkworldmapstate()`.
+- Dead registration primitives removed from `actorcore.js`: `ACTORSURFACEREGISTRY`,
+  `REGISTERACTORSURFACE`, `GETACTORSURFACE`, `REGISTERACTORHANDLER`, `AGGREGATEBEHAVIOR`,
+  `GETAGGREGATEBEHAVIOR` (never called; `ACTORCONSUMERS` is the one dispatch table).
+- Gates now FAIL on drift: `check/bootcheck.js` static run exits non-zero on any drift and
+  boot E2E asserts `manifestdrift.length === 0`. Both gates green: 75 rows, 75 loaded,
+  0 failures, 0 drift, `{ok:true, answer:42}`.
+
+### W3 ACTOR SPLIT (EVENTACTOR / STYLERACTOR / LAYOUTACTOR) — NOT STARTED
+Today event registration (`renderactorevents.js`, `registereventstage`, trigger registry in
+actorcore), style (`renderactorstyle.js` 843 lines) and layout (`renderactorhandlerlayout.js` 654,
+`renderactorrelayout.js` 617) all live under RENDERACTOR and route through DOMQUERY commands.
+Each new actor must keep its own element<->rule table and receive only messages.
+
+### W4 COMPILER (single descent-parser blockcompiler) — NOT STARTED
+Current chain: `compileblock` (blockcompiler.js:150) -> `constants.compilers[type]` -> `wrapcompiledfn`
+(pipelineorchestration.js:87) -> `createpersistentelementwrapper` (pipelinecompilers.js:314) ->
+`exchange('EXECUTIONACTOR', 'EXECUTEELEMENT', ...)`. Sparse spots catalogued by the compiler map:
+`scheduleexecution` no-op, 30 `registerblockcompilerextension` 2-line pairs, the duplicated
+BLOCK/PIPELINE/STAGE ladder (`pipelineorchestration.js:317` and `:464`), 13 copy-pasted path
+resolver blocks (`blockcompilersblocks.js:404-453`), the four `*RESOLVESUBJECT` twins, three
+separate block-type lists (blockcompiler.js, typesystem.js `validateblocktype`, blockvocabulary).
+Target: one file, descent parser, blocks as function application (named object / ordered array),
+message orchestration inside it.
+
+## 3. Session decisions taken
+
+1. Behaviour-preserving first: every workstream must keep `check/bootcheck.js` and `--boot` green.
+2. `MAILBOXCONFIG.pollinterval` stays 100 (the effective pre-refactor value), so the duplicate
+   defaults table could be deleted without changing runtime behaviour.
+3. `window.pipelinesbase` is read once at load as a host handshake, then never again; the block is
+   the only channel (no writes back to window).
+4. Drift rows are recorded, not silently patched: W2 removes the `owner/types` declaration rather
+   than adding four more hand-maintained rows.
+
+## 4. Next act
+
+1. Actor/message map report -> implement W2 (single registration, actor-owned tables).
+2. W3 actor split, in the order EVENTACTOR (smallest, `renderactorevents.js` + trigger registry) ->
+   STYLERACTOR (`renderactorstyle.js`) -> LAYOUTACTOR (layout + relayout), moving DOMQUERY style/
+   layout commands to the new recipients as each lands.
+3. W4 compiler consolidation, then size pass toward 800 KB (candidates: parser.js+tokenscanner.js
+   1313 lines behind a `parsesource -> {identifiers}` seam, the four subject-resolve twins, the
+   three block-type lists, the six 1-line stub files).
