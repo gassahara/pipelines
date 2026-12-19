@@ -32,6 +32,22 @@ function ACTORTYPEBOUND(ACTORNAME, TYPE) {
   return !!(ENTRY && Object.prototype.hasOwnProperty.call(ENTRY, TYPE));
 }
 
+// The actor that owns TYPE, derived from the vocabulary. Returns null when the type is
+// unbound or bound to more than one actor (control messages such as PING).
+function ACTORFORTYPE(TYPE) {
+  if (typeof MAILACTORVOCABULARY === 'undefined' || !MAILACTORVOCABULARY) return null;
+  var ACTORS = Object.keys(MAILACTORVOCABULARY);
+  var FOUND = null;
+  for (var I = 0; I < ACTORS.length; I += 1) {
+    var ENTRY = MAILACTORVOCABULARY[ACTORS[I]];
+    if (ENTRY && Object.prototype.hasOwnProperty.call(ENTRY, TYPE)) {
+      if (FOUND !== null && FOUND !== ACTORS[I]) return null;
+      FOUND = ACTORS[I];
+    }
+  }
+  return FOUND;
+}
+
 function MAILACTORINTERFACES(ACTORNAME) {
   var ENTRY = MAILACTORVOCABULARY[ACTORNAME] || {};
   var MAP = {};

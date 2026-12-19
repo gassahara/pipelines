@@ -11,14 +11,22 @@ function buildtheoriesdebug_full(theories_block, original_input, deps, mode, fix
     return snapshot;
 }
 
-// A DOMQUERY command resolves to a message type; the type must actually be bound to
-// RENDERACTOR in the single vocabulary (no hand-maintained name table in between).
+// A DOMQUERY command resolves to a message type; the type must actually be bound in the
+// single vocabulary, and its owning actor is derived from the vocabulary (no name tables).
 function DOMQUERYMSGTYPEFOR(cmd) {
   if (typeof cmd !== 'string' || cmd.length === 0) return null;
   if (typeof DOMQUERYCOMMANDS === 'undefined' || !Object.prototype.hasOwnProperty.call(DOMQUERYCOMMANDS, cmd)) return null;
   var MSGTYPE = DOMQUERYCOMMANDS[cmd].MSGTYPE;
-  if (typeof ACTORTYPEBOUND === 'function' && !ACTORTYPEBOUND('RENDERACTOR', MSGTYPE)) return null;
+  if (typeof ACTORFORTYPE === 'function' && ACTORFORTYPE(MSGTYPE) === null) return null;
   return MSGTYPE;
+}
+
+function DOMQUERYACTORFOR(MSGTYPE) {
+  if (typeof ACTORFORTYPE === 'function') {
+    var ACTOR = ACTORFORTYPE(MSGTYPE);
+    if (ACTOR !== null) return ACTOR;
+  }
+  return 'RENDERACTOR';
 }
 
 function createblockcompilers(blocktypes, inheritedkeys, options) {
@@ -486,13 +494,13 @@ function createblockcompilers(blocktypes, inheritedkeys, options) {
         if (Object.prototype.hasOwnProperty.call(CANDIDATE, FK)) outbound[FK] = CANDIDATE[FK];
       });
 
-      return sendandawait('RENDERACTOR', msgtype, outbound, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT', { BLOCKID: id, CMD: cmd, ORIGIN: 'domquery' })
+      return sendandawait(DOMQUERYACTORFOR(msgtype), msgtype, outbound, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT', { BLOCKID: id, CMD: cmd, ORIGIN: 'domquery' })
         .then(function(r) {
           if (r && typeof r === 'object' && !Array.isArray(r) &&
-              Object.prototype.hasOwnProperty.call(r, 'GC') &&
               Object.prototype.hasOwnProperty.call(r, 'HTML') &&
               Object.prototype.hasOwnProperty.call(r, 'VIEWPORT') &&
-              Object.prototype.hasOwnProperty.call(r, 'TRIGGEROBSERVERINSTALLED')) {
+              Object.prototype.hasOwnProperty.call(r, 'ACTORREGISTRY') &&
+              Object.prototype.hasOwnProperty.call(r, 'SCRIPTTAGS')) {
             var shapeErr = new Error('[RESPONSE-SHAPE-VIOLATION] DOMQUERY ' + cmd +
               ' received the RENDERACTOR env slice for id "' + props.id +
               '" — the response chain has been corrupted');

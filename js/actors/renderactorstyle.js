@@ -568,7 +568,10 @@ function matchentry(EL, entry) {
 }
 
 function applystyle(EL, style) {
-    Object.keys(style).forEach(function(prop) { EL.style[prop] = style[prop]; });
+    Object.keys(style).forEach(function(prop) {
+        EL.style[prop] = style[prop];
+    });
+    if (typeof STYLETABLERECORD === 'function') STYLETABLERECORD(EL, style);
 }
 
 

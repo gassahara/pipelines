@@ -35,10 +35,10 @@ function sendandawait(recipient, type, payload, timeout, responsetype, context) 
       throw undefErr;
     }
     if (V !== null && typeof V === 'object' && !Array.isArray(V) &&
-        Object.prototype.hasOwnProperty.call(V, 'GC') &&
         Object.prototype.hasOwnProperty.call(V, 'HTML') &&
         Object.prototype.hasOwnProperty.call(V, 'VIEWPORT') &&
-        Object.prototype.hasOwnProperty.call(V, 'TRIGGEROBSERVERINSTALLED')) {
+        Object.prototype.hasOwnProperty.call(V, 'ACTORREGISTRY') &&
+        Object.prototype.hasOwnProperty.call(V, 'SCRIPTTAGS')) {
       var sliceErr = new Error('[RESPONSE-SHAPE-VIOLATION] response for responsetype ' + responsetype +
         ' is the RENDERACTOR env slice (the response chain has been corrupted)');
       sliceErr.diagnostic = {
@@ -233,7 +233,7 @@ function registereventstage(stage, pipelinename, stagepath, env, options) {
     BRIEFCASE: stage.briefcase || {},
     OPTIONS: options || {}
   };
-  return sendandawait('RENDERACTOR', 'REGISTEREVENTLISTENER', payload, mailboxresolve('mailboxwaittimeout'), 'EVENTLISTENERREGISTERED')
+  return sendandawait('EVENTACTOR', 'REGISTEREVENTLISTENER', payload, mailboxresolve('mailboxwaittimeout'), 'EVENTLISTENERREGISTERED')
     .then(function(response) {
       if (response && response.error) {
         throw new Error('[registereventstage] Registration failed for ' + stage.id + ': ' + response.error);

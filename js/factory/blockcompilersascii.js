@@ -23,7 +23,8 @@ function ASCIIRESOLVESUBJECT(PROPS, ENV, SIG) {
 }
 
 function ASCIISEND(TYPE, PAYLOAD) {
-  return sendandawait('RENDERACTOR', TYPE, PAYLOAD,
+  var ACTOR = (typeof ACTORFORTYPE === 'function' && ACTORFORTYPE(TYPE)) || 'RENDERACTOR';
+  return sendandawait(ACTOR, TYPE, PAYLOAD,
     mailboxresolve('mailboxwaittimeout'), 'DOMRESULT')
     .then(function (RESPONSE) {
       if (RESPONSE && typeof RESPONSE === 'object' && RESPONSE.ERROR !== undefined) {

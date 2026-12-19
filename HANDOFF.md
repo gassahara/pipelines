@@ -81,11 +81,41 @@ Single strongly typed registration path is in place and enforced by the gates:
   boot E2E asserts `manifestdrift.length === 0`. Both gates green: 75 rows, 75 loaded,
   0 failures, 0 drift, `{ok:true, answer:42}`.
 
-### W3 ACTOR SPLIT (EVENTACTOR / STYLERACTOR / LAYOUTACTOR) — NOT STARTED
-Today event registration (`renderactorevents.js`, `registereventstage`, trigger registry in
-actorcore), style (`renderactorstyle.js` 843 lines) and layout (`renderactorhandlerlayout.js` 654,
-`renderactorrelayout.js` 617) all live under RENDERACTOR and route through DOMQUERY commands.
-Each new actor must keep its own element<->rule table and receive only messages.
+### W3 ACTOR SPLIT — DONE (EVENTACTOR / STYLERACTOR / LAYOUTACTOR)
+- `js/actors/eventactor.js` (new): trigger registry, window/document observers, trigger fire,
+  GC scheduling, the event monitor block `EVENTMONITORBLOCK` (stack of fired events, capped at
+  256, `EVENTMONITOR()` accessor), own slice `ENSUREEVENTSLICE(env,'events')`, handlers
+  `EVENTHANDLER_REGISTEREVENTLISTENER` / `EVENTHANDLER_UNREGISTERTRIGGER`, dispatch
+  `EVENTBEHAVIOR`, facade `EVENTFACADE`. `renderactorevents.js` deleted; its two handlers and
+  types moved out of `renderactorhandlerio.js`. Sends to HYPERVISORACTOR now carry sender
+  `EVENTACTOR`. State is persisted in EVENTACTOR's own actor state (`{ENV: NEXTENV, RESPONSE}`),
+  no WORLDMAPACTOR UPDATE backchannel. `pipelineorchestration.registereventstage` sends to
+  `EVENTACTOR`; `EVENTLISTENERREGISTERED` reply type moved here.
+- `js/actors/styleractor.js` (new): element -> style table in `STYLETABLEBLOCK`
+  (`STYLETABLE`, `STYLETABLEGET`, `STYLETABLERECORD`, `STYLETABLECLEAR`), context/content
+  descriptor `styledcontextofl(EL)` (tag/id/class/parent tag+id/text content), slice
+  `ENSURESTYLESLICE`, `STYLEBEHAVIOR` + `REGISTERDISPATCH('STYLERACTOR', ...)`, `STYLEFACADE`.
+  Style table is written from `applystyle` (rule application) and `applystylemap` (direct sets).
+  17 messages re-bound to STYLERACTOR: REWRITESTYLEATTRS, CONSOLIDATESTYLES, SETSTYLES, SETSTYLE,
+  GETSTYLE, PALETTEGENERATE, SETACCENT, OPTIMIZECONTRAST/HARMONY/TEXTVISIBILITY/BUTTONVISIBILITY,
+  VERIFYCONTRAST/TEXTVISIBILITY/BUTTONVISIBILITY/HARMONY, CHECKFOCUSVISIBILITY, LEGIBILITYAUDIT.
+- `js/actors/layoutactor.js` (new): element -> layout table in `LAYOUTTABLEBLOCK`
+  (`LAYOUTTABLE`, `LAYOUTTABLEGET`, `LAYOUTTABLERECORD`, `LAYOUTTABLECLEAR`), `layoutcontextofl`,
+  `ENSURELAYOUTSLICE`, `LAYOUTBEHAVIOR`, `LAYOUTFACADE`. 18 messages re-bound to LAYOUTACTOR:
+  CHECK*/CORRECT* overflow/spacing/overlap/scrollability/controlledoverlay, PANELAYOUT,
+  LAYOUTRECTIFY, ELEMENTCENSUS, GETLAYOUT, GETPOSITION, SETPOSITION, SETLAYOUT, RELAYOUT,
+  PANELMEASURE. Table recorded by PANELAYOUT and applystylemap('self').
+- Routing is vocabulary-derived: `ACTORFORTYPE(type)` (mailactor) returns the unique owner actor
+  from `MAILACTORVOCABULARY` (null if unbound or ambiguous); `DOMQUERYACTORFOR(msgtype)`
+  (blockcompilersblocks) routes DOMQUERY sends; LAYOUTSEND/ASCIISEND/CONTAINERSEND resolve
+  actor via ACTORFORTYPE; LEGIBILITYSEND targets STYLERACTOR, ELEMENTCENSUS targets LAYOUTACTOR,
+  SETACCENT targets STYLERACTOR. `DOMQUERYMSGTYPEFOR` now validates via ACTORFORTYPE.
+- RENDERACTOR slice shrunk to `{HTML, VIEWPORT, ACTORREGISTRY, SCRIPTTAGS}` (event fields moved
+  to EVENTACTOR); the response-shape guard in sendandawait and blockcompilersblocks updated to
+  those keys.
+- Gate proof: bootcheck fixture now sends SETSTYLES to STYLERACTOR and asserts the style table
+  recorded `color:red` plus ACTORFORTYPE maps SETSTYLES->STYLERACTOR, SETLAYOUT->LAYOUTACTOR,
+  REGISTEREVENTLISTENER->EVENTACTOR, RENDER->RENDERACTOR. Both gates green (77 rows).
 
 ### W4 COMPILER (single descent-parser blockcompiler) — NOT STARTED
 Current chain: `compileblock` (blockcompiler.js:150) -> `constants.compilers[type]` -> `wrapcompiledfn`

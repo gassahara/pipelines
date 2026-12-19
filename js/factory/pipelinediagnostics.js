@@ -59,7 +59,7 @@ function setaccent(selector, accentref, palette, prop) {
   
   
 
-  SENDINSTRUCTION('RENDERACTOR', 'SETACCENT', {
+  SENDINSTRUCTION('STYLERACTOR', 'SETACCENT', {
     SELECTOR: selector,
     PROP: cssprop,
     HEX: hex,

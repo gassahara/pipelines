@@ -101,11 +101,6 @@ function ENSURERENDERSLICE(ENV) {
       HTML: '',
       VIEWPORT: null,
       ACTORREGISTRY: null,
-      GC: (typeof CREATEGARBAGECOLLECTOR === 'function' ? CREATEGARBAGECOLLECTOR() : {}),
-      TRIGGEROBSERVERINSTALLED: false,
-      TRIGGERGCSCHEDULED: false,
-      TRIGGERS: (typeof CREATETRIGGERREGISTRY === 'function' ? CREATETRIGGERREGISTRY() : null),
-      TRIGGEROBSERVERS: {},
       SCRIPTTAGS: []
     };
   });

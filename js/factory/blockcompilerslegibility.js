@@ -72,14 +72,14 @@ function LEGIBILITYSEND(SUBJECT, PROPS, PASS, CENSUS) {
   };
   if (SUBJECT.FORM === 'element') payload.ID = SUBJECT.SUBJECT;
   else payload.VALUE = SUBJECT.SUBJECT;
-  return sendandawait('RENDERACTOR', 'LEGIBILITYAUDIT', payload, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT');
+  return sendandawait('STYLERACTOR', 'LEGIBILITYAUDIT', payload, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT');
 }
 
 function LEGIBILITYCENSUSOF(SUBJECT) {
   var PAYLOAD = { ANCESTORS: 3, SIBLINGS: false };
   if (SUBJECT.FORM === 'element') PAYLOAD.ID = SUBJECT.SUBJECT;
   else PAYLOAD.VALUE = SUBJECT.SUBJECT;
-  return sendandawait('RENDERACTOR', 'ELEMENTCENSUS', PAYLOAD,
+  return sendandawait('LAYOUTACTOR', 'ELEMENTCENSUS', PAYLOAD,
     mailboxresolve('mailboxwaittimeout'), 'DOMRESULT')
     .then(function (RESPONSE) {
       if (RESPONSE && typeof RESPONSE === 'object' && RESPONSE.ERROR !== undefined) {
