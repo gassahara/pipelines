@@ -224,6 +224,24 @@ parameter names or are positional value objects):
   (e.g. `SENDINSTRUCTION`, `REGISTERACTORMESSAGE`); new code follows lowercase keys. A full
   rename is a separate mechanical pass.
 
+## 3e. COMPACTION ITERATION (data + handler consolidation)
+
+- Compacted LEGIBILITYPROFILE (`core.js`): rows/families/extra/notes/excluded are stored as
+  compact value arrays and expanded at load by `legibilityrowsfrom(FIELDS, ROWS)` —
+  22,657 -> 14,230 bytes.
+- Compacted DOMQUERYCOMMANDS (`renderactors.js`): 40 command rows rebuilt by `domquerycmd(...)`
+  from typed tuples — 9,925 -> 5,534 bytes.
+- Consolidated layout check/correct handlers (`layoutengine.js`): `LAYOUTWITHROOT`,
+  `LAYOUTVIEWPORT`, `LAYOUTMINGAP` + `REGISTERLAYOUTCHECK` replace repeated root/option/core
+  preambles and 10 duplicated REGISTER calls (1474 -> 1441 lines).
+- Consolidated `ISSETTLED`/`ISSETTLEDTASK` (identical task settle predicate) in
+  `runtimeactors.js`.
+- Removed remaining dead TX exports (`txismembertext`, `txismdline`, `txdoc`, `txfieldwhy`,
+  `txlistfromtree`, `txheadingvalue`, `txlisttexts`, `txclonefield`, `txpicktext`,
+  `TXENTITIES`) and unused `maybealgebra`, `MOTION*VALUES`, `YJRULEEFFECTS`,
+  `blockinterfacetypes`.
+- Size: 996,835 B / 25,194 lines / 18 files. Gates green (17 rows, 16/16 boot probes).
+
 ## 3d. TYPED BLOCK INTERFACES + PARSER/RUNNER CONSOLIDATION (function-level)
 
 - **Typed block interfaces replace registration** (`factory/foundation.js`):

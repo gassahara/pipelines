@@ -4,7 +4,7 @@ var pipelinesmanifest = [
 
     ],
     provides: [
-      'BLOCKINTERFACESBLOCK', 'blockparams', 'blockparamallowed', 'makeblockinterface', 'blockinterface', 'getblockinterface', 'getblockinterfaces', 'blockinterfacetypes', 'validateblockparams',
+      'BLOCKINTERFACESBLOCK', 'blockparams', 'blockparamallowed', 'makeblockinterface', 'blockinterface', 'getblockinterface', 'getblockinterfaces',  'validateblockparams',
       'MAILBOXCONFIG',
       'MAILBOXCONFIGFIELDORDER',
       'MAILBOXCONFIGBLOCK',
@@ -59,9 +59,7 @@ var pipelinesmanifest = [
       'logdebug',
       'just',
       'nothing',
-      'fromnullable',
       'getorelselazy',
-      'maybealgebra',
       'evalstackidentity',
       'initialevalstack',
       'pushframe',
@@ -86,7 +84,6 @@ var pipelinesmanifest = [
       'yjattrsof',
       'yjtextof',
       'yjsubnodes',
-      'YJRULEEFFECTS',
       'YJRULEStages',
       'yjrulestage',
       'yjtruletagalias',

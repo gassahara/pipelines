@@ -31,14 +31,7 @@ var PERSISTTIMER = null;
 var PERSISTMAXTIMER = null;
 var PERSISTPENDING = false;
 
-function ISSETTLEDTASK(TASK) {
-  if (!TASK) return false;
-  var S = TASK.STATUS;
-  var TERMINAL = S === 'EXECUTED' || S === 'FAILED' || S === 'CANCELLED' || S === 'STOPPED';
-  if (!TERMINAL) return false;
-  var C = TASK.CONSUMERS || [];
-  return C.length === 0;
-}
+function ISSETTLEDTASK(TASK) { return ISSETTLED(TASK); }
 
 function ISUNUSEDKEY(KEY, ENV) {
   if (FRAMEWORKKEYS[KEY] === true) return false;
@@ -975,10 +968,8 @@ function NEXTTASKID(EXECSLICE) {
 function ISSETTLED(TASK) {
   if (!TASK) return false;
   var S = TASK.STATUS;
-  var TERMINAL = S === 'EXECUTED' || S === 'FAILED' || S === 'CANCELLED' || S === 'STOPPED';
-  if (!TERMINAL) return false;
-  var CONSUMERS = TASK.CONSUMERS || [];
-  return CONSUMERS.length === 0;
+  if (S !== 'EXECUTED' && S !== 'FAILED' && S !== 'CANCELLED' && S !== 'STOPPED') return false;
+  return (TASK.CONSUMERS || []).length === 0;
 }
 
 function SWEEPSETTLEDTASKS(EXECSLICE) {

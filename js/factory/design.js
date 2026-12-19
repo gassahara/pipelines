@@ -966,30 +966,6 @@ var MOTIONKINDVALUES = Object.freeze((function () {
   return OUT;
 })());
 
-var MOTIONCMDVALUES = Object.freeze((function () {
-  var OUT = {};
-  Object.keys(MOTIONCMDS).forEach(function (K) { OUT[MOTIONCMDS[K]] = MOTIONCMDS[K]; });
-  return OUT;
-})());
-
-var MOTIONCLOCKVALUES = Object.freeze((function () {
-  var OUT = {};
-  Object.keys(MOTIONCLOCKS).forEach(function (K) { OUT[MOTIONCLOCKS[K]] = MOTIONCLOCKS[K]; });
-  return OUT;
-})());
-
-var MOTIONEASINGVALUES = Object.freeze((function () {
-  var OUT = {};
-  Object.keys(MOTIONEASINGS).forEach(function (K) { OUT[MOTIONEASINGS[K]] = MOTIONEASINGS[K]; });
-  return OUT;
-})());
-
-var MOTIONUNITVALUES = Object.freeze((function () {
-  var OUT = {};
-  ['', 'px', 'em', 'rem', '%', 's', 'ms', 'deg', 'rad'].forEach(function (U) { OUT[U] = U; });
-  return OUT;
-})());
-
 var MOTIONEASERFUNCTIONS = Object.freeze((function () {
   var OUT = {};
   OUT[MOTIONEASINGS.LINEAR] = function (PHASE) { return PHASE; };

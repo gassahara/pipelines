@@ -1607,10 +1607,6 @@ function getblockinterfaces() {
   return BLOCKINTERFACESBLOCK.current;
 }
 
-function blockinterfacetypes() {
-  return Object.freeze(Object.keys(BLOCKINTERFACESBLOCK.current));
-}
-
 function validateblockparams(IFACE, BLOCK) {
   if (!IFACE || !BLOCK) return true;
   var P = IFACE.params;

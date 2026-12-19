@@ -463,27 +463,7 @@ function txdetect(v) {
     return 'unknown';
 }
 
-function txismembertext(s) {
-    if (typeof s !== 'string') return false;
-    var f = txdetect(s);
-    return f === 'md' || f === 'json';
-}
-
-function txismdline(line) {
-    var t = String(line);
-    var i = 0;
-    while (i < t.length && t.charAt(i) === ' ') i++;
-    var s = t.slice(i);
-    if (typeof txmdheading === 'function' && txmdheading(s)) return true;
-    var c = s.charAt(0);
-    return (c === '-' || c === '*' || c === '+') && s.charAt(1) === ' ' && s.length > 2;
-}
-
 var TXSTRUCT = Object.freeze(['{', '}', '[', ']', ',', '"']);
-
-var TXENTITIES = Object.freeze([
-    ['&quot;', '"'], ['&#39;', "'"], ['&amp;', '&'], ['&lt;', '<'], ['&gt;', '>']
-]);
 
 function txisnumbertext(t) {
     var s = String(t);
@@ -712,10 +692,6 @@ function txwf(s) {
     if (t.length === 0) return false;
     if (txjsonend(t, 0) !== t.length - 1) return false;
     return txdocumentnode(t) !== null;
-}
-
-function txdoc(s) {
-    return txdocat(s) !== null;
 }
 
 function txclassifyvalue(s) {
@@ -1175,15 +1151,6 @@ function txinlist(list, value) {
     return false;
 }
 
-function txfieldwhy(rule) {
-    if (!rule || typeof rule !== 'object' || Array.isArray(rule)) return 'not-a-field';
-    if (typeof rule.id !== 'string' || rule.id.length === 0) return 'missing-id';
-    if (typeof rule.key !== 'string' || rule.key.length === 0) return 'missing-key';
-    if (!txinlist(TXFIELDVOCAB.from, rule.from)) return 'unknown-from';
-    if (!txinlist(TXFIELDVOCAB.pick, rule.pick)) return 'unknown-pick';
-    return '';
-}
-
 function txlabelnormal(s) {
     var t = String(s === null || s === undefined ? '' : s);
     var start = 0;
@@ -1256,59 +1223,3 @@ function txlistitems(node) {
     });
 }
 
-function txlistfromtree(tree, key) {
-    var want = txlabelnormal(key);
-    var heading = txfirstwhere(tree, function (n) {
-        return txisheading(n) && txlabelnormal(txtextof(n)) === want;
-    });
-    if (heading) {
-        var search = null;
-        txwalkall(tree, function (n) {
-            if (search !== null) return;
-            var kids = Array.isArray(n.children) ? n.children : [];
-            for (var i = 0; i < kids.length; i++) {
-                if (kids[i] === heading) {
-                    for (var j = i + 1; j < kids.length; j++) {
-                        if (txsignificant(kids[j])) { search = kids[j]; return; }
-                    }
-                }
-            }
-        });
-        var list = txlistitems(search);
-        if (list) return list;
-    }
-    var dd = txpairvalue(tree, key);
-    if (dd) return txlistitems(dd);
-    return null;
-}
-
-function txheadingvalue(tree, key) {
-    var want = txlabelnormal(key);
-    var h = txfirstwhere(tree, function (n) {
-        return txisheading(n) && txlabelnormal(txtextof(n)) === want;
-    });
-    return h ? h : null;
-}
-
-function txlisttexts(list) {
-    var out = [];
-    if (!list) return out;
-    var kids = Array.isArray(list.children) ? list.children : [];
-    for (var i = 0; i < kids.length; i++) {
-        if (kids[i] && kids[i].tag === 'li') out.push(txtextof(kids[i]).trim());
-    }
-    return out;
-}
-
-function txclonefield(rule) {
-    var out = {};
-    var keys = Object.keys(rule);
-    for (var i = 0; i < keys.length; i++) out[keys[i]] = rule[keys[i]];
-    return Object.freeze(out);
-}
-
-function txpicktext(node) {
-    if (!node) return null;
-    var t = txtextof(node).trim();
-    return t.length === 0 ? null : t;
-}

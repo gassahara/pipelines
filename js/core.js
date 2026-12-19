@@ -560,10 +560,6 @@ var nothing = function() {
     };
 };
 
-var fromnullable = function(val) {
-    return (val === null || val === undefined) ? nothing() : just(val);
-};
-
 var getorelselazy = function(maybe, fn) {
     if (maybe.tag === 'just') return maybe.value;
     if (typeof fn !== 'function') {
@@ -572,18 +568,6 @@ var getorelselazy = function(maybe, fn) {
     return fn();
 };
 
-var maybealgebra = Object.freeze({
-    type: 'maybe',
-    typeconstructor: 't → maybe<t>',
-    unit: 'just',
-    bind: 'chain',
-    map: 'map',
-    leftidentity: 'proven',
-    rightidentity: 'proven',
-    associativity: 'proven',
-    functorlaw: 'proven',
-    verificationmethod: 'kleisli audit §3.1'
-});
 function evalstackidentity(value) {
     return value;
 }
@@ -1371,148 +1355,152 @@ var colorpalettes = {
 function colorcoreof(SC) {
   return (SC && SC.color && SC.color.core) || (typeof colorcore !== 'undefined' ? colorcore : null);
 }
-var LEGIBILITYPROFILE = Object.freeze({
-  version: 'wcag22+wcag30wd/6',
-  defaults: Object.freeze({ profile: 'aa', maxpasses: 8, mingap: 12 }),
-  profiles: Object.freeze({
-    aa: Object.freeze({ levels: Object.freeze(['A', 'AA']) }),
-    aaa: Object.freeze({ levels: Object.freeze(['A', 'AA', 'AAA']) }),
-    compound: Object.freeze({ levels: Object.freeze(['A', 'AA', 'AAA']) })
-  }),
-  rows: Object.freeze([
-    { ROW: 'L01', ORDER: 1, CONCERN: 'colour', DOC: 'WCAG22', SC: '1.4.3', LEVEL: 'AA', METRIC: 'wcag2-ratio', SCOPE: 'CONTEXT', THRESHOLD: 4.5, UNIT: 'ratio', EXEMPT: ['incidental', 'logotype'], FIX: 'text-foreground', ANNOTATE: 'contrast', STATUS: 'VERIFIED', EVIDENCE: 'D2:560-572' },
-    { ROW: 'L02', ORDER: 2, CONCERN: 'colour', DOC: 'WCAG22', SC: '1.4.3', LEVEL: 'AA', METRIC: 'wcag2-ratio', SCOPE: 'CONTEXT', THRESHOLD: 3.0, UNIT: 'ratio', EXEMPT: ['incidental', 'logotype'], FIX: 'text-foreground', ANNOTATE: 'contrast-large', STATUS: 'VERIFIED', EVIDENCE: 'D2:562-564,2367-2369' },
-    { ROW: 'L03', ORDER: 3, CONCERN: 'colour', DOC: 'WCAG22', SC: '1.4.6', LEVEL: 'AAA', METRIC: 'wcag2-ratio', SCOPE: 'CONTEXT', THRESHOLD: 7.0, UNIT: 'ratio', EXEMPT: ['incidental', 'logotype'], FIX: 'text-foreground', ANNOTATE: 'contrast-enhanced', STATUS: 'VERIFIED', EVIDENCE: 'D2:611-623' },
-    { ROW: 'L04', ORDER: 4, CONCERN: 'colour', DOC: 'WCAG22', SC: '1.4.11', LEVEL: 'AA', METRIC: 'wcag2-ratio-nontext', SCOPE: 'CONTEXT', THRESHOLD: 3.0, UNIT: 'ratio', EXEMPT: ['inactive', 'ua-determined'], FIX: 'component-boundary', ANNOTATE: 'nontext-contrast', STATUS: 'VERIFIED', EVIDENCE: 'D2:715-721' },
-    { ROW: 'L06', ORDER: 5, CONCERN: 'colour', DOC: 'WCAG22', SC: '1.4.1', LEVEL: 'A', METRIC: 'semantics', SCOPE: 'CONTEXT', THRESHOLD: 1, UNIT: 'boolean', EXEMPT: [], FIX: 'underline', ANNOTATE: 'not-colour-only', STATUS: 'VERIFIED', EVIDENCE: 'D2:534' },
-    { ROW: 'L07', ORDER: 6, CONCERN: 'size', DOC: 'HOUSE', SC: null, LEVEL: 'HOUSE', METRIC: 'spacing', SCOPE: 'CONTEXT', THRESHOLD: 12, UNIT: 'px', EXEMPT: [], FIX: 'font-size', ANNOTATE: 'text-size', STATUS: 'HOUSE', EVIDENCE: 'renderactorstyle.js:784' },
-    { ROW: 'L08', ORDER: 7, CONCERN: 'size', DOC: 'WCAG22', SC: '1.4.12', LEVEL: 'AA', METRIC: 'spacing', SCOPE: 'CONTEXT', THRESHOLD: 1.5, UNIT: 'ratio', EXEMPT: ['script-exempt'], FIX: 'line-height', ANNOTATE: 'text-spacing', STATUS: 'PROXY', EVIDENCE: 'D2:732' },
-    { ROW: 'L09', ORDER: 8, CONCERN: 'size', DOC: 'WCAG22', SC: '1.4.12', LEVEL: 'AA', METRIC: 'spacing', SCOPE: 'CONTEXT', THRESHOLD: 2.0, UNIT: 'ratio', EXEMPT: ['script-exempt'], FIX: 'paragraph-spacing', ANNOTATE: 'text-spacing', STATUS: 'PROXY', EVIDENCE: 'D2:733' },
-    { ROW: 'L10', ORDER: 9, CONCERN: 'size', DOC: 'WCAG22', SC: '1.4.12', LEVEL: 'AA', METRIC: 'spacing', SCOPE: 'CONTEXT', THRESHOLD: 0.12, UNIT: 'em', EXEMPT: ['script-exempt'], FIX: 'letter-spacing', ANNOTATE: 'text-spacing', STATUS: 'PROXY', EVIDENCE: 'D2:734' },
-    { ROW: 'L11', ORDER: 10, CONCERN: 'size', DOC: 'WCAG22', SC: '1.4.12', LEVEL: 'AA', METRIC: 'spacing', SCOPE: 'CONTEXT', THRESHOLD: 0.16, UNIT: 'em', EXEMPT: ['script-exempt'], FIX: 'word-spacing', ANNOTATE: 'text-spacing', STATUS: 'PROXY', EVIDENCE: 'D2:735' },
-    { ROW: 'L12', ORDER: 11, CONCERN: 'size', DOC: 'WCAG22', SC: '1.4.8', LEVEL: 'AAA', METRIC: 'size', SCOPE: 'CONTEXT', THRESHOLD: 80, UNIT: 'characters', EXEMPT: [], FIX: null, ANNOTATE: 'line-length', STATUS: 'VERIFIED', EVIDENCE: 'D2:660' },
-    { ROW: 'L13', ORDER: 12, CONCERN: 'size', DOC: 'WCAG22', SC: '1.4.8', LEVEL: 'AAA', METRIC: 'size', SCOPE: 'CONTEXT', THRESHOLD: 1, UNIT: 'boolean', EXEMPT: [], FIX: 'text-align', ANNOTATE: 'justification', STATUS: 'VERIFIED', EVIDENCE: 'D2:661' },
-    { ROW: 'L14', ORDER: 13, CONCERN: 'layout', DOC: 'WCAG22', SC: '1.4.10', LEVEL: 'AA', METRIC: 'structure', SCOPE: 'CONTEXT', THRESHOLD: 320, UNIT: 'px', EXEMPT: ['two-dimensional'], FIX: null, ANNOTATE: 'reflow', STATUS: 'VERIFIED', EVIDENCE: 'D2:693-706' },
-    { ROW: 'L15', ORDER: 14, CONCERN: 'layout', DOC: 'WCAG22', SC: '1.4.10', LEVEL: 'AA', METRIC: 'structure', SCOPE: 'CONTEXT', THRESHOLD: 1, UNIT: 'boolean', EXEMPT: ['two-dimensional'], FIX: null, ANNOTATE: 'clipping', STATUS: 'PROXY', EVIDENCE: 'D2:693' },
-    { ROW: 'L16', ORDER: 15, CONCERN: 'layout', DOC: 'HOUSE', SC: null, LEVEL: 'HOUSE', METRIC: 'structure', SCOPE: 'CONTEXT', THRESHOLD: 12, UNIT: 'px', EXEMPT: [], FIX: null, ANNOTATE: 'block-gap', STATUS: 'HOUSE', EVIDENCE: 'renderactorcorrections.js:32' },
-    { ROW: 'L17', ORDER: 16, CONCERN: 'layout', DOC: 'HOUSE', SC: null, LEVEL: 'HOUSE', METRIC: 'structure', SCOPE: 'CONTEXT', THRESHOLD: 1, UNIT: 'boolean', EXEMPT: [], FIX: null, ANNOTATE: 'overlap', STATUS: 'HOUSE', EVIDENCE: 'renderactorcorrections.js:82-94' },
-    { ROW: 'L18', ORDER: 17, CONCERN: 'layout', DOC: 'HOUSE', SC: null, LEVEL: 'HOUSE', METRIC: 'structure', SCOPE: 'CONTEXT', THRESHOLD: 1, UNIT: 'boolean', EXEMPT: [], FIX: null, ANNOTATE: 'overlay-zindex', STATUS: 'HOUSE', EVIDENCE: 'renderactorcorrections.js:117-122' },
-    { ROW: 'L19', ORDER: 18, CONCERN: 'target', DOC: 'WCAG22', SC: '2.5.8', LEVEL: 'AA', METRIC: 'target', SCOPE: 'CONTEXT', THRESHOLD: 24, UNIT: 'px', EXEMPT: ['spacing-circle', 'equivalent', 'inline', 'ua-determined', 'essential'], FIX: 'min-target', ANNOTATE: 'target-size', STATUS: 'VERIFIED', EVIDENCE: 'D2:1299-1314' },
-    { ROW: 'L20', ORDER: 19, CONCERN: 'target', DOC: 'WCAG22', SC: '2.5.5', LEVEL: 'AAA', METRIC: 'target', SCOPE: 'CONTEXT', THRESHOLD: 44, UNIT: 'px', EXEMPT: ['equivalent', 'inline', 'ua-determined', 'essential'], FIX: 'min-target', ANNOTATE: 'target-size', STATUS: 'VERIFIED', EVIDENCE: 'D2:1252-1264' },
-    { ROW: 'L21', ORDER: 20, CONCERN: 'focus', DOC: 'WCAG22', SC: '2.4.7', LEVEL: 'AA', METRIC: 'focus', SCOPE: 'STATE', THRESHOLD: 1, UNIT: 'boolean', EXEMPT: [], FIX: 'outline', ANNOTATE: 'focus-visible', STATUS: 'PROXY', EVIDENCE: 'D2:1070' },
-    { ROW: 'L22', ORDER: 21, CONCERN: 'focus', DOC: 'WCAG22', SC: '2.4.11', LEVEL: 'AA', METRIC: 'focus', SCOPE: 'STATE', THRESHOLD: 1, UNIT: 'boolean', EXEMPT: ['user-revealable'], FIX: null, ANNOTATE: 'focus-obscured', STATUS: 'VERIFIED', EVIDENCE: 'D2:1116-1124' },
-    { ROW: 'L23', ORDER: 22, CONCERN: 'organization', DOC: 'WCAG22', SC: '1.3.1', LEVEL: 'A', METRIC: 'structure', SCOPE: 'CONTENT', THRESHOLD: 1, UNIT: 'sequence', EXEMPT: [], FIX: null, ANNOTATE: 'heading-order', STATUS: 'PROXY', EVIDENCE: 'D2:462' },
-    { ROW: 'L24', ORDER: 23, CONCERN: 'organization', DOC: 'WCAG22', SC: '1.3.1', LEVEL: 'A', METRIC: 'structure', SCOPE: 'CONTENT', THRESHOLD: 1, UNIT: 'boolean', EXEMPT: [], FIX: null, ANNOTATE: 'landmarks', STATUS: 'PROXY', EVIDENCE: 'D2:462' },
-    { ROW: 'L25', ORDER: 24, CONCERN: 'organization', DOC: 'WCAG22', SC: '1.3.1', LEVEL: 'A', METRIC: 'structure', SCOPE: 'CONTENT', THRESHOLD: 1, UNIT: 'boolean', EXEMPT: [], FIX: null, ANNOTATE: 'list-structure', STATUS: 'PROXY', EVIDENCE: 'D2:462' },
-    { ROW: 'L26', ORDER: 25, CONCERN: 'organization', DOC: 'WCAG22', SC: '1.3.1', LEVEL: 'A', METRIC: 'structure', SCOPE: 'CONTENT', THRESHOLD: 1, UNIT: 'boolean', EXEMPT: [], FIX: null, ANNOTATE: 'table-headers', STATUS: 'PROXY', EVIDENCE: 'D2:462' },
-    { ROW: 'L27', ORDER: 26, CONCERN: 'organization', DOC: 'WCAG22', SC: '3.1.1', LEVEL: 'A', METRIC: 'language', SCOPE: 'CONTENT', THRESHOLD: 1, UNIT: 'boolean', EXEMPT: [], FIX: null, ANNOTATE: 'page-language', STATUS: 'VERIFIED', EVIDENCE: 'D2:1342' },
-    { ROW: 'L28', ORDER: 27, CONCERN: 'organization', DOC: 'WCAG22', SC: '2.4.2', LEVEL: 'A', METRIC: 'structure', SCOPE: 'CONTENT', THRESHOLD: 1, UNIT: 'boolean', EXEMPT: [], FIX: null, ANNOTATE: 'page-title', STATUS: 'VERIFIED', EVIDENCE: 'D2:1025' },
-    { ROW: 'L29', ORDER: 28, CONCERN: 'semantics', DOC: 'WCAG22', SC: '1.3.1', LEVEL: 'A', METRIC: 'semantics', SCOPE: 'CONTEXT', THRESHOLD: 1, UNIT: 'string', EXEMPT: [], FIX: null, ANNOTATE: 'derived-kind', STATUS: 'PROXY', EVIDENCE: 'D2:462' },
-    { ROW: 'L30', ORDER: 29, CONCERN: 'semantics', DOC: 'WCAG22', SC: '4.1.2', LEVEL: 'A', METRIC: 'semantics', SCOPE: 'CONTENT', THRESHOLD: 1, UNIT: 'boolean', EXEMPT: ['spec-standard'], FIX: null, ANNOTATE: 'accessible-name', STATUS: 'VERIFIED', EVIDENCE: 'D2:1642-1646' },
-    { ROW: 'L31', ORDER: 30, CONCERN: 'meta', DOC: 'HOUSE', SC: null, LEVEL: 'HOUSE', METRIC: 'semantics', SCOPE: 'SELF', THRESHOLD: 1, UNIT: 'string', EXEMPT: [], FIX: null, ANNOTATE: 'provenance', STATUS: 'HOUSE', EVIDENCE: 'legibilityprofile.js' },
-    { ROW: 'L32', ORDER: 31, CONCERN: 'focus', DOC: 'WCAG22', SC: '2.4.13', LEVEL: 'AAA', METRIC: 'focus', SCOPE: 'STATE', THRESHOLD: 3.0, UNIT: 'ratio', EXEMPT: ['ua-determined', 'spec-standard'], FIX: null, ANNOTATE: 'focus-appearance', STATUS: 'PROXY', EVIDENCE: 'D2:1146-1154' },
-    { ROW: 'L33', ORDER: 32, CONCERN: 'semantics', DOC: 'WCAG22', SC: '1.1.1', LEVEL: 'A', METRIC: 'content', SCOPE: 'CONTENT', THRESHOLD: 1, UNIT: 'boolean', EXEMPT: ['decorative-role'], FIX: null, ANNOTATE: 'alt', STATUS: 'VERIFIED', EVIDENCE: 'D2:319-360' },
-    { ROW: 'L34', ORDER: 33, CONCERN: 'organization', DOC: 'WCAG22', SC: '1.3.1', LEVEL: 'A', METRIC: 'structure', SCOPE: 'CONTENT', THRESHOLD: 1, UNIT: 'boolean', EXEMPT: [], FIX: null, ANNOTATE: 'fieldset-legend', STATUS: 'PROXY', EVIDENCE: 'D2:462' },
-    { ROW: 'L35', ORDER: 34, CONCERN: 'organization', DOC: 'WCAG22', SC: '1.3.1', LEVEL: 'A', METRIC: 'structure', SCOPE: 'CONTENT', THRESHOLD: 1, UNIT: 'boolean', EXEMPT: [], FIX: null, ANNOTATE: 'th-scope', STATUS: 'PROXY', EVIDENCE: 'D2:462' },
-    { ROW: 'L36', ORDER: 35, CONCERN: 'layout', DOC: 'WCAG22', SC: '1.3.2', LEVEL: 'A', METRIC: 'structure', SCOPE: 'CONTEXT', THRESHOLD: 1, UNIT: 'sequence', EXEMPT: ['positioned-reordered'], FIX: null, ANNOTATE: 'dom-order', STATUS: 'PROXY', EVIDENCE: 'D2:490-500' },
-    { ROW: 'L37', ORDER: 36, CONCERN: 'semantics', DOC: 'WCAG22', SC: '1.3.5', LEVEL: 'AA', METRIC: 'forms', SCOPE: 'CONTENT', THRESHOLD: 1, UNIT: 'boolean', EXEMPT: ['no-known-purpose'], FIX: null, ANNOTATE: 'autocomplete', STATUS: 'VERIFIED', EVIDENCE: 'D2:560' },
-    { ROW: 'L38', ORDER: 37, CONCERN: 'semantics', DOC: 'WCAG22', SC: '1.4.5', LEVEL: 'AA', METRIC: 'content', SCOPE: 'CONTENT', THRESHOLD: 1, UNIT: 'boolean', EXEMPT: ['logotype'], FIX: null, ANNOTATE: 'image-of-text', STATUS: 'PROXY', EVIDENCE: 'D2:592' },
-    { ROW: 'L39', ORDER: 38, CONCERN: 'layout', DOC: 'WCAG22', SC: '1.4.13', LEVEL: 'AA', METRIC: 'motion', SCOPE: 'STATE', THRESHOLD: 1, UNIT: 'boolean', EXEMPT: ['user-revealable'], FIX: null, ANNOTATE: 'hover-content', STATUS: 'PROXY', EVIDENCE: 'D2:759' },
-    { ROW: 'L40', ORDER: 39, CONCERN: 'semantics', DOC: 'WCAG22', SC: '2.1.1', LEVEL: 'A', METRIC: 'forms', SCOPE: 'CONTENT', THRESHOLD: 1, UNIT: 'boolean', EXEMPT: ['native-control'], FIX: null, ANNOTATE: 'keyboard', STATUS: 'PROXY', EVIDENCE: 'D2:900' },
-    { ROW: 'L41', ORDER: 40, CONCERN: 'layout', DOC: 'WCAG22', SC: '2.2.2', LEVEL: 'A', METRIC: 'motion', SCOPE: 'CONTEXT', THRESHOLD: 5, UNIT: 'seconds', EXEMPT: ['user-initiated'], FIX: null, ANNOTATE: 'animation', STATUS: 'PROXY', EVIDENCE: 'D2:960' },
-    { ROW: 'L42', ORDER: 41, CONCERN: 'organization', DOC: 'WCAG22', SC: '2.4.1', LEVEL: 'A', METRIC: 'structure', SCOPE: 'CONTENT', THRESHOLD: 1, UNIT: 'boolean', EXEMPT: ['landmark-set'], FIX: null, ANNOTATE: 'bypass', STATUS: 'VERIFIED', EVIDENCE: 'D2:1010' },
-    { ROW: 'L43', ORDER: 42, CONCERN: 'organization', DOC: 'WCAG22', SC: '2.4.3', LEVEL: 'A', METRIC: 'structure', SCOPE: 'CONTEXT', THRESHOLD: 1, UNIT: 'sequence', EXEMPT: [], FIX: 'tabindex', ANNOTATE: 'focus-order', STATUS: 'VERIFIED', EVIDENCE: 'D2:1034' },
-    { ROW: 'L44', ORDER: 43, CONCERN: 'semantics', DOC: 'WCAG22', SC: '2.4.4', LEVEL: 'A', METRIC: 'content', SCOPE: 'CONTENT', THRESHOLD: 1, UNIT: 'boolean', EXEMPT: ['image-link-named'], FIX: null, ANNOTATE: 'link-purpose', STATUS: 'VERIFIED', EVIDENCE: 'D2:1046' },
-    { ROW: 'L45', ORDER: 44, CONCERN: 'semantics', DOC: 'WCAG22', SC: '2.4.6', LEVEL: 'AA', METRIC: 'content', SCOPE: 'CONTENT', THRESHOLD: 1, UNIT: 'boolean', EXEMPT: [], FIX: null, ANNOTATE: 'heading-text', STATUS: 'VERIFIED', EVIDENCE: 'D2:1058' },
-    { ROW: 'L46', ORDER: 45, CONCERN: 'organization', DOC: 'WCAG22', SC: '2.4.10', LEVEL: 'AAA', METRIC: 'structure', SCOPE: 'CONTENT', THRESHOLD: 1, UNIT: 'boolean', EXEMPT: ['single-section'], FIX: null, ANNOTATE: 'section-headings', STATUS: 'PROXY', EVIDENCE: 'D2:1082' },
-    { ROW: 'L47', ORDER: 46, CONCERN: 'semantics', DOC: 'WCAG22', SC: '2.5.3', LEVEL: 'A', METRIC: 'forms', SCOPE: 'CONTENT', THRESHOLD: 1, UNIT: 'boolean', EXEMPT: ['no-visible-label'], FIX: 'accessible-name', ANNOTATE: 'label-in-name', STATUS: 'VERIFIED', EVIDENCE: 'D2:1180' },
-    { ROW: 'L48', ORDER: 47, CONCERN: 'semantics', DOC: 'WCAG22', SC: '3.1.2', LEVEL: 'AA', METRIC: 'language', SCOPE: 'CONTENT', THRESHOLD: 1, UNIT: 'boolean', EXEMPT: ['proper-noun'], FIX: null, ANNOTATE: 'lang-parts', STATUS: 'PROXY', EVIDENCE: 'D2:1354' },
-    { ROW: 'L49', ORDER: 48, CONCERN: 'semantics', DOC: 'WCAG22', SC: '3.3.2', LEVEL: 'A', METRIC: 'forms', SCOPE: 'CONTENT', THRESHOLD: 1, UNIT: 'boolean', EXEMPT: ['no-input'], FIX: null, ANNOTATE: 'label-association', STATUS: 'VERIFIED', EVIDENCE: 'D2:1420' },
-    { ROW: 'L50', ORDER: 49, CONCERN: 'semantics', DOC: 'WCAG22', SC: '4.1.2', LEVEL: 'A', METRIC: 'semantics', SCOPE: 'CONTENT', THRESHOLD: 1, UNIT: 'boolean', EXEMPT: ['spec-standard'], FIX: null, ANNOTATE: 'state-attributes', STATUS: 'VERIFIED', EVIDENCE: 'D2:1642-1646' },
-    { ROW: 'L51', ORDER: 50, CONCERN: 'semantics', DOC: 'WCAG22', SC: '4.1.3', LEVEL: 'AA', METRIC: 'content', SCOPE: 'CONTENT', THRESHOLD: 1, UNIT: 'boolean', EXEMPT: ['static-region'], FIX: null, ANNOTATE: 'live-region', STATUS: 'PROXY', EVIDENCE: 'D2:1660' },
-    { ROW: 'L52', ORDER: 51, CONCERN: 'semantics', DOC: 'WCAG21TECH', SC: '1.3.1', LEVEL: 'A', METRIC: 'semantics', SCOPE: 'CONTEXT', THRESHOLD: 1, UNIT: 'boolean', EXEMPT: [], FIX: null, ANNOTATE: 'semantic-element', STATUS: 'PROXY', EVIDENCE: 'T:G115' },
-    { ROW: 'L53', ORDER: 52, CONCERN: 'organization', DOC: 'WCAG21TECH', SC: '1.3.1', LEVEL: 'A', METRIC: 'structure', SCOPE: 'CONTENT', THRESHOLD: 1, UNIT: 'boolean', EXEMPT: ['layout-table'], FIX: null, ANNOTATE: 'table-caption', STATUS: 'VERIFIED', EVIDENCE: 'T:H39' },
-    { ROW: 'L54', ORDER: 53, CONCERN: 'semantics', DOC: 'WCAG21TECH', SC: '1.1.1', LEVEL: 'A', METRIC: 'forms', SCOPE: 'CONTENT', THRESHOLD: 1, UNIT: 'boolean', EXEMPT: ['no-input'], FIX: null, ANNOTATE: 'label-for', STATUS: 'VERIFIED', EVIDENCE: 'T:H44' },
-    { ROW: 'L55', ORDER: 54, CONCERN: 'organization', DOC: 'WCAG21TECH', SC: '1.3.1', LEVEL: 'A', METRIC: 'structure', SCOPE: 'CONTENT', THRESHOLD: 1, UNIT: 'boolean', EXEMPT: ['inline-list'], FIX: null, ANNOTATE: 'list-elements', STATUS: 'VERIFIED', EVIDENCE: 'T:H48' },
-    { ROW: 'L56', ORDER: 55, CONCERN: 'organization', DOC: 'WCAG21TECH', SC: '1.3.1', LEVEL: 'A', METRIC: 'structure', SCOPE: 'CONTENT', THRESHOLD: 1, UNIT: 'boolean', EXEMPT: [], FIX: 'presentation-table', ANNOTATE: 'tabular-markup', STATUS: 'VERIFIED', EVIDENCE: 'T:H51' }
-  ]),
-  families: Object.freeze([
-    { FAMILY: 'Hue not relied on', DOC: 'WCAG30WD', LINE: 148, CRITERIA: [{ SC: '1.4.1', LEVEL: 'A', LINE: 534 }], ROWS: ['L06'], STATE: 'BOUND' },
-    { FAMILY: 'Graphical object contrast sufficient', DOC: 'WCAG30WD', LINE: 149, CRITERIA: [{ SC: '1.4.11', LEVEL: 'AA', LINE: 720 }], ROWS: ['L04'], STATE: 'BOUND' },
-    { FAMILY: 'Visual depth not relied on', DOC: 'WCAG30WD', LINE: 150, CRITERIA: [], ROWS: [], STATE: 'UNBOUND' },
-    { FAMILY: 'Blocks of text readable (minimum)', DOC: 'WCAG30WD', LINE: 158, CRITERIA: [{ SC: '1.4.8', LEVEL: 'AAA', LINE: 660 }], ROWS: ['L12', 'L13'], STATE: 'BOUND' },
-    { FAMILY: 'Text style readable (minimum)', DOC: 'WCAG30WD', LINE: 159, CRITERIA: [{ SC: '1.4.8', LEVEL: 'AAA', LINE: 660 }], ROWS: ['L12', 'L13'], STATE: 'BOUND' },
-    { FAMILY: 'Text contrast sufficient (minimum)', DOC: 'WCAG30WD', LINE: 160, CRITERIA: [{ SC: '1.4.3', LEVEL: 'AA', LINE: 560 }], ROWS: ['L01', 'L02'], STATE: 'BOUND' },
-    { FAMILY: 'Blocks of text adjustable', DOC: 'WCAG30WD', LINE: 161, CRITERIA: [{ SC: '1.4.12', LEVEL: 'AA', LINE: 730 }], ROWS: ['L08', 'L09', 'L10', 'L11'], STATE: 'BOUND-MECHANISM' },
-    { FAMILY: 'Text style adjustable', DOC: 'WCAG30WD', LINE: 162, CRITERIA: [{ SC: '1.4.12', LEVEL: 'AA', LINE: 734 }], ROWS: ['L10', 'L11'], STATE: 'BOUND-MECHANISM' },
-    { FAMILY: 'Text size adjustable', DOC: 'WCAG30WD', LINE: 163, CRITERIA: [{ SC: '1.4.4', LEVEL: 'AA', LINE: 581 }], ROWS: ['L07'], STATE: 'BOUND-MECHANISM' },
-    { FAMILY: 'Text color adjustable', DOC: 'WCAG30WD', LINE: 164, CRITERIA: [{ SC: '1.4.8', LEVEL: 'AAA', LINE: 659 }], ROWS: [], STATE: 'BOUND-MECHANISM' },
-    { FAMILY: 'Blocks of text readable (enhanced)', DOC: 'WCAG30WD', LINE: 165, CRITERIA: [{ SC: '1.4.6', LEVEL: 'AAA', LINE: 611 }], ROWS: ['L03'], STATE: 'BOUND' },
-    { FAMILY: 'Text style readable (enhanced)', DOC: 'WCAG30WD', LINE: 166, CRITERIA: [{ SC: '1.4.6', LEVEL: 'AAA', LINE: 611 }], ROWS: ['L03'], STATE: 'BOUND' },
-    { FAMILY: 'Text contrast sufficient (enhanced)', DOC: 'WCAG30WD', LINE: 167, CRITERIA: [{ SC: '1.4.6', LEVEL: 'AAA', LINE: 611 }], ROWS: ['L03'], STATE: 'BOUND' },
-    { FAMILY: 'Text customizations retained', DOC: 'WCAG30WD', LINE: 168, CRITERIA: [{ SC: '1.4.12', LEVEL: 'AA', LINE: 730 }, { SC: '1.4.4', LEVEL: 'AA', LINE: 581 }], ROWS: ['L08', 'L09', 'L10', 'L11'], STATE: 'BOUND-MECHANISM' },
-    { FAMILY: 'Human language detectable', DOC: 'WCAG30WD', LINE: 171, CRITERIA: [{ SC: '3.1.1', LEVEL: 'A', LINE: 1342 }], ROWS: ['L27'], STATE: 'BOUND' },
-    { FAMILY: 'Default focus indicator used', DOC: 'WCAG30WD', LINE: 185, CRITERIA: [{ SC: '2.4.7', LEVEL: 'AA', LINE: 1070 }], ROWS: ['L21'], STATE: 'BOUND' },
-    { FAMILY: 'Focus indicator contrast sufficient', DOC: 'WCAG30WD', LINE: 186, CRITERIA: [{ SC: '2.4.13', LEVEL: 'AAA', LINE: 1146 }], ROWS: ['L21', 'L32'], STATE: 'BOUND' },
-    { FAMILY: 'Focus indicator size sufficient', DOC: 'WCAG30WD', LINE: 187, CRITERIA: [{ SC: '2.4.13', LEVEL: 'AAA', LINE: 1148 }], ROWS: ['L32'], STATE: 'BOUND' },
-    { FAMILY: 'Pointer contrast sufficient', DOC: 'WCAG30WD', LINE: 192, CRITERIA: [{ SC: '1.4.11', LEVEL: 'AA', LINE: 717 }], ROWS: ['L04'], STATE: 'BOUND' },
-    { FAMILY: 'Pointer visible', DOC: 'WCAG30WD', LINE: 195, CRITERIA: [{ SC: '2.4.7', LEVEL: 'AA', LINE: 1070 }], ROWS: ['L21'], STATE: 'BOUND-MECHANISM' },
-    { FAMILY: 'Focus order meaningful', DOC: 'WCAG30WD', LINE: 200, CRITERIA: [{ SC: '2.4.3', LEVEL: 'A', LINE: 1034 }], ROWS: ['L43'], STATE: 'BOUND-MECHANISM' },
-    { FAMILY: 'Interactive element contrast sufficient', DOC: 'WCAG30WD', LINE: 206, CRITERIA: [{ SC: '1.4.11', LEVEL: 'AA', LINE: 717 }], ROWS: ['L04'], STATE: 'BOUND' },
-    { FAMILY: 'Interactive element names available', DOC: 'WCAG30WD', LINE: 207, CRITERIA: [{ SC: '4.1.2', LEVEL: 'A', LINE: 1642 }], ROWS: ['L30', 'L50'], STATE: 'BOUND' },
-    { FAMILY: 'Label included in programmatic name', DOC: 'WCAG30WD', LINE: 210, CRITERIA: [{ SC: '4.1.2', LEVEL: 'A', LINE: 1642 }], ROWS: ['L47', 'L54'], STATE: 'BOUND' },
-    { FAMILY: 'Roles, values, states, properties available', DOC: 'WCAG30WD', LINE: 211, CRITERIA: [{ SC: '4.1.2', LEVEL: 'A', LINE: 1642 }], ROWS: ['L29', 'L30'], STATE: 'BOUND' }
-  ]),
-  extra: Object.freeze([
-    { ROW: 'L14', REASON: 'no 3.0 family names a reflow outcome' },
-    { ROW: 'L15', REASON: 'no 3.0 family names loss of content on reflow' },
-    { ROW: 'L16', REASON: 'house convention, no criterion' },
-    { ROW: 'L17', REASON: 'house convention, no criterion' },
-    { ROW: 'L18', REASON: 'house convention, no criterion' },
-    { ROW: 'L19', REASON: 'no 3.0 family names target size' },
-    { ROW: 'L20', REASON: 'no 3.0 family names target size' },
-    { ROW: 'L22', REASON: 'no 3.0 family names focus not obscured' },
-    { ROW: 'L23', REASON: 'no 3.0 family names heading order' },
-    { ROW: 'L24', REASON: 'no 3.0 family names landmarks' },
-    { ROW: 'L25', REASON: 'no 3.0 family names list structure' },
-    { ROW: 'L26', REASON: 'no 3.0 family names table headers' },
-    { ROW: 'L28', REASON: 'no 3.0 family names page title' },
-    { ROW: 'L31', REASON: 'audit provenance, not a criterion' },
-    { ROW: 'L33', REASON: 'text alternatives are content, not presentation' },
-    { ROW: 'L34', REASON: 'grouping structure, no 3.0 family' },
-    { ROW: 'L35', REASON: 'header scope, no 3.0 family' },
-    { ROW: 'L36', REASON: 'reading order, no 3.0 family' },
-    { ROW: 'L37', REASON: 'input purpose, no 3.0 family' },
-    { ROW: 'L38', REASON: 'images of text, no 3.0 family' },
-    { ROW: 'L39', REASON: 'hover/focus content, no 3.0 family' },
-    { ROW: 'L40', REASON: 'keyboard reachability, no 3.0 family' },
-    { ROW: 'L41', REASON: 'animation duration, no 3.0 family' },
-    { ROW: 'L42', REASON: 'bypass mechanism, no 3.0 family' },
-    { ROW: 'L44', REASON: 'link purpose, no 3.0 family' },
-    { ROW: 'L45', REASON: 'heading and label text, no 3.0 family' },
-    { ROW: 'L46', REASON: 'section headings, no 3.0 family' },
-    { ROW: 'L48', REASON: 'language of parts, no 3.0 family' },
-    { ROW: 'L49', REASON: 'label association, no 3.0 family' },
-    { ROW: 'L51', REASON: 'status messages, no 3.0 family' },
-    { ROW: 'L52', REASON: 'semantic markup technique G115' },
-    { ROW: 'L53', REASON: 'table caption technique H39' },
-    { ROW: 'L55', REASON: 'list markup technique H48' },
-    { ROW: 'L56', REASON: 'tabular markup technique H51' }
-  ]),
-  notes: Object.freeze([
-    { NOTE: 'wcag3.text-contrast-measure', DOC: 'WCAG30WD', LINE: 1534, TEXT: 'The default visual presentation of text meets @@[contrast measure to be determined]' },
-    { NOTE: 'wcag3.contrast-algorithm', DOC: 'WCAG30WD', LINE: 1553, TEXT: 'The contrast algorithm used in WCAG 3 is yet to be determined. For this draft, the requirement assumes the algorithm will include a size/weight factor.' },
-    { NOTE: 'wcag3.blocks-of-text-values', DOC: 'WCAG30WD', LINE: 1563, TEXT: 'The presentation of blocks of text can be adjusted ... to meet the @@ [values to be determined]' }
-  ]),
-  excluded: Object.freeze([
-    { FAMILY: 'Transcripts (prerecorded, live)', LINE: 100, REASON: 'content-not-presentation' },
-    { FAMILY: 'Captions (prerecorded, live)', LINE: 110, REASON: 'content-not-presentation' },
-    { FAMILY: 'Audio descriptions', LINE: 127, REASON: 'content-not-presentation' },
-    { FAMILY: 'Sign language', LINE: 143, REASON: 'content-not-presentation' },
-    { FAMILY: 'Text detectable / numerical metadata available', LINE: 169, REASON: 'no-page-property' }
-  ])
-});
+// Rows are stored as compact value arrays and expanded by field map at load.
+function legibilityrowsfrom(FIELDS, ROWS) {
+  return ROWS.map(function (a) {
+    var o = {};
+    for (var i = 0; i < FIELDS.length; i += 1) o[FIELDS[i]] = a[i];
+    return o;
+  });
+}
 
+var LEGIBILITYPROFILE = Object.freeze({
+  version: "wcag22+wcag30wd/6",
+  defaults: Object.freeze({"profile":"aa","maxpasses":8,"mingap":12}),
+  profiles: Object.freeze({ aa: Object.freeze({"levels":["A","AA"]}), aaa: Object.freeze({"levels":["A","AA","AAA"]}), compound: Object.freeze({"levels":["A","AA","AAA"]}) }),
+  rows: Object.freeze(legibilityrowsfrom(["ROW","ORDER","CONCERN","DOC","SC","LEVEL","METRIC","SCOPE","THRESHOLD","UNIT","EXEMPT","FIX","ANNOTATE","STATUS","EVIDENCE"], [
+    ["L01",1,"colour","WCAG22","1.4.3","AA","wcag2-ratio","CONTEXT",4.5,"ratio",["incidental","logotype"],"text-foreground","contrast","VERIFIED","D2:560-572"],
+    ["L02",2,"colour","WCAG22","1.4.3","AA","wcag2-ratio","CONTEXT",3,"ratio",["incidental","logotype"],"text-foreground","contrast-large","VERIFIED","D2:562-564,2367-2369"],
+    ["L03",3,"colour","WCAG22","1.4.6","AAA","wcag2-ratio","CONTEXT",7,"ratio",["incidental","logotype"],"text-foreground","contrast-enhanced","VERIFIED","D2:611-623"],
+    ["L04",4,"colour","WCAG22","1.4.11","AA","wcag2-ratio-nontext","CONTEXT",3,"ratio",["inactive","ua-determined"],"component-boundary","nontext-contrast","VERIFIED","D2:715-721"],
+    ["L06",5,"colour","WCAG22","1.4.1","A","semantics","CONTEXT",1,"boolean",[],"underline","not-colour-only","VERIFIED","D2:534"],
+    ["L07",6,"size","HOUSE",null,"HOUSE","spacing","CONTEXT",12,"px",[],"font-size","text-size","HOUSE","renderactorstyle.js:784"],
+    ["L08",7,"size","WCAG22","1.4.12","AA","spacing","CONTEXT",1.5,"ratio",["script-exempt"],"line-height","text-spacing","PROXY","D2:732"],
+    ["L09",8,"size","WCAG22","1.4.12","AA","spacing","CONTEXT",2,"ratio",["script-exempt"],"paragraph-spacing","text-spacing","PROXY","D2:733"],
+    ["L10",9,"size","WCAG22","1.4.12","AA","spacing","CONTEXT",0.12,"em",["script-exempt"],"letter-spacing","text-spacing","PROXY","D2:734"],
+    ["L11",10,"size","WCAG22","1.4.12","AA","spacing","CONTEXT",0.16,"em",["script-exempt"],"word-spacing","text-spacing","PROXY","D2:735"],
+    ["L12",11,"size","WCAG22","1.4.8","AAA","size","CONTEXT",80,"characters",[],null,"line-length","VERIFIED","D2:660"],
+    ["L13",12,"size","WCAG22","1.4.8","AAA","size","CONTEXT",1,"boolean",[],"text-align","justification","VERIFIED","D2:661"],
+    ["L14",13,"layout","WCAG22","1.4.10","AA","structure","CONTEXT",320,"px",["two-dimensional"],null,"reflow","VERIFIED","D2:693-706"],
+    ["L15",14,"layout","WCAG22","1.4.10","AA","structure","CONTEXT",1,"boolean",["two-dimensional"],null,"clipping","PROXY","D2:693"],
+    ["L16",15,"layout","HOUSE",null,"HOUSE","structure","CONTEXT",12,"px",[],null,"block-gap","HOUSE","renderactorcorrections.js:32"],
+    ["L17",16,"layout","HOUSE",null,"HOUSE","structure","CONTEXT",1,"boolean",[],null,"overlap","HOUSE","renderactorcorrections.js:82-94"],
+    ["L18",17,"layout","HOUSE",null,"HOUSE","structure","CONTEXT",1,"boolean",[],null,"overlay-zindex","HOUSE","renderactorcorrections.js:117-122"],
+    ["L19",18,"target","WCAG22","2.5.8","AA","target","CONTEXT",24,"px",["spacing-circle","equivalent","inline","ua-determined","essential"],"min-target","target-size","VERIFIED","D2:1299-1314"],
+    ["L20",19,"target","WCAG22","2.5.5","AAA","target","CONTEXT",44,"px",["equivalent","inline","ua-determined","essential"],"min-target","target-size","VERIFIED","D2:1252-1264"],
+    ["L21",20,"focus","WCAG22","2.4.7","AA","focus","STATE",1,"boolean",[],"outline","focus-visible","PROXY","D2:1070"],
+    ["L22",21,"focus","WCAG22","2.4.11","AA","focus","STATE",1,"boolean",["user-revealable"],null,"focus-obscured","VERIFIED","D2:1116-1124"],
+    ["L23",22,"organization","WCAG22","1.3.1","A","structure","CONTENT",1,"sequence",[],null,"heading-order","PROXY","D2:462"],
+    ["L24",23,"organization","WCAG22","1.3.1","A","structure","CONTENT",1,"boolean",[],null,"landmarks","PROXY","D2:462"],
+    ["L25",24,"organization","WCAG22","1.3.1","A","structure","CONTENT",1,"boolean",[],null,"list-structure","PROXY","D2:462"],
+    ["L26",25,"organization","WCAG22","1.3.1","A","structure","CONTENT",1,"boolean",[],null,"table-headers","PROXY","D2:462"],
+    ["L27",26,"organization","WCAG22","3.1.1","A","language","CONTENT",1,"boolean",[],null,"page-language","VERIFIED","D2:1342"],
+    ["L28",27,"organization","WCAG22","2.4.2","A","structure","CONTENT",1,"boolean",[],null,"page-title","VERIFIED","D2:1025"],
+    ["L29",28,"semantics","WCAG22","1.3.1","A","semantics","CONTEXT",1,"string",[],null,"derived-kind","PROXY","D2:462"],
+    ["L30",29,"semantics","WCAG22","4.1.2","A","semantics","CONTENT",1,"boolean",["spec-standard"],null,"accessible-name","VERIFIED","D2:1642-1646"],
+    ["L31",30,"meta","HOUSE",null,"HOUSE","semantics","SELF",1,"string",[],null,"provenance","HOUSE","legibilityprofile.js"],
+    ["L32",31,"focus","WCAG22","2.4.13","AAA","focus","STATE",3,"ratio",["ua-determined","spec-standard"],null,"focus-appearance","PROXY","D2:1146-1154"],
+    ["L33",32,"semantics","WCAG22","1.1.1","A","content","CONTENT",1,"boolean",["decorative-role"],null,"alt","VERIFIED","D2:319-360"],
+    ["L34",33,"organization","WCAG22","1.3.1","A","structure","CONTENT",1,"boolean",[],null,"fieldset-legend","PROXY","D2:462"],
+    ["L35",34,"organization","WCAG22","1.3.1","A","structure","CONTENT",1,"boolean",[],null,"th-scope","PROXY","D2:462"],
+    ["L36",35,"layout","WCAG22","1.3.2","A","structure","CONTEXT",1,"sequence",["positioned-reordered"],null,"dom-order","PROXY","D2:490-500"],
+    ["L37",36,"semantics","WCAG22","1.3.5","AA","forms","CONTENT",1,"boolean",["no-known-purpose"],null,"autocomplete","VERIFIED","D2:560"],
+    ["L38",37,"semantics","WCAG22","1.4.5","AA","content","CONTENT",1,"boolean",["logotype"],null,"image-of-text","PROXY","D2:592"],
+    ["L39",38,"layout","WCAG22","1.4.13","AA","motion","STATE",1,"boolean",["user-revealable"],null,"hover-content","PROXY","D2:759"],
+    ["L40",39,"semantics","WCAG22","2.1.1","A","forms","CONTENT",1,"boolean",["native-control"],null,"keyboard","PROXY","D2:900"],
+    ["L41",40,"layout","WCAG22","2.2.2","A","motion","CONTEXT",5,"seconds",["user-initiated"],null,"animation","PROXY","D2:960"],
+    ["L42",41,"organization","WCAG22","2.4.1","A","structure","CONTENT",1,"boolean",["landmark-set"],null,"bypass","VERIFIED","D2:1010"],
+    ["L43",42,"organization","WCAG22","2.4.3","A","structure","CONTEXT",1,"sequence",[],"tabindex","focus-order","VERIFIED","D2:1034"],
+    ["L44",43,"semantics","WCAG22","2.4.4","A","content","CONTENT",1,"boolean",["image-link-named"],null,"link-purpose","VERIFIED","D2:1046"],
+    ["L45",44,"semantics","WCAG22","2.4.6","AA","content","CONTENT",1,"boolean",[],null,"heading-text","VERIFIED","D2:1058"],
+    ["L46",45,"organization","WCAG22","2.4.10","AAA","structure","CONTENT",1,"boolean",["single-section"],null,"section-headings","PROXY","D2:1082"],
+    ["L47",46,"semantics","WCAG22","2.5.3","A","forms","CONTENT",1,"boolean",["no-visible-label"],"accessible-name","label-in-name","VERIFIED","D2:1180"],
+    ["L48",47,"semantics","WCAG22","3.1.2","AA","language","CONTENT",1,"boolean",["proper-noun"],null,"lang-parts","PROXY","D2:1354"],
+    ["L49",48,"semantics","WCAG22","3.3.2","A","forms","CONTENT",1,"boolean",["no-input"],null,"label-association","VERIFIED","D2:1420"],
+    ["L50",49,"semantics","WCAG22","4.1.2","A","semantics","CONTENT",1,"boolean",["spec-standard"],null,"state-attributes","VERIFIED","D2:1642-1646"],
+    ["L51",50,"semantics","WCAG22","4.1.3","AA","content","CONTENT",1,"boolean",["static-region"],null,"live-region","PROXY","D2:1660"],
+    ["L52",51,"semantics","WCAG21TECH","1.3.1","A","semantics","CONTEXT",1,"boolean",[],null,"semantic-element","PROXY","T:G115"],
+    ["L53",52,"organization","WCAG21TECH","1.3.1","A","structure","CONTENT",1,"boolean",["layout-table"],null,"table-caption","VERIFIED","T:H39"],
+    ["L54",53,"semantics","WCAG21TECH","1.1.1","A","forms","CONTENT",1,"boolean",["no-input"],null,"label-for","VERIFIED","T:H44"],
+    ["L55",54,"organization","WCAG21TECH","1.3.1","A","structure","CONTENT",1,"boolean",["inline-list"],null,"list-elements","VERIFIED","T:H48"],
+    ["L56",55,"organization","WCAG21TECH","1.3.1","A","structure","CONTENT",1,"boolean",[],"presentation-table","tabular-markup","VERIFIED","T:H51"]
+  ])),
+  families: Object.freeze(legibilityrowsfrom(["FAMILY","DOC","LINE","CRITERIA","ROWS","STATE"], [
+    ["Hue not relied on","WCAG30WD",148,[{"SC":"1.4.1","LEVEL":"A","LINE":534}],["L06"],"BOUND"],
+    ["Graphical object contrast sufficient","WCAG30WD",149,[{"SC":"1.4.11","LEVEL":"AA","LINE":720}],["L04"],"BOUND"],
+    ["Visual depth not relied on","WCAG30WD",150,[],[],"UNBOUND"],
+    ["Blocks of text readable (minimum)","WCAG30WD",158,[{"SC":"1.4.8","LEVEL":"AAA","LINE":660}],["L12","L13"],"BOUND"],
+    ["Text style readable (minimum)","WCAG30WD",159,[{"SC":"1.4.8","LEVEL":"AAA","LINE":660}],["L12","L13"],"BOUND"],
+    ["Text contrast sufficient (minimum)","WCAG30WD",160,[{"SC":"1.4.3","LEVEL":"AA","LINE":560}],["L01","L02"],"BOUND"],
+    ["Blocks of text adjustable","WCAG30WD",161,[{"SC":"1.4.12","LEVEL":"AA","LINE":730}],["L08","L09","L10","L11"],"BOUND-MECHANISM"],
+    ["Text style adjustable","WCAG30WD",162,[{"SC":"1.4.12","LEVEL":"AA","LINE":734}],["L10","L11"],"BOUND-MECHANISM"],
+    ["Text size adjustable","WCAG30WD",163,[{"SC":"1.4.4","LEVEL":"AA","LINE":581}],["L07"],"BOUND-MECHANISM"],
+    ["Text color adjustable","WCAG30WD",164,[{"SC":"1.4.8","LEVEL":"AAA","LINE":659}],[],"BOUND-MECHANISM"],
+    ["Blocks of text readable (enhanced)","WCAG30WD",165,[{"SC":"1.4.6","LEVEL":"AAA","LINE":611}],["L03"],"BOUND"],
+    ["Text style readable (enhanced)","WCAG30WD",166,[{"SC":"1.4.6","LEVEL":"AAA","LINE":611}],["L03"],"BOUND"],
+    ["Text contrast sufficient (enhanced)","WCAG30WD",167,[{"SC":"1.4.6","LEVEL":"AAA","LINE":611}],["L03"],"BOUND"],
+    ["Text customizations retained","WCAG30WD",168,[{"SC":"1.4.12","LEVEL":"AA","LINE":730},{"SC":"1.4.4","LEVEL":"AA","LINE":581}],["L08","L09","L10","L11"],"BOUND-MECHANISM"],
+    ["Human language detectable","WCAG30WD",171,[{"SC":"3.1.1","LEVEL":"A","LINE":1342}],["L27"],"BOUND"],
+    ["Default focus indicator used","WCAG30WD",185,[{"SC":"2.4.7","LEVEL":"AA","LINE":1070}],["L21"],"BOUND"],
+    ["Focus indicator contrast sufficient","WCAG30WD",186,[{"SC":"2.4.13","LEVEL":"AAA","LINE":1146}],["L21","L32"],"BOUND"],
+    ["Focus indicator size sufficient","WCAG30WD",187,[{"SC":"2.4.13","LEVEL":"AAA","LINE":1148}],["L32"],"BOUND"],
+    ["Pointer contrast sufficient","WCAG30WD",192,[{"SC":"1.4.11","LEVEL":"AA","LINE":717}],["L04"],"BOUND"],
+    ["Pointer visible","WCAG30WD",195,[{"SC":"2.4.7","LEVEL":"AA","LINE":1070}],["L21"],"BOUND-MECHANISM"],
+    ["Focus order meaningful","WCAG30WD",200,[{"SC":"2.4.3","LEVEL":"A","LINE":1034}],["L43"],"BOUND-MECHANISM"],
+    ["Interactive element contrast sufficient","WCAG30WD",206,[{"SC":"1.4.11","LEVEL":"AA","LINE":717}],["L04"],"BOUND"],
+    ["Interactive element names available","WCAG30WD",207,[{"SC":"4.1.2","LEVEL":"A","LINE":1642}],["L30","L50"],"BOUND"],
+    ["Label included in programmatic name","WCAG30WD",210,[{"SC":"4.1.2","LEVEL":"A","LINE":1642}],["L47","L54"],"BOUND"],
+    ["Roles, values, states, properties available","WCAG30WD",211,[{"SC":"4.1.2","LEVEL":"A","LINE":1642}],["L29","L30"],"BOUND"]
+  ])),
+  extra: Object.freeze(legibilityrowsfrom(["ROW","REASON"], [
+    ["L14","no 3.0 family names a reflow outcome"],
+    ["L15","no 3.0 family names loss of content on reflow"],
+    ["L16","house convention, no criterion"],
+    ["L17","house convention, no criterion"],
+    ["L18","house convention, no criterion"],
+    ["L19","no 3.0 family names target size"],
+    ["L20","no 3.0 family names target size"],
+    ["L22","no 3.0 family names focus not obscured"],
+    ["L23","no 3.0 family names heading order"],
+    ["L24","no 3.0 family names landmarks"],
+    ["L25","no 3.0 family names list structure"],
+    ["L26","no 3.0 family names table headers"],
+    ["L28","no 3.0 family names page title"],
+    ["L31","audit provenance, not a criterion"],
+    ["L33","text alternatives are content, not presentation"],
+    ["L34","grouping structure, no 3.0 family"],
+    ["L35","header scope, no 3.0 family"],
+    ["L36","reading order, no 3.0 family"],
+    ["L37","input purpose, no 3.0 family"],
+    ["L38","images of text, no 3.0 family"],
+    ["L39","hover/focus content, no 3.0 family"],
+    ["L40","keyboard reachability, no 3.0 family"],
+    ["L41","animation duration, no 3.0 family"],
+    ["L42","bypass mechanism, no 3.0 family"],
+    ["L44","link purpose, no 3.0 family"],
+    ["L45","heading and label text, no 3.0 family"],
+    ["L46","section headings, no 3.0 family"],
+    ["L48","language of parts, no 3.0 family"],
+    ["L49","label association, no 3.0 family"],
+    ["L51","status messages, no 3.0 family"],
+    ["L52","semantic markup technique G115"],
+    ["L53","table caption technique H39"],
+    ["L55","list markup technique H48"],
+    ["L56","tabular markup technique H51"]
+  ])),
+  notes: Object.freeze(legibilityrowsfrom(["NOTE","DOC","LINE","TEXT"], [
+    ["wcag3.text-contrast-measure","WCAG30WD",1534,"The default visual presentation of text meets @@[contrast measure to be determined]"],
+    ["wcag3.contrast-algorithm","WCAG30WD",1553,"The contrast algorithm used in WCAG 3 is yet to be determined. For this draft, the requirement assumes the algorithm will include a size/weight factor."],
+    ["wcag3.blocks-of-text-values","WCAG30WD",1563,"The presentation of blocks of text can be adjusted ... to meet the @@ [values to be determined]"]
+  ])),
+  excluded: Object.freeze(legibilityrowsfrom(["FAMILY","LINE","REASON"], [
+    ["Transcripts (prerecorded, live)",100,"content-not-presentation"],
+    ["Captions (prerecorded, live)",110,"content-not-presentation"],
+    ["Audio descriptions",127,"content-not-presentation"],
+    ["Sign language",143,"content-not-presentation"],
+    ["Text detectable / numerical metadata available",169,"no-page-property"]
+  ]))
+});
 var LEGIBILITYROWTYPE = Object.freeze({
   FIELDS: Object.freeze(['ROW', 'ORDER', 'CONCERN', 'DOC', 'SC', 'LEVEL', 'METRIC', 'SCOPE', 'THRESHOLD', 'UNIT', 'EXEMPT', 'FIX', 'ANNOTATE', 'STATUS', 'EVIDENCE']),
   METRICS: Object.freeze(['wcag2-ratio', 'wcag2-ratio-nontext', 'spacing', 'size', 'target', 'focus', 'structure', 'semantics', 'content', 'forms', 'language', 'motion']),
@@ -1729,7 +1717,6 @@ registerframeworkblock('yjtextof', {
 
 registerframeworkblock('yjsubnodes', {
     type: 'fn', inputs: { n: 'node' }, outputs: { nodes: 'array' }, purity: 'pure' });
-var YJRULEEFFECTS = Object.freeze(['structure', 'classification', 'style', 'content']);
 
 var YJRULEStages = Object.freeze({
     structure: 'convert',
