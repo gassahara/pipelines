@@ -8248,3 +8248,262 @@ function compileasciilayoutblock(MERGED, ID, SIG, INHERITEDPROPERTIES) {
 }
 
 objectblock('asciilayout', ['objects','id','design','bounds','cells','relations'], { objects: 'array', id: 'string', design: 'object' }, compileasciilayoutblock);
+
+// UNIFIED OPTIMIZER GRAMMAR — legibility, contrast/harmony/visibility functions, layout
+// organizers/rectifiers/corrections and style rules are all INSTANCES of one typed optimizer
+// descriptor built on the same blockparams parametrization grammar:
+//   optimizertype(NAME, { domain, actor, commands:{check,apply}, params, check, apply })
+//   check(root, args, sc) measures -> violations/report
+//   apply(root, args, sc) corrects -> applied count or result object
+// Actor handlers and block goal dispatchers resolve optimizers through this single grammar.
+
+var OPTIMIZERBLOCK = { current: Object.freeze({}) };
+
+function optimizertype(NAME, SPEC) {
+  if (typeof NAME !== 'string' || NAME.length === 0) throw new Error('[optimizertype] NAME must be a non-empty string');
+  if (!SPEC || typeof SPEC !== 'object') throw new Error('[optimizertype] SPEC for ' + NAME + ' must be an object');
+  if (typeof SPEC.check !== 'function' && typeof SPEC.apply !== 'function') {
+    throw new Error('[optimizertype] ' + NAME + ' must declare check and/or apply');
+  }
+  var CURRENT = OPTIMIZERBLOCK.current;
+  if (Object.prototype.hasOwnProperty.call(CURRENT, NAME)) throw new Error('[optimizertype] duplicate optimizer: ' + NAME);
+  var COMMANDS = {};
+  Object.keys(SPEC.commands || {}).forEach(function (K) { COMMANDS[K] = SPEC.commands[K]; });
+  var IFACE = Object.freeze({
+    NAME: NAME,
+    domain: typeof SPEC.domain === 'string' ? SPEC.domain : 'style',
+    actor: typeof SPEC.actor === 'string' ? SPEC.actor : 'STYLERACTOR',
+    commands: Object.freeze(COMMANDS),
+    params: SPEC.params || blockparams('object', [], {}),
+    check: typeof SPEC.check === 'function' ? SPEC.check : null,
+    apply: typeof SPEC.apply === 'function' ? SPEC.apply : null
+  });
+  var NEXT = {};
+  Object.keys(CURRENT).forEach(function (K) { NEXT[K] = CURRENT[K]; });
+  NEXT[NAME] = IFACE;
+  OPTIMIZERBLOCK.current = Object.freeze(NEXT);
+  return IFACE;
+}
+
+function getoptimizer(NAME) {
+  var CURRENT = OPTIMIZERBLOCK.current;
+  return Object.prototype.hasOwnProperty.call(CURRENT, NAME) ? CURRENT[NAME] : null;
+}
+
+function optimizerlist() { return Object.freeze(Object.keys(OPTIMIZERBLOCK.current)); }
+
+function optimizercheck(NAME, ROOT, ARGS, SC) {
+  var O = getoptimizer(NAME);
+  if (!O || !O.check) throw new Error('[optimizer] ' + NAME + ' has no check operation');
+  return O.check(ROOT, ARGS || {}, SC);
+}
+
+function optimizerapply(NAME, ROOT, ARGS, SC) {
+  var O = getoptimizer(NAME);
+  if (!O || !O.apply) throw new Error('[optimizer] ' + NAME + ' has no apply operation');
+  return O.apply(ROOT, ARGS || {}, SC);
+}
+
+function optimizerforcommand(COMMAND) {
+  var CURRENT = OPTIMIZERBLOCK.current;
+  var KEYS = Object.keys(CURRENT);
+  for (var J = 0; J < KEYS.length; J += 1) {
+    var O = CURRENT[KEYS[J]];
+    if (O.commands.check === COMMAND) return { optimizer: O, op: 'check' };
+    if (O.commands.apply === COMMAND) return { optimizer: O, op: 'apply' };
+  }
+  return null;
+}
+
+function OPTIMIZERARGS(ARGS) {
+  return {
+    themestyles: ARGS.THEMESTYLES || {},
+    options: ARGS.OPTIONS || {},
+    minratio: ARGS.MINRATIO,
+    rules: ARGS.RULES,
+    axes: ARGS.AXES,
+    safeprops: ARGS.SAFEPROPS,
+    value: ARGS.VALUE,
+    census: ARGS.CENSUS,
+    pass: ARGS.PASS,
+    profile: (ARGS.OPTIONS && ARGS.OPTIONS.profile) || (LEGIBILITYPROFILE ? LEGIBILITYPROFILE.defaults.profile : 'aa')
+  };
+}
+
+function OPTIMIZERCOMMANDHANDLER(COMMAND) {
+  return function (ENV, ARGS) {
+    var LOOKUP = optimizerforcommand(COMMAND);
+    if (!LOOKUP) return { RESPONSE: { ERROR: 'unknown optimizer command: ' + COMMAND } };
+    var ROOT = requireelement(ARGS.ID, function () { return null; });
+    if (!ROOT) return FAILEDELEMENT(ARGS.ID);
+    var SC = (typeof getstylizercore === 'function') ? getstylizercore() : null;
+    var OARGS = OPTIMIZERARGS(ARGS);
+    var OUT = LOOKUP.op === 'check' ? LOOKUP.optimizer.check(ROOT, OARGS, SC) : LOOKUP.optimizer.apply(ROOT, OARGS, SC);
+    if (LOOKUP.op === 'check') {
+      if (Array.isArray(OUT)) return { RESPONSE: { VIOLATIONS: OUT } };
+      return { RESPONSE: OUT };
+    }
+    if (OUT && typeof OUT === 'object') return { RESPONSE: OUT };
+    return { RESPONSE: { APPLIED: OUT } };
+  };
+}
+
+var OPTIMIZERHANDLERCACHE = {};
+function OPTIMIZERHANDLERFOR(COMMAND) {
+  if (!OPTIMIZERHANDLERCACHE[COMMAND]) OPTIMIZERHANDLERCACHE[COMMAND] = OPTIMIZERCOMMANDHANDLER(COMMAND);
+  return OPTIMIZERHANDLERCACHE[COMMAND];
+}
+
+// --- style / colour optimizers ---
+optimizertype('contrast', {
+  domain: 'style', actor: 'STYLERACTOR', commands: { apply: 'optimizecontrast', check: 'verifycontrast' },
+  params: blockparams('object', ['id', 'themestyles', 'options', 'minratio'], { id: 'string', themestyles: 'object', options: 'object', minratio: 'number' }),
+  apply: function (root, args, sc) { return SUOPTIMIZECONTRAST(root, args.themestyles || {}, args.options || {}, sc); },
+  check: function (root, args, sc) { return SUVERIFYCONTRAST(root, args.minratio !== undefined ? args.minratio : 4.5, sc); }
+});
+
+optimizertype('harmony', {
+  domain: 'style', actor: 'STYLERACTOR', commands: { apply: 'optimizeharmony', check: 'verifyharmony' },
+  params: blockparams('object', ['id', 'themestyles', 'options'], { id: 'string', themestyles: 'object', options: 'object' }),
+  apply: function (root, args, sc) { return SUOPTIMIZEHARMONY(root, args.themestyles || {}, args.options || {}, sc); },
+  check: function (root, args, sc) { return SUVERIFYHARMONY(root, args.options || {}, sc); }
+});
+
+optimizertype('textvisibility', {
+  domain: 'style', actor: 'STYLERACTOR', commands: { apply: 'optimizetextvisibility', check: 'verifytextvisibility' },
+  params: blockparams('object', ['id', 'themestyles', 'options'], { id: 'string', themestyles: 'object', options: 'object' }),
+  apply: function (root, args, sc) { return SUOPTIMIZETEXTVISIBILITY(root, args.themestyles || {}, args.options || {}, sc); },
+  check: function (root, args, sc) { return SUVERIFYTEXTVISIBILITY(root, sc); }
+});
+
+optimizertype('buttonvisibility', {
+  domain: 'style', actor: 'STYLERACTOR', commands: { apply: 'optimizebuttonvisibility', check: 'verifybuttonvisibility' },
+  params: blockparams('object', ['id'], { id: 'string' }),
+  apply: function (root, args, sc) { return SUOPTIMIZEBUTTONVISIBILITY(root, sc); },
+  check: function (root, args, sc) { return SUVERIFYBUTTONVISIBILITY(root, sc); }
+});
+
+optimizertype('focusvisibility', {
+  domain: 'style', actor: 'STYLERACTOR', commands: { check: 'checkfocusvisibility' },
+  params: blockparams('object', ['id'], { id: 'string' }),
+  check: function (root, args, sc) { return SUCHECKFOCUSVISIBILITY(root, sc); }
+});
+
+optimizertype('stylerules', {
+  domain: 'style', actor: 'STYLERACTOR', commands: { apply: 'rewritestyleattrs' },
+  params: blockparams('object', ['id', 'rules', 'axes'], { id: 'string', rules: 'array', axes: 'array' }),
+  apply: function (root, args, sc) { return SUREWRITESTYLEATTRS(root, args.rules || [], sc, args.axes || []); }
+});
+
+optimizertype('styleconsolidate', {
+  domain: 'style', actor: 'STYLERACTOR', commands: { apply: 'consolidatestyles' },
+  params: blockparams('object', ['id', 'safeprops'], { id: 'string', safeprops: 'array' }),
+  apply: function (root, args, sc) {
+    var SAFE = args.safeprops || (sc && sc.createstylizerconstants ? sc.createstylizerconstants().safeprops : null);
+    return SUCONSOLIDATESTYLES(root, SAFE, sc);
+  }
+});
+
+// --- layout optimizers / organizers ---
+function LAYOUTOPTIONSVIEWPORT(opts) {
+  var VW = (typeof opts.viewportwidth === 'number' && opts.viewportwidth > 0) ? opts.viewportwidth : SUDETECTVIEWPORTWIDTH();
+  if (VW === null) return null;
+  return { VW: VW, CW: opts.containerwidths || {} };
+}
+
+function LAYOUTOPTIONSMINGAP(opts) {
+  return (typeof opts.mingap === 'number') ? opts.mingap : 12;
+}
+
+function LAYOUTCORRECTIONRESULT(RESULT) {
+  return { APPLIED: RESULT.applied, CONVERGED: RESULT.converged };
+}
+
+optimizertype('layoutoverflow', {
+  domain: 'layout', actor: 'LAYOUTACTOR', commands: { check: 'checkoverflow', apply: 'correctoverflow' },
+  params: blockparams('object', ['id', 'options'], { id: 'string', options: 'object' }),
+  check: function (root, args, sc) {
+    if (!sc) return { ERROR: 'stylizercore unavailable' };
+    var VP = LAYOUTOPTIONSVIEWPORT(args.options || {});
+    if (!VP) return { SKIPPED: 'viewport-undetectable' };
+    return LCCHECKOVERFLOWDOC(root, VP.VW, VP.CW, sc);
+  },
+  apply: function (root, args, sc) {
+    if (!sc) return { ERROR: 'stylizercore unavailable' };
+    var VP = LAYOUTOPTIONSVIEWPORT(args.options || {});
+    if (!VP) return { SKIPPED: 'viewport-undetectable' };
+    return LAYOUTCORRECTIONRESULT(LCCORRECTOVERFLOWDOC(root, VP.VW, VP.CW, sc));
+  }
+});
+
+optimizertype('layoutspacing', {
+  domain: 'layout', actor: 'LAYOUTACTOR', commands: { check: 'checkspacing', apply: 'correctspacing' },
+  params: blockparams('object', ['id', 'options'], { id: 'string', options: 'object' }),
+  check: function (root, args, sc) {
+    if (!sc) return { ERROR: 'stylizercore unavailable' };
+    var V = LCCHECKSPACINGDOC(root, LAYOUTOPTIONSMINGAP(args.options || {}), sc);
+    return V.map(function (x) {
+      return { ELEMENTA: x.elementa.tagName + (x.elementa.id ? '#' + x.elementa.id : ''), ELEMENTB: x.elementb.tagName + (x.elementb.id ? '#' + x.elementb.id : ''), GAP: x.gap };
+    });
+  },
+  apply: function (root, args, sc) {
+    if (!sc) return { ERROR: 'stylizercore unavailable' };
+    return LAYOUTCORRECTIONRESULT(LCCORRECTSPACINGDOC(root, LAYOUTOPTIONSMINGAP(args.options || {}), sc));
+  }
+});
+
+optimizertype('layoutoverlap', {
+  domain: 'layout', actor: 'LAYOUTACTOR', commands: { check: 'checkoverlap', apply: 'correctoverlap' },
+  params: blockparams('object', ['id', 'options'], { id: 'string', options: 'object' }),
+  check: function (root, args, sc) { return LCCHECKOVERLAPDOC(root); },
+  apply: function (root, args, sc) { return LAYOUTCORRECTIONRESULT(LCCORRECTOVERLAPDOC(root)); }
+});
+
+optimizertype('layoutscrollability', {
+  domain: 'layout', actor: 'LAYOUTACTOR', commands: { check: 'checkscrollability', apply: 'correctscrollability' },
+  params: blockparams('object', ['id', 'options'], { id: 'string', options: 'object' }),
+  check: function (root, args, sc) { return LCCHECKSCROLLABILITYDOC(root); },
+  apply: function (root, args, sc) { return LAYOUTCORRECTIONRESULT(LCCORRECTSCROLLABILITYDOC(root)); }
+});
+
+optimizertype('layoutcontrolledoverlay', {
+  domain: 'layout', actor: 'LAYOUTACTOR', commands: { check: 'checkcontrolledoverlay', apply: 'correctcontrolledoverlay' },
+  params: blockparams('object', ['id', 'options'], { id: 'string', options: 'object' }),
+  check: function (root, args, sc) { return LCCHECKCONTROLLEDOVERLAYDOC(root); },
+  apply: function (root, args, sc) { return LAYOUTCORRECTIONRESULT(LCCORRECTCONTROLLEDOVERLAYDOC(root)); }
+});
+
+optimizertype('layoutrectify', {
+  domain: 'layout', actor: 'LAYOUTACTOR', commands: { check: 'layoutrectify', apply: 'layoutrectify' },
+  params: blockparams('object', ['rules', 'census', 'value', 'pass'], { rules: 'object', census: 'object', value: 'object', pass: 'number' }),
+  check: function (SUBJECT, args, sc) {
+    var NORMALISED = args.normalised || {};
+    return layoutviolationsof(SUBJECT, NORMALISED);
+  },
+  apply: function (SUBJECT, args, sc) {
+    var NORMALISED = args.normalised || {};
+    return layoutpassonce(SUBJECT, NORMALISED);
+  }
+});
+
+optimizertype('panelorganizer', {
+  domain: 'organizer', actor: 'LAYOUTACTOR', commands: { apply: 'panelayout' },
+  params: blockparams('object', ['panes', 'latch', 'memory', 'width', 'gap'], { panes: 'array', latch: 'object', memory: 'object', width: 'number', gap: 'number' }),
+  apply: function (measure, args) {
+    return PANELDECIDE(measure, args.panes, args.latch || {}, args.memory || null, args.width, args.gap);
+  }
+});
+
+// --- legibility optimizer ---
+optimizertype('legibility', {
+  domain: 'legibility', actor: 'STYLERACTOR', commands: { check: 'legibilityaudit', apply: 'legibilityaudit' },
+  params: blockparams('object', ['id', 'value', 'options', 'census', 'pass', 'correct'], { id: 'string', value: 'any', options: 'object', census: 'object', pass: 'number', correct: 'boolean' }),
+  check: function (root, args, sc) {
+    var profile = args.profile || LEGIBILITYPROFILE.defaults.profile;
+    var rows = legibilityrows(profile);
+    return { profile: profile, rows: rows, bound: LEGIBILITYBINDREPORT(root, SULEGIBILITYCHECK(root, rows, profile, sc)) };
+  },
+  apply: function (root, args, sc) {
+    return SULEGIBILITYCORRECT(root, args.violations || [], args.profile, sc);
+  }
+});

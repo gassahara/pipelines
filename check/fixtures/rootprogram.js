@@ -164,10 +164,13 @@ window.testrootinit = function (opts) {
         try { compileblock(makeblock('badstyler', 'styler', null, { params: { fn: 'not-a-function' } }), {}, makecompilerconstants({}), {}); }
         catch (terr) { typedreject = String(terr && terr.message ? terr.message : terr).indexOf('BLOCKPARAMS') !== -1; }
         probes.typedinterface = typedreject;
+        var opta = optimizerforcommand('optimizecontrast');
+        var optb = optimizerforcommand('checkoverflow');
+        probes.optimizergrammar = !!(opta && opta.optimizer && opta.optimizer.NAME === 'contrast' && opta.op === 'apply' && optb && optb.optimizer && optb.optimizer.NAME === 'layoutoverflow' && optb.op === 'check' && optimizerlist().indexOf('legibility') !== -1 && optimizerlist().indexOf('panelorganizer') !== -1 && optimizerlist().indexOf('layoutrectify') !== -1);
         var allprobes = probes.styled && probes.routed && probes.blockref && probes.stageref &&
           probes.bootstage && probes.asyncruntype && probes.triggervariablecompile &&
           probes.varmonitorregistered && probes.varmonitorfired &&
-          probes.livedom && probes.styler && probes.layout && probes.styleoptimize && probes.writerapply && probes.typedinterface;
+          probes.livedom && probes.styler && probes.layout && probes.styleoptimize && probes.writerapply && probes.typedinterface && probes.optimizergrammar;
         return {
           ok: env0.answer === 42 && allprobes === true,
           answer: env0.answer,

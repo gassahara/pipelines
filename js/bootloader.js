@@ -610,7 +610,21 @@ var pipelinesmanifest = [
       'ASCIILAYERS',
       'ASCIILAID',
       'ASCIIBIND',
-      'compileasciilayoutblock'
+      'compileasciilayoutblock',
+      'OPTIMIZERBLOCK',
+      'optimizertype',
+      'getoptimizer',
+      'optimizerlist',
+      'optimizercheck',
+      'optimizerapply',
+      'optimizerforcommand',
+      'OPTIMIZERARGS',
+      'OPTIMIZERCOMMANDHANDLER',
+      'OPTIMIZERHANDLERFOR',
+      'OPTIMIZERHANDLERCACHE',
+      'LAYOUTOPTIONSVIEWPORT',
+      'LAYOUTOPTIONSMINGAP',
+      'LAYOUTCORRECTIONRESULT'
     ] },
   { src: 'actors/mailactor.js',
     requires: [

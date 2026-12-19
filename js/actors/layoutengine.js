@@ -55,81 +55,20 @@ var PANELAYOUTTYPE = messagetype('PANELAYOUT', {
   FORCE: optionaltype(booleantype())
 });
 
-function LAYOUTWITHROOT(ARGS, FN) {
-  var ROOT = requireelement(ARGS.ID, function() { return null; });
-  if (!ROOT) return SKIPPEDELEMENT(ARGS.ID);
-  return FN(ROOT, ARGS.OPTIONS || {}, getstylizercore());
-}
-function LAYOUTVIEWPORT(OPTS) {
-  var VW = (typeof OPTS.viewportwidth === 'number' && OPTS.viewportwidth > 0) ? OPTS.viewportwidth : SUDETECTVIEWPORTWIDTH();
-  if (VW === null) return null;
-  return { VW: VW, CW: OPTS.containerwidths || {} };
-}
-function LAYOUTMINGAP(OPTS) {
-  return (typeof OPTS.mingap === 'number') ? OPTS.mingap : 12;
-}
-function RENDERHANDLER_CHECKOVERFLOW(ENV, ARGS) {
-  return LAYOUTWITHROOT(ARGS, function (ROOT, OPTS, SC) {
-    if (!SC) return MISSINGCORE();
-    var VP = LAYOUTVIEWPORT(OPTS);
-    if (!VP) return { RESPONSE: { SKIPPED: 'viewport-undetectable' } };
-    return { RESPONSE: { VIOLATIONS: LCCHECKOVERFLOWDOC(ROOT, VP.VW, VP.CW, SC) } };
-  });
-}
-function RENDERHANDLER_CORRECTOVERFLOW(ENV, ARGS) {
-  return LAYOUTWITHROOT(ARGS, function (ROOT, OPTS, SC) {
-    if (!SC) return MISSINGCORE();
-    var VP = LAYOUTVIEWPORT(OPTS);
-    if (!VP) return { RESPONSE: { SKIPPED: 'viewport-undetectable' } };
-    return CORRECTIONRESPONSE(LCCORRECTOVERFLOWDOC(ROOT, VP.VW, VP.CW, SC));
-  });
-}
-function RENDERHANDLER_CHECKSPACING(ENV, ARGS) {
-  return LAYOUTWITHROOT(ARGS, function (ROOT, OPTS, SC) {
-    if (!SC) return MISSINGCORE();
-    var V = LCCHECKSPACINGDOC(ROOT, LAYOUTMINGAP(OPTS), SC);
-    return { RESPONSE: { VIOLATIONS: V.map(function(x) { return { ELEMENTA: x.elementa.tagName + (x.elementa.id ? '#' + x.elementa.id : ''), ELEMENTB: x.elementb.tagName + (x.elementb.id ? '#' + x.elementb.id : ''), GAP: x.gap }; }) } };
-  });
-}
-function RENDERHANDLER_CORRECTSPACING(ENV, ARGS) {
-  return LAYOUTWITHROOT(ARGS, function (ROOT, OPTS, SC) {
-    if (!SC) return MISSINGCORE();
-    return CORRECTIONRESPONSE(LCCORRECTSPACINGDOC(ROOT, LAYOUTMINGAP(OPTS), SC));
-  });
-}
-function RENDERHANDLER_CHECKOVERLAP(ENV, ARGS) {
-  return LAYOUTWITHROOT(ARGS, function (ROOT) { return { RESPONSE: { VIOLATIONS: LCCHECKOVERLAPDOC(ROOT) } }; });
-}
-function RENDERHANDLER_CORRECTOVERLAP(ENV, ARGS) {
-  return LAYOUTWITHROOT(ARGS, function (ROOT) { return CORRECTIONRESPONSE(LCCORRECTOVERLAPDOC(ROOT)); });
-}
-function RENDERHANDLER_CHECKSCROLLABILITY(ENV, ARGS) {
-  return LAYOUTWITHROOT(ARGS, function (ROOT) { return { RESPONSE: { VIOLATIONS: LCCHECKSCROLLABILITYDOC(ROOT) } }; });
-}
-function RENDERHANDLER_CORRECTSCROLLABILITY(ENV, ARGS) {
-  return LAYOUTWITHROOT(ARGS, function (ROOT) { return CORRECTIONRESPONSE(LCCORRECTSCROLLABILITYDOC(ROOT)); });
-}
-function RENDERHANDLER_CHECKCONTROLLEDOVERLAY(ENV, ARGS) {
-  return LAYOUTWITHROOT(ARGS, function (ROOT) { return { RESPONSE: { VIOLATIONS: LCCHECKCONTROLLEDOVERLAYDOC(ROOT) } }; });
-}
-function RENDERHANDLER_CORRECTCONTROLLEDOVERLAY(ENV, ARGS) {
-  return LAYOUTWITHROOT(ARGS, function (ROOT) { return CORRECTIONRESPONSE(LCCORRECTCONTROLLEDOVERLAYDOC(ROOT)); });
-}
-
-function RENDERHANDLER_REWRITESTYLEATTRS(ENV, ARGS) {
-  var ROOT = requireelement(ARGS.ID, function() { return null; });
-  if (!ROOT) return SKIPPEDELEMENT(ARGS.ID);
-  var SC = getstylizercore();
-  return { RESPONSE: { APPLIED: SUREWRITESTYLEATTRS(ROOT, ARGS.RULES || [], SC, ARGS.AXES || []) } };
-}
-
-function RENDERHANDLER_CONSOLIDATESTYLES(ENV, ARGS) {
-  var ROOT = requireelement(ARGS.ID, function() { return null; });
-  if (!ROOT) return SKIPPEDELEMENT(ARGS.ID);
-  var SC = getstylizercore();
-  var SAFEPROPS = ARGS.SAFEPROPS || (SC && SC.createstylizerconstants ? SC.createstylizerconstants().safeprops : null);
-  return { RESPONSE: { APPLIED: SUCONSOLIDATESTYLES(ROOT, SAFEPROPS, SC) } };
-}
+// Layout optimizer handlers are generated from the unified optimizer grammar:
+// each command dispatches to the optimizer instance registered for it.
+var RENDERHANDLER_CHECKOVERFLOW = OPTIMIZERHANDLERFOR('checkoverflow');
+var RENDERHANDLER_CORRECTOVERFLOW = OPTIMIZERHANDLERFOR('correctoverflow');
+var RENDERHANDLER_CHECKSPACING = OPTIMIZERHANDLERFOR('checkspacing');
+var RENDERHANDLER_CORRECTSPACING = OPTIMIZERHANDLERFOR('correctspacing');
+var RENDERHANDLER_CHECKOVERLAP = OPTIMIZERHANDLERFOR('checkoverlap');
+var RENDERHANDLER_CORRECTOVERLAP = OPTIMIZERHANDLERFOR('correctoverlap');
+var RENDERHANDLER_CHECKSCROLLABILITY = OPTIMIZERHANDLERFOR('checkscrollability');
+var RENDERHANDLER_CORRECTSCROLLABILITY = OPTIMIZERHANDLERFOR('correctscrollability');
+var RENDERHANDLER_CHECKCONTROLLEDOVERLAY = OPTIMIZERHANDLERFOR('checkcontrolledoverlay');
+var RENDERHANDLER_CORRECTCONTROLLEDOVERLAY = OPTIMIZERHANDLERFOR('correctcontrolledoverlay');
+var RENDERHANDLER_REWRITESTYLEATTRS = OPTIMIZERHANDLERFOR('rewritestyleattrs');
+var RENDERHANDLER_CONSOLIDATESTYLES = OPTIMIZERHANDLERFOR('consolidatestyles');
 
 function RENDERHANDLER_PANELAYOUT(ENV, ARGS) {
   var EL = requireelement(ARGS.ID, function() { return null; });
@@ -179,21 +118,9 @@ REGISTERLAYOUTCHECK(CHECKSCROLLABILITYTYPE, RENDERHANDLER_CHECKSCROLLABILITY);
 REGISTERLAYOUTCHECK(CORRECTSCROLLABILITYTYPE, RENDERHANDLER_CORRECTSCROLLABILITY);
 REGISTERLAYOUTCHECK(CHECKCONTROLLEDOVERLAYTYPE, RENDERHANDLER_CHECKCONTROLLEDOVERLAY);
 REGISTERLAYOUTCHECK(CORRECTCONTROLLEDOVERLAYTYPE, RENDERHANDLER_CORRECTCONTROLLEDOVERLAY);
-
-REGISTERACTORMESSAGE('STYLERACTOR', REWRITESTYLEATTRSTYPE,
-  RENDERHANDLER_REWRITESTYLEATTRS);
-REGISTERACTORMESSAGE('STYLERACTOR', CONSOLIDATESTYLESTYPE,
-  RENDERHANDLER_CONSOLIDATESTYLES);
-REGISTERACTORMESSAGE('LAYOUTACTOR', PANELAYOUTTYPE,
-		     RENDERHANDLER_PANELAYOUT);
-
-function CORRECTIONRESPONSE(RESULT) {
-  return { RESPONSE: { APPLIED: RESULT.applied, CONVERGED: RESULT.converged } };
-}
-
-function MISSINGCORE() {
-  return { RESPONSE: { ERROR: 'stylizercore unavailable' } };
-}
+REGISTERACTORMESSAGE('STYLERACTOR', REWRITESTYLEATTRSTYPE, RENDERHANDLER_REWRITESTYLEATTRS);
+REGISTERACTORMESSAGE('STYLERACTOR', CONSOLIDATESTYLESTYPE, RENDERHANDLER_CONSOLIDATESTYLES);
+REGISTERACTORMESSAGE('LAYOUTACTOR', PANELAYOUTTYPE, RENDERHANDLER_PANELAYOUT);
 
 var LAYOUTRECTIFYTYPE = messagetype('LAYOUTRECTIFY', {
   RULES: optionaltype(objecttype()),
@@ -577,14 +504,14 @@ function RENDERHANDLER_LAYOUTRECTIFY(ENV, ARGS) {
     } catch (RULEERROR) {
         return { RESPONSE: { ERROR: RULEERROR.message, DIAGNOSTIC: (RULEERROR.diagnostic === undefined ? null : RULEERROR.diagnostic) } };
     }
-    var VIOLATIONS = layoutviolationsof(SUBJECT, NORMALISED);
+    var VIOLATIONS = optimizercheck('layoutrectify', SUBJECT, { normalised: NORMALISED }, null);
     var OBJECT = SUBJECT;
     var APPLIED = 0;
     if (VIOLATIONS.length > 0) {
-        OBJECT = layoutpassonce(SUBJECT, NORMALISED);
+        OBJECT = optimizerapply('layoutrectify', SUBJECT, { normalised: NORMALISED }, null);
         APPLIED = layoutrectsame(SUBJECT, OBJECT) ? 0 : 1;
     }
-    var REMAINING = layoutviolationsof(OBJECT, NORMALISED);
+    var REMAINING = optimizercheck('layoutrectify', OBJECT, { normalised: NORMALISED }, null);
     return {
         RESPONSE: {
             RECTIFIEDID: (SUBJECT.ID === undefined ? null : SUBJECT.ID),
@@ -1370,15 +1297,17 @@ function RENDERHANDLER_LEGIBILITYAUDIT(ENV, ARGS) {
     return { RESPONSE: { ERROR: 'legibility audit requires a VALUE object or an ID' } };
   }
   var pass = typeof ARGS.PASS === 'number' ? ARGS.PASS : 0;
-  var bound = LEGIBILITYBINDREPORT(ROOT, SULEGIBILITYCHECK(ROOT, rows, profile, SC));
+  var CHECKED = optimizercheck('legibility', ROOT, { profile: profile, rows: rows }, SC);
+  var bound = CHECKED.bound;
   var violations = bound.VIOLATIONS;
   var unmeasured = bound.UNMEASURED;
   var applied = 0;
   if (ARGS.CORRECT === true) {
-    var correction = SULEGIBILITYCORRECT(ROOT, violations, profile, SC);
+    var correction = optimizerapply('legibility', ROOT, { violations: violations, profile: profile }, SC);
     applied = correction.applied;
     if (applied > 0) {
-      bound = LEGIBILITYBINDREPORT(ROOT, SULEGIBILITYCHECK(ROOT, rows, profile, SC));
+      var RECHECK = optimizercheck('legibility', ROOT, { profile: profile, rows: rows }, SC);
+      bound = RECHECK.bound;
       violations = bound.VIOLATIONS;
       unmeasured = bound.UNMEASURED;
     }
