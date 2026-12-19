@@ -224,6 +224,38 @@ parameter names or are positional value objects):
   (e.g. `SENDINSTRUCTION`, `REGISTERACTORMESSAGE`); new code follows lowercase keys. A full
   rename is a separate mechanical pass.
 
+## 3f. BLOCK/OPTIMIZER ABSTRACTIONS + SINGLE PARSER/COMPILER MERGE
+
+- **Typed block interface abstractions** (`js/parser.js`, moved from foundation):
+  `objectblock(TYPE, ORDER, TYPES, COMPILE)`, `bothblock(...)` and
+  `optimizerblock(TYPE, ORDER, TYPES, DEFAULTGOALS)` now build typed block interfaces for
+  triggers, containers, animations, legibility/layout blocks, styler/layout, optimizers and
+  writerapply. `optimizerblock` couples the typed parametrization with the shared goal runner
+  (`OPTIMIZEBLOCKCOMPILER` + `STYLEOPTIMIZEGOALS` / `LAYOUTOPTIMIZEGOALS`).
+- **Single parser/compiler for stages, blocks and TX** (`js/parser.js`, intentionally >2k
+  lines per operator instruction allowing the compiler to exceed the file-size rule):
+  merged into one module:
+  - tokenizer + JS descent parser (`tokenize`, `parsesource`, `detectfreeidentifiers`),
+  - typed block interface layer (`blockparams`, `blockinterface`, `validateblockparams`,
+    `getblockinterface`, ...),
+  - fn/block analyzer (`analyzefnblock`, `compilefnblock`, ...),
+  - TX grammar (`tx*`, `TXVERBS`, `TXNORMAL`, ...),
+  - stage/block builders + REF registry + persistent element wrapper,
+  - typed-interface dispatch (`makecompilerconstants`, `resolveblockref`, `compileblock`),
+  - core and domain block translators (fn, writer, api/fetch, io, domquery, crypto, wait,
+    loader, canonical, theory, assertion, captureerror, triggers, containers, animation,
+    legibility, layout, style/optimize/writerapply, ascii, ...),
+  - orchestration and consumer runner accessors (`run`, `compile`, `sendandawait`,
+    `wrapcompiledfn`, `runstage`, `orchestratestage`, `registereventstage`, loading, ...).
+  Remaining `js/factory/foundation.js` config was folded into `js/parser.js`; old modules
+  deleted (`foundation.js`, `fnblock.js`, `nodes/tx.js`, `blockcompilers.js`,
+  `blockcompilersdomains.js`).
+  Manifest: 12 rows / 13 files (12 modules + bootloader); parser row provides its declared
+  symbols.
+- Gates green: static 12 rows, 0 failures; `--boot` 16/16 probes true.
+- Size: 1,001,122 B / 25,442 lines / 13 files. Further compaction remains open; the single
+  compiler file is now the place for the next compaction pass.
+
 ## 3e. COMPACTION ITERATION (data + handler consolidation)
 
 - Compacted LEGIBILITYPROFILE (`core.js`): rows/families/extra/notes/excluded are stored as
