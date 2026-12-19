@@ -87,19 +87,6 @@ var MOTIONUNITVALUES = Object.freeze((function () {
   return OUT;
 })());
 
-var MOTIONTYPES = Object.freeze({
-  KINDS: MOTIONKINDS,
-  KINDVALUES: MOTIONKINDVALUES,
-  CMDS: MOTIONCMDS,
-  CMDVALUES: MOTIONCMDVALUES,
-  CLOCKS: MOTIONCLOCKS,
-  CLOCKVALUES: MOTIONCLOCKVALUES,
-  EASINGS: MOTIONEASINGS,
-  EASINGVALUES: MOTIONEASINGVALUES,
-  UNITS: Object.freeze(['', 'px', 'em', 'rem', '%', 's', 'ms', 'deg', 'rad']),
-  UNITVALUES: MOTIONUNITVALUES,
-  FIELDS: Object.freeze(['kind', 'command', 'clock', 'easing', 'duration', 'cadence', 'distance', 'dwell', 'opacity'])
-});
 
 var MOTIONEASERFUNCTIONS = Object.freeze((function () {
   var OUT = {};

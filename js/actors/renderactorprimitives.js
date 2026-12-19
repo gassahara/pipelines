@@ -51,44 +51,6 @@ var DOMQUERYMESSAGEFIELDS = DOMQUERYTABLEFROMCOMMANDS('MEMBERS');
 
 var DOMQUERYBLOCKPROPERTIES = DOMQUERYTABLEFROMCOMMANDS('BLOCKPROPS');
 
-function VALIDATEDOMQUERYCOMMAND(CMD, PROPS) {
-  var ERRORS = [];
-  if (!CMD || typeof CMD !== 'string') {
-    ERRORS.push('requires command.COMMAND');
-    return { valid: false, errors: ERRORS };
-  }
-  if (!Object.prototype.hasOwnProperty.call(DOMQUERYCOMMANDS, CMD)) {
-    ERRORS.push('unknown COMMAND: ' + CMD);
-    return { valid: false, errors: ERRORS };
-  }
-  var RECORD = DOMQUERYCOMMANDS[CMD];
-  if (RECORD.IDEXEMPT !== true) {
-    if (!PROPS || !PROPS.id || typeof PROPS.id !== 'string') {
-      ERRORS.push('requires command.properties.id');
-    }
-  }
-  if (RECORD.KIND === 'setter') {
-    for (var r = 0; r < RECORD.REQUIREDPROPS.length; r++) {
-      var REQNAME = RECORD.REQUIREDPROPS[r];
-      if (!PROPS || typeof PROPS[REQNAME] !== 'string' || PROPS[REQNAME].length === 0) {
-        ERRORS.push('requires command.properties.' + REQNAME);
-      }
-    }
-  }
-  return { valid: ERRORS.length === 0, errors: ERRORS };
-}
-
-function ENSURERENDERSLICE(ENV) {
-  return ENSUREENVSLICE(ENV, 'render', function() {
-    return {
-      HTML: '',
-      VIEWPORT: null,
-      ACTORREGISTRY: null,
-      SCRIPTTAGS: []
-    };
-  });
-}
-
 function WITHELEMENT(ID, REJECT, FN) {
   if (!ID || typeof ID !== 'string') {
     if (typeof REJECT === 'function') REJECT(new Error('[RENDERACTOR] id must be a non-empty string'));

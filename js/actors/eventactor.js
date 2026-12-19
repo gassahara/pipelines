@@ -40,21 +40,6 @@ function LCISINTENTIONALCLIP(EL) {
   return false;
 }
 
-function CREATEEVENTPRODUCERCONSUMER(MSG) {
-  return {
-    PRODUCER: { TYPE: 'domevent', ID: MSG.SOURCEID, EVENT: MSG.EVENT },
-    CONSUMER: { TYPE: 'eventtrigger', PIPELINEID: MSG.PIPELINEID, STAGEID: MSG.STAGEID },
-    METADATA: {
-      STAGEPATH: MSG.STAGEPATH || [],
-      CONTROL: MSG.CONTROL,
-      CHILDREN: MSG.ELEMENTS,
-      STAGE: MSG.STAGE,
-      ENV: MSG.ENV || {},
-      OPTIONS: MSG.OPTIONS || {}
-    }
-  };
-}
-
 function SCHEDULEGCCYCLE(EVENTSLICE) {
   if (!EVENTSLICE) return;
   if (EVENTSLICE.TRIGGERGCSCHEDULED) return;

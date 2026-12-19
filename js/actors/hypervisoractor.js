@@ -60,10 +60,6 @@ var ACTIVATEACTORSTYPE = messagetype('ACTIVATEACTORS', {});
 
 
 
-var HYPERVISORPERSISTENTFIELDS = {
-  PROGRAMS: true,
-  ROUTES: true
-};
 
 function ENSUREHYPERVISORSLICE(ENV) {
   return ENSUREENVSLICE(ENV, 'hypervisor', function() {

@@ -1,10 +1,3 @@
-var TRIGGERBLOCKKINDS = Object.freeze({
-  triggerelement: Object.freeze({ KIND: 'element' }),
-  triggerwindow: Object.freeze({ KIND: 'window' }),
-  triggerlocation: Object.freeze({ KIND: 'location' }),
-  triggerviewport: Object.freeze({ KIND: 'viewport' }),
-  triggertime: Object.freeze({ KIND: 'time' })
-});
 
 var TRIGGERELEMENTEVENTS = Object.freeze(['click', 'input', 'change', 'hover', 'mouseexit']);
 var TRIGGERWINDOWEVENTS = Object.freeze(['resize', 'orientationchange', 'popstate', 'hashchange']);

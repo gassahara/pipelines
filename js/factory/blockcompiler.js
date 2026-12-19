@@ -48,7 +48,6 @@ function getblockcompilerextensions() {
   return blockcompilerextensionsref.current;
 }
 
-var blockcompilerextensionreport = { rows: [] };
 
 // SINGLE BLOCK REGISTRATION PATH: one call registers a block type, its compiler (4-arg
 // function) and optionally its analyzer (1-arg function). Replaces the old separate

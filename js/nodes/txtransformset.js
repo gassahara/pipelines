@@ -76,7 +76,6 @@ function txtcommandsfromrules(rules, textlen) {
     return out;
 }
 
-var TXTYPES = Object.freeze(['tx-canonical-tree', 'tx-env', 'tx-commands', 'rule-table']);
 
 function txtypewhy(name, value) {
     if (name === 'tx-canonical-tree') {

@@ -33,12 +33,6 @@ function apidebugenabled(callsiteid, endpoint) {
 
 
 
-var TRANSDUCEKINDS = Object.freeze({
-  recipe: function (value, target, deps) { return deps.yjexprendercontainer(target, value, deps); },
-  step: function (value, target, deps) { return deps.yjexprendercontainer(target, value, deps); },
-  scenario: function (value, target, deps) { return deps.yjexprendercontainer(target, value, deps); },
-  html: function (value) { return String(value === undefined || value === null ? '' : value); }
-});
 
 function createapiconstants() {
   var api = (typeof window !== 'undefined' && window.__API_CONFIG__ && typeof window.__API_CONFIG__ === 'object')

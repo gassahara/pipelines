@@ -30,9 +30,6 @@ var APIDEBUGSITEREF = { current: [] };
 function REGISTERAPIDEBUGSITE(id, endpoint) {
   APIDEBUGSITEREF.current.push(Object.freeze({ ID: String(id), ENDPOINT: String(endpoint) }));
 }
-function APIDEBUGSITES() {
-  return Object.freeze(APIDEBUGSITEREF.current.slice());
-}
 function EMITAPIDEBUG(ENV, ARGS, PHASE, STATUS, BYTES) {
   if (typeof SENDINSTRUCTION !== 'function' || !ACTORTYPEBOUND('DEBUGACTOR', 'LOGLINE')) return;
   try {

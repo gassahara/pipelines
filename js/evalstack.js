@@ -29,10 +29,6 @@ function popframe(state) {
     return { state: next, frame: frame };
 }
 
-function peekframe(state) {
-    return state.length ? state[state.length - 1] : null;
-}
-
 function snapshotstack(state) {
     return state.slice();
 }

@@ -169,7 +169,6 @@ function DISPATCHIMMUTABLE(ACTORNAME, BEHAVIOR, MESSAGE) {
 
 
 
-var ACTORREGISTRYREF = { current: Object.freeze({}) };
 
 function SETRENDERACTOR(REGISTRY, ACTOR) {
   if (!REGISTRY || typeof REGISTRY !== 'object') {

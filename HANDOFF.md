@@ -133,7 +133,7 @@ Still to do:
 
 ### W5 SIZE / LOC — IN PROGRESS
 - Baseline 1,081,987 B / 28,265 lines / 83 files.
-- Now ~1,007,122 B / 25,929 lines / 80 files (target 800,000 B).
+- Now 998,761 B / 25,700 lines / 80 files (target 800,000 B).
 - Cut so far: dead declarations (81 functions, 58 manifest entries), `typesystem.js` dead
   validators, `blockvocabulary.js`, `domqueryconstants.js`, `closureconsolidator.js`,
   `layoutdirectives.js` (hasobj moved into writertransformers), `renderactorevents.js`,
@@ -158,10 +158,18 @@ Still to do:
 
 ## 4. Next act
 
-1. Actor/message map report -> implement W2 (single registration, actor-owned tables).
-2. W3 actor split, in the order EVENTACTOR (smallest, `renderactorevents.js` + trigger registry) ->
-   STYLERACTOR (`renderactorstyle.js`) -> LAYOUTACTOR (layout + relayout), moving DOMQUERY style/
-   layout commands to the new recipients as each lands.
-3. W4 compiler consolidation, then size pass toward 800 KB (candidates: parser.js+tokenscanner.js
-   1313 lines behind a `parsesource -> {identifiers}` seam, the four subject-resolve twins, the
-   three block-type lists, the six 1-line stub files).
+1. W4 finish: collapse `parser.js` + `tokenscanner.js` + block compilation into one
+   descent-parser compiler file; re-express block parametrisation as named object / ordered
+   array with value-only parameters (object/string/number, no referencing); fold
+   `blockcompilers*.js` orchestration into it.
+2. W5 finish toward 800 KB: the remaining gap is in bespoke handler/compiler code, not
+   duplication (`check` duplicate-window scan found only 39 repeated 5-line windows in the whole
+   tree). Highest-yield remaining candidates: `parser.js` (32 KB) collapse, the
+   `*RESOLVESUBJECT` twins (`blockcompilers{ascii,layout,legibility}.js`), repeated
+   `WITHELEMENTRETRY(...).then/.catch` boilerplate in `renderactorhandlersetters.js` /
+   `renderactorhandlerqueries.js`, and the legacy `GC`/`CREATEEVENTPRODUCERCONSUMER` path in the
+   render/event actors.
+3. Optional file renames for clarity: `renderactorstyle.js` -> styler engine file,
+   `renderactorhandlerlayout.js`/`renderactorrelayout.js` -> layout engine files (behaviour
+   already lives behind STYLERACTOR/LAYOUTACTOR).
+4. Frontends are explicitly OUT OF SCOPE for now (no work outside this `pipelines` repo).

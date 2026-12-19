@@ -209,23 +209,6 @@ function RESTOREGRAPH(NODE) {
   return NODE;
 }
 
-function SERIALIZEPAIRSTORE() {
-  var OUTPUT = {};
-  Object.keys(PAIRSTORE).forEach(function(KEY) { OUTPUT[KEY] = PAIRSTORE[KEY]; });
-  return JSON.stringify(OUTPUT, DNAREPLACER);
-}
-
-function DESERIALIZEPAIRSTORE(JSONSTR) {
-  if (!JSONSTR) return;
-  var PARSED;
-  try { PARSED = JSON.parse(JSONSTR, DNAREVIVER); }
-  catch (ERR) { return; }
-  Object.keys(PAIRSTORE).forEach(function(KEY) { delete PAIRSTORE[KEY]; });
-  Object.keys(PARSED || {}).forEach(function(KEY) { PAIRSTORE[KEY] = PARSED[KEY]; });
-}
-
-function MEASURELENGTH(OBJ) { return JSON.stringify(OBJ).length; }
-
 function DBBEHAVIORSTORE(ENV, MESSAGE) {
   logdebug(ENV, '[DBACTOR]', 'ACTION STORE KEY:', MESSAGE.KEY);
   var NEXTENV = ENSUREDBSLICE(ENV);

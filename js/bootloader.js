@@ -34,7 +34,7 @@ var pipelinesmanifest = [
   { src: 'functorial/maybe.js', provides: ['just', 'nothing', 'fromnullable', 'getorelselazy', 'maybealgebra'] },
   { src: 'evalstack.js', provides: [
     'evalstackidentity', 'initialevalstack',
-    'pushframe', 'popframe', 'peekframe', 'snapshotstack', 
+    'pushframe', 'popframe',  'snapshotstack', 
   ] },
 
   { src: 'factory/colorutils.js', provides: ['colorcore', 'colorharmony', 'colorcontrast', 'colorpalettes'] },
@@ -76,7 +76,7 @@ var pipelinesmanifest = [
   ] },
   { src: 'fundamental/domref.js', provides: ['getrawelement', 'createdomref', 'removeref', 'isvaliddomref'] },
   { src: 'typesystem.js', provides: [
-    'typeschema', 'validatefields', 'validate',  'validateschema',
+    'typeschema', 'validatefields', 'validate',  
   ] },
   { src: 'factory/stylizerutilities.js', provides: ['stylizercore'] },
   { src: 'debugformatter.js', provides: ['formatdebugtrace'] },
@@ -109,7 +109,7 @@ var pipelinesmanifest = [
   ] },
   { src: 'actors/worldmapactor.js', provides: [
     'WORLDMAPBEHAVIOR', 'STARTWORLDMAPACTOR', 'SENDWORLDMAPPATCH',
-    'UPDATEWORLDMAPFN', 'OBSERVEWORLDMAP', 'UNOBSERVEWORLDMAP', 'GETWORLDMAP',
+    'UPDATEWORLDMAPFN',   'GETWORLDMAP',
     'SUBMIT', 'EXPECT', 'GETACTIONRESULT', 'WORLDMAPFACADE'
   ] },
   { src: 'actors/apiactor.js', provides: [
@@ -137,12 +137,12 @@ var pipelinesmanifest = [
   { src: 'actors/renderactorprimitives.js',
     source: 'actors/renderactor.js',
     provides: [
-      'VALIDATEDOMQUERYCOMMAND', 'DOMQUERYCOMMANDS'
+       'DOMQUERYCOMMANDS'
     ] },
   { src: 'actors/eventactor.js',
     provides: [
       'EVENTLISTENERREGISTEREDTYPE', 'EVENTMONITORBLOCK', 'EVENTMONITOR', 'EVENTMONITORRECORD',
-      'ENSUREEVENTSLICE', 'LCISINTENTIONALCLIP', 'CREATEEVENTPRODUCERCONSUMER', 'SCHEDULEGCCYCLE',
+      'ENSUREEVENTSLICE', 'LCISINTENTIONALCLIP',  'SCHEDULEGCCYCLE',
       'TRIGGERKINDOBSERVERS', 'TRIGGERKEY', 'TRIGGERMAPOF', 'TRIGGERFIRE', 'TRIGGERMATCHING',
       'ENSUREWINDOWTRIGGEROBSERVER', 'TRIGGERWINDOWDISPATCH', 'ENSUREWINDOWKINDS',
       'ENSUREEVENTOBSERVER', 'REGISTEREVENTLISTENERTYPE', 'UNREGISTERTRIGGERTYPE',
@@ -316,7 +316,7 @@ var pipelinesmanifest = [
   { src: 'factory/blockcompilerstriggers.js',
     requires: ['registerblockcompiler'],
     provides: [
-      'TRIGGERBLOCKKINDS', 'TRIGGERELEMENTEVENTS', 'TRIGGERWINDOWEVENTS',
+      'TRIGGERELEMENTEVENTS', 'TRIGGERWINDOWEVENTS',
       'TRIGGEREVENTALIASES', 'TRIGGERLISTCONTAINS', 'TRIGGERFAIL',
       'TRIGGERELEMENTCOMPILER', 'TRIGGERWINDOWCOMPILER', 'TRIGGERLOCATIONCOMPILER',
       'TRIGGERVIEWPORTCOMPILER', 'TRIGGERTIMECOMPILER'
