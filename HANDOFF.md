@@ -224,6 +224,56 @@ parameter names or are positional value objects):
   (e.g. `SENDINSTRUCTION`, `REGISTERACTORMESSAGE`); new code follows lowercase keys. A full
   rename is a separate mechanical pass.
 
+## 3c. CONSOLIDATION ITERATION (files packed to <=2k lines)
+
+Consolidated 75 files -> 18 files (17 manifest modules + bootloader.js), 74 manifest rows -> 17.
+Every adjacent pair of manifest modules now exceeds 2000 lines (nothing mergeable remains
+under the <=2k rule); largest file is `js/core.js` 1954 lines, smallest `js/factory/fnblock.js`
+603 lines.
+
+Merges (all preserves load order; concatenation in manifest order):
+- `factory/foundation.js`: mailboxconfig + contract + theory + pipelinediagnostics + blockparser
+  (tokenscanner + parser) = 1724 lines.
+- `core.js`: messagetypes + verbosity + maybe + evalstack + colorutils + legibilityprofile +
+  frameworkblocks + ruleblocks = 1954 lines.
+- `support.js`: actorcore + domref + typesystem + stylizerutilities + debugformatter + utils +
+  writertransformers = 1906 lines.
+- `actors/mailactor.js`: dbactor + mailactor = 1100 lines.
+- `actors/runtimeactors.js`: worldmapactor + apiactor + debugactor + executionactor = 1578.
+- `actors/renderactors.js`: renderactorprimitives + eventactor + styleractor + layoutactor +
+  renderactorstyle + renderactorcorrections = 1898.
+- `actors/renderactorhandlers.js`: handlers(queries+setters+theme+io+canonical+panelmeasure) +
+  handleranimation = 1669.
+- `actors/layoutengine.js`: renderactorhandlerlayout + renderactorlegibility = 1488.
+- `actors/renderactor.js`: renderactorrelayout + renderactor = 800.
+- `nodes/tx.js`: txnode + txcanonical + txdetect + txentry + txtransformset + txconvert +
+  txprojection = 1512.
+- `factory/blockcompilercore.js`: pipelinecompilers + blockcompilers + blockcompilersblocks +
+  blockcompiler = 1918.
+- `factory/pipelineorchestration.js`: txblocks + pipelineorchestration = 1467.
+- `factory/design.js`: panelheuristics + reflectiveobject + motionvocabulary + motionlanguage = 1713.
+- `factory/ascii.js`: asciidesign + asciirelate = 804.
+- `factory/blockcompilersdomains.js`: 8 domain compilers (theory, triggers, containers,
+  animation, legibility, layout, style, ascii) = 1672.
+- `actors/containers.js`: renderactorhandlercontainers + hypervisoractor = 1452.
+
+Dedup inside consolidated modules:
+- `DOMAINRESOLVESUBJECT` (new shared subject resolver) replaced the three `*RESOLVESUBJECT`
+  twins in blockcompilersdomains.js (legibility/layout/ascii).
+- `DOMAINSEND` shared send/await helper replaced duplicated `ASCIISEND`/`LAYOUTSEND` tails.
+- Removed dead facade apparatus: `CREATEACTORHANDLE`, `makeactorfacade`, all actor
+  `*HANDLEINSTANCE`/`*FACADE` globals and the 21 one-line `SUBMIT`/`EXPECT`/`GETACTIONRESULT`
+  wrappers (all self-referential, zero callers; several were shadowing each other globally).
+- Removed shadowed duplicate `SWEEPSETTLEDTASKS` from worldmapactor (executionactor's global
+  definition was the only live one).
+- Removed no-op `scheduleexecution` wrapper.
+- Manifest provides refreshed: frameworkblock/yj*/ruleblock names moved to `core.js`,
+  blockcompiler provides merged into `blockcompilercore.js`.
+
+Size after consolidation: 1,020,466 B / 26,601 lines / 18 files (baseline 1,081,987 B /
+28,265 lines / 83 files). Target 800 KB still open: byte reduction now needs code-level
+compaction (parser grammar/pruning, large handler bodies), not file consolidation or dead code.
+
 ## 3. Session decisions taken
 
 1. Behaviour-preserving first: every workstream must keep `check/bootcheck.js` and `--boot` green.

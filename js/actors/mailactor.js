@@ -1,3 +1,339 @@
+var STORETYPE = messagetype('STORE', {
+  KEY: stringtype(),
+  VALUE: anytype()
+});
+var RESTORETYPE = messagetype('RESTORE', {
+  KEY: stringtype()
+});
+var LISTTYPE = messagetype('LIST', {});
+var DELETETYPE = messagetype('DELETE', {
+  KEY: stringtype()
+});
+var DBRESULTTYPE = messagetype('DBRESULT', {});
+
+REGISTERMESSAGETYPE(STORETYPE);
+REGISTERMESSAGETYPE(RESTORETYPE);
+REGISTERMESSAGETYPE(LISTTYPE);
+REGISTERMESSAGETYPE(DELETETYPE);
+REGISTERMESSAGETYPE(DBRESULTTYPE);
+
+REGISTERRESPONSETYPE('DBRESULT');
+
+
+
+
+
+
+
+
+
+
+
+
+var DBTAGCOUNTER = 0;
+
+function GENERATEDBTAG() {
+  DBTAGCOUNTER = DBTAGCOUNTER + 1;
+  return 'DBTAG' + Date.now() + DBTAGCOUNTER;
+}
+
+function SENDDBINSTRUCTION(TYPE, PAYLOAD, RESPONSESPEC) {
+  var MESSAGE = {
+    TYPE: TYPE,
+    TAG: GENERATEDBTAG(),
+    SENDER: 'DBACTOR',
+    WAITMODE: 'promise'
+  };
+  if (RESPONSESPEC !== undefined) MESSAGE.RESPONSESPEC = RESPONSESPEC;
+  if (PAYLOAD && typeof PAYLOAD === 'object') {
+    Object.keys(PAYLOAD).forEach(function (KEY) { MESSAGE[KEY] = PAYLOAD[KEY]; });
+  }
+  var CURRENTENV = GETACTORSTATE('WORLDMAPACTOR') || {};
+  var RESULT = DBBEHAVIOR(CURRENTENV, MESSAGE);
+  if (RESULT && typeof RESULT === 'object') {
+    if (RESULT.ENV !== undefined) SETACTORSTATE('WORLDMAPACTOR', RESULT.ENV);
+    if (RESULT.RESPONSE !== undefined) return Promise.resolve(RESULT.RESPONSE);
+  }
+  return Promise.resolve(RESULT);
+}
+
+var DBVERBOSITYCONSTANTS = createverbosityconstants();
+var DBSTATE = { level: DBVERBOSITYCONSTANTS.DEBUG };
+
+var ROOTKEY = 'FRAMEWORKDBACTORMAP';
+var MAXKEYS = 200;
+var MAXENTRYBYTES = 6 * 1024 * 1024;
+
+function GETSTORAGE() {
+  try {
+    var STORAGE = typeof localStorage !== 'undefined' ? localStorage :
+      (typeof globalThis !== 'undefined' ? globalThis.localStorage : null);
+    if (STORAGE && typeof STORAGE.getItem === 'function' && typeof STORAGE.setItem === 'function') return STORAGE;
+  } catch (E) {}
+  return null;
+}
+
+function ENSUREDBSLICE(ENV) {
+  return ENSUREENVSLICE(ENV, 'db', function() { return { STORE: {} }; });
+}
+
+function SERIALIZEFORPERSISTENCE(VALUE, SEEN, REFMAP) {
+  if (SEEN === undefined) SEEN = [];
+  if (REFMAP === undefined) REFMAP = [];
+  if (VALUE === null) return null;
+  var T = typeof VALUE;
+  if (T === 'string' || T === 'boolean') return VALUE;
+  if (T === 'number') return (isNaN(VALUE) || !isFinite(VALUE)) ? String(VALUE) : VALUE;
+  if (T === 'undefined') return { TYPEMARKER: 'undefined' };
+  if (T === 'function') return { TYPEMARKER: 'function', SOURCE: VALUE.toString() };
+  if (typeof HTMLElement !== 'undefined' && VALUE instanceof HTMLElement) return { TYPEMARKER: 'dom', TAG: VALUE.tagName, ID: VALUE.id || null };
+  if (typeof Node !== 'undefined' && VALUE instanceof Node) return { TYPEMARKER: 'node', NODENAME: VALUE.nodeName };
+  if (typeof EventTarget !== 'undefined' && VALUE instanceof EventTarget) return { TYPEMARKER: 'eventtarget' };
+  if (VALUE instanceof Date) return { TYPEMARKER: 'date', ISO: VALUE.toISOString() };
+  if (Object.prototype.toString.call(VALUE) === '[object RegExp]') return { TYPEMARKER: 'regexp', SOURCE: VALUE.source, FLAGS: VALUE.flags || '' };
+  if (VALUE instanceof Error) return { TYPEMARKER: 'error', NAME: VALUE.name, MESSAGE: VALUE.message, STACK: VALUE.stack };
+  if (typeof Map !== 'undefined' && VALUE instanceof Map) {
+    var MAPOBJ = { TYPEMARKER: 'map', ENTRIES: [] };
+    VALUE.forEach(function(VAL, KEY) { MAPOBJ.ENTRIES.push([SERIALIZEFORPERSISTENCE(KEY, SEEN, REFMAP), SERIALIZEFORPERSISTENCE(VAL, SEEN, REFMAP)]); });
+    return MAPOBJ;
+  }
+  if (typeof Set !== 'undefined' && VALUE instanceof Set) {
+    var SETARR = [];
+    VALUE.forEach(function(ITEM) { SETARR.push(SERIALIZEFORPERSISTENCE(ITEM, SEEN, REFMAP)); });
+    return { TYPEMARKER: 'set', VALUES: SETARR };
+  }
+  if (typeof VALUE === 'object') {
+    var REFINDEX = REFMAP.indexOf(VALUE);
+    if (REFINDEX !== -1) return { TYPEMARKER: 'ref', REFINDEX: REFINDEX };
+    if (SEEN.indexOf(VALUE) !== -1) return { TYPEMARKER: 'circular' };
+    REFMAP.push(VALUE);
+    SEEN.push(VALUE);
+    var RESULT;
+    if (Array.isArray(VALUE)) RESULT = VALUE.map(function(ITEM) { return SERIALIZEFORPERSISTENCE(ITEM, SEEN, REFMAP); });
+    else {
+      RESULT = {};
+      Object.keys(VALUE).forEach(function(KEY) { RESULT[KEY] = SERIALIZEFORPERSISTENCE(VALUE[KEY], SEEN, REFMAP); });
+    }
+    SEEN.pop();
+    return RESULT;
+  }
+  return VALUE;
+}
+
+function PERSISTATTEMPT(STORE, ROOT, STORAGE) {
+  try { STORAGE.setItem(ROOTKEY, JSON.stringify(SERIALIZEFORPERSISTENCE(ROOT))); return true; }
+  catch (ERR) { logwarn(DBSTATE, '[DBACTOR]', 'PERSIST FAILED:', ERR && ERR.message ? ERR.message : String(ERR)); return false; }
+}
+
+function PERSIST(STORE) {
+  var ROOT = { NAMESPACE: 'FRAMEWORKDBACTORV1', UPDATEDAT: Date.now(), KEYS: STORE };
+  var STORAGE = GETSTORAGE();
+  if (!STORAGE) return false;
+  return PERSISTATTEMPT(STORE, ROOT, STORAGE);
+}
+
+
+
+function DNAREPLACER(KEY, VALUE) { if (typeof VALUE === 'function') return { SERIALIZEDFUNCTION: true, SOURCE: VALUE.toString() }; return VALUE; }
+
+function DNAREVIVER(KEY, VALUE) {
+  if (VALUE && typeof VALUE === 'object' && VALUE.SERIALIZEDFUNCTION === true) {
+    try {
+      if (VALUE.DEPS) {
+        var DEPS = VALUE.DEPS;
+        var REVIVED = new Function('return (' + VALUE.SOURCE + ')')();
+        return function() { var ARGS = Array.prototype.slice.call(arguments); return REVIVED.apply(null, ARGS.concat([DEPS])); };
+      }
+      return new Function('return (' + VALUE.SOURCE + ')')();
+    } catch (ERR) { return function() { throw new Error('revived function failed'); }; }
+  }
+  return VALUE;
+}
+
+
+
+
+var PAIRSTORE = {};
+var PAIRCOUNTER = 0;
+
+function PAIRIDENTITY(KEY, VALUE) {
+  var NORMALIZED;
+  if (typeof VALUE === 'function') NORMALIZED = 'function:' + VALUE.toString();
+  else if (typeof VALUE === 'object' && VALUE !== null) {
+    try { NORMALIZED = 'json:' + JSON.stringify(VALUE); }
+    catch (E) { NORMALIZED = 'object:' + (VALUE.constructor && VALUE.constructor.name ? VALUE.constructor.name : 'Object'); }
+  } else NORMALIZED = typeof VALUE + ':' + String(VALUE);
+  return KEY + '\u0000' + NORMALIZED;
+}
+
+function STOREPAIR(KEY, VALUE) {
+  var IDENTITY = PAIRIDENTITY(KEY, VALUE);
+  var REFID = PAIRSTORE[IDENTITY];
+  if (!REFID) {
+    PAIRCOUNTER += 1;
+    REFID = 'PAIR' + PAIRCOUNTER;
+    PAIRSTORE[IDENTITY] = REFID;
+    PAIRSTORE['REF:' + REFID] = { KEY: KEY, VALUE: VALUE };
+  }
+  return REFID;
+}
+
+function CONSOLIDATEGRAPH(NODE) {
+  if (NODE === null || NODE === undefined) return NODE;
+  if (typeof NODE === 'object') {
+    if (NODE.PAIRREFERENCE) return NODE;
+    if (Array.isArray(NODE)) return NODE.map(CONSOLIDATEGRAPH);
+    if (NODE.BRIEFCASE && typeof NODE.BRIEFCASE === 'object') {
+      var BRIEFCASE = NODE.BRIEFCASE;
+      Object.keys(BRIEFCASE).forEach(function(KEY) { var REFID = STOREPAIR(KEY, BRIEFCASE[KEY]); BRIEFCASE[KEY] = { PAIRREFERENCE: REFID }; });
+    }
+    if (NODE.ELEMENT === 'BLOCK') {
+      Object.keys(NODE).forEach(function(KEY) { if (KEY === 'ELEMENTS') return; var REFID = STOREPAIR(KEY, NODE[KEY]); NODE[KEY] = { PAIRREFERENCE: REFID }; });
+      return NODE;
+    }
+    Object.keys(NODE).forEach(function(KEY) { NODE[KEY] = CONSOLIDATEGRAPH(NODE[KEY]); });
+    return NODE;
+  }
+  return NODE;
+}
+
+function RESTOREGRAPH(NODE) {
+  if (NODE === null || NODE === undefined) return NODE;
+  if (typeof NODE === 'object') {
+    var REFID = NODE.PAIRREFERENCE;
+    if (REFID) { var ENTRY = PAIRSTORE['REF:' + REFID]; return ENTRY ? ENTRY.VALUE : undefined; }
+    if (Array.isArray(NODE)) return NODE.map(RESTOREGRAPH);
+    Object.keys(NODE).forEach(function(KEY) { NODE[KEY] = RESTOREGRAPH(NODE[KEY]); });
+    return NODE;
+  }
+  return NODE;
+}
+
+function DBBEHAVIORSTORE(ENV, MESSAGE) {
+  logdebug(ENV, '[DBACTOR]', 'ACTION STORE KEY:', MESSAGE.KEY);
+  var NEXTENV = ENSUREDBSLICE(ENV);
+  var STORE = NEXTENV.db.STORE;
+
+  try {
+    var SERIALIZED = JSON.stringify(SERIALIZEFORPERSISTENCE(MESSAGE.VALUE));
+    if (SERIALIZED.length > MAXENTRYBYTES) {
+      return { ENV: NEXTENV, RESPONSE: { ERROR: 'value too large' } };
+    }
+  } catch (E) {
+    return { ENV: NEXTENV, RESPONSE: { ERROR: E.message || String(E) } };
+  }
+  var KEYS = Object.keys(STORE);
+  if (KEYS.length >= MAXKEYS && !STORE[MESSAGE.KEY]) {
+    var OLDEST = KEYS[0];
+    if (OLDEST) delete STORE[OLDEST];
+  }
+  STORE[MESSAGE.KEY] = MESSAGE.VALUE;
+  var PERSISTED = PERSIST(STORE);
+  return { ENV: NEXTENV, RESPONSE: PERSISTED ? { RESULT: true } : { ERROR: 'persist failed' } };
+}
+
+function DBBEHAVIORRESTORE(ENV, MESSAGE) {
+  var NEXTENV = ENSUREDBSLICE(ENV);
+  var STORE = NEXTENV.db.STORE;
+  var RESTOREDVALUE = STORE[MESSAGE.KEY] !== undefined ? STORE[MESSAGE.KEY] : null;
+  return { ENV: NEXTENV, RESPONSE: { RESULT: RESTOREDVALUE } };
+}
+
+
+
+
+
+function DBBEHAVIORLIST(ENV, MESSAGE) {
+  var NEXTENV = ENSUREDBSLICE(ENV);
+  var STORE = NEXTENV.db.STORE;
+  var ALLKEYS = Object.keys(STORE);
+  var PREFIX = MESSAGE.PREFIX;
+  var RESULT = (typeof PREFIX === 'string' && PREFIX.length > 0)
+    ? ALLKEYS.filter(function (K) { return K.indexOf(PREFIX) === 0; })
+    : ALLKEYS;
+  return { ENV: NEXTENV, RESPONSE: { RESULT: RESULT } };
+}
+
+function DBBEHAVIORDELETE(ENV, MESSAGE) {
+  var NEXTENV = ENSUREDBSLICE(ENV);
+  var STORE = NEXTENV.db.STORE;
+  delete STORE[MESSAGE.KEY];
+  var PERSISTEDDEL = PERSIST(STORE);
+  return { ENV: NEXTENV, RESPONSE: PERSISTEDDEL ? { RESULT: true } : { ERROR: 'persist failed' } };
+}
+
+function DBBEHAVIORDEFAULT(ENV, MESSAGE) {
+  logwarn(ENV, '[DBACTOR]', 'UNKNOWN ACTION:', MESSAGE.TYPE);
+  return { ENV: ENV, RESPONSE: { ERROR: '[DBACTOR] unknown message type' } };
+}
+
+
+
+
+
+
+function DBBEHAVIORDISPATCH(ENV, MESSAGE) {
+  switch (MESSAGE.TYPE) {
+    case 'STORE':   return DBBEHAVIORSTORE(ENV, MESSAGE);
+    case 'RESTORE': return DBBEHAVIORRESTORE(ENV, MESSAGE);
+    case 'LIST':    return DBBEHAVIORLIST(ENV, MESSAGE);
+    case 'DELETE':  return DBBEHAVIORDELETE(ENV, MESSAGE);
+    default:        return DBBEHAVIORDEFAULT(ENV, MESSAGE);
+  }
+}
+
+function DBBEHAVIOR(ENV, MESSAGE) {
+  logdebug(ENV, '[DBACTOR]', 'BEHAVIOR HANDLING ACTION:', MESSAGE.TYPE);
+  return DBBEHAVIORDISPATCH(ENV, MESSAGE);
+}
+
+REGISTERDISPATCH('DBACTOR', DBBEHAVIOR);
+
+
+
+
+
+function makedbverb(verb, buildpayload, fallback) {
+  return function(KEY, VALUE) {
+    return SENDDBINSTRUCTION(verb, buildpayload(KEY, VALUE), { responsetype: 'DBRESULT' })
+      .then(function(RESPONSE) { return RESPONSE && RESPONSE.RESULT !== undefined ? RESPONSE.RESULT : fallback; });
+  };
+}
+
+var DBSTORESEND = makedbverb('STORE', function(KEY, VALUE) { return { KEY: KEY, VALUE: VALUE }; }, undefined);
+var DBRESTORESEND = makedbverb('RESTORE', function(KEY) { return { KEY: KEY }; }, undefined);
+var DBLISTSEND = makedbverb('LIST', function() { return {}; }, undefined);
+var DBLISTPREFIXSEND = makedbverb('LIST', function(PREFIX) { return { PREFIX: PREFIX }; }, []);
+var DBDELETESEND = makedbverb('DELETE', function(KEY) { return { KEY: KEY }; }, undefined);
+
+function DBSTORE(KEY, VALUE) { return DBSTORESEND(KEY, VALUE); }
+function DBRESTORE(KEY) { return DBRESTORESEND(KEY); }
+function DBLIST() { return DBLISTSEND(); }
+function DBLISTPREFIX(PREFIX) { return DBLISTPREFIXSEND(PREFIX); }
+function DBDELETE(KEY) { return DBDELETESEND(KEY); }
+
+
+
+
+
+
+
+
+
+
+
+
+function STARTDBACTOR(OPTIONS) {
+  if (OPTIONS !== undefined) {
+    var LVL = verbositylevel(OPTIONS);
+    if (LVL !== undefined) { var ENV = GETACTORSTATE('WORLDMAPACTOR'); if (ENV) ENV.VERBOSITY = LVL; }
+  }
+  return {
+    GETSTATE: function() { return GETACTORSTATE('WORLDMAPACTOR'); },
+    DISPATCH: function(MESSAGE) { return DISPATCHTOACTOR('DBACTOR', DBBEHAVIOR, MESSAGE); },
+    SUBMIT: SUBMIT, EXPECT: EXPECT, GETACTIONRESULT: GETACTIONRESULT
+  };
+}
 var MAILVERBOSITYCONSTANTS = createverbosityconstants();
 var MAILSTATE = { level: MAILVERBOSITYCONSTANTS.DEBUG };
 
