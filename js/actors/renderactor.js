@@ -188,6 +188,12 @@ function RELAYOUTSOLE(EL) {
   return COUNT <= 1;
 }
 
+function RELAYOUTCONTROL(EL) {
+  var TAG = (EL && EL.tagName) ? EL.tagName.toLowerCase() : '';
+  return TAG === 'button' || TAG === 'a' || TAG === 'input' || TAG === 'select' ||
+    TAG === 'textarea' || TAG === 'label' || TAG === 'span' || TAG === 'img' || TAG === 'svg';
+}
+
 function RELAYOUTMEASURE(ROOT, OPTIONS, CTXPIN) {
   var OPTS = OPTIONS || {};
   var SC = (typeof getstylizercore === 'function') ? getstylizercore() : null;
@@ -224,6 +230,7 @@ function RELAYOUTMEASURE(ROOT, OPTIONS, CTXPIN) {
       HEADROOMY: Math.max(0, Math.round(BOX.H - H)),
       FILL: FILL,
       GROWABLE: (S.width === '') ? true : false,
+      STRETCHABLE: !RELAYOUTCONTROL(EL),
       FIXED: RELAYOUTFIXED(EL),
       SOLE: RELAYOUTSOLE(EL),
       SCROLLS: (S.overflow === 'auto' || S.overflow === 'scroll')
@@ -327,7 +334,7 @@ function RELAYOUTPROPOSALS(MEASURED, OPTS) {
   for (var i = 0; i < ROWS.length; i += 1) {
     var R = ROWS[i];
     if (!R.EL || !R.EL.id) { continue; }
-    if (R.FIXED) continue;
+    if (R.FIXED || R.STRETCHABLE === false) continue;
     if (R.HEADROOMX > 0 && R.HEADROOMY > 0) { OUT.push({ KIND: 'extend', ROW: R, FROM: R.HEIGHT, TO: Math.min(R.PARENTHEIGHT, R.MINHEIGHT + RELAYOUTNUM(OPTS.slack, 24)) }); }
     if (R.HEADROOMX > 0) { OUT.push({ KIND: 'stretch', ROW: R, FROM: R.WIDTH, TO: R.PARENTWIDTH }); }
   }
