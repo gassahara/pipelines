@@ -2287,17 +2287,16 @@ function txfreeze(n) {
     return Object.freeze(n);
 }
 
+// A transformer verb marks the node it produced as a value property of the
+// node — never as an attribute on the markup. Marks are not serialised.
 function txmarked(n) {
-    var a = txattrs(n);
-    return typeof a['data-tx'] === 'string' && a['data-tx'].length > 0;
+    return !!(n && typeof n === 'object' && typeof n.tx === 'string' && n.tx.length > 0);
 }
 
-function txmark(attrs, verb) {
-    var a = {};
-    var src = attrs || {};
-    Object.keys(src).forEach(function (k) { a[k] = src[k]; });
-    a['data-tx'] = String(verb);
-    return a;
+function txmarkednode(tag, attrs, children, verb) {
+    var n = txelem(tag, attrs, children);
+    n.tx = String(verb);
+    return n;
 }
 
 function txshapedescok(name) {
@@ -4058,12 +4057,12 @@ function txemitrun(atoms, baseattrs) {
         if (String(atoms[i].text).length > 0) { kids.push(txtext(atoms[i].text)); any = true; }
     }
     if (!any) return null;
-    return txelem('p', txmark(baseattrs, 'splitmd'), kids);
+    return txmarkednode('p', baseattrs, kids, 'splitmd');
 }
 
 function txemitheading(atom, parenttag) {
-    var h = txelem('h' + String(atom.level), txmark({}, 'splitmd'), [txtext(atom.text)]);
-    if (parenttag === 'ul' || parenttag === 'ol') return txelem('li', txmark({}, 'splitmd'), [h]);
+    var h = txmarkednode('h' + String(atom.level), {}, [txtext(atom.text)], 'splitmd');
+    if (parenttag === 'ul' || parenttag === 'ol') return txmarkednode('li', {}, [h], 'splitmd');
     return h;
 }
 
@@ -4144,17 +4143,17 @@ function txliftrun(children, parenttag) {
             var label = txtextof(c).trim();
             if (label.length > 0 && label.length <= 120) {
                 if (parenttag === 'ul' || parenttag === 'ol') {
-                    out.push(txelem('li', txmark({}, 'lift'), [
-                        txelem('div', txmark({ 'class': 'tx-section' }, 'lift'), [
-                            txelem('p', txmark({ 'class': 'tx-label' }, 'lift'), [txtext(label)]),
+                    out.push(txmarkednode('li', {}, [
+                        txmarkednode('div', { 'class': 'tx-section' }, [
+                            txmarkednode('p', { 'class': 'tx-label' }, [txtext(label)], 'lift'),
                             next
-                        ])
-                    ]));
+                        ], 'lift')
+                    ], 'lift'));
                 } else {
-                    out.push(txelem('div', txmark({ 'class': 'tx-section' }, 'lift'), [
-                        txelem('p', txmark({ 'class': 'tx-label' }, 'lift'), [txtext(label)]),
+                    out.push(txmarkednode('div', { 'class': 'tx-section' }, [
+                        txmarkednode('p', { 'class': 'tx-label' }, [txtext(label)], 'lift'),
                         next
-                    ]));
+                    ], 'lift'));
                 }
                 i = ni;
                 continue;
@@ -4181,7 +4180,7 @@ function txgrouprun(children) {
             break;
         }
         if (run.length >= 2) {
-            out.push(txelem('div', txmark({ 'class': 'tx-group' }, 'group'), run));
+            out.push(txmarkednode('div', { 'class': 'tx-group' }, run, 'group'));
             i = j;
             continue;
         }
@@ -4243,7 +4242,7 @@ function txretagrun(children) {
                 out.push(c);
                 continue;
             }
-            out.push(txelem('h3', txmark(txattrs(c), 'retag'), txkids(c)));
+            out.push(txmarkednode('h3', txattrs(c), txkids(c), 'retag'));
             continue;
         }
         out.push(c);
@@ -4265,7 +4264,7 @@ var TXVERBS = Object.freeze({
         return txapplydeep(tree, function (el, parent) {
             if (parent === 'dl') return el;
             if (!txmarked(el) && el.tag === 'div' && txallpairchildren(el)) {
-                return txelem('dl', txmark(el.attrs, 'pairwrap'), txsignificantkids(el.children));
+                return txmarkednode('dl', el.attrs, txsignificantkids(el.children), 'pairwrap');
             }
             return el;
         });
@@ -4282,7 +4281,7 @@ var TXVERBS = Object.freeze({
                 if (txnodekind(k) === 'element' && txtag(k) === 'dt') {
                     var ks = txstructuredkey(txtextof(k));
                     if (ks.structured) {
-                        kept.push(txelem('dt', txmark(k.attrs, 'keystrip'), [txtext(txkeynormal(txtextof(k)))]));
+                        kept.push(txmarkednode('dt', k.attrs, [txtext(txkeynormal(txtextof(k)))], 'keystrip'));
                         continue;
                     }
                 }
@@ -4366,10 +4365,10 @@ function txpayloadchildren(children) {
         if (at > 0) {
             var label = txkeynormal(text.slice(0, at));
             var end = txjsonend(text, at);
-            out.push(txelem('dl', txmark({}, 'payloadline'), [
+            out.push(txmarkednode('dl', {}, [
                 txelem('dt', {}, [txtext(label)]),
                 txelem('dd', {}, [txentry(text.slice(at, end + 1))])
-            ]));
+            ], 'payloadline'));
             if (text.slice(end + 1).trim().length > 0) out.push(txtext(text.slice(end + 1).trim()));
             continue;
         }
@@ -4757,7 +4756,7 @@ function txenvwalk(tree, parent) {
         if (txnodekind(kid) === 'element') {
             var deeper = txenvwalk(kid, {
                 kind: kinds[i],
-                role: (txattrs(kid)['data-role'] || ''),
+                role: (txattrs(kid)['class'] || ''),
                 depth: base.depth + 1,
                 index: i
             });
@@ -6005,9 +6004,8 @@ function createblockcompilers(blocktypes, inheritedkeys) {
         var target = result.id || merged.targetlabel || env.approot;
         if (!target) throw new Error('[WRITER] missing targetlabel/approot');
 
-        var SENTINELATTR = 'data-writer-proof-id';
-        var sentinelMarkup = '<span ' + SENTINELATTR + '="' + id +
-          '" style="display:none" aria-hidden="true"></span>';
+        var SENTINELTEXT = 'writerproof:' + String(id);
+        var sentinelMarkup = '<span style="display:none" aria-hidden="true">' + escapehtml(SENTINELTEXT) + '</span>';
 
         var defaultTransformers = (typeof getwritertransformerset === 'function')
           ? getwritertransformerset()
@@ -6052,7 +6050,7 @@ function createblockcompilers(blocktypes, inheritedkeys) {
               (response && response.ERROR ? 'error' : 'ok'));
 
             var targetNode = document.getElementById(target);
-            var sentinelFound = targetNode && targetNode.querySelector('[' + SENTINELATTR + '="' + id + '"]');
+            var sentinelFound = targetNode && String(targetNode.textContent || '').indexOf(SENTINELTEXT) !== -1;
             if (!sentinelFound) {
               var proofErr = new Error('[WRITER-WRITE-PROOF-FAILED] writer "' + id +
                 '" reported success but the sentinel was not found in #' + target);
@@ -6302,9 +6300,11 @@ function createblockcompilers(blocktypes, inheritedkeys) {
         TAGNAME: props.tagname,
         LIMIT: props.limit,
         OPTIONS: resolvedoptions,
-        SHAPE: props.shape,
+        STACK: props.stack,
+        RECT: props.rect,
+        AGAINST: props.against,
+        RELATION: props.relation,
         VIEWPORT: resolvedviewport,
-        HEIGHT: props.height,
         RULESET: resolvedruleset,
         OVERRIDES: resolvedoverrides
       };
@@ -7089,15 +7089,19 @@ function CONTAINEROPTION(SOURCE, PROPNAME, PAYLOADNAME, PAYLOAD) {
   PAYLOAD[PAYLOADNAME] = SOURCE[PROPNAME];
 }
 
+// An object's declaration is a plain rect — where it is drawn and how large it
+// is — or a relation to another object (AGAINST + RELATION). STACK says how
+// its children are arranged. Nothing else is carried.
 function CONTAINERPAYLOAD(ID, PROPS, SIG, ENV) {
   var RESOLVED = CONTAINEROUTBOUND(PROPS, ENV, SIG);
   var PAYLOAD = { ID: ID };
   CONTAINEROPTION(RESOLVED, 'spec', 'SPEC', PAYLOAD);
-  CONTAINEROPTION(RESOLVED, 'shape', 'SHAPE', PAYLOAD);
-  CONTAINEROPTION(RESOLVED, 'height', 'HEIGHT', PAYLOAD);
+  CONTAINEROPTION(RESOLVED, 'rect', 'RECT', PAYLOAD);
+  CONTAINEROPTION(RESOLVED, 'against', 'AGAINST', PAYLOAD);
+  CONTAINEROPTION(RESOLVED, 'relation', 'RELATION', PAYLOAD);
+  CONTAINEROPTION(RESOLVED, 'stack', 'STACK', PAYLOAD);
   CONTAINEROPTION(RESOLVED, 'viewport', 'VIEWPORT', PAYLOAD);
   CONTAINEROPTION(RESOLVED, 'transformers', 'TRANSFORMERS', PAYLOAD);
-  CONTAINEROPTION(RESOLVED, 'relayout', 'OPTIONS', PAYLOAD);
   CONTAINEROPTION(RESOLVED, 'panel', 'PANELID', PAYLOAD);
   CONTAINEROPTION(RESOLVED, 'sibling', 'SIBLINGID', PAYLOAD);
   CONTAINEROPTION(RESOLVED, 'expectfollowing', 'EXPECTFOLLOWING', PAYLOAD);
@@ -7107,11 +7111,7 @@ function CONTAINERPAYLOAD(ID, PROPS, SIG, ENV) {
   CONTAINEROPTION(RESOLVED, 'inert', 'INERT', PAYLOAD);
   CONTAINEROPTION(RESOLVED, 'backdrop', 'BACKDROP', PAYLOAD);
   CONTAINEROPTION(RESOLVED, 'parent', 'PARENT', PAYLOAD);
-  CONTAINEROPTION(RESOLVED, 'columns', 'COLUMNS', PAYLOAD);
-  CONTAINEROPTION(RESOLVED, 'span', 'SPAN', PAYLOAD);
   CONTAINEROPTION(RESOLVED, 'paneid', 'PANEID', PAYLOAD);
-  CONTAINEROPTION(RESOLVED, 'distribute', 'DISTRIBUTE', PAYLOAD);
-  CONTAINEROPTION(RESOLVED, 'gap', 'GAP', PAYLOAD);
   CONTAINEROPTION(RESOLVED, 'reserve', 'RESERVE', PAYLOAD);
   return PAYLOAD;
 }

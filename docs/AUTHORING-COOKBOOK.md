@@ -181,7 +181,7 @@ run(appendstage(
   - Optionally supply `transformers` on `block.transformers` (or `options.writertransformers`).
   - The first declared output key receives the `{ html, id }` object itself (declare `'object'`, not `'string'`), and `env[target]` is also bound to the element handle.
 - **What FRAMEWORK does (`[FRAMEWORK internal]`, `js/factory/blockcompilersblocks.js`):**
-  1. Injects a hidden sentinel `<span data-writer-proof-id="<id>">` and dispatches `HTML` to `RENDERACTOR`.
+  1. Injects a hidden sentinel `<span>` carrying the text token `writerproof:<id>` and dispatches `HTML` to `RENDERACTOR`.
   2. Re-queries `#<target>` for the sentinel; if absent, fails with `[WRITER-WRITE-PROOF-FAILED]`.
   3. Awaits `EXPECTELEMENT(target, 5000, 500)` and binds outputs.
 
@@ -235,7 +235,7 @@ var pane = makeblock('buildMain', 'panecontainer', null, {
 - **Consumer rules:**
   - `objectname` is mandatory, must appear in `outputs`, and must not already exist in `env` (`[PANEL] ...`).
   - Declare the compilers key set in `outputs`: `<objectname>`, `<kind>id`, `<kind>element`, `<kind>object`, `<kind>layout`, `<kind>settle` (`<kind>` = `panel` | `pane` | `modalpanel` | `modalform`), plus `panelid`, `panelayout`, `panecontext`, `panecontent` for `panecontainer`, and `modalparts` for `modalpanel`/`modalform`.
-  - Recognized `command.properties` keys: `objectname`, `spec`, `shape`, `height`, `viewport`, `transformers`, `relayout`, `panel`, `sibling`, `expectfollowing`, `open`, `closeon`, `focus`, `inert`, `backdrop`, `parent`, `columns`, `span`, `paneid`, `distribute`, `gap`, `reserve`.
+  - Recognized `command.properties` keys: `objectname`, `spec`, `rect`, `against`, `relation`, `stack`, `viewport`, `transformers`, `panel`, `sibling`, `expectfollowing`, `open`, `closeon`, `focus`, `inert`, `backdrop`, `parent`, `paneid`, `reserve`. An object is placed by an explicit `rect` (`x`, `y`, `width`, `height`) or relative to another object (`against` + `relation`: `below`, `beside`, `inside`, `over`); `stack` (`column` | `row`) arranges its children.
 - **What FRAMEWORK does (`[FRAMEWORK internal]`):** Resolves string properties matching paths/inputs, sends `PANELBUILD`/`PANEBUILD`/`MODALPANEL`/`MODALFORM` to `RENDERACTOR`, wraps the reply in `REFLECTIVEOBJECT`, and runs `settleNow()` when present (`REFLECTIVECONVERGE`).
 
 ---

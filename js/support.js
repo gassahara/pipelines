@@ -638,7 +638,7 @@ var stylizercore = {
         'line-height', 'text-align', 'cursor', 'letter-spacing', 'word-spacing',
         'text-transform', 'text-decoration', 'font-variant'
       ]),
-      blockdisplayvalues: Object.freeze(['block', 'flex', 'grid']),
+      blockdisplayvalues: Object.freeze(['block', 'grid']),
       blocktags: Object.freeze([
         'div', 'section', 'article', 'header', 'footer', 'nav', 'p',
         'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'li'
@@ -780,7 +780,7 @@ var stylizercore = {
     if (panerole === undefined) panerole = 'reading-column';
 
     var tablet = 960;
-    if (viewportwidth < tablet) return '100%';
+    if (viewportwidth < tablet) return Math.round(viewportwidth);
 
     var spacing = this.computebasespacing(viewportwidth);
     var gutter = 2 * spacing.pad;
@@ -792,7 +792,7 @@ var stylizercore = {
 
     var avail = viewportwidth - gutter;
     var result = (panerole === 'app-shell') ? avail : Math.min(avail, readingwidth);
-    return Math.round(result) + 'px';
+    return Math.round(result);
   },
 
   parseshorthandlengths: function(value, referencepx, stylizercore) {

@@ -219,7 +219,7 @@ var createinitialworldmap = function(envoverrides) {
     envoverrides = envoverrides !== undefined ? envoverrides : {};
     var baseenv = {
 	locale: (typeof document !== 'undefined' && document.documentElement && document.documentElement.lang) || 'en',
-	theme: (typeof document !== 'undefined' && document.documentElement && document.documentElement.getAttribute('data-theme')) || 'dark',
+	theme: 'dark',
 	dpr: (typeof window !== 'undefined' && window.devicePixelRatio) || 1,
 	breakpoint: 'desktop'
     };
@@ -492,7 +492,7 @@ function GETCTX(ERROR, CONT) {
 function BTN(TEXT, STYLE, ONCLICK) {
     var B = document.createElement('button');
     B.textContent = TEXT;
-    B.style.cssText = 'border:none; padding:10px 20px; cursor:pointer; font-weight:bold; ' + STYLE;
+    B.style.cssText = 'border:none; padding:10px 20px; cursor:pointer; font-weight:bold; margin-left:20px; ' + STYLE;
     B.onclick = ONCLICK;
     return B;
 }
@@ -503,7 +503,7 @@ function ENSUREOVERLAY(DEBUGSLICE) {
 	if (!OVERLAY) {
 	    OVERLAY = document.createElement('div');
 	    OVERLAY.id = 'debugoverlay';
-	    OVERLAY.style.cssText = 'position:fixed;top:0;left:0;width:100vw;height:100vh;background:rgba(0,0,0,0.95);z-index:10000;display:none;flex-direction:column;';
+	    OVERLAY.style.cssText = 'position:fixed;top:0;left:0;width:100vw;height:100vh;background:rgba(0,0,0,0.95);z-index:10000;display:none;overflow:hidden;';
 	    document.body.appendChild(OVERLAY);
 	}
 	DEBUGSLICE.OVERLAY = OVERLAY;
@@ -532,7 +532,7 @@ function BUILDLOGVIEWERHTML(LOGS, FILTER, AUTO) {
     if (FILTER !== 'all') FILTERED = LOGS.filter(function(ENTRY) { return ENTRY.LEVEL === FILTER; });
     var DISPLAY = FILTERED.slice(-200);
     var HTML = '';
-    HTML += '<div style="display:flex;gap:10px;padding:8px 16px;background:#1a1a2e;border-bottom:1px solid #444;flex-wrap:wrap;align-items:center;flex-shrink:0;">';
+    HTML += '<div style="position:absolute;top:0;left:0;right:0;z-index:1;padding:8px 16px;background:#1a1a2e;border-bottom:1px solid #444;">';
     HTML += '<span style="color:#ccc;font-size:13px;">Logs</span>';
     HTML += '<select id="debuglogfilter" style="background:#2d2d44;color:#eee;border:1px solid #555;border-radius:4px;padding:4px 8px;font-size:12px;cursor:pointer;">';
     HTML += '<option value="all"' + (FILTER === 'all' ? ' selected' : '') + '>All</option>';
@@ -541,13 +541,13 @@ function BUILDLOGVIEWERHTML(LOGS, FILTER, AUTO) {
     HTML += '<option value="info"' + (FILTER === 'info' ? ' selected' : '') + '>Info</option>';
     HTML += '<option value="debug"' + (FILTER === 'debug' ? ' selected' : '') + '>Debug</option>';
     HTML += '</select>';
-    HTML += '<label style="color:#aaa;font-size:12px;display:flex;align-items:center;gap:4px;cursor:pointer;">';
+    HTML += '<label style="color:#aaa;font-size:12px;cursor:pointer;">';
     HTML += '<input type="checkbox" id="debuglogautoscroll"' + (AUTO ? ' checked' : '') + '> Auto-scroll';
     HTML += '</label>';
     HTML += '<button id="debuglogclear" style="background:#d32f2f;color:#fff;border:none;border-radius:4px;padding:4px 12px;cursor:pointer;font-size:12px;">Clear</button>';
-    HTML += '<span style="color:#888;font-size:11px;margin-left:auto;">' + LOGS.length + ' entries</span>';
+    HTML += '<span style="color:#888;font-size:11px;">' + LOGS.length + ' entries</span>';
     HTML += '</div>';
-    HTML += '<div id="debugloglist" style="flex:1;overflow-y:auto;padding:8px 16px;font-family:\'Courier New\',monospace;font-size:12px;line-height:1.5;background:#0a0a12;">';
+    HTML += '<div id="debugloglist" style="position:absolute;left:0;right:0;bottom:0;top:0;overflow-y:auto;padding:8px 16px;font-family:\'Courier New\',monospace;font-size:12px;line-height:1.5;background:#0a0a12;">';
     if (DISPLAY.length === 0) {
 	HTML += '<div style="color:#666;padding:20px;text-align:center;">No logs to display.</div>';
     } else {
@@ -571,6 +571,14 @@ function BUILDLOGVIEWERHTML(LOGS, FILTER, AUTO) {
     }
     HTML += '</div>';
     return HTML;
+}
+
+// the log viewer is a stack, not a flex box: the toolbar sits at the top of the
+// panel and the list is drawn underneath it, measured after the markup lands
+function POSITIONLOGVIEWER(PANEL) {
+    var TOOLBAR = PANEL ? PANEL.firstElementChild : null;
+    var LIST = (typeof document !== 'undefined') ? document.getElementById('debugloglist') : null;
+    if (TOOLBAR && LIST) LIST.style.top = String(TOOLBAR.offsetHeight) + 'px';
 }
 
 function DEBUGBEHAVIORPING(ENV, ARGS) {
@@ -629,6 +637,7 @@ function DEBUGBEHAVIORSHOW(ENV, ARGS) {
     var NEXTENV = ENSUREDEBUGSLICE(ENV);
     var DEBUGSLICE = NEXTENV.debug;
     var OVERLAY = ENSUREOVERLAY(DEBUGSLICE);
+    OVERLAY.style.paddingBottom = '40vh';
 
     OVERLAY.innerHTML = formatdebugtrace(
 	ARGS.ERROR,
@@ -657,12 +666,13 @@ function DEBUGBEHAVIORSHOW(ENV, ARGS) {
     var LOGVIEWERHTML = BUILDLOGVIEWERHTML(DEBUGSLICE.LOGS || [], DEBUGSLICE.LOGFILTER || 'all', DEBUGSLICE.LOGVIEWERAUTO !== false);
     var LOGPANEL = document.createElement('div');
     LOGPANEL.id = 'debuglogpanel';
-    LOGPANEL.style.cssText = 'flex:1;display:flex;flex-direction:column;border-top:1px solid #444;margin-top:20px;max-height:40vh;background:rgba(0,0,0,0.8);font-family:\'Courier New\',monospace;font-size:12px;color:#eee;';
+    LOGPANEL.style.cssText = 'position:absolute;left:0;right:0;bottom:0;height:40vh;border-top:1px solid #444;background:rgba(0,0,0,0.8);font-family:\'Courier New\',monospace;font-size:12px;color:#eee;overflow:hidden;';
     LOGPANEL.innerHTML = LOGVIEWERHTML;
     OVERLAY.appendChild(LOGPANEL);
+    POSITIONLOGVIEWER(LOGPANEL);
 
     var ACTIONS = document.createElement('div');
-    ACTIONS.style.cssText = 'position:fixed;bottom:40px;right:40px;display:flex;gap:20px;';
+    ACTIONS.style.cssText = 'position:fixed;bottom:40px;right:40px;';
 
     if (ARGS.CONTINUATION) {
 	var CTX = GETCTX(ARGS.ERROR, ARGS.CONTINUATION);
@@ -689,7 +699,7 @@ function DEBUGBEHAVIORSHOW(ENV, ARGS) {
     }));
 
     OVERLAY.appendChild(ACTIONS);
-    OVERLAY.style.display = 'flex';
+    OVERLAY.style.display = 'block';
 
     DEBUGSLICE.OVERLAYVISIBLE = true;
     DEBUGSLICE.CCCSTATE.CURRENTCONTINUATION = ARGS.CONTINUATION || null;
@@ -705,7 +715,7 @@ function DEBUGBEHAVIORSHOW(ENV, ARGS) {
 	    FILTERSELECT.addEventListener('change', function() {
 		DEBUGSLICE.LOGFILTER = FILTERSELECT.value;
 		var PANEL = document.getElementById('debuglogpanel');
-		if (PANEL) PANEL.innerHTML = BUILDLOGVIEWERHTML(DEBUGSLICE.LOGS || [], DEBUGSLICE.LOGFILTER, DEBUGSLICE.LOGVIEWERAUTO !== false);
+		if (PANEL) { PANEL.innerHTML = BUILDLOGVIEWERHTML(DEBUGSLICE.LOGS || [], DEBUGSLICE.LOGFILTER, DEBUGSLICE.LOGVIEWERAUTO !== false); POSITIONLOGVIEWER(PANEL); }
 		SENDINSTRUCTION('WORLDMAPACTOR', 'UPDATE', { UPDATES: [{ PATH: 'DEBUG', VALUE: DEBUGSLICE }] }, GENERATETAG(), 'DEBUGACTOR');
 	    });
 	}
@@ -713,7 +723,7 @@ function DEBUGBEHAVIORSHOW(ENV, ARGS) {
 	    CLEARBTN.addEventListener('click', function() {
 		DEBUGSLICE.LOGS = [];
 		var PANEL = document.getElementById('debuglogpanel');
-		if (PANEL) PANEL.innerHTML = BUILDLOGVIEWERHTML([], DEBUGSLICE.LOGFILTER || 'all', DEBUGSLICE.LOGVIEWERAUTO !== false);
+		if (PANEL) { PANEL.innerHTML = BUILDLOGVIEWERHTML([], DEBUGSLICE.LOGFILTER || 'all', DEBUGSLICE.LOGVIEWERAUTO !== false); POSITIONLOGVIEWER(PANEL); }
 		SENDINSTRUCTION('WORLDMAPACTOR', 'UPDATE', { UPDATES: [{ PATH: 'DEBUG', VALUE: DEBUGSLICE }] }, GENERATETAG(), 'DEBUGACTOR');
 	    });
 	}
@@ -777,6 +787,7 @@ function DEBUGBEHAVIORLOGLINE(ENV, ARGS) {
 	    var CURRENTFILTER = DEBUGSLICE.LOGFILTER || 'all';
 	    var AUTO = DEBUGSLICE.LOGVIEWERAUTO !== false;
 	    LOGPANEL.innerHTML = BUILDLOGVIEWERHTML(DEBUGSLICE.LOGS, CURRENTFILTER, AUTO);
+	    POSITIONLOGVIEWER(LOGPANEL);
 	    if (AUTO) {
 		var LIST = document.getElementById('debugloglist');
 		if (LIST) LIST.scrollTop = LIST.scrollHeight;

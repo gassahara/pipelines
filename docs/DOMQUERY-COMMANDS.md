@@ -54,7 +54,7 @@ whole reply under its key, many outputs expect a keyed reply object.
 | correctcontrolledoverlay | setter | CORRECTCONTROLLEDOVERLAY | false | id options | none | ID OPTIONS | - |
 | rewritestyleattrs | setter | REWRITESTYLEATTRS | false | id rules axes | rules | ID RULES AXES | RULES MUST resolve to array (empty allowed); AXES array; non-array rules fails mailactor before handler |
 | consolidatestyles | setter | CONSOLIDATESTYLES | false | id safeprops | none | ID SAFEPROPS | - |
-| panelayout | setter | PANELAYOUT | false | id shape viewport height force | none | ID SHAPE VIEWPORT HEIGHT FORCE | shape 'row' or 'column'; viewport from getviewport object; height 'viewport' literal |
+| panelayout | setter | PANELAYOUT | false | id stack rect against relation viewport force | none | ID STACK RECT AGAINST RELATION VIEWPORT FORCE | stack 'row' or 'column'; viewport from getviewport object; rect explicit geometry (`height: 'viewport'` fills the viewport); against + relation (`below` | `beside` | `inside` | `over`) |
 | palettegenerate | message | PALETTEGENERATE | false | id ruleset overrides | none | ID RULESET OVERRIDES | ruleset MUST be function or non-empty resolveable string (compile 344-350, runtime 423-425); returns PALETTE wrapped |
 | optimizecontrast | setter | OPTIMIZECONTRAST | false | id themestyles options | none | ID THEMESTYLES OPTIONS | optional members omitted |
 | optimizeharmony | setter | OPTIMIZEHARMONY | false | id themestyles options | none | ID THEMESTYLES OPTIONS | - |
@@ -145,10 +145,10 @@ makeblock('mark_ready', 'domquery', null, {
   outputs: {}
 })
 ```
-8 panelayout (input-resolved viewport, literal height):
+8 panelayout (input-resolved viewport, rect at viewport height):
 ```
 makeblock('laypanel', 'domquery', null, {
-  command: { COMMAND: 'panelayout', properties: { id: 'scpanel-panel', shape: 'column', viewport: 'currentviewport', height: 'viewport' } },
+  command: { COMMAND: 'panelayout', properties: { id: 'scpanel-panel', stack: 'column', viewport: 'currentviewport', rect: { height: 'viewport' } } },
   inputs: ['currentviewport'], outputs: { panelayoutreport: 'object' }
 })
 ```

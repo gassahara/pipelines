@@ -1762,7 +1762,7 @@ function yjtrulecheck(spec, index) {
 }
 
 var YJPREDICATES = Object.freeze({
-    hasrole: function (node) { return !!(node && node.attrs && typeof node.attrs['data-role'] === 'string' && node.attrs['data-role'].length > 0); },
+    hasrole: function (node) { return !!(node && node.attrs && typeof node.attrs['class'] === 'string' && node.attrs['class'].length > 0); },
     hasclass: function (node) { return !!(node && node.attrs && typeof node.attrs['class'] === 'string' && node.attrs['class'].length > 0); },
     isempty: function (node) { return !node || !Array.isArray(node.children) || node.children.length === 0; },
     istext: function (node) { return !!(node && typeof node.text === 'string'); },

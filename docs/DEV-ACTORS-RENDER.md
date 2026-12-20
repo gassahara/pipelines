@@ -201,8 +201,8 @@ Five check/fix pairs, each fix a thin call into `convergeloop` (`:3`). `converge
 
 | check | measures | fix |
 |---|---|---|
-| spacing (`:32`) | summed margins of adjacent eligible children against `mingap`, default 12 (`:53-54`) | `marginBottom = MINGAP + 'px'` (`:79`) |
-| overlap (`:83-93`) | absolutely/fixed positioned boxes, pairwise | `position = 'relative'` (`:100`) |
+| spacing (`:32`) | clearance between adjacent eligible children on the same layer, read from geometry (`LCGAPPIX`), against `mingap`, default 12; siblings on different layers are instructed stacking and skipped | moves the following object (`top`) when it is drawn (absolute/fixed); never writes a margin |
+| overlap (`:83-93`) | drawn (absolute/fixed) boxes on the same layer, pairwise, skipping ancestor/descendant pairs | `position = 'relative'` (`:100`) |
 | scrollability (`:106`) | `overflow: auto\|scroll` without `touchAction` | `touchAction = 'pan-y'` (`:114`) |
 | controlled overlay (`:120`) | positioned elements without `zIndex` | `zIndex = '10'` (`:128`) |
 | overflow (`:132-149`) | built property map, intrinsic against available width, skipping anything inside a scroll wrapper | a `div` at `width: '80%'`, `overflow: 'scroll'` around the element (`:158-162`) |
@@ -541,7 +541,7 @@ The recorded choice is one factory for 24 helpers with a boolean deciding where 
 
 **Surface**
 
-`PANELPANEENTRY` `:1` · `PANELPANESOF` `:30` · `PANELMEASUREOF` `:45` · `PANELLAYOUTNAMED` `:88` · `PANELLAYOUTOF` `:106` · `PANELDECISIONOF` `:110` · `PANELAPPLYNAMED` `:118` · `PANELAPPLY` `:156`.
+`PANELPANEENTRY` `:1` · `PANELPANESOF` `:30` · `PANELMEASUREOF` `:45` · `PANELLAYOUTNAMED` `:88` · `PANELLAYOUTOF` `:106` · `PANELDECISIONOF` `:110` · `PANELAPPLYNAMED` `:118`.
 
 **Workings**
 
@@ -550,18 +550,19 @@ versus `:437`). It calls `PANELCHILDOF`, `CONTAINERCONTENT`, `CONTAINERNUM`, `CO
 defined in `actors/renderactorhandlercontainers.js` (`:541`, `:98`, `:44`, `:166`, `:241`) — function declarations, so the
 references resolve at call time, after both members have been evaluated.
 
-Three layers, strictly separated. *Measure*: `PANELPANEENTRY` (`:1`) builds one pane's entry from its intrinsic size,
-its declared `data-pane-minwidth` and `data-pane-span` (`:8`, `:16`), returning `{ HIDDEN: true }` when the pane has no
+Three layers, strictly separated. *Measure*: `PANELPANEENTRY` (`:1`) builds one pane's entry from its intrinsic size
+and declared minimum (`:8`), returning `{ HIDDEN: true }` when the pane has no
 measurable content (`:7`); `PANELPANESOF` (`:30`) collects entries and counts the hidden (`:36-39`); `PANELMEASUREOF`
 (`:45`) reduces them to `MINW`, `MAXW`, gap, viewport and parent box (`:57-85`), taking the gap from `CONTAINERPANELS`
 first and the spacing model second (`:50-52`), reserving 15 px of panel width when `RESERVE` is set (`:64-65`).
 *Decide*: `PANELDECISIONOF` (`:110`) hands the measurement to `PANELDECIDE` (`js/bootloader.js:334`) and attaches the
 measurement to the decision (`:114`).
 
-*Apply*: `PANELAPPLYNAMED` (`:118`) writes flex direction, wrap and gap (`:122-125`), stamps `data-panel-columns` and
-`data-panel-layout` (`:126-127`), sizes each child by the chosen layout — `sidebar` splits dominant and narrow
-(`:132-135`), a single column clears the widths (`:136-138`), otherwise `SPAN * COLW + (SPAN - 1) * GAP` (`:140-141`) —
-records the register (`:145`) and emits a `'panelayout'` event (`:146-152`). `PANELLAYOUTNAMED` (`:88`) turns a
+*Apply*: `PANELAPPLYNAMED` writes no CSS — it records the arrangement (`{ COLUMNS, GAP, SHAPE, POLICY }`) in
+`CONTAINERPANELS` and calls `PANELREDRAW`, which runs the placement pass: `PANELSIZES` decides each child's width
+(dominant/narrow for `sidebar`, equal share for a declared grid, intrinsic-proportional for a row), `PANELPLACEALL`
+asks `layoutrules`/`layoutpassonce` for each slot under bounds and `overlap: 'ban'`, and `DRAWOBJECTS` draws each
+object at its absolute `x`/`y`; then a `'panelayout'` event is emitted. `PANELLAYOUTNAMED` (`:88`) turns a
 decision entry into the reply's `layout` object (`:90-103`):
 `{ name, columns, gap, height, spans, pinned, source, reason, heuristicrevision, available, score, columnwidth }`,
 with `height: 'auto'`, `pinned: source === 'user'` and `'forced:'` prefixed to the reason when forced (`:98`).
@@ -569,10 +570,10 @@ with `height: 'auto'`, `pinned: source === 'user'` and `'forced:'` prefixed to t
 **Contract**
 
 - Precondition of `PANELMEASUREOF`: the panel id resolves; a missing panel yields zeros rather than a throw (`:46-48`, `:61`, `:68`).
-- Postcondition of `PANELPANEENTRY`: `MINWIDTH` is the declared minimum when positive, else a guess clamped into 200..480 (`:9-15`); `SPAN` is at least 1 (`:16`).
+- Postcondition of `PANELPANEENTRY`: `MINWIDTH` is the declared minimum when positive, else a guess clamped into 200..480 (`:9-15`).
 - Postcondition of `PANELMEASUREOF`: `MEASURED` is false only when there are no panes and at least one hidden pane (`:75`); `RESERVED` is true when the reserved width differs from the client width (`:83`).
-- Postcondition of `PANELAPPLYNAMED`: `false` when the panel or the entry is absent (`:120`); otherwise the panel is marked managed by `data-panel-layout` (`:127`) — exactly the attribute the layout member refuses to overwrite without `FORCE` (`js/actors/renderactorhandlerlayout.js:187`).
-- Quoted literals: `'data-pane-minwidth'` (`:8`), `'data-pane-span'` (`:16`, `:131`), `'flex'` (`:122`), `'column'` (`:123`), `'row'` (`:123`), `'wrap'` (`:124`), `'data-panel-columns'` (`:126`), `'data-panel-layout'` (`:127`), `'sidebar'` (`:132`), `'stack'` (`:123`), `'user'` (`:96`), `'default'` (`:107`), `'panelayout'` (`:146`).
+- Postcondition of `PANELAPPLYNAMED`: `false` when the panel or the entry is absent (`:120`); otherwise the panel is placed through `PANELREDRAW` and an `'panelayout'` event is emitted.
+- Quoted literals: `'column'`, `'row'`, `'sidebar'`, `'stack'`, `'user'`, `'default'`, `'panelayout'`.
 
 **Arguments**
 

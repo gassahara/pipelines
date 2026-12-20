@@ -36,8 +36,8 @@ Derive layoutrectify rules from BANDS/EDGES: obligations {relation: 'right-of'|'
 target: <id>, gap: <number>}; others from placed object rects; bounds from viewport.
 `rules.relations` is NOT read by layoutrectify: only the LAYOUTRULEDEFAULTS keys are copied
 (minwidth, minheight, maxwidth, maxheight, bounds, overlap, overlapallow, gap, others,
-obligations, axis). Relations are vocabulary only. Styler axis rules carry data-* attrs with
-the transform {kind: 'attrs', set: {...}}. See docs/STYLE-WALKER.md and
+obligations, axis). Relations are vocabulary only. Styler axis rules carry plain attributes with
+the transform {kind: 'attrs', set: {...}} — never `data-*`. See docs/STYLE-WALKER.md and
 docs/PIPELINE-AUTHORING.md.
 
 ## OUTPUT TYPE NOTE

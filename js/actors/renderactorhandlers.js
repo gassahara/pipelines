@@ -277,6 +277,92 @@ function RENDERHANDLER_ELEMENTCENSUS(ENV, ARGS) {
 }
 
 REGISTERACTORMESSAGE('LAYOUTACTOR', ELEMENTCENSUSTYPE, RENDERHANDLER_ELEMENTCENSUS);
+
+// DRAW — the single drawing primitive: one object record becomes one element placed
+// in the screen at x/y with a z layer. Geometry arrives as values and the drawn
+// records leave as values; nothing is kept between calls and no attribute carries
+// state. Overlap is decided by the layout optimizers before DRAW is called — modal,
+// backdrop and animation objects simply arrive with a higher z.
+var DRAWTYPE = messagetype('DRAW', {
+  OBJECTS: arraytype(),
+  ROOT: optionaltype(stringtype())
+});
+
+function DRAWNUMBER(VALUE, FALLBACK) {
+  var N = Number(VALUE);
+  return (typeof N === 'number' && isFinite(N)) ? N : FALLBACK;
+}
+
+function DRAWENSURE(RECORD, ROOT) {
+  var ID = String(RECORD.ID);
+  var EL = document.getElementById(ID);
+  if (!EL) {
+    var TAG = (typeof RECORD.TAG === 'string' && RECORD.TAG.length > 0) ? RECORD.TAG : 'div';
+    EL = document.createElement(TAG);
+    EL.id = ID;
+  }
+  var PARENT = ROOT;
+  if (typeof RECORD.PARENT === 'string' && RECORD.PARENT.length > 0) {
+    PARENT = document.getElementById(RECORD.PARENT) || ROOT;
+  }
+  if (EL.parentNode !== PARENT) PARENT.appendChild(EL);
+  return EL;
+}
+
+function DRAWWRITE(EL, RECORD) {
+  var X = DRAWNUMBER(RECORD.X, 0);
+  var Y = DRAWNUMBER(RECORD.Y, 0);
+  var WIDTH = (RECORD.WIDTH === undefined) ? null : DRAWNUMBER(RECORD.WIDTH, 0);
+  var HEIGHT = (RECORD.HEIGHT === undefined) ? null : DRAWNUMBER(RECORD.HEIGHT, 0);
+  var Z = DRAWNUMBER(RECORD.Z, 0);
+  EL.style.position = (RECORD.FIXED === true) ? 'fixed' : 'absolute';
+  EL.style.left = String(X) + 'px';
+  EL.style.top = String(Y) + 'px';
+  if (WIDTH !== null) EL.style.width = String(WIDTH) + 'px';
+  if (HEIGHT !== null) EL.style.height = String(HEIGHT) + 'px';
+  EL.style.zIndex = String(Z);
+  if (Object.prototype.hasOwnProperty.call(RECORD, 'BACKGROUND')) {
+    EL.style.background = (typeof RECORD.BACKGROUND === 'string') ? RECORD.BACKGROUND : '';
+  }
+  if (typeof RECORD.ROLE === 'string') EL.setAttribute('role', RECORD.ROLE);
+  if (Object.prototype.hasOwnProperty.call(RECORD, 'HIDDEN')) {
+    EL.style.display = (RECORD.HIDDEN === true) ? 'none' : '';
+  }
+  // CONTENT is written only when the record carries it: a placement pass never
+  // declares content, so redrawing an object's geometry leaves its subtree alone.
+  if (Object.prototype.hasOwnProperty.call(RECORD, 'CONTENT')) {
+    EL.innerHTML = (typeof RECORD.CONTENT === 'string') ? RECORD.CONTENT : '';
+  }
+  return {
+    ID: String(RECORD.ID), X: X, Y: Y,
+    WIDTH: (WIDTH === null) ? 0 : WIDTH, HEIGHT: (HEIGHT === null) ? 0 : HEIGHT,
+    Z: Z
+  };
+}
+
+function DRAWWALK(OBJECTS, INDEX, ROOT, DRAWN) {
+  if (INDEX >= OBJECTS.length) return DRAWN;
+  var RECORD = OBJECTS[INDEX];
+  if (RECORD && typeof RECORD === 'object' && RECORD.ID !== undefined && RECORD.ID !== null) {
+    DRAWN.push(DRAWWRITE(DRAWENSURE(RECORD, ROOT), RECORD));
+  }
+  return DRAWWALK(OBJECTS, INDEX + 1, ROOT, DRAWN);
+}
+
+function RENDERHANDLER_DRAW(ENV, ARGS) {
+  if (typeof document === 'undefined' || !document.body) {
+    return { RESPONSE: { ERROR: 'draw requires a document' } };
+  }
+  var ROOTID = (typeof ARGS.ROOT === 'string' && ARGS.ROOT.length > 0) ? ARGS.ROOT : 'body';
+  var ROOT = (ROOTID === 'body') ? document.body : document.getElementById(ROOTID);
+  if (!ROOT) return { RESPONSE: { ERROR: 'draw root absent: ' + ROOTID } };
+  var OBJECTS = (ARGS.OBJECTS && typeof ARGS.OBJECTS.length === 'number') ? ARGS.OBJECTS : [];
+  var DRAWN = DRAWWALK(OBJECTS, 0, ROOT, []);
+  return { RESPONSE: { ROOT: ROOTID, DRAWN: DRAWN, COUNT: DRAWN.length } };
+}
+
+REGISTERACTORMESSAGE('RENDERACTOR', DRAWTYPE, RENDERHANDLER_DRAW);
+
 var RENDERTYPE = messagetype('RENDER', {
   ID: stringtype(),
   RENDERER: functiontype(),
@@ -999,15 +1085,13 @@ REGISTERACTORMESSAGE('RENDERACTOR', CANONICALTYPE, RENDERHANDLER_CANONICAL);func
   var INTRINSICW = CONTAINERNUM(CONTENT.INTRINSIC.W, 0);
   var INTRINSICH = CONTAINERNUM(CONTENT.INTRINSIC.H, 0);
   if (INTRINSICW <= 0 && INTRINSICH <= 0) return { HIDDEN: true, ID: PANEID };
-  var DECLARED = CONTAINERNUM(PANE.getAttribute('data-pane-minwidth'), 0);
-  var MINWIDTH = DECLARED;
-  if (MINWIDTH <= 0) {
+  var MINWIDTH = 0;
+  {
     var GUESS = (CONTAINERNUM(CONTENT.CENSUS.BUTTONS, 0) >= 1) ? 260 : INTRINSICW;
     if (GUESS > 480) GUESS = 480;
     if (GUESS < 200) GUESS = 200;
     MINWIDTH = GUESS;
   }
-  var SPAN = Math.max(1, Math.floor(CONTAINERNUM(PANE.getAttribute('data-pane-span'), 1)));
   return {
     ID: PANEID,
     INTRINSICW: INTRINSICW,
@@ -1016,8 +1100,7 @@ REGISTERACTORMESSAGE('RENDERACTOR', CANONICALTYPE, RENDERHANDLER_CANONICAL);func
     TEXT: CONTAINERNUM(CONTENT.CENSUS.TEXT, 0),
     BUTTONS: CONTAINERNUM(CONTENT.CENSUS.BUTTONS, 0),
     IMAGES: CONTAINERNUM(CONTENT.CENSUS.IMAGES, 0),
-    SCROLL: CONTAINERNUM(CONTENT.CENSUS.SCROLLCONTAINERS, 0),
-    SPAN: SPAN
+    SCROLL: CONTAINERNUM(CONTENT.CENSUS.SCROLLCONTAINERS, 0)
   };
 }
 
@@ -1109,46 +1192,29 @@ function PANELDECISIONOF(PANELID, OPTIONS) {
   return DECISION;
 }
 
+// A named arrangement is data the optimizer reads, not a set of CSS rules: the
+// name fixes the shape, the decision fixes the column count, the gap and who
+// gets the room, and the placement pass gives every object its slot.
 function PANELAPPLYNAMED(PANELID, DECISION, ENTRY, FORCED) {
   var PANEL = document.getElementById(PANELID);
   if (!PANEL || !ENTRY) return false;
-  var CHILDREN = PANELCHILDOF(PANELID);
-  PANEL.style.display = 'flex';
-  PANEL.style.flexDirection = ENTRY.NAME === 'stack' ? 'column' : 'row';
-  PANEL.style.flexWrap = 'wrap';
-  PANEL.style.gap = String(DECISION.GAP) + 'px';
-  PANEL.setAttribute('data-panel-columns', String(ENTRY.COLS));
-  PANEL.setAttribute('data-panel-layout', ENTRY.NAME);
-  CHILDREN.forEach(function (CHILDID) {
-    var PANE = document.getElementById(CHILDID);
-    if (!PANE) return;
-    var SPAN = Math.max(1, Math.floor(CONTAINERNUM(PANE.getAttribute('data-pane-span'), 1)));
-    if (ENTRY.NAME === 'sidebar') {
-      var FIRST = CHILDID === String(DECISION.CONTENT.DOMINANT);
-      PANE.style.width = FIRST ? String(ENTRY.COLW) + 'px' : String(ENTRY.NARROW) + 'px';
-      PANE.style.flexGrow = FIRST ? '1' : '';
-    } else if (ENTRY.COLS <= 1) {
-      PANE.style.width = '';
-      PANE.style.flexGrow = '';
-    } else {
-      var WIDTH = SPAN * ENTRY.COLW + (SPAN - 1) * DECISION.GAP;
-      PANE.style.width = String(WIDTH) + 'px';
-      PANE.style.flexGrow = '';
-    }
+  var SHAPE = (ENTRY.NAME === 'stack') ? 'column' : 'row';
+  var COLUMNS = Math.max(1, Math.floor(CONTAINERNUM(ENTRY.COLS, 1)));
+  var GAP = Math.max(0, CONTAINERNUM(DECISION.GAP, 0));
+  var POLICY = null;
+  if (ENTRY.NAME === 'sidebar') {
+    POLICY = {
+      DOMINANT: (DECISION.CONTENT && DECISION.CONTENT.DOMINANT !== undefined)
+        ? String(DECISION.CONTENT.DOMINANT) : null,
+      WIDE: CONTAINERNUM(ENTRY.COLW, 0),
+      NARROW: CONTAINERNUM(ENTRY.NARROW, 0)
+    };
+  }
+  CONTAINERPANELS[String(PANELID)] = { COLUMNS: COLUMNS, GAP: GAP, SHAPE: SHAPE, POLICY: POLICY };
+  return PANELREDRAW(PANELID, {
+    name: ENTRY.NAME, columns: COLUMNS, gap: GAP,
+    forced: FORCED === true, reason: ENTRY.REASON
   });
-  CONTAINERPANELS[String(PANELID)] = { COLUMNS: ENTRY.COLS, GAP: DECISION.GAP };
-  CONTAINEREMIT(PANEL, 'panelayout', {
-    id: String(PANELID),
-    name: ENTRY.NAME,
-    columns: ENTRY.COLS,
-    forced: FORCED === true,
-    reason: ENTRY.REASON
-  });
-  return true;
-}
-
-function PANELAPPLY(PANELID, DECISION) {
-  return PANELAPPLYNAMED(PANELID, DECISION, DECISION.WINNER, false);
 }
 var MODALANIMATETYPE = messagetype('MODALANIMATE', {
   ACTION: stringtype(),
@@ -1255,25 +1321,28 @@ function ANIMATIONSURFACEBUILD(ENV, ARGS, KIND) {
     EXISTING.parentNode.removeChild(EXISTING);
   }
   var PARENT = ANIMATIONPARENT(ARGS.PARENT || 'body');
+  // a non-modal surface is content of the object it sits in and keeps ordinary
+  // flow; a modal one is a drawn stack — backdrop, host and panel at their own
+  // z, over everything, because an animation is instructed stacking
   var HOSTSTYLE = (KIND === 'modal')
-    ? { position: 'fixed', top: '0', left: '0', width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: '900' }
+    ? { position: 'fixed', top: '0', left: '0', width: '100%', height: '100%', zIndex: '900' }
     : { position: 'relative', display: 'block', width: '100%' };
-  var HOST = ANIMATIONMAKENODE('div', HOSTID, PARENT, HOSTSTYLE, { 'data-animation': KIND });
+  var HOST = ANIMATIONMAKENODE('div', HOSTID, PARENT, HOSTSTYLE, null);
   var BACKDROP = null;
   if (KIND === 'modal') {
-    BACKDROP = ANIMATIONMAKENODE('div', BACKDROPID, HOST, { position: 'absolute', top: '0', left: '0', width: '100%', height: '100%', background: 'rgba(0,0,0,0.55)' }, { 'aria-hidden': 'true' });
+    BACKDROP = ANIMATIONMAKENODE('div', BACKDROPID, HOST, null, { 'aria-hidden': 'true' });
   }
   var PANEL = ANIMATIONNODE(PANELID);
   if (!PANEL) {
     PANEL = ANIMATIONMAKENODE('div', PANELID, HOST, (KIND === 'modal')
-      ? { position: 'relative', maxWidth: '32rem', width: '90%', padding: '1rem', borderRadius: '0.5rem' }
+      ? null
       : { position: 'relative', width: '100%', padding: '0.5rem' },
     (KIND === 'modal') ? { role: 'dialog', 'aria-modal': 'true' } : { role: 'region' });
   } else if (PANEL.parentNode !== HOST) {
     HOST.appendChild(PANEL);
   }
   if (typeof CONTAINERPANELS !== 'undefined' && !CONTAINERPANELS[String(PANELID)]) {
-    CONTAINERPANELS[String(PANELID)] = { COLUMNS: 1, GAP: 0 };
+    CONTAINERPANELS[String(PANELID)] = { COLUMNS: 1, GAP: 0, SHAPE: 'column' };
   }
   var BUILT = null;
   if (typeof RENDERHANDLER_PANEBUILD === 'function') {
@@ -1288,7 +1357,7 @@ function ANIMATIONSURFACEBUILD(ENV, ARGS, KIND) {
   }
   var PANE = ANIMATIONNODE(PANEID);
   if (!PANE) {
-    PANE = ANIMATIONMAKENODE('div', PANEID, PANEL, { display: 'block' }, { 'data-animation-pane': KIND });
+    PANE = ANIMATIONMAKENODE('div', PANEID, PANEL, { display: 'block' }, null);
   }
   var GRAPHIC = ANIMATIONMAKENODE('div', GRAPHICID, PANE, { display: 'block', pointerEvents: 'none' }, { 'aria-hidden': 'true' });
   var STATUS = ANIMATIONMAKENODE('div', STATUSID, PANE, { display: 'block' }, { role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true' });
@@ -1329,6 +1398,24 @@ function ANIMATIONSURFACEBUILD(ENV, ARGS, KIND) {
   ANIMATIONREGISTRY(ENV)[String(ID)] = SURFACE;
   if (typeof PANELREGISTER === 'function') {
     PANELREGISTER('animation', ID, { host: HOSTID, panel: PANELID, children: [PANEID] });
+  }
+  if (KIND === 'modal' && typeof DRAWOBJECTS === 'function') {
+    var VIEWPORT = (typeof CONTAINERVIEWPORT === 'function') ? CONTAINERVIEWPORT(null) : { WIDTH: 0, HEIGHT: 0 };
+    var PANELWIDTH = Math.min(512, Math.max(240, Math.round(VIEWPORT.WIDTH * 0.9)));
+    DRAWOBJECTS([
+      { ID: HOSTID, X: 0, Y: 0, WIDTH: VIEWPORT.WIDTH, HEIGHT: VIEWPORT.HEIGHT, Z: 900, FIXED: true },
+      { ID: BACKDROPID, PARENT: HOSTID, X: 0, Y: 0, WIDTH: VIEWPORT.WIDTH, HEIGHT: VIEWPORT.HEIGHT,
+        Z: 1, TAG: 'div', BACKGROUND: 'rgba(0,0,0,0.55)' },
+      { ID: PANELID, PARENT: HOSTID, X: 0, Y: 0, WIDTH: PANELWIDTH, HEIGHT: 0, Z: 2 }
+    ]);
+    if (typeof PANELPLACEALL === 'function') PANELPLACEALL(PANELID, 'column', 0, 1);
+    var PANELHEIGHT = CONTAINERNUM(PANE.offsetHeight, 0);
+    DRAWOBJECTS([{
+      ID: PANELID, PARENT: HOSTID,
+      X: Math.max(0, Math.round((VIEWPORT.WIDTH - PANELWIDTH) / 2)),
+      Y: Math.max(0, Math.round((VIEWPORT.HEIGHT - PANELHEIGHT) / 2)),
+      WIDTH: PANELWIDTH, HEIGHT: PANELHEIGHT, Z: 2
+    }]);
   }
   return SURFACE;
 }

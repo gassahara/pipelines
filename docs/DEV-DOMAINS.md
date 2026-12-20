@@ -504,7 +504,7 @@ stylizer. One unadvertised helper: `scannumberend` (`:25`).
 **Workings**
 
 `createstylizerconstants` (`:33-48`) freezes five things: thirteen `safeprops` (the properties a stylizer may write),
-three `blockdisplayvalues`, fourteen `blocktags`, `defaultmingap: 12` and `defaultminratio: 4.5`.
+two `blockdisplayvalues`, fourteen `blocktags`, `defaultmingap: 12` and `defaultminratio: 4.5`.
 
 The two case converters are hand-written character scans, not regular expressions:
 `cameltokebab` (`:50-58`) walks the string and prefixes `-` before each upper-case letter; `kebabcamel` (`:60-74`) is a

@@ -28,5 +28,5 @@ writer/registry path).
 ## Worked example
 
 A design attribute rule: scope 'tree', match returns true for elements with tag section,
-transform sets node attr data-band and returns node; ids are preserved because the transform
+transform sets node attr band and returns node; ids are preserved because the transform
 returns the parsed tree with original id attributes.

@@ -33,7 +33,7 @@ var DOMQUERYCOMMANDS = Object.freeze({
   correctcontrolledoverlay: domquerycmd('correctcontrolledoverlay', 'setter', 'CORRECTCONTROLLEDOVERLAY', ['ID','OPTIONS'], ['id','options'], false, []),
   rewritestyleattrs: domquerycmd('rewritestyleattrs', 'setter', 'REWRITESTYLEATTRS', ['ID','RULES','AXES'], ['id','rules','axes'], false, ['rules']),
   consolidatestyles: domquerycmd('consolidatestyles', 'setter', 'CONSOLIDATESTYLES', ['ID','SAFEPROPS'], ['id','safeprops'], false, []),
-  panelayout: domquerycmd('panelayout', 'setter', 'PANELAYOUT', ['ID','SHAPE','VIEWPORT','HEIGHT','FORCE'], ['id','shape','viewport','height','force'], false, []),
+  panelayout: domquerycmd('panelayout', 'setter', 'PANELAYOUT', ['ID','STACK','RECT','AGAINST','RELATION','VIEWPORT','FORCE'], ['id','stack','rect','against','relation','viewport','force'], false, []),
   palettegenerate: domquerycmd('palettegenerate', 'message', 'PALETTEGENERATE', ['ID','RULESET','OVERRIDES'], ['id','ruleset','overrides'], false, []),
   optimizecontrast: domquerycmd('optimizecontrast', 'setter', 'OPTIMIZECONTRAST', ['ID','THEMESTYLES','OPTIONS'], ['id','themestyles','options'], false, []),
   optimizeharmony: domquerycmd('optimizeharmony', 'setter', 'OPTIMIZEHARMONY', ['ID','THEMESTYLES','OPTIONS'], ['id','themestyles','options'], false, []),
@@ -1122,7 +1122,7 @@ function suismatch(cat, EL, env) {
         }
     }
     if (cat.role !== undefined) {
-        var rv = (EL.getAttribute ? EL.getAttribute('data-role') : '') || '';
+        var rv = (EL.getAttribute ? EL.getAttribute('class') : '') || '';
         if ((' ' + String(rv) + ' ').indexOf(' ' + String(cat.role) + ' ') === -1) return false;
     }
     if (cat.state) {
@@ -1225,25 +1225,20 @@ function SUBUILDLAYOUTPROPERTYMAP(rootel, viewportwidth, inheritedfontsize, styl
     }
     function walk(EL, parentavailablewidth, parentfontsize, acc) {
         var style = EL.style || {};
-        var props = { fontsize: parentfontsize, width: null, maxwidth: null, minwidth: null, height: null, margintop: 0, marginbottom: 0, marginleft: 0, marginright: 0, paddingtop: 0, paddingbottom: 0, paddingleft: 0, paddingright: 0, bordertopwidth: 0, borderbottomwidth: 0, borderleftwidth: 0, borderrightwidth: 0, availablewidth: parentavailablewidth };
-        var propnames = ['fontsize','width','maxwidth','minwidth','height','margintop','marginbottom','marginleft','marginright','paddingtop','paddingbottom','paddingleft','paddingright','bordertopwidth','borderbottomwidth','borderleftwidth','borderrightwidth'];
+        var props = { fontsize: parentfontsize, width: null, minwidth: null, height: null, paddingtop: 0, paddingbottom: 0, paddingleft: 0, paddingright: 0, bordertopwidth: 0, borderbottomwidth: 0, borderleftwidth: 0, borderrightwidth: 0, availablewidth: parentavailablewidth };
+        var propnames = ['fontsize','width','minwidth','height','paddingtop','paddingbottom','paddingleft','paddingright','bordertopwidth','borderbottomwidth','borderleftwidth','borderrightwidth'];
         propnames.forEach(function(prop) {
             if (style[prop] && sc && sc.parselength) {
                 var V = sc.parselength(style[prop], prop === 'fontsize' ? parentfontsize : parentavailablewidth, VIEWPORT);
                 if (isFinite(V)) props[prop] = V;
             }
         });
-        if (style.margin && sc && sc.parseshorthandlengths) {
-            var sh = sc.parseshorthandlengths(style.margin, parentavailablewidth, sc);
-            if (sh) { props.margintop = sh.top; props.marginright = sh.right; props.marginbottom = sh.bottom; props.marginleft = sh.left; }
-        }
         if (style.padding && sc && sc.parseshorthandlengths) {
             var sh2 = sc.parseshorthandlengths(style.padding, parentavailablewidth, sc);
             if (sh2) { props.paddingtop = sh2.top; props.paddingright = sh2.right; props.paddingbottom = sh2.bottom; props.paddingleft = sh2.left; }
         }
         var contentwidth = Math.max(0, parentavailablewidth - props.paddingleft - props.paddingright - props.borderleftwidth - props.borderrightwidth);
         var selfavailable = contentwidth;
-        if (props.maxwidth !== null) selfavailable = Math.min(selfavailable, props.maxwidth);
         if (props.width !== null) selfavailable = Math.min(selfavailable, props.width);
         if (props.minwidth !== null) selfavailable = Math.max(selfavailable, props.minwidth);
         props.availablewidth = selfavailable;
@@ -1323,14 +1318,16 @@ function SUCOMPUTEINTRINSICSIZE(NODE, propertymap, inheritedprops, stylizercore)
     }
     var children = Array.prototype.slice.call(NODE.childNodes);
     if (!children.length) return { width: padh, height: padv };
-    var isflexrow = NODE.style && NODE.style.display === 'flex' && (NODE.style.flexDirection === 'row' || !NODE.style.flexDirection);
-    var totalw = 0, maxw = 0, totalh = 0;
+    // intrinsic size is a column: the widest child sets the width, the heights
+    // add up. There is no row mode — a row is a placement decision, not a
+    // property of an object's content.
+    var maxw = 0, totalh = 0;
     children.forEach(function(child) {
         var s = SUCOMPUTEINTRINSICSIZE(child, propertymap, props, sc);
-        if (isflexrow) { totalw += s.width; totalh = Math.max(totalh, s.height); }
-        else { maxw = Math.max(maxw, s.width); totalh += s.height; }
+        maxw = Math.max(maxw, s.width);
+        totalh += s.height;
     });
-    return { width: (isflexrow ? totalw : maxw) + padh, height: totalh + padv };
+    return { width: maxw + padh, height: totalh + padv };
 }
 
 function SUESTIMATERECURSIVEBOUNDS(NODE, stylizercore) {
@@ -1355,11 +1352,10 @@ function SUESTIMATERECURSIVEBOUNDS(NODE, stylizercore) {
     }
     if (NODE.nodeType === 1) {
         if (NODE.tagName && (NODE.tagName.toLowerCase() === 'img' || NODE.tagName.toLowerCase() === 'svg')) return parseFloat(NODE.style.width || NODE.getAttribute('width') || 24);
-        var isflexrow = NODE.style.display === 'flex' && (NODE.style.flexDirection === 'row' || !NODE.style.flexDirection);
         var totalw = 0;
         Array.prototype.slice.call(NODE.childNodes).forEach(function(child) {
             var w = SUESTIMATERECURSIVEBOUNDS(child, sc);
-            totalw = isflexrow ? totalw + w : Math.max(totalw, w);
+            totalw = Math.max(totalw, w);
         });
         return totalw;
     }
@@ -1755,23 +1751,54 @@ function LCGETCANDIDATEELEMENTS(root, stylizercore) {
     return applyfn([root], { axis: 'descendant' }, null, sc).filter(function(EL) {
         var tag = EL.tagName.toLowerCase();
         if (tag === 'table' || tag === 'pre' || tag === 'img') return true;
-        if (tag === 'div' && EL.style && (EL.style.width || EL.style.maxWidth)) return true;
+        if (tag === 'div' && EL.style && EL.style.width) return true;
         return false;
     });
+}
+
+function LCZINDEXOF(EL) {
+    var Z = (EL && EL.style) ? String(EL.style.zIndex || '') : '';
+    return (Z === '') ? 'auto' : Z;
+}
+
+// two objects on different layers were told to stack — their proximity is the
+// instruction, not a violation of anything
+function LCLAYERSAME(A, B) {
+    return LCZINDEXOF(A) === LCZINDEXOF(B);
+}
+
+// the box an object actually occupies on the screen, read from geometry: no
+// margin is consulted, because none is declared
+function LCGEOBOX(EL) {
+    if (EL.getBoundingClientRect) {
+        var R = EL.getBoundingClientRect();
+        return { top: R.top, bottom: R.bottom, left: R.left, right: R.right };
+    }
+    var TOP = EL.offsetTop || 0;
+    var LEFT = EL.offsetLeft || 0;
+    return { top: TOP, bottom: TOP + (EL.offsetHeight || 0), left: LEFT, right: LEFT + (EL.offsetWidth || 0) };
+}
+
+// clearance between neighbours: whichever axis separates them — beside each
+// other or below each other — is the gap that counts
+function LCGAPPIX(A, B) {
+    var BOXA = LCGEOBOX(A);
+    var BOXB = LCGEOBOX(B);
+    return Math.max(BOXB.top - BOXA.bottom, BOXB.left - BOXA.right);
 }
 
 function LCCHECKSPACINGDOC(root, mingap, stylizercore) {
     if (mingap === undefined) mingap = 12;
     var blocktags = ['div','section','article','header','footer','nav','p','h1','h2','h3','h4','h5','h6','li'];
     function contains(arr, item) { return arr.indexOf(item) !== -1; }
-    function iseligiblecontainer(EL) { var s = EL.style || {}; var d = s.display || ''; return d !== 'flex' && d !== 'grid'; }
+    function iseligiblecontainer(EL) { var s = EL.style || {}; return (s.display || '') !== 'grid'; }
     function iseligiblechild(EL) {
         if (!EL || EL.nodeType !== 1) return false;
         var s = EL.style || {};
-        if (s.display === 'none' || s.position === 'absolute' || s.position === 'fixed') return false;
+        if (s.display === 'none') return false;
         if (contains(blocktags, EL.tagName.toLowerCase())) return true;
         var d = s.display || '';
-        return d === 'block' || d === 'flex' || d === 'grid';
+        return d === 'block' || d === 'grid';
     }
     function filtereligiblechildren(children, index, acc) {
         if (index >= children.length) return acc;
@@ -1782,8 +1809,10 @@ function LCCHECKSPACINGDOC(root, mingap, stylizercore) {
     function comparechildren(children, index, violations) {
         if (index >= children.length - 1) return violations;
         var a = children[index]; var b = children[index + 1];
-        var gap = (parseFloat(a.style.marginBottom) || 0) + (parseFloat(b.style.marginTop) || 0);
-        if (gap < mingap) violations.push({ elementa: a, elementb: b, gap: gap });
+        if (LCLAYERSAME(a, b)) {
+            var gap = LCGAPPIX(a, b);
+            if (gap < mingap) violations.push({ elementa: a, elementb: b, gap: gap });
+        }
         return comparechildren(children, index + 1, violations);
     }
     function walkparentchildren(parent, childindex, violations) {
@@ -1803,21 +1832,40 @@ function LCCHECKSPACINGDOC(root, mingap, stylizercore) {
     return walk(root, []);
 }
 
+// spacing is corrected by moving the object, never by padding it: a margin is
+// not part of the drawing, so the fix is a position the placement pass can
+// reason about. Objects in ordinary flow are left alone — they are not drawn.
 function LCCORRECTSPACINGDOC(ROOT, MINGAP, STYLIZERCORE, VIEWPORT) {
     if (MINGAP === undefined) MINGAP = 12;
     return convergeloop(ROOT,
         function(R) { return LCCHECKSPACINGDOC(R, MINGAP, STYLIZERCORE); },
         function(V) { return V.elementa; },
-        function(V) { if (!V.elementa) return false; V.elementa.style.marginBottom = MINGAP + 'px'; return true; });
+        function(V) {
+            var B = V.elementb;
+            if (!B || !B.style) return false;
+            var POSITION = String(B.style.position || '');
+            if (POSITION !== 'absolute' && POSITION !== 'fixed') return false;
+            var SHIFT = MINGAP - V.gap;
+            if (!(SHIFT > 0)) return false;
+            var TOP = parseFloat(B.style.top);
+            if (!isFinite(TOP)) TOP = B.offsetTop;
+            B.style.top = Math.round(TOP + SHIFT) + 'px';
+            return true;
+        });
 }
 
 function LCCHECKOVERLAPDOC(root) {
     var positioned = Array.prototype.slice.call(root.getElementsByTagName('*')).filter(function(EL) { return EL.style && (EL.style.position === 'absolute' || EL.style.position === 'fixed'); });
     return positioned.reduce(function(acc, a, i) {
         return positioned.slice(i + 1).reduce(function(inneracc, b) {
-            var atop = parseFloat(a.style.top) || 0, aleft = parseFloat(a.style.left) || 0, aw = parseFloat(a.style.width) || 0, ah = parseFloat(a.style.height) || 0;
-            var btop = parseFloat(b.style.top) || 0, bleft = parseFloat(b.style.left) || 0, bw = parseFloat(b.style.width) || 0, bh = parseFloat(b.style.height) || 0;
-            if (aw && ah && bw && bh && aleft < bleft + bw && aleft + aw > bleft && atop < btop + bh && atop + ah > btop) {
+            // an object drawn inside another is not overlapping it — it is its
+            // content — and objects on different layers were told to stack
+            if (a.contains(b) || b.contains(a)) return inneracc;
+            if (!LCLAYERSAME(a, b)) return inneracc;
+            var BOXA = LCGEOBOX(a), BOXB = LCGEOBOX(b);
+            if (BOXA.right <= BOXA.left || BOXA.bottom <= BOXA.top) return inneracc;
+            if (BOXB.right <= BOXB.left || BOXB.bottom <= BOXB.top) return inneracc;
+            if (BOXA.left < BOXB.right && BOXA.right > BOXB.left && BOXA.top < BOXB.bottom && BOXA.bottom > BOXB.top) {
                 return inneracc.concat([{ elementa: a.tagName + (a.id ? '#' + a.id : ''), elementb: b.tagName + (b.id ? '#' + b.id : ''), elementaref: a, elementbref: b }]);
             }
             return inneracc;
@@ -1862,7 +1910,7 @@ function LCCORRECTCONTROLLEDOVERLAYDOC(ROOT, VIEWPORT) {
 
 function LCCHECKOVERFLOWDOC(root, viewport, containerwidths, stylizercore) {
     function isinsidescrollwrapper(EL) {
-        function climb(parent) { if (!parent) return false; var s = parent.style || {}; if (parent.tagName.toLowerCase() === 'div' && (s.width || s.maxWidth) && s.overflow === 'scroll') return true; return climb(parent.parentElement); }
+        function climb(parent) { if (!parent) return false; var s = parent.style || {}; if (parent.tagName.toLowerCase() === 'div' && s.width && s.overflow === 'scroll') return true; return climb(parent.parentElement); }
         return climb(EL.parentElement);
     }
     var buildmapfn = (stylizercore && stylizercore.buildlayoutpropertymap) ? stylizercore.buildlayoutpropertymap : SUBUILDLAYOUTPROPERTYMAP;

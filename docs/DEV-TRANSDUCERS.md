@@ -57,7 +57,7 @@ txmarked :80      txmark :85     txshapedescok :93
 
 **Workings**
 
-`txregister` (`:6-9`) refuses a name absent from the frozen 14-name `TXBLOCKS` (`:1-4`) and forwards to `registerframeworkblock` (`:8`). `txnodekind` (`:16-21`) tests `text` before `tag` (`:18` before `:19`), so a node carrying both is a text node; `txelem` (`:27-33`) copies attrs into a fresh object (`:30`) so later marking never mutates the caller's. `txtextof` (`:49-56`) recurses and concatenates; `txcopy` (`:58-68`) rebuilds a tree; `txfreeze` (`:70-78`) freezes children, attrs, then node. `txmarked`/`txmark` (`:80-91`) are the mark pair: one attribute, `data-tx`, set to the verb name (`:89`).
+`txregister` (`:6-9`) refuses a name absent from the frozen 14-name `TXBLOCKS` (`:1-4`) and forwards to `registerframeworkblock` (`:8`). `txnodekind` (`:16-21`) tests `text` before `tag` (`:18` before `:19`), so a node carrying both is a text node; `txelem` (`:27-33`) copies attrs into a fresh object (`:30`) so later marking never mutates the caller's. `txtextof` (`:49-56`) recurses and concatenates; `txcopy` (`:58-68`) rebuilds a tree; `txfreeze` (`:70-78`) freezes children, attrs, then node. `txmarked`/`txmarkednode` (`:80-91`) are the mark pair: a `tx` value property on the node set to the verb name — no attribute is ever marked.
 
 `TXSHAPEDESC` (`:11-14`) names thirteen descriptor keys — exactly the keys `txenvfor` fills (`js/blocks/txblocks.js:716-727`) — but `txshapedescok` (`:93-95`) is a membership test and nothing in the file computes a descriptor. No pass bound here.
 
@@ -69,7 +69,7 @@ Precondition: none. Every accessor tolerates a missing or foreign value and retu
 [TX] undeclared block: <name>                                            :7
 ```
 
-Postcondition: `txnodekind` returns `'text'`, `'element'` or `'invalid'` (`:18`, `:19`, `:17`); `txmark` always returns a new object with `data-tx` set (`:89`), never its argument.
+Postcondition: `txnodekind` returns `'text'`, `'element'` or `'invalid'` (`:18`, `:19`, `:17`); `txmarkednode` returns a fresh element node carrying `tx` set to the verb name (`:89`), never mutating its attrs.
 
 **Arguments**
 
@@ -262,7 +262,7 @@ Precondition of every verb: a tree whose root is an element — `txapplydeep` re
 
 **Arguments**
 
-The mark is the design choice. A verb that rewrites a node stamps `data-tx` with its own name (`js/nodes/txnode.js:89`) and every verb begins by returning a marked node untouched (`:306`, `:314`, `:324`, `:345`, `:358`, `:372`, `:385`, `:393`), as does `txwalk` (`:250`). The refused alternative — rewrite whatever matches, every pass — cannot survive the caller: `txconvert` applies the plan until two successive trees are canonically equal (`js/nodes/txconvert.js:51`), and an unmarked `splitmd` would re-split its own headings for all eight passes. Cost: a marked node is invisible to every later rule, including one added afterwards.
+The mark is the design choice. A verb that rewrites a node stamps the node value `tx` with its own name (`js/nodes/txnode.js:89`) and every verb begins by returning a marked node untouched (`:306`, `:314`, `:324`, `:345`, `:358`, `:372`, `:385`, `:393`), as does `txwalk` (`:250`). The refused alternative — rewrite whatever matches, every pass — cannot survive the caller: `txconvert` applies the plan until two successive trees are canonically equal (`js/nodes/txconvert.js:51`), and an unmarked `splitmd` would re-split its own headings for all eight passes. Cost: a marked node is invisible to every later rule, including one added afterwards.
 
 ---
 

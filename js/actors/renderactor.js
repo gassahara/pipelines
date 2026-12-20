@@ -160,9 +160,8 @@ function RELAYOUTINTRINSIC(EL, SC) {
 function RELAYOUTFIXED(EL) {
   if (!EL) return false;
   var W = RELAYOUTINLINE(EL, 'width');
-  var MW = RELAYOUTINLINE(EL, 'maxWidth');
   var H = RELAYOUTINLINE(EL, 'height');
-  if (W === '' && MW === '' && H === '') return false;
+  if (W === '' && H === '') return false;
   if (RELAYOUTRECORDED(EL.id, 'width') !== null) return false;
   if (RELAYOUTRECORDED(EL.id, 'height') !== null) return false;
   return true;
@@ -187,14 +186,6 @@ function RELAYOUTSOLE(EL) {
     COUNT += 1;
   }
   return COUNT <= 1;
-}
-
-function RELAYOUTSHARES(EL) {
-  var P = EL ? EL.parentElement : null;
-  if (!P) return false;
-  var D = String(P.style ? P.style.display : '');
-  if (D.indexOf('flex') === -1 && D.indexOf('grid') === -1) return false;
-  return !RELAYOUTSOLE(EL);
 }
 
 function RELAYOUTMEASURE(ROOT, OPTIONS, CTXPIN) {
@@ -232,11 +223,9 @@ function RELAYOUTMEASURE(ROOT, OPTIONS, CTXPIN) {
       HEADROOMX: Math.max(0, Math.round(BOX.W - W)),
       HEADROOMY: Math.max(0, Math.round(BOX.H - H)),
       FILL: FILL,
-      GROWABLE: (S.width === '' && S.maxWidth === '') ? true : false,
-      SPANNABLE: (S.gridColumn === '') ? true : false,
+      GROWABLE: (S.width === '') ? true : false,
       FIXED: RELAYOUTFIXED(EL),
       SOLE: RELAYOUTSOLE(EL),
-      SHARES: RELAYOUTSHARES(EL),
       SCROLLS: (S.overflow === 'auto' || S.overflow === 'scroll')
     };
     ROWS.push(ROW);
@@ -341,9 +330,6 @@ function RELAYOUTPROPOSALS(MEASURED, OPTS) {
     if (R.FIXED) continue;
     if (R.HEADROOMX > 0 && R.HEADROOMY > 0) { OUT.push({ KIND: 'extend', ROW: R, FROM: R.HEIGHT, TO: Math.min(R.PARENTHEIGHT, R.MINHEIGHT + RELAYOUTNUM(OPTS.slack, 24)) }); }
     if (R.HEADROOMX > 0) { OUT.push({ KIND: 'stretch', ROW: R, FROM: R.WIDTH, TO: R.PARENTWIDTH }); }
-    if (R.HEADROOMX > 0 && R.SOLE !== true && R.SHARES === false) {
-      OUT.push({ KIND: 'reorganise', ROW: R, FROM: R.ORDER, TO: 0 });
-    }
   }
   var ENTRIES = RELAYOUTRECORD.ENTRIES;
   for (var j = ENTRIES.length - 1; j >= 0; j -= 1) {
@@ -373,20 +359,14 @@ function RELAYOUTAPPLYFIT(PROP, OPTS, SC, ROOT, CTX) {
   if (PROP.KIND === 'extend') { PROPERTY = 'height'; }
   if (PROP.KIND === 'shrink') { PROPERTY = 'width'; }
   if (PROP.KIND === 'reflow') { PROPERTY = 'width'; }
+  // every fit is geometry: an object's extent is written as a rect — never as
+  // a growth share, and never by reordering the objects around it
   if (PROP.KIND === 'stretch') {
-    if (R.SHARES) EL.style.flexGrow = '1';
-    else EL.style.width = (PROP.TO > 0) ? PROP.TO + 'px' : '100%';
+    EL.style.width = (PROP.TO > 0) ? PROP.TO + 'px' : '100%';
   } else if (PROP.KIND === 'extend') {
     EL.style.height = (PROP.TO > 0) ? PROP.TO + 'px' : 'auto';
   } else if (PROP.KIND === 'shrink' || PROP.KIND === 'reflow') {
     EL.style.width = (PROP.TO > 0) ? PROP.TO + 'px' : 'auto';
-  } else if (PROP.KIND === 'reorganise') {
-    var PARENT = EL.parentElement;
-    var PREVSIB = EL.previousElementSibling;
-    if (!PARENT || PARENT.children.length < 2) { return { KIND: PROP.KIND, ELEMENT: R.ELEMENT, FROM: PROP.FROM, TO: PROP.TO, GAIN: 0, KEPT: false, REASON: 'no-siblings' }; }
-    if (typeof document !== 'undefined' && EL === document.activeElement) { return { KIND: PROP.KIND, ELEMENT: R.ELEMENT, FROM: PROP.FROM, TO: PROP.TO, GAIN: 0, KEPT: false, REASON: 'focused' }; }
-    if (EL.querySelector && EL.querySelector(':focus, input, select, textarea, button')) { return { KIND: PROP.KIND, ELEMENT: R.ELEMENT, FROM: PROP.FROM, TO: PROP.TO, GAIN: 0, KEPT: false, REASON: 'holds-control' }; }
-    PARENT.insertBefore(EL, PARENT.firstElementChild);
   }
   var AFTER = RELAYOUTMEASURE(ROOT, OPTS, CTX).TOTALS.UTILISATION;
   var GAIN = AFTER - BEFORE;
@@ -394,17 +374,11 @@ function RELAYOUTAPPLYFIT(PROP, OPTS, SC, ROOT, CTX) {
   var KEEP = (GAIN >= RELAYOUTNUM(OPTS.mingain, 200)) && (VIOLAFTER <= VIOLBEFORE);
   if (PROP.KIND === 'shrink') KEEP = (VIOLAFTER <= VIOLBEFORE);
   if (!KEEP) {
-    if (PROP.KIND === 'reorganise') {
-      var PARENT2 = EL.parentElement || (PREVSIB ? PREVSIB.parentElement : null);
-      if (PARENT2) PARENT2.insertBefore(EL, (PREVSIB && PREVSIB.nextSibling) ? PREVSIB.nextSibling : PARENT2.firstElementChild);
-    }
     RELAYOUTRESTORE(EL, SNAPSHOT);
     return { KIND: PROP.KIND, ELEMENT: R.ELEMENT, FROM: PROP.FROM, TO: PROP.TO, GAIN: GAIN, KEPT: false, REASON: (GAIN < RELAYOUTNUM(OPTS.mingain, 200)) ? 'below-mingain' : 'new-violation' };
   }
   RELAYOUTRECORDWRITE(EL.id, PROPERTY, RELAYOUTSNAPSHOT(EL));
-  if (EL.id) EL.setAttribute('data-relayout', PROP.KIND);
-  return { KIND: PROP.KIND, ELEMENT: R.ELEMENT, FROM: PROP.FROM, TO: PROP.TO, GAIN: GAIN, KEPT: true,
-    ORDER: (PROP.KIND === 'reorganise') ? { FROM: PROP.FROM, TO: PROP.TO } : null };
+  return { KIND: PROP.KIND, ELEMENT: R.ELEMENT, FROM: PROP.FROM, TO: PROP.TO, GAIN: GAIN, KEPT: true, ORDER: null };
 }
 
 function RELAYOUTEMPTYREPORT(ROOTLABEL, TRIGGER) {

@@ -816,7 +816,6 @@ function REFLECTIVEOBJECT(KIND, ID, SEND, SEED) {
       if (KIND === 'pane' || (OPTIONS && OPTIONS.replace === true)) BODY.REPLACE = true;
       if (OPTIONS && OPTIONS.position !== undefined) BODY.POSITION = OPTIONS.position;
       if (OPTIONS && OPTIONS.sibling !== undefined) BODY.SIBLINGID = OPTIONS.sibling;
-      if (OPTIONS && OPTIONS.span !== undefined) BODY.SPAN = OPTIONS.span;
       return REFLECTIVESEND(OBJECT, 'INSERT', BODY);
     };
   }

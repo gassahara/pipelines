@@ -49,9 +49,11 @@ var CONSOLIDATESTYLESTYPE = messagetype('CONSOLIDATESTYLES', {
 });
 var PANELAYOUTTYPE = messagetype('PANELAYOUT', {
   ID: stringtype(),
-  SHAPE: stringtype(),
-  VIEWPORT: objecttype(),
-  HEIGHT: optionaltype(anytype()),
+  STACK: optionaltype(stringtype()),
+  RECT: optionaltype(objecttype()),
+  AGAINST: optionaltype(stringtype()),
+  RELATION: optionaltype(stringtype()),
+  VIEWPORT: optionaltype(objecttype()),
   FORCE: optionaltype(booleantype())
 });
 
@@ -70,41 +72,111 @@ var RENDERHANDLER_CORRECTCONTROLLEDOVERLAY = OPTIMIZERHANDLERFOR('correctcontrol
 var RENDERHANDLER_REWRITESTYLEATTRS = OPTIMIZERHANDLERFOR('rewritestyleattrs');
 var RENDERHANDLER_CONSOLIDATESTYLES = OPTIMIZERHANDLERFOR('consolidatestyles');
 
+// The panel box is a drawn object: its extent is decided by the layout optimizer
+// against viewport bounds (max width as JS vocabulary, centring as computed x) and
+// written as geometry. No flex, no margin, no CSS ordering.
+// The maximum is a number the optimizer works with — never a CSS declaration.
+function layoutmaxwidthpx(VALUE, VIEWPORTWIDTH) {
+  if (typeof VALUE === 'number' && isFinite(VALUE)) return Math.round(VALUE);
+  var N = Number(VALUE);
+  return (typeof N === 'number' && isFinite(N)) ? Math.round(N) : VIEWPORTWIDTH;
+}
+
+function layoutpanelrect(ARGS, VW, VH, ROLE, SC) {
+  var MAXW = layoutmaxwidthpx(SC.computepanemaxwidth(VW, ROLE), VW);
+  var HEIGHT = null;
+  if (ARGS.HEIGHT === 'viewport') HEIGHT = VH;
+  else if (typeof ARGS.HEIGHT === 'number' && ARGS.HEIGHT > 0) HEIGHT = Math.round(ARGS.HEIGHT);
+  return {
+    ID: String(ARGS.ID),
+    LEFT: Math.round((VW - MAXW) / 2),
+    TOP: 0,
+    WIDTH: MAXW,
+    HEIGHT: (HEIGHT === null) ? 0 : HEIGHT,
+    Z: 0,
+    WANTEDHEIGHT: HEIGHT
+  };
+}
+
+// A declaration places an object either by an explicit rect or in relation to
+// another object on the screen: below it, beside it, inside it or over it.
+// The optimizer still bounds the result; the relation only names the intent.
+function layoutdeclaredrect(ARGS, ID, VW, VH, ROLE, SC, GAP) {
+  var BASE = layoutpanelrect({ ID: ID }, VW, VH, ROLE, SC);
+  function numberof(VALUE, FALLBACK) {
+    var N = Number(VALUE);
+    return (typeof N === 'number' && isFinite(N)) ? N : FALLBACK;
+  }
+  var RECT = (ARGS && ARGS.RECT && typeof ARGS.RECT === 'object') ? ARGS.RECT : null;
+  if (RECT !== null) {
+    var RAWHEIGHT = (RECT.height !== undefined) ? RECT.height : RECT.HEIGHT;
+    var HEIGHT = (RAWHEIGHT === 'viewport') ? Math.round((VH === null) ? 0 : VH) : numberof(RAWHEIGHT, 0);
+    var WIDTH = Math.max(1, Math.round(numberof((RECT.width !== undefined) ? RECT.width : RECT.WIDTH, BASE.WIDTH)));
+    return {
+      ID: BASE.ID,
+      LEFT: Math.round(numberof((RECT.x !== undefined) ? RECT.x : RECT.X, BASE.LEFT)),
+      TOP: Math.round(numberof((RECT.y !== undefined) ? RECT.y : RECT.Y, BASE.TOP)),
+      WIDTH: WIDTH,
+      HEIGHT: (HEIGHT > 0) ? Math.round(HEIGHT) : 0,
+      Z: numberof(RECT.z, BASE.Z),
+      WANTEDHEIGHT: (HEIGHT > 0) ? Math.round(HEIGHT) : BASE.WANTEDHEIGHT
+    };
+  }
+  if (!ARGS || typeof ARGS.AGAINST !== 'string' || ARGS.AGAINST.length === 0) return BASE;
+  var OTHER = (typeof document !== 'undefined') ? document.getElementById(ARGS.AGAINST) : null;
+  if (!OTHER) return BASE;
+  var R = OTHER.getBoundingClientRect ? OTHER.getBoundingClientRect() : { left: 0, top: 0, width: 0, height: 0 };
+  var LEFT = Math.round(R.left), TOP = Math.round(R.top);
+  var OW = Math.round(R.width), OH = Math.round(R.height);
+  var REL = String(ARGS.RELATION || 'below');
+  var G = numberof(GAP, 0);
+  if (REL === 'inside') {
+    return { ID: BASE.ID, LEFT: LEFT, TOP: TOP, WIDTH: Math.max(1, OW), HEIGHT: 0, Z: BASE.Z, WANTEDHEIGHT: BASE.WANTEDHEIGHT };
+  }
+  if (REL === 'beside') {
+    return { ID: BASE.ID, LEFT: LEFT + OW + G, TOP: TOP, WIDTH: BASE.WIDTH, HEIGHT: 0, Z: BASE.Z, WANTEDHEIGHT: BASE.WANTEDHEIGHT };
+  }
+  if (REL === 'over') {
+    return { ID: BASE.ID, LEFT: LEFT, TOP: TOP, WIDTH: Math.max(1, OW), HEIGHT: OH, Z: BASE.Z + 1, WANTEDHEIGHT: OH };
+  }
+  return { ID: BASE.ID, LEFT: LEFT, TOP: TOP + OH + G, WIDTH: BASE.WIDTH, HEIGHT: 0, Z: BASE.Z, WANTEDHEIGHT: BASE.WANTEDHEIGHT };
+}
+
 function RENDERHANDLER_PANELAYOUT(ENV, ARGS) {
   var EL = requireelement(ARGS.ID, function() { return null; });
   if (!EL) return { RESPONSE: { APPLIED: false, SKIPPED: 'element not found: ' + ARGS.ID } };
-  if (EL.getAttribute('data-panel-layout') !== null && ARGS.FORCE !== true) {
-    return { RESPONSE: { APPLIED: false, SKIPPED: 'panel-managed:' + ARGS.ID } };
-  }
   var SC = getstylizercore();
   if (!SC || typeof SC.computepanemaxwidth !== 'function') return { RESPONSE: { ERROR: 'stylizercore.computepanemaxwidth unavailable' } };
   var VIEWPORT = ARGS.VIEWPORT || {};
   var VW = (typeof VIEWPORT.VIEWPORTWIDTH === 'number' && VIEWPORT.VIEWPORTWIDTH > 0) ? VIEWPORT.VIEWPORTWIDTH : SUDETECTVIEWPORTWIDTH();
   if (VW === null) return { RESPONSE: { SKIPPED: 'viewport-undetectable' } };
-  var SHAPE = ARGS.SHAPE === 'row' ? 'row' : 'column';
-  var ROLE = SHAPE === 'row' ? 'app-shell' : 'reading-column';
-  var SPACING = SC.computebasespacing(VW);
-  var MAXW = SC.computepanemaxwidth(VW, ROLE);
-  EL.style.maxWidth = MAXW;
-  EL.style.margin = '0 auto';
-  EL.style.display = 'flex';
-  EL.style.flexDirection = SHAPE;
-  EL.style.gap = SPACING.gap + 'px';
-  var HEIGHTAPPLIED = null;
-  if (ARGS.HEIGHT === 'viewport') {
-    var VH = SUDETECTVIEWPORTHEIGHT();
-    if (VH !== null) { EL.style.height = VH + 'px'; HEIGHTAPPLIED = VH; }
-  } else if (typeof ARGS.HEIGHT === 'number' && ARGS.HEIGHT > 0) {
-    EL.style.height = ARGS.HEIGHT + 'px';
-    HEIGHTAPPLIED = ARGS.HEIGHT;
-  }
+  var VH = (typeof VIEWPORT.VIEWPORTHEIGHT === 'number' && VIEWPORT.VIEWPORTHEIGHT > 0) ? VIEWPORT.VIEWPORTHEIGHT : SUDETECTVIEWPORTHEIGHT();
+  var STACK = ARGS.STACK === 'row' ? 'row' : 'column';
+  var ROLE = STACK === 'row' ? 'app-shell' : 'reading-column';
+  var SUBJECT = layoutdeclaredrect(ARGS, ARGS.ID, VW, VH, ROLE, SC, 0);
+  var NORMALISED = layoutrules({
+    minwidth: 0, maxwidth: VW,
+    minheight: 0, maxheight: (VH === null) ? Infinity : Math.max(VH, SUBJECT.HEIGHT),
+    bounds: { left: 0, top: 0, right: VW, bottom: (VH === null) ? Infinity : VH },
+    overlap: 'allow', gap: 0, others: [], obligations: []
+  });
+  var PLACED = optimizerapply('layoutrectify', SUBJECT, { normalised: NORMALISED }, null);
+  var HEIGHT = (SUBJECT.WANTEDHEIGHT === null) ? null : PLACED.HEIGHT;
+  EL.style.position = 'absolute';
+  EL.style.left = String(PLACED.LEFT) + 'px';
+  EL.style.top = String(PLACED.TOP) + 'px';
+  EL.style.width = String(PLACED.WIDTH) + 'px';
+  if (HEIGHT !== null) EL.style.height = String(HEIGHT) + 'px';
   if (typeof LAYOUTTABLERECORD === 'function') {
     LAYOUTTABLERECORD(EL, {
       KIND: 'panelayout',
-      PROPS: { maxWidth: EL.style.maxWidth, margin: EL.style.margin, display: EL.style.display, flexDirection: EL.style.flexDirection, gap: EL.style.gap, height: EL.style.height }
+      PROPS: { position: EL.style.position, left: EL.style.left, top: EL.style.top,
+               width: EL.style.width, height: EL.style.height }
     });
   }
-  return { RESPONSE: { APPLIED: true, MAXWIDTH: MAXW, SHAPE: SHAPE, ROLE: ROLE, HEIGHT: HEIGHTAPPLIED } };
+  return { RESPONSE: { APPLIED: true, MAXWIDTH: PLACED.WIDTH, SHAPE: STACK, ROLE: ROLE,
+                       HEIGHT: HEIGHT, RECT: { ID: PLACED.ID, X: PLACED.LEFT, Y: PLACED.TOP,
+                                              WIDTH: PLACED.WIDTH, HEIGHT: (HEIGHT === null) ? 0 : HEIGHT, Z: PLACED.Z } } };
 }
 
 function REGISTERLAYOUTCHECK(TYPE, FN) { REGISTERACTORMESSAGE('LAYOUTACTOR', TYPE, FN); }
@@ -678,13 +750,13 @@ function LEGIBILITYEXEMPT(EL, row) {
       var visibility = LEGIBILITYSTYLEOF(EL, 'visibility');
       if (opacity === '0' || visibility === 'hidden') return true;
     } else if (T === 'logotype') {
-      if (LEGIBILITYTOKENHAS(EL, 'data-role', 'logo')) return true;
+      if (LEGIBILITYTOKENHAS(EL, 'class', 'logo')) return true;
     } else if (T === 'ua-determined') {
       if (LEGIBILITYTOKENHAS(EL, 'role', 'none')) return true;
     } else if (T === 'initial') {
       return true;
     } else if (T === 'essential') {
-      if (LEGIBILITYTOKENHAS(EL, 'data-role', 'essential')) return true;
+      if (LEGIBILITYTOKENHAS(EL, 'class', 'essential')) return true;
     }
   }
   return false;
@@ -766,6 +838,16 @@ function SUCHECKNONTEXTCONTRAST(root, rows, sc) {
   return found;
 }
 
+// the space an object leaves after itself is the clearance to the next object
+// on the same layer — read from where the drawing put them, not from a margin
+function LCPARAGRAPHGAP(EL) {
+  var next = EL ? EL.nextElementSibling : null;
+  if (!next || (next.style && next.style.display === 'none')) return 0;
+  if (!LCLAYERSAME(EL, next)) return 0;
+  var gap = LCGAPPIX(EL, next);
+  return (gap > 0) ? gap : 0;
+}
+
 function SUCHECKTEXTSPACING(root, rows, sc) {
   var found = [];
   var elements = LEGIBILITYELEMENTS(root);
@@ -783,7 +865,7 @@ function SUCHECKTEXTSPACING(root, rows, sc) {
       if (row.ROW === 'L08' || row.ROW === 'L09') {
         var ratio = row.ROW === 'L08'
           ? LEGIBILITYNUMBER(LEGIBILITYSTYLEOF(EL, 'lineHeight'), 0) / size
-          : LEGIBILITYPX(LEGIBILITYSTYLEOF(EL, 'marginBottom'), size, sc) / size;
+          : LCPARAGRAPHGAP(EL) / size;
         if (ratio > 0 && ratio < row.THRESHOLD) found.push(LEGIBILITYFINDING(row, EL, ratio));
         return;
       }
@@ -997,7 +1079,7 @@ function SUCHECKSEMANTICS(root, rows, sc) {
     if (row.ROW === 'L29') {
       elements.forEach(function(EL) {
         if (!EL.tagName) return;
-        var declared = EL.getAttribute ? EL.getAttribute('data-role') : null;
+        var declared = EL.getAttribute ? EL.getAttribute('class') : null;
         if (!declared) found.push(LEGIBILITYFINDING(row, EL, 0));
       });
       return;
@@ -1174,7 +1256,20 @@ function SULEGIBILITYCORRECT(root, violations, profile, sc) {
     }
     if (finding.FIX === 'paragraph-spacing') {
       var size = LEGIBILITYFONTSIZE(EL, sc);
-      if (LEGIBILITYAPPLY(EL, 'marginBottom', String(Math.round(row.THRESHOLD * size)) + 'px')) applied = applied + 1;
+      var need = Math.round(row.THRESHOLD * size);
+      // paragraph spacing is a position, not a padding: the object that follows
+      // moves down and nothing declares a margin
+      var next = EL.nextElementSibling;
+      if (!next || !next.style || next.style.display === 'none') return;
+      if (!LCLAYERSAME(EL, next)) return;
+      var position = String(next.style.position || '');
+      if (position !== 'absolute' && position !== 'fixed') return;
+      var gap = LCGAPPIX(EL, next);
+      if (!(gap < need)) return;
+      var top = parseFloat(next.style.top);
+      if (!isFinite(top)) top = next.offsetTop;
+      next.style.top = Math.round(top + (need - gap)) + 'px';
+      applied = applied + 1;
       return;
     }
     if (finding.FIX === 'min-target') {
