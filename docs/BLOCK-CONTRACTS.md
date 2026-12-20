@@ -64,7 +64,7 @@ Worked parse traces:
 | domquery outputs | command reply contract | reply mapping | domquery errors |
 | domquery message members | DOMQUERYCOMMANDS MEMBERS + message type structure (mailactor.js:642) | every sendandawait in domquery (blockcompilersblocks.js:491) | [MAILACTOR] Message validation failed for RENDERACTOR: KIND at <member> (type <TYPE>, expected <kind>) |
 | animation outputs | key presence only for startname (blockcompilersanimation.js:88; env write :319) | compile / props | `block "<id>" declares startname "<name>" but its outputs do not` |
-| container outputs | CONTAINEROUT keys (blockcompilerscontainers.js:137-153) | runtime | engine / panel errors |
+| object outputs | OBJOUT keys (parser.js:137-153) | runtime | engine / panel errors |
 | ascilayout / layoutrectify / legibilityaudit | own compilers | runtime | own refusal strings |
 | typesystem validateexplicitblockcontract (typesystem.js:406-433) | inputs/deps/outputs object shape only | validation | EXPLICIT CONTRACT errors |
 
@@ -97,10 +97,10 @@ Worked parse traces:
 | canonical | blockcompilersblocks.js | declared inputs | none | values array | canonical converter |
 | domquery | blockcompilersblocks.js | declared inputs | command COMMAND properties | command output key | command contract + mailactor message-type validation of resolved members (RULES array, AXES array); see docs/DOMQUERY-COMMANDS.md |
 | fnencapsulation | blockcompilersblocks.js | name inputs returns outputs | deps optional | one capsule object | mapoutputs on returns at call |
-| panelcontainer | blockcompilerscontainers.js | declared inputs | objectname rect against relation stack parent viewport transformers | objectname panelid panelement panelobject panellayout panelsettle | CONTAINEROUT keys |
-| panecontainer | blockcompilerscontainers.js | declared inputs | objectname panel stack spec viewport transformers sibling expectfollowing paneid reserve | objectname paneid panelement paneobject panecontext panecontent panelid panelayout | CONTAINEROUT keys |
-| modalpanel | blockcompilerscontainers.js | declared inputs | objectname spec open closeon focus inert backdrop transformers viewport parent | objectname modalpanelid modalpanelelement modalpanelobject modalpanellayout modalpanelsettle modalparts | CONTAINEROUT keys |
-| modalform | blockcompilerscontainers.js | declared inputs | objectname spec open closeon focus inert backdrop dimension bg background transformers viewport parent | objectname modalformid modalformelement modalformobject modalformlayout modalformsettle modalparts | CONTAINEROUT keys |
+| panel | parser.js | declared inputs | objectname rect against relation stack parent viewport transformers | objectname panelid panelement panelobject panellayout panelsettle | OBJOUT keys |
+| pane | parser.js | declared inputs | objectname panel stack spec viewport transformers sibling expectfollowing paneid reserve | objectname paneid panelement paneobject panecontext panecontent panelid panelayout | OBJOUT keys |
+| modalpanel | parser.js | declared inputs | objectname spec open closeon focus inert backdrop transformers viewport parent | objectname modalpanelid modalpanelelement modalpanelobject modalpanellayout modalpanelsettle modalparts | OBJOUT keys |
+| modalform | parser.js | declared inputs | objectname spec open closeon focus inert backdrop dimension bg background transformers viewport parent | objectname modalformid modalformelement modalformobject modalformlayout modalformsettle modalparts | OBJOUT keys |
 | paneanimation | blockcompilersanimation.js | declared inputs | id startname status completion condition motion interval timeout dwell panel parent span autostart graphic | paneanimationid paneanimationobject paneanimationreport startname | startname key presence |
 | modalanimation | blockcompilersanimation.js | declared inputs | same as paneanimation | modalanimationid modalanimationobject modalanimationreport startname | startname key presence |
 | animationupdate | blockcompilersanimation.js | declared inputs | id plus patch keys | animationupdateid animationupdateobject animationupdatereport | update target record |
@@ -129,7 +129,7 @@ Worked parse traces:
 | sc_write | scaffold | io | outputs | wrote number (1/0) |
 | sc_specs | scaffold | fn | outputs | modalspec object, modalopen object |
 | sc_mould | scaffold | fn | outputs | ledger object, drawstate object |
-| scpanel | scaffold | panelcontainer | outputs | boardmainpanel, panelid, panelement, panelobject, panellayout, panelsettle |
+| scpanel | scaffold | panel | outputs | boardmainpanel, panelid, panelement, panelobject, panellayout, panelsettle |
 | lay_tables | layout | fn | outputs | drawings array, ornamentrules array |
 | lay_design | layout | fn | outputs | designsheet string |
 | lay_vp | layout | domquery | outputs | currentviewport object |
@@ -169,7 +169,7 @@ Worked parse traces:
 - `[DOMQUERY] block "<id>" unknown COMMAND: <cmd>` — blockcompilersblocks.js:355.
 - `[DOMQUERY] block "<id>" command "<cmd>" rejects property "<prop>"; accepted: <list>` — blockcompilersblocks.js:366.
 - [MAILACTOR] Message validation failed for RENDERACTOR: KIND at RULES (type REWRITESTYLEATTRS, expected array) — mailactor.js:642 (non-array resolved rules; handler never reached).
-- `[PANEL] block "<id>" must declare objectname as a non-empty string` — blockcompilerscontainers.js:82.
+- `[PANEL] block "<id>" must declare objectname as a non-empty string` — parser.js:82.
 - `[ASCII] ...` refusals — blockcompilersascii.js.
 - `[LAYOUT] ...` refusals — blockcompilerslayout.js.
 - `[trigger:<kind>] <reason>` — blockcompilerstriggers.js.

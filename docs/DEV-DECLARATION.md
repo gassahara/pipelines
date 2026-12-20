@@ -141,7 +141,7 @@ returns the live object (`:46-48`), so the alternative — mutating `current` in
 half-updated triple; the freeze-and-swap at `:61-67` is the branch that prevents it. *Extensions merged last*
 (`:101`, `:104`, `:107`) rather than first: first-wins would make the built-in the effective definition whenever
 a later script re-registers a type, and the tree's own five compiler extension files depend on replacement —
-`js/factory/blockcompilerscontainers.js:186-193` registers four types at load time, and the same mechanism is the
+`js/factory/parser.js:186-193` registers four types at load time, and the same mechanism is the
 documented way to add a type (`COMPILER-PIPELINE.md:140`). The cost is stated plainly: a duplicate registration
 is silent, and no line in this file refuses it.
 

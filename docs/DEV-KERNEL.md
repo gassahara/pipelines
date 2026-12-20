@@ -545,7 +545,7 @@ or re-tagged, which is why `innerdivs` can count divs that `enclosingdiv` added 
 
 Who sets the order in practice: `js/actors/renderactorhandlersetters.js:121-124` uses `ARGS.TRANSFORMERS` if given
 and otherwise `getwritertransformerset()`, passing a real DOM context built by `BUILDWRITERDOMCONTEXT` (`:120`), so
-the default three-rule order is the live path. `js/actors/renderactorhandlercontainers.js:275` calls
+the default three-rule order is the live path. `js/actors/actors/drawing.js:275` calls
 `applywritertransformers(MARKUP, SET)` with **two** arguments, so its `SET` occupies the `domContext` parameter and
 the active set is taken from the ref by the fallback at `:808-810` — worth knowing before reading that call site as
 "this set was applied".

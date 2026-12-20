@@ -16,7 +16,7 @@ set `.sync = true` and return raw `{TRIGGER}` specs.
 - domquery/crypto/wait/executionquery/captureerror/theory/assertion: raw inner functions;
   captureerror returns `merged.behaviour`; no manual wrap.
 - API/loader blocks in `js/factory/blockcompilers.js`: raw inner functions; no manual wrap.
-- extensions: containers (`CONTAINERCOMPILER` sets `raw.kind = KIND`), animation
+- extensions: containers (`OBJCOMPILER` sets `raw.kind = KIND`), animation
   (`innerfn.kind = 'animation'`), layout, ascii, legibility, and five trigger compilers with
   `.sync = true` in `js/factory/blockcompilerstriggers.js`.
 

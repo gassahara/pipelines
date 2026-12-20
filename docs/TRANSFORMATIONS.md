@@ -20,8 +20,8 @@ applywritertransformers(html, domContext, transformerSet) parses the markup and 
 order. Writer blocks apply the active set: a writer block attr `transformers` is merged with
 the current set (blockcompilersblocks.js) and sent as payload TRANSFORMERS; the HTML handler
 passes the payload's TRANSFORMERS as domContext to applywritertransformers. Container blocks
-(modalform/panelcontainer) send payload key `transformers` from the spec; the container
-handler passes that value directly as domContext (renderactorhandlercontainers.js), so a
+(modalform/panel) send payload key `transformers` from the spec; the container
+handler passes that value directly as domContext (actors/drawing.js), so a
 container transformer value must be a transformer set object (or supplied through the
 writer/registry path).
 

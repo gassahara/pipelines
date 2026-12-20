@@ -5517,8 +5517,14 @@ function wrapblockresult(response, sig) {
   var outputkeys = Object.keys(sig.outputs || {});
   if (outputkeys.length === 0) return {};
   if (outputkeys.length === 1) {
+    var KEY = outputkeys[0];
     var wrapped = {};
-    wrapped[outputkeys[0]] = response;
+    if (response !== null && typeof response === 'object' && !Array.isArray(response) &&
+        Object.prototype.hasOwnProperty.call(response, KEY)) {
+      wrapped[KEY] = response[KEY];
+      return wrapped;
+    }
+    wrapped[KEY] = response;
     return wrapped;
   }
   return response;
@@ -7071,16 +7077,16 @@ objectblock('triggertime', ['delay','repeat'], { delay: 'number', repeat: 'boole
 objectblock('triggervariable', ['variable','condition','delay'], { variable: 'string', condition: 'function', delay: 'number' }, TRIGGERVARIABLECOMPILER);
 // A property string that names a path is made of identifier characters only; a
 // colour like "rgba(15, 23, 42, 0.8)" or "#0b1020" is a value and stays one.
-function CONTAINERISPATHLIKE(VALUE) {
+function PATHLIKE(VALUE) {
   var ALLOWED = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-[]'\"";
   return VALUE.length > 0 && VALUE.split('').every(function (CH) { return ALLOWED.indexOf(CH) !== -1; });
 }
 
-function CONTAINERRESOLVEPROPERTY(VALUE, ENV, SIG) {
+function OPTIONVALUE(VALUE, ENV, SIG) {
   if (typeof VALUE !== 'string' || VALUE.length === 0) return VALUE;
   var INPUTS = (SIG && SIG.inputs) ? SIG.inputs : [];
   var ISPATH = (typeof containspathaccessorchars === 'function') && containspathaccessorchars(VALUE)
-    && CONTAINERISPATHLIKE(VALUE);
+    && PATHLIKE(VALUE);
   if (ISPATH || INPUTS.indexOf(VALUE) !== -1) {
     var RESOLVED = compilepathaccessor(VALUE)(ENV);
     if (RESOLVED !== undefined) return RESOLVED;
@@ -7089,15 +7095,15 @@ function CONTAINERRESOLVEPROPERTY(VALUE, ENV, SIG) {
   return VALUE;
 }
 
-function CONTAINEROUTBOUND(PROPS, ENV, SIG) {
+function RESOLVEDPROPS(PROPS, ENV, SIG) {
   var OUT = {};
   Object.keys(PROPS || {}).forEach(function (KEY) {
-    OUT[KEY] = CONTAINERRESOLVEPROPERTY(PROPS[KEY], ENV, SIG);
+    OUT[KEY] = OPTIONVALUE(PROPS[KEY], ENV, SIG);
   });
   return OUT;
 }
 
-function CONTAINEROPTION(SOURCE, PROPNAME, PAYLOADNAME, PAYLOAD) {
+function OPTIONINTO(SOURCE, PROPNAME, PAYLOADNAME, PAYLOAD) {
   if (SOURCE[PROPNAME] === undefined) return;
   PAYLOAD[PAYLOADNAME] = SOURCE[PROPNAME];
 }
@@ -7105,42 +7111,42 @@ function CONTAINEROPTION(SOURCE, PROPNAME, PAYLOADNAME, PAYLOAD) {
 // An object's declaration is a plain rect — where it is drawn and how large it
 // is — or a relation to another object (AGAINST + RELATION). STACK says how
 // its children are arranged. Nothing else is carried.
-function CONTAINERPAYLOAD(ID, PROPS, SIG, ENV) {
-  var RESOLVED = CONTAINEROUTBOUND(PROPS, ENV, SIG);
+function OBJPAYLOAD(ID, PROPS, SIG, ENV) {
+  var RESOLVED = RESOLVEDPROPS(PROPS, ENV, SIG);
   var PAYLOAD = { ID: ID };
-  CONTAINEROPTION(RESOLVED, 'spec', 'SPEC', PAYLOAD);
-  CONTAINEROPTION(RESOLVED, 'rect', 'RECT', PAYLOAD);
-  CONTAINEROPTION(RESOLVED, 'against', 'AGAINST', PAYLOAD);
-  CONTAINEROPTION(RESOLVED, 'relation', 'RELATION', PAYLOAD);
-  CONTAINEROPTION(RESOLVED, 'stack', 'STACK', PAYLOAD);
-  CONTAINEROPTION(RESOLVED, 'viewport', 'VIEWPORT', PAYLOAD);
-  CONTAINEROPTION(RESOLVED, 'transformers', 'TRANSFORMERS', PAYLOAD);
-  CONTAINEROPTION(RESOLVED, 'panel', 'PANELID', PAYLOAD);
-  CONTAINEROPTION(RESOLVED, 'sibling', 'SIBLINGID', PAYLOAD);
-  CONTAINEROPTION(RESOLVED, 'expectfollowing', 'EXPECTFOLLOWING', PAYLOAD);
-  CONTAINEROPTION(RESOLVED, 'open', 'OPEN', PAYLOAD);
-  CONTAINEROPTION(RESOLVED, 'closeon', 'CLOSEON', PAYLOAD);
-  CONTAINEROPTION(RESOLVED, 'focus', 'FOCUS', PAYLOAD);
-  CONTAINEROPTION(RESOLVED, 'inert', 'INERT', PAYLOAD);
-  CONTAINEROPTION(RESOLVED, 'backdrop', 'BACKDROP', PAYLOAD);
-  CONTAINEROPTION(RESOLVED, 'dimension', 'DIMENSION', PAYLOAD);
-  CONTAINEROPTION(RESOLVED, 'bg', 'BG', PAYLOAD);
-  CONTAINEROPTION(RESOLVED, 'BG', 'BG', PAYLOAD);
-  CONTAINEROPTION(RESOLVED, 'background', 'BACKGROUND', PAYLOAD);
-  CONTAINEROPTION(RESOLVED, 'parent', 'PARENT', PAYLOAD);
-  CONTAINEROPTION(RESOLVED, 'paneid', 'PANEID', PAYLOAD);
-  CONTAINEROPTION(RESOLVED, 'reserve', 'RESERVE', PAYLOAD);
+  OPTIONINTO(RESOLVED, 'spec', 'SPEC', PAYLOAD);
+  OPTIONINTO(RESOLVED, 'rect', 'RECT', PAYLOAD);
+  OPTIONINTO(RESOLVED, 'against', 'AGAINST', PAYLOAD);
+  OPTIONINTO(RESOLVED, 'relation', 'RELATION', PAYLOAD);
+  OPTIONINTO(RESOLVED, 'stack', 'STACK', PAYLOAD);
+  OPTIONINTO(RESOLVED, 'viewport', 'VIEWPORT', PAYLOAD);
+  OPTIONINTO(RESOLVED, 'transformers', 'TRANSFORMERS', PAYLOAD);
+  OPTIONINTO(RESOLVED, 'panel', 'PANELID', PAYLOAD);
+  OPTIONINTO(RESOLVED, 'sibling', 'SIBLINGID', PAYLOAD);
+  OPTIONINTO(RESOLVED, 'expectfollowing', 'EXPECTFOLLOWING', PAYLOAD);
+  OPTIONINTO(RESOLVED, 'open', 'OPEN', PAYLOAD);
+  OPTIONINTO(RESOLVED, 'closeon', 'CLOSEON', PAYLOAD);
+  OPTIONINTO(RESOLVED, 'focus', 'FOCUS', PAYLOAD);
+  OPTIONINTO(RESOLVED, 'inert', 'INERT', PAYLOAD);
+  OPTIONINTO(RESOLVED, 'backdrop', 'BACKDROP', PAYLOAD);
+  OPTIONINTO(RESOLVED, 'dimension', 'DIMENSION', PAYLOAD);
+  OPTIONINTO(RESOLVED, 'bg', 'BG', PAYLOAD);
+  OPTIONINTO(RESOLVED, 'BG', 'BG', PAYLOAD);
+  OPTIONINTO(RESOLVED, 'background', 'BACKGROUND', PAYLOAD);
+  OPTIONINTO(RESOLVED, 'parent', 'PARENT', PAYLOAD);
+  OPTIONINTO(RESOLVED, 'paneid', 'PANEID', PAYLOAD);
+  OPTIONINTO(RESOLVED, 'reserve', 'RESERVE', PAYLOAD);
   return PAYLOAD;
 }
 
-function CONTAINERSEND(TYPE, ARG, PROPS, SIG, ENV) {
+function OBJSEND(TYPE, ARG, PROPS, SIG, ENV) {
   var PAYLOAD = ARG;
   if (typeof ARG === 'string') {
-    PAYLOAD = CONTAINERPAYLOAD(ARG, PROPS || {}, SIG, ENV || {});
+    PAYLOAD = OBJPAYLOAD(ARG, PROPS || {}, SIG, ENV || {});
   }
   if (!ACTORTYPEBOUND('RENDERACTOR', TYPE) && !(typeof ACTORFORTYPE === 'function' && ACTORFORTYPE(TYPE) !== null)) {
-    var UNKNOWN = new Error('[CONTAINER] message type not registered: ' + TYPE);
-    UNKNOWN.diagnostic = { KIND: 'container-message', TYPE: TYPE };
+    var UNKNOWN = new Error('[OBJECT] message type not registered: ' + TYPE);
+    UNKNOWN.diagnostic = { KIND: 'object-message', TYPE: TYPE };
     throw UNKNOWN;
   }
   var ACTOR = (typeof ACTORFORTYPE === 'function' && ACTORFORTYPE(TYPE)) || 'RENDERACTOR';
@@ -7148,20 +7154,20 @@ function CONTAINERSEND(TYPE, ARG, PROPS, SIG, ENV) {
     mailboxresolve('mailboxwaittimeout'), 'DOMRESULT')
     .then(function (RESPONSE) {
       if (RESPONSE && typeof RESPONSE === 'object' && RESPONSE.ERROR !== undefined) {
-        var FAILED = new Error('[CONTAINER] ' + TYPE + ' failed for "' + String(PAYLOAD.ID) + '": ' + String(RESPONSE.ERROR));
-        FAILED.diagnostic = { KIND: 'container-renderactor-failed', TYPE: TYPE, ID: PAYLOAD.ID, RESPONSE: RESPONSE };
+        var FAILED = new Error('[OBJECT] ' + TYPE + ' failed for "' + String(PAYLOAD.ID) + '": ' + String(RESPONSE.ERROR));
+        FAILED.diagnostic = { KIND: 'object-renderactor-failed', TYPE: TYPE, ID: PAYLOAD.ID, RESPONSE: RESPONSE };
         throw FAILED;
       }
       return RESPONSE;
     });
 }
 
-function CONTAINERLAYOUTOF(RESPONSE) {
+function OBJLAYOUTOF(RESPONSE) {
   if (RESPONSE.REPORT !== null && RESPONSE.REPORT !== undefined) return RESPONSE.REPORT;
   return { TOKEN: (RESPONSE.TOKEN !== undefined) ? RESPONSE.TOKEN : null };
 }
 
-function CONTAINEROBJECTNAME(PROPS, SIG, ID, ENV) {
+function OBJNAME(PROPS, SIG, ID, ENV) {
   var NAME = PROPS ? PROPS.objectname : null;
   if (typeof NAME !== 'string' || NAME.length === 0) {
     var MISSING = new Error('[PANEL] block "' + String(ID) + '" must declare objectname as a non-empty string');
@@ -7182,7 +7188,7 @@ function CONTAINEROBJECTNAME(PROPS, SIG, ID, ENV) {
   return NAME;
 }
 
-function CONTAINERSENDER(ID, KIND) {
+function OBJSENDER(ID, KIND) {
   return function (BODY) {
     var ACTION = (BODY && BODY.ACTION) ? BODY.ACTION : 'REFLECT';
     var MESSAGE = 'PANELEDIT';
@@ -7192,11 +7198,11 @@ function CONTAINERSENDER(ID, KIND) {
       if (KEY === 'ACTION' || KEY === 'ID' || KEY === 'KIND') return;
       PAYLOAD[KEY] = BODY[KEY];
     });
-    return CONTAINERSEND(MESSAGE, PAYLOAD);
+    return OBJSEND(MESSAGE, PAYLOAD);
   };
 }
 
-function CONTAINERSEED(REPLY) {
+function OBJSEED(REPLY) {
   var R = (REPLY && typeof REPLY === 'object') ? REPLY : {};
   var PARTS = (R.PARTS && typeof R.PARTS === 'object') ? R.PARTS : null;
   return {
@@ -7215,8 +7221,8 @@ function CONTAINERSEED(REPLY) {
   };
 }
 
-function CONTAINEROBJECT(KIND, ID, REPLY, NAME) {
-  var OBJECT = REFLECTIVEOBJECT(KIND, ID, CONTAINERSENDER(ID, KIND), CONTAINERSEED(REPLY));
+function OBJHANDLE(KIND, ID, REPLY, NAME) {
+  var OBJECT = REFLECTIVEOBJECT(KIND, ID, OBJSENDER(ID, KIND), OBJSEED(REPLY));
   if (KIND === 'modalform' && REPLY && typeof REPLY === 'object') {
     OBJECT.parts = REPLY.PARTS || OBJECT.parts;
     OBJECT.fieldids = Array.isArray(REPLY.FIELDIDS) ? REPLY.FIELDIDS.slice() : [];
@@ -7237,14 +7243,14 @@ function CONTAINEROBJECT(KIND, ID, REPLY, NAME) {
   return OBJECT;
 }
 
-function CONTAINEROUT(KIND, ID, OBJECT, NAME, REPLY) {
+function OBJOUT(KIND, ID, OBJECT, NAME, REPLY) {
   var OUT = {};
   var R = (REPLY && typeof REPLY === 'object') ? REPLY : {};
   OUT[NAME] = OBJECT;
   OUT[KIND + 'id'] = ID;
   OUT[KIND + 'element'] = (typeof R.PANEID === 'string') ? R.PANEID : ((R.PARTS && typeof R.PARTS.panel === 'string') ? R.PARTS.panel : ((typeof R.PANELID === 'string') ? R.PANELID : ((R.PARTS && typeof R.PARTS.host === 'string') ? R.PARTS.host : null)));
   OUT[KIND + 'object'] = OBJECT;
-  OUT[KIND + 'layout'] = OBJECT.layout !== null ? OBJECT.layout : CONTAINERLAYOUTOF(R);
+  OUT[KIND + 'layout'] = OBJECT.layout !== null ? OBJECT.layout : OBJLAYOUTOF(R);
   if (KIND === 'pane') {
     OUT.panelid = OBJECT.parts.panel;
     OUT.panelayout = OUT[KIND + 'layout'];
@@ -7287,9 +7293,9 @@ function CONTAINEROUT(KIND, ID, OBJECT, NAME, REPLY) {
   return OUT;
 }
 
-// Return the LIVE DOM OBJECT for the constructed container as a value usable by other
+// Return the LIVE DOM OBJECT for the drawn object as a value usable by other
 // blocks (passed through the GETELEMENT message of RENDERACTOR).
-function CONTAINERLIVE(OUT, KIND, ELEMENTID, NAME) {
+function OBJLIVE(OUT, KIND, ELEMENTID, NAME) {
   if (typeof ELEMENTID !== 'string' || ELEMENTID.length === 0) {
     OUT[KIND + 'dom'] = null;
     if (typeof NAME === 'string' && NAME.length > 0) OUT[NAME + 'dom'] = null;
@@ -7309,25 +7315,25 @@ function CONTAINERLIVE(OUT, KIND, ELEMENTID, NAME) {
     });
 }
 
-function CONTAINERBIND(KIND, TYPE, MERGED, ID, SIG) {
+function OBJBIND(KIND, TYPE, MERGED, ID, SIG) {
   var PROPS = (MERGED && MERGED.command && MERGED.command.properties) ? MERGED.command.properties : {};
   return function (env) {
-    var NAME = CONTAINEROBJECTNAME(PROPS, SIG, ID, env);
-    var PAYLOAD = CONTAINERPAYLOAD(ID, PROPS, SIG, env);
-    return CONTAINERSEND(TYPE, PAYLOAD).then(function (REPLY) {
-      var OBJECT = CONTAINEROBJECT(KIND, ID, REPLY, NAME);
+    var NAME = OBJNAME(PROPS, SIG, ID, env);
+    var PAYLOAD = OBJPAYLOAD(ID, PROPS, SIG, env);
+    return OBJSEND(TYPE, PAYLOAD).then(function (REPLY) {
+      var OBJECT = OBJHANDLE(KIND, ID, REPLY, NAME);
       if (typeof OBJECT.settleNow !== 'function') {
-        var UNSETTLED = CONTAINEROUT(KIND, ID, OBJECT, NAME, REPLY);
+        var UNSETTLED = OBJOUT(KIND, ID, OBJECT, NAME, REPLY);
         UNSETTLED[KIND + 'settle'] = null;
-        return CONTAINERLIVE(UNSETTLED, KIND, UNSETTLED[KIND + 'element'], NAME).then(function (FINAL) {
+        return OBJLIVE(UNSETTLED, KIND, UNSETTLED[KIND + 'element'], NAME).then(function (FINAL) {
           return wrapblockresult(FINAL, SIG);
         });
       }
       return OBJECT.settleNow().then(function (SETTLE) {
-        var OUT = CONTAINEROUT(KIND, ID, OBJECT, NAME, REPLY);
+        var OUT = OBJOUT(KIND, ID, OBJECT, NAME, REPLY);
         OUT[KIND + 'settle'] = SETTLE;
         if (OBJECT.layout !== null) OUT[KIND + 'layout'] = OBJECT.layout;
-        return CONTAINERLIVE(OUT, KIND, OUT[KIND + 'element'], NAME).then(function (FINAL) {
+        return OBJLIVE(OUT, KIND, OUT[KIND + 'element'], NAME).then(function (FINAL) {
           return wrapblockresult(FINAL, SIG);
         });
       });
@@ -7335,21 +7341,21 @@ function CONTAINERBIND(KIND, TYPE, MERGED, ID, SIG) {
   };
 }
 
-function CONTAINERCOMPILER(TYPE, KIND) {
+function OBJCOMPILER(TYPE, KIND) {
   return function (merged, id, sig, inheritedproperties) {
-    var raw = CONTAINERBIND(KIND, TYPE, merged, id, sig);
+    var raw = OBJBIND(KIND, TYPE, merged, id, sig);
     raw.kind = KIND;
     return raw;
   };
 }
 
-var compilepanelcontainerblock = CONTAINERCOMPILER('PANELBUILD', 'panel');
-var compilepanecontainerblock = CONTAINERCOMPILER('PANEBUILD', 'pane');
-var compilemodalpanelblock = CONTAINERCOMPILER('MODALPANEL', 'modalpanel');
-var compilemodalformblock = CONTAINERCOMPILER('MODALFORM', 'modalform');
+var compilepanelblock = OBJCOMPILER('PANELBUILD', 'panel');
+var compilepaneblock = OBJCOMPILER('PANEBUILD', 'pane');
+var compilemodalpanelblock = OBJCOMPILER('MODALPANEL', 'modalpanel');
+var compilemodalformblock = OBJCOMPILER('MODALFORM', 'modalform');
 
-objectblock('panelcontainer', ['command'], { command: 'object' }, compilepanelcontainerblock);
-objectblock('panecontainer', ['command'], { command: 'object' }, compilepanecontainerblock);
+objectblock('panel', ['command'], { command: 'object' }, compilepanelblock);
+objectblock('pane', ['command'], { command: 'object' }, compilepaneblock);
 objectblock('modalpanel', ['command'], { command: 'object' }, compilemodalpanelblock);
 objectblock('modalform', ['command'], { command: 'object' }, compilemodalformblock);
 function ANIMATIONDESCRIBE(RECORD) {
@@ -7389,7 +7395,7 @@ function ANIMATIONERROR(DETAIL, KIND, EXTRA) {
 }
 
 function ANIMATIONRESOLVE(VALUE, ENV, SIG) {
-  return CONTAINERRESOLVEPROPERTY(VALUE, ENV, SIG);
+  return OPTIONVALUE(VALUE, ENV, SIG);
 }
 
 function ANIMATIONLINE(VALUE, WHICH) {
@@ -7740,7 +7746,7 @@ function DOMAINRESOLVESUBJECT(PROPS, ENV, SIG, CFG) {
   if (PRESENT > 1) return { FORM: 'over', SUBJECT: null, ERROR: OVER };
   if (HASFN) return { FORM: 'declared', SUBJECT: PROPS.fn, ERROR: null };
   if (HASKEY) {
-    var V = CONTAINERRESOLVEPROPERTY(PROPS[CFG.key], ENV, SIG);
+    var V = OPTIONVALUE(PROPS[CFG.key], ENV, SIG);
     if (CFG.keykind === 'array') {
       if (!Array.isArray(V)) return { FORM: CFG.form, SUBJECT: null, ERROR: CFG.key + ' must resolve to an array' };
       return { FORM: CFG.form, SUBJECT: V, ERROR: null };
@@ -7750,7 +7756,7 @@ function DOMAINRESOLVESUBJECT(PROPS, ENV, SIG, CFG) {
     }
     return { FORM: CFG.form, SUBJECT: V, ERROR: null };
   }
-  var IDV = CONTAINERRESOLVEPROPERTY(PROPS.id, ENV, SIG);
+  var IDV = OPTIONVALUE(PROPS.id, ENV, SIG);
   if (IDV && typeof IDV === 'object' && typeof IDV.id === 'string') IDV = IDV.id;
   if (typeof IDV !== 'string' || IDV.length === 0) {
     return { FORM: 'element', SUBJECT: null, ERROR: 'id must resolve to a non-empty string' };
@@ -7979,7 +7985,7 @@ function compilelayoutrectifyblock(MERGED, ID, SIG, INHERITEDPROPERTIES) {
       subjecterror.diagnostic = { KIND: 'layout-subject', BLOCKID: ID, FORM: subject.FORM };
       throw subjecterror;
     }
-    var rules = CONTAINERRESOLVEPROPERTY(PROPS.rules === undefined ? {} : PROPS.rules, env, SIG);
+    var rules = OPTIONVALUE(PROPS.rules === undefined ? {} : PROPS.rules, env, SIG);
     return LAYOUTCENSUSOF(subject, rules).then(function (CENSUS) {
       if (!CENSUS || !CENSUS.CONTENT) {
         var censuserror = new Error('[LAYOUT] census returned no CONTENT for block "' + ID + '"');
@@ -8353,15 +8359,15 @@ function compileasciilayoutblock(MERGED, ID, SIG, INHERITEDPROPERTIES) {
       subjecterror.diagnostic = { KIND: 'ascii-subject', BLOCKID: ID, FORM: subject.FORM };
       throw subjecterror;
     }
-    var design = CONTAINERRESOLVEPROPERTY(PROPS.design === undefined ? '' : PROPS.design, env, SIG);
+    var design = OPTIONVALUE(PROPS.design === undefined ? '' : PROPS.design, env, SIG);
     if (typeof design !== 'string' || design.length === 0) {
       var designerror = new Error('[ASCII] design absent for block "' + ID + '"');
       designerror.diagnostic = { KIND: 'ascii-design-absent', BLOCKID: ID };
       throw designerror;
     }
-    var givenbounds = CONTAINERRESOLVEPROPERTY(PROPS.bounds === undefined ? null : PROPS.bounds, env, SIG);
-    var givenrules = CONTAINERRESOLVEPROPERTY(PROPS.cells === undefined ? null : PROPS.cells, env, SIG);
-    var givenrelrules = CONTAINERRESOLVEPROPERTY(PROPS.relations === undefined ? null : PROPS.relations, env, SIG);
+    var givenbounds = OPTIONVALUE(PROPS.bounds === undefined ? null : PROPS.bounds, env, SIG);
+    var givenrules = OPTIONVALUE(PROPS.cells === undefined ? null : PROPS.cells, env, SIG);
+    var givenrelrules = OPTIONVALUE(PROPS.relations === undefined ? null : PROPS.relations, env, SIG);
     return ASCIICENSUSOF(subject).then(function (CENSUS) {
       var objects = ASCIIOBJECTS(CENSUS, subject);
       var ids = asciiids(objects);

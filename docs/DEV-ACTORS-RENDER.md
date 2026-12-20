@@ -7,7 +7,7 @@ are the actor.
 Fourteen rows name `source: 'actors/renderactor.js'` — `js/bootloader.js:152`, `:157`, `:160`, `:163`, `:173`, `:180`,
 `:191`, `:194`, `:203`, `:206`, `:224`, `:227`, `:230`, `:345` — and are concatenated into the host script in that order,
 before it runs. The host row (`:238`) carries no `source:` key: it is the file they are concatenated into.
-`actors/renderactorhandlercontainers.js` (`:437`) carries no `source:` key either, but it is not a second host; it is a
+`actors/actors/drawing.js` (`:437`) carries no `source:` key either, but it is not a second host; it is a
 render-layer row in its own right, registering six command types on `RENDERACTOR` (`:996`, `:997`, `:998`, `:896`, `:899`,
 `:633`) from a script loaded after the host. Sixteen rows, sixteen sections, in manifest order: primitives (`:151`),
 events (`:156`), style (`:159`), corrections (`:162`), queries (`:172`), animation (`:179`), setters (`:190`), layout
@@ -546,20 +546,20 @@ The recorded choice is one factory for 24 helpers with a boolean deciding where 
 **Workings**
 
 This is the measuring half of the containers member, and it is concatenated before it (manifest `js/bootloader.js:344`
-versus `:437`). It calls `PANELCHILDOF`, `CONTAINERCONTENT`, `CONTAINERNUM`, `CONTAINERPANELS` and `CONTAINEREMIT`, all
-defined in `actors/renderactorhandlercontainers.js` (`:541`, `:98`, `:44`, `:166`, `:241`) — function declarations, so the
+versus `:437`). It calls `PANELCHILDOF`, `CONTAINERCONTENT`, `OBJNUM`, `PANELPLACEMENTS` and `CONTAINEREMIT`, all
+defined in `actors/actors/drawing.js` (`:541`, `:98`, `:44`, `:166`, `:241`) — function declarations, so the
 references resolve at call time, after both members have been evaluated.
 
 Three layers, strictly separated. *Measure*: `PANELPANEENTRY` (`:1`) builds one pane's entry from its intrinsic size
 and declared minimum (`:8`), returning `{ HIDDEN: true }` when the pane has no
 measurable content (`:7`); `PANELPANESOF` (`:30`) collects entries and counts the hidden (`:36-39`); `PANELMEASUREOF`
-(`:45`) reduces them to `MINW`, `MAXW`, gap, viewport and parent box (`:57-85`), taking the gap from `CONTAINERPANELS`
+(`:45`) reduces them to `MINW`, `MAXW`, gap, viewport and parent box (`:57-85`), taking the gap from `PANELPLACEMENTS`
 first and the spacing model second (`:50-52`), reserving 15 px of panel width when `RESERVE` is set (`:64-65`).
 *Decide*: `PANELDECISIONOF` (`:110`) hands the measurement to `PANELDECIDE` (`js/bootloader.js:334`) and attaches the
 measurement to the decision (`:114`).
 
 *Apply*: `PANELAPPLYNAMED` writes no CSS — it records the arrangement (`{ COLUMNS, GAP, SHAPE, POLICY }`) in
-`CONTAINERPANELS` and calls `PANELREDRAW`, which runs the placement pass: `PANELSIZES` decides each child's width
+`PANELPLACEMENTS` and calls `PANELREDRAW`, which runs the placement pass: `PANELSIZES` decides each child's width
 (dominant/narrow for `sidebar`, equal share for a declared grid, intrinsic-proportional for a row), `PANELPLACEALL`
 asks `layoutrules`/`layoutpassonce` for each slot under bounds and `overlap: 'ban'`, and `DRAWOBJECTS` draws each
 object at its absolute `x`/`y`; then a `'panelayout'` event is emitted. `PANELLAYOUTNAMED` (`:88`) turns a
@@ -579,7 +579,7 @@ with `height: 'auto'`, `pinned: source === 'user'` and `'forced:'` prefixed to t
 
 The recorded choice is that measuring never writes: `PANELMEASUREOF` returns a record and the only writer is `PANELAPPLYNAMED` (`:118`). One function that measures and applies is refused so a decision can be computed, reported and declined (`PANELDECISIONOF`, `:110`). The second refusal is in the minimum-width guess: with nothing declared the width is clamped into 200..480 rather than taken from the intrinsic size (`:10-15`), refusing to let one wide pane take the whole panel.
 
-### actors/renderactorhandlercontainers.js
+### actors/actors/drawing.js
 
 `js/bootloader.js:437-442` · no `source:` key — a render-layer row in its own right · provides 6 · six command types.
 

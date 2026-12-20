@@ -53,7 +53,7 @@ legitimate re-registration must be expressed rather than expressed twice.
 
 ## 7. A container settles on both branches
 
-`js/factory/blockcompilerscontainers.js:160-165` publishes the settle record on the settling branch, and `:167`
+`js/factory/parser.js:160-165` publishes the settle record on the settling branch, and `:167`
 (`wrapblockresult(OUT, SIG)`) does so on the non-settling one. **Alternative** — publish the key only when an element
 actually settled. **Cost** — the consumer must distinguish "settled with nothing pending" from "never settled", and it
 cannot, because both arrive as the same object.

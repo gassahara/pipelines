@@ -54,7 +54,7 @@ block calls `inputs.adder.call(2,3)` and awaits `{sum:5}` (arity errors named ab
 
 ## BLOCK TYPE VERSUS DOMQUERY COMMAND
 
-Block types registered by extensions: panelcontainer, panecontainer, modalpanel, modalform,
+Block types registered by extensions: panel, pane, modalpanel, modalform,
 paneanimation, modalanimation, animationupdate, asciilayout, layoutrectify, legibilityaudit,
 fnencapsulation. Core types: fn, io, writer, canonical, domquery, api, fetch, wait, loader,
 crypto, captureerror, theory, assertion. A domquery block selects a key of DOMQUERYCOMMANDS;
@@ -79,7 +79,7 @@ resultrule to label fn:<id> requiring a non-null non-array object (evalstack.js:
 result when outputs are declared (block "<id>" declared outputs [...] but returned <kind>),
 wraps a single missing output key under the whole object, and copies defined keys only.
 io compiler wraps bare returns with wrapblockresult. Animation outputs check startname by key
-presence only (blockcompilersanimation.js:88); container outputs follow CONTAINEROUT keys;
+presence only (blockcompilersanimation.js:88); container outputs follow OBJOUT keys;
 typesystem validateexplicitblockcontract checks only inputs/deps/outputs object shape.
 Exact failures: `[RESPONSE-SHAPE-VIOLATION] output "<key>" expected <spec>, observed
 <observed>` and `missing required output "<key>" from block result`. Full reference:

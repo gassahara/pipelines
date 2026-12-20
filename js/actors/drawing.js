@@ -37,18 +37,18 @@ var MODALFORMTYPE = messagetype('MODALFORM', {
   PARENT: optionaltype(stringtype())
 });
 
-var CONTAINERMODALS = {};
+var MODALRECORDS = {};
 
-function CONTAINERNUM(VALUE, FALLBACK) {
+function OBJNUM(VALUE, FALLBACK) {
   var N = Number(VALUE);
   return (typeof N === 'number' && isFinite(N)) ? N : FALLBACK;
 }
 
-function CONTAINERSUFFIX(ID, SUFFIX) {
+function OBJSUFFIX(ID, SUFFIX) {
   return String(ID) + SUFFIX;
 }
 
-function CONTAINERCONTEXT(EL, PANELID) {
+function OBJCONTEXT(EL, PANELID) {
   var CTX = (typeof RELAYOUTCONTEXT === 'function') ? RELAYOUTCONTEXT(document.body || null) : {};
   var PANEL = (PANELID && typeof document !== 'undefined') ? document.getElementById(PANELID) : null;
   var BOX = (EL && typeof RELAYOUTPARENTBOX === 'function') ? RELAYOUTPARENTBOX(EL) : { W: 0, H: 0 };
@@ -63,56 +63,56 @@ function CONTAINERCONTEXT(EL, PANELID) {
     };
   });
   return {
-    VIEWPORT: { WIDTH: CONTAINERNUM(CTX.VIEWPORTWIDTH, 0), HEIGHT: CONTAINERNUM(CTX.VIEWPORTHEIGHT, 0),
-                DPR: CONTAINERNUM(CTX.DPR, 1) },
-    SCREEN: { WIDTH: CONTAINERNUM(CTX.SCREENWIDTH, 0), HEIGHT: CONTAINERNUM(CTX.SCREENHEIGHT, 0),
-              AVAILWIDTH: CONTAINERNUM(CTX.AVAILWIDTH, 0), AVAILHEIGHT: CONTAINERNUM(CTX.AVAILHEIGHT, 0) },
-    DOCUMENT: { WIDTH: CONTAINERNUM(CTX.DOCUMENTWIDTH, 0), HEIGHT: CONTAINERNUM(CTX.DOCUMENTHEIGHT, 0),
-                SCROLLX: CONTAINERNUM(CTX.SCROLLX, 0), SCROLLY: CONTAINERNUM(CTX.SCROLLY, 0) },
-    PARENT: { W: CONTAINERNUM(BOX.W, 0), H: CONTAINERNUM(BOX.H, 0) },
-    PARENTROOTBOTTOM: CONTAINERNUM(CTX.ROOTBOTTOM, 0),
-    PANEL: PANEL ? { WIDTH: CONTAINERNUM(PANEL.clientWidth, 0), HEIGHT: CONTAINERNUM(PANEL.clientHeight, 0) }
+    VIEWPORT: { WIDTH: OBJNUM(CTX.VIEWPORTWIDTH, 0), HEIGHT: OBJNUM(CTX.VIEWPORTHEIGHT, 0),
+                DPR: OBJNUM(CTX.DPR, 1) },
+    SCREEN: { WIDTH: OBJNUM(CTX.SCREENWIDTH, 0), HEIGHT: OBJNUM(CTX.SCREENHEIGHT, 0),
+              AVAILWIDTH: OBJNUM(CTX.AVAILWIDTH, 0), AVAILHEIGHT: OBJNUM(CTX.AVAILHEIGHT, 0) },
+    DOCUMENT: { WIDTH: OBJNUM(CTX.DOCUMENTWIDTH, 0), HEIGHT: OBJNUM(CTX.DOCUMENTHEIGHT, 0),
+                SCROLLX: OBJNUM(CTX.SCROLLX, 0), SCROLLY: OBJNUM(CTX.SCROLLY, 0) },
+    PARENT: { W: OBJNUM(BOX.W, 0), H: OBJNUM(BOX.H, 0) },
+    PARENTROOTBOTTOM: OBJNUM(CTX.ROOTBOTTOM, 0),
+    PANEL: PANEL ? { WIDTH: OBJNUM(PANEL.clientWidth, 0), HEIGHT: OBJNUM(PANEL.clientHeight, 0) }
                  : null,
     SIBLINGS: SIBLINGS,
     SIBLINGCOUNT: (PANEL && PANEL.children) ? PANEL.children.length : 0,
     SPACING: (CTX.SPACING && typeof CTX.SPACING === 'object') ? CTX.SPACING : null,
-    PANEMAXWIDTH: CONTAINERNUM(CTX.PANEMAXWIDTH, 0),
+    PANEMAXWIDTH: OBJNUM(CTX.PANEMAXWIDTH, 0),
     TOTALS: (MEAS && MEAS.TOTALS) ? MEAS.TOTALS : null
   };
 }
 
-function CONTAINERCONTENT(EL) {
+function OBJCONTENT(EL) {
   var INT = (typeof RELAYOUTINTRINSIC === 'function') ? RELAYOUTINTRINSIC(EL, null) : { W: 0, H: 0 };
   var CENSUS = (typeof RELAYOUTCENSUS === 'function') ? RELAYOUTCENSUS(EL)
-    : { ELEMENTS: 0, POSITIONED: 0, BUTTONS: 0, TEXT: 0, SCROLLCONTAINERS: 0, IMAGES: 0,
+    : { ELEMENTS: 0, POSITIONED: 0, BUTTONS: 0, TEXT: 0, SCROLLBOXES: 0, IMAGES: 0,
         DUPLICATEIDS: [], DUPLICATEIDSTOTAL: 0 };
   var CONTENT = {
-    INTRINSIC: { W: CONTAINERNUM(INT.W, 0), H: CONTAINERNUM(INT.H, 0) },
+    INTRINSIC: { W: OBJNUM(INT.W, 0), H: OBJNUM(INT.H, 0) },
     CENSUS: { ELEMENTS: CENSUS.ELEMENTS, BUTTONS: CENSUS.BUTTONS, TEXT: CENSUS.TEXT,
-              IMAGES: CENSUS.IMAGES, SCROLLCONTAINERS: CENSUS.SCROLLCONTAINERS,
+              IMAGES: CENSUS.IMAGES, SCROLLBOXES: CENSUS.SCROLLBOXES,
               DUPLICATEIDSTOTAL: CENSUS.DUPLICATEIDSTOTAL },
-    SCROLLW: EL ? CONTAINERNUM(EL.scrollWidth, 0) : 0,
-    SCROLLH: EL ? CONTAINERNUM(EL.scrollHeight, 0) : 0
+    SCROLLW: EL ? OBJNUM(EL.scrollWidth, 0) : 0,
+    SCROLLH: EL ? OBJNUM(EL.scrollHeight, 0) : 0
   };
-  CONTENT.KIND = CONTAINERKINDOF(CONTENT.CENSUS);
+  CONTENT.KIND = OBJKINDOF(CONTENT.CENSUS);
   return CONTENT;
 }
 
-function CONTAINERKINDOF(CENSUS) {
-  if (CONTAINERNUM(CENSUS.BUTTONS, 0) >= 1) return 'form';
-  if (CONTAINERNUM(CENSUS.IMAGES, 0) >= 1 && CONTAINERNUM(CENSUS.TEXT, 0) < 40) return 'drawing';
-  if (CONTAINERNUM(CENSUS.TEXT, 0) > 200) return 'tabular';
+function OBJKINDOF(CENSUS) {
+  if (OBJNUM(CENSUS.BUTTONS, 0) >= 1) return 'form';
+  if (OBJNUM(CENSUS.IMAGES, 0) >= 1 && OBJNUM(CENSUS.TEXT, 0) < 40) return 'drawing';
+  if (OBJNUM(CENSUS.TEXT, 0) > 200) return 'tabular';
   return 'prose';
 }
 
-function CONTAINERCLEAR(ID) {
+function OBJCLEAR(ID) {
   var OLD = (typeof document !== 'undefined') ? document.getElementById(ID) : null;
   if (!OLD || !OLD.parentNode) return false;
   OLD.parentNode.removeChild(OLD);
   return true;
 }
 
-var CONTAINERPANELS = {};
+var PANELPLACEMENTS = {};
 // Object id -> the element it built (panel-, pane- or modal root): one lookup,
 // no naming guesswork, so a paneid that differs from its block id still settles.
 var PANELROOTS = {};
@@ -122,7 +122,7 @@ var PANELROOTS = {};
 // nothing between calls and no attribute carries state. The render actor is
 // the only thing that touches the DOM.
 
-function CONTAINERVIEWPORT(VIEWPORT) {
+function SCREENVIEWPORT(VIEWPORT) {
   var GIVEN = (VIEWPORT && typeof VIEWPORT === 'object') ? VIEWPORT : {};
   var WIDTH = (typeof GIVEN.VIEWPORTWIDTH === 'number' && GIVEN.VIEWPORTWIDTH > 0)
     ? GIVEN.VIEWPORTWIDTH
@@ -130,21 +130,21 @@ function CONTAINERVIEWPORT(VIEWPORT) {
   var HEIGHT = (typeof GIVEN.VIEWPORTHEIGHT === 'number' && GIVEN.VIEWPORTHEIGHT > 0)
     ? GIVEN.VIEWPORTHEIGHT
     : ((typeof SUDETECTVIEWPORTHEIGHT === 'function') ? SUDETECTVIEWPORTHEIGHT() : 0);
-  return { WIDTH: CONTAINERNUM(WIDTH, 0), HEIGHT: CONTAINERNUM(HEIGHT, 0) };
+  return { WIDTH: OBJNUM(WIDTH, 0), HEIGHT: OBJNUM(HEIGHT, 0) };
 }
 
-function CONTAINERBOX(EL) {
+function OBJBOX(EL) {
   if (!EL) return { LEFT: 0, TOP: 0, WIDTH: 0, HEIGHT: 0, Z: 0 };
   return {
-    LEFT: CONTAINERNUM(EL.offsetLeft, 0),
-    TOP: CONTAINERNUM(EL.offsetTop, 0),
-    WIDTH: CONTAINERNUM(EL.offsetWidth, 0),
-    HEIGHT: CONTAINERNUM(EL.offsetHeight, 0),
-    Z: CONTAINERNUM(EL.style.zIndex, 0)
+    LEFT: OBJNUM(EL.offsetLeft, 0),
+    TOP: OBJNUM(EL.offsetTop, 0),
+    WIDTH: OBJNUM(EL.offsetWidth, 0),
+    HEIGHT: OBJNUM(EL.offsetHeight, 0),
+    Z: OBJNUM(EL.style.zIndex, 0)
   };
 }
 
-function CONTAINERCHILDREN(PANEL) {
+function OBJCHILDREN(PANEL) {
   var OUT = [];
   if (!PANEL || !PANEL.children) return OUT;
   var INDEX = 0;
@@ -158,20 +158,20 @@ function CONTAINERCHILDREN(PANEL) {
 
 // What an object's own content asks for, read at the width it is about to
 // occupy and written back by the draw that follows.
-function CONTAINERCONTENTHEIGHT(EL) {
+function OBJCONTENTHEIGHT(EL) {
   var PREVIOUS = EL.style.height;
   EL.style.height = '';
-  var HEIGHT = CONTAINERNUM(EL.scrollHeight, 0);
-  if (HEIGHT <= 0) HEIGHT = CONTAINERNUM(EL.offsetHeight, 0);
+  var HEIGHT = OBJNUM(EL.scrollHeight, 0);
+  if (HEIGHT <= 0) HEIGHT = OBJNUM(EL.offsetHeight, 0);
   EL.style.height = PREVIOUS;
   return HEIGHT;
 }
 
-function CONTAINERINTRINSICWIDTH(EL) {
+function OBJINTRINSICWIDTH(EL) {
   var PREVIOUS = EL.style.width;
   EL.style.width = '';
-  var WIDTH = CONTAINERNUM(EL.scrollWidth, 0);
-  if (WIDTH <= 0) WIDTH = CONTAINERNUM(EL.offsetWidth, 0);
+  var WIDTH = OBJNUM(EL.scrollWidth, 0);
+  if (WIDTH <= 0) WIDTH = OBJNUM(EL.offsetWidth, 0);
   EL.style.width = PREVIOUS;
   return WIDTH;
 }
@@ -193,8 +193,8 @@ function DRAWOBJECTS(RECORDS) {
 function PANELSIZES(CHILDREN, SHAPE, COLUMNS, GAP, PANELWIDTH, POLICY) {
   var COUNT = CHILDREN.length;
   if (COUNT === 0) return [];
-  var DECLARED = Math.max(1, Math.floor(CONTAINERNUM(COLUMNS, 1)));
-  var G = Math.max(0, CONTAINERNUM(GAP, 0));
+  var DECLARED = Math.max(1, Math.floor(OBJNUM(COLUMNS, 1)));
+  var G = Math.max(0, OBJNUM(GAP, 0));
   var OUT = [];
   var INDEX = 0;
   var FREE = Math.max(COUNT, PANELWIDTH - G * (COUNT - 1));
@@ -220,7 +220,7 @@ function PANELSIZES(CHILDREN, SHAPE, COLUMNS, GAP, PANELWIDTH, POLICY) {
     while (INDEX < COUNT) { OUT.push(EACH); INDEX += 1; }
     return OUT;
   }
-  var NEED = CHILDREN.map(function (EL) { return Math.max(1, CONTAINERINTRINSICWIDTH(EL)); });
+  var NEED = CHILDREN.map(function (EL) { return Math.max(1, OBJINTRINSICWIDTH(EL)); });
   var TOTAL = NEED.reduce(function (SUM, W) { return SUM + W; }, 0);
   if (TOTAL <= 0) {
     while (INDEX < COUNT) { OUT.push(Math.max(1, Math.floor(FREE / COUNT))); INDEX += 1; }
@@ -233,28 +233,28 @@ function PANELSIZES(CHILDREN, SHAPE, COLUMNS, GAP, PANELWIDTH, POLICY) {
 function PANELPLACEALL(PANELID, SHAPE, GAP, COLUMNS, POLICY) {
   var PANEL = (typeof document !== 'undefined') ? document.getElementById(PANELID) : null;
   if (!PANEL) return [];
-  var CHILDREN = CONTAINERCHILDREN(PANEL);
+  var CHILDREN = OBJCHILDREN(PANEL);
   if (CHILDREN.length === 0) return [];
-  var BOX = CONTAINERBOX(PANEL);
-  var VIEWPORT = CONTAINERVIEWPORT(null);
+  var BOX = OBJBOX(PANEL);
+  var VIEWPORT = SCREENVIEWPORT(null);
   // children are placed in the content box: padding belongs to the object's
   // own rendering, not to the screen geometry
-  var PANELWIDTH = CONTAINERNUM(PANEL.clientWidth, 0);
+  var PANELWIDTH = OBJNUM(PANEL.clientWidth, 0);
   if (PANELWIDTH <= 0) PANELWIDTH = BOX.WIDTH;
   if (PANELWIDTH <= 0) PANELWIDTH = VIEWPORT.WIDTH;
   if (PANELWIDTH <= 0) return [];
-  var G = Math.max(0, CONTAINERNUM(GAP, 0));
+  var G = Math.max(0, OBJNUM(GAP, 0));
   var SIZES = PANELSIZES(CHILDREN, SHAPE, COLUMNS, G, PANELWIDTH, POLICY);
   CHILDREN.forEach(function (EL, INDEX) { EL.style.width = String(SIZES[INDEX]) + 'px'; });
-  var HEIGHTS = CHILDREN.map(CONTAINERCONTENTHEIGHT);
-  var DECLARED = Math.max(1, Math.floor(CONTAINERNUM(COLUMNS, 1)));
+  var HEIGHTS = CHILDREN.map(OBJCONTENTHEIGHT);
+  var DECLARED = Math.max(1, Math.floor(OBJNUM(COLUMNS, 1)));
   var COLS = (DECLARED > 1) ? DECLARED : ((SHAPE === 'row') ? CHILDREN.length : 1);
   var ROWHEIGHTS = [];
   var ROWTOPS = [];
   var ACCUMULATED = 0;
   CHILDREN.forEach(function (EL, INDEX) {
     var ROW = Math.floor(INDEX / COLS);
-    ROWHEIGHTS[ROW] = Math.max(CONTAINERNUM(ROWHEIGHTS[ROW], 0), HEIGHTS[INDEX]);
+    ROWHEIGHTS[ROW] = Math.max(OBJNUM(ROWHEIGHTS[ROW], 0), HEIGHTS[INDEX]);
   });
   ROWHEIGHTS.forEach(function (HEIGHT, ROW) {
     ROWTOPS[ROW] = ACCUMULATED;
@@ -292,7 +292,7 @@ function PANELPLACEALL(PANELID, SHAPE, GAP, COLUMNS, POLICY) {
 // with. The arrangement is data the optimizer reads; the placement itself is
 // always the same pass — slots, then bounds, then no overlap.
 function PANELREDRAW(PANELID, DETAIL) {
-  var REGISTER = CONTAINERPANELS[String(PANELID)] || { COLUMNS: 1, GAP: 0, SHAPE: 'column' };
+  var REGISTER = PANELPLACEMENTS[String(PANELID)] || { COLUMNS: 1, GAP: 0, SHAPE: 'column' };
   var SHAPE = (REGISTER.SHAPE === 'row' || REGISTER.SHAPE === 'column') ? REGISTER.SHAPE : 'column';
   var PLACED = PANELPLACEALL(PANELID, SHAPE, REGISTER.GAP, REGISTER.COLUMNS, REGISTER.POLICY);
   if (PLACED.length === 0) return false;
@@ -300,12 +300,12 @@ function PANELREDRAW(PANELID, DETAIL) {
   if (PANEL) {
     var EVENT = { id: String(PANELID), name: SHAPE, columns: REGISTER.COLUMNS };
     Object.keys(DETAIL || {}).forEach(function (KEY) { EVENT[KEY] = DETAIL[KEY]; });
-    CONTAINEREMIT(PANEL, 'panelayout', EVENT);
+    OBJEMIT(PANEL, 'panelayout', EVENT);
   }
   return true;
 }
 
-function CONTAINERENSURE(ID, TAGNAME, PARENTID) {
+function OBJENSURE(ID, TAGNAME, PARENTID) {
   var EL = document.getElementById(ID);
   if (EL) return EL;
   var PARENT = null;
@@ -322,7 +322,7 @@ function CONTAINERENSURE(ID, TAGNAME, PARENTID) {
   return EL;
 }
 
-function CONTAINEREMIT(EL, NAME, DETAIL) {
+function OBJEMIT(EL, NAME, DETAIL) {
   if (!EL || typeof EL.dispatchEvent !== 'function') return false;
   var EVENT = null;
   try {
@@ -339,19 +339,19 @@ function CONTAINEREMIT(EL, NAME, DETAIL) {
   return true;
 }
 
-function CONTAINERHAS(LIST, NAME) {
+function LISTHAS(LIST, NAME) {
   if (!LIST || typeof LIST.length !== 'number') return true;
   return LIST.reduce(function (HIT, ENTRY) {
     return HIT || String(ENTRY) === NAME;
   }, false);
 }
 
-function CONTAINERESCAPE(TEXT) {
+function MARKUPESCAPE(TEXT) {
   return String(TEXT).split('&').join('&amp;').split('<').join('&lt;')
     .split('>').join('&gt;').split('"').join('&quot;').split("'").join('&#39;');
 }
 
-function CONTAINERAPPLYTRANSFORMERS(MARKUP, SET, REFERENCEIDS) {
+function OBJTRANSFORMERS(MARKUP, SET, REFERENCEIDS) {
   if (!SET || typeof SET !== 'object') return { MARKUP: MARKUP, REFUSED: false };
   if (typeof applywritertransformers !== 'function') return { MARKUP: MARKUP, REFUSED: false };
   var OUT = null;
@@ -368,70 +368,70 @@ function CONTAINERAPPLYTRANSFORMERS(MARKUP, SET, REFERENCEIDS) {
   return { MARKUP: OUT, REFUSED: false };
 }
 
-function CONTAINEROPTIONSMARKUP(OPTIONS) {
+function OPTIONSMARKUP(OPTIONS) {
   return (OPTIONS || []).map(function (ENTRY) {
     var VALUE = (ENTRY && ENTRY.value !== undefined) ? ENTRY.value : ENTRY;
     var LABEL = (ENTRY && ENTRY.label !== undefined) ? ENTRY.label : ENTRY;
-    return '<option value="' + CONTAINERESCAPE(VALUE) + '">' + CONTAINERESCAPE(LABEL) + '</option>';
+    return '<option value="' + MARKUPESCAPE(VALUE) + '">' + MARKUPESCAPE(LABEL) + '</option>';
   }).join('');
 }
 
-function CONTAINERFIELDIDOF(ID, FIELD, INDEX) {
+function FIELDIDOF(ID, FIELD, INDEX) {
   var DECLARED = (FIELD && typeof FIELD.id === 'string' && FIELD.id.length > 0) ? FIELD.id : '';
-  return DECLARED !== '' ? DECLARED : CONTAINERSUFFIX(ID, '-field-' + INDEX);
+  return DECLARED !== '' ? DECLARED : OBJSUFFIX(ID, '-field-' + INDEX);
 }
 
-function CONTAINERFIELDATTRS(FIELDID, FIELD) {
+function FIELDATTRS(FIELDID, FIELD) {
   var ATTRS = ' id="' + FIELDID + '"';
   if (FIELD.disabled === true) ATTRS += ' disabled=""';
   if (FIELD.required === true) ATTRS += ' required=""';
   return ATTRS;
 }
 
-function CONTAINERFIELDMARKUP(FIELDID, FIELD) {
-  var NAME = CONTAINERESCAPE(FIELD.name || FIELD.label || FIELDID);
-  var LABELID = CONTAINERSUFFIX(FIELDID, '-label');
-  var ROWID = CONTAINERSUFFIX(FIELDID, '-row');
-  var LABEL = '<label id="' + LABELID + '" for="' + FIELDID + '">' + CONTAINERESCAPE(FIELD.label || FIELD.name || '') + '</label>';
-  var ATTRS = CONTAINERFIELDATTRS(FIELDID, FIELD);
+function FIELDMARKUP(FIELDID, FIELD) {
+  var NAME = MARKUPESCAPE(FIELD.name || FIELD.label || FIELDID);
+  var LABELID = OBJSUFFIX(FIELDID, '-label');
+  var ROWID = OBJSUFFIX(FIELDID, '-row');
+  var LABEL = '<label id="' + LABELID + '" for="' + FIELDID + '">' + MARKUPESCAPE(FIELD.label || FIELD.name || '') + '</label>';
+  var ATTRS = FIELDATTRS(FIELDID, FIELD);
   var CONTROL;
   if (FIELD.control === 'button') {
     CONTROL = '<button' + ATTRS + ' type="button">' +
-      CONTAINERESCAPE((FIELD.value === undefined || FIELD.value === null) ? (FIELD.label || '') : FIELD.value) + '</button>';
+      MARKUPESCAPE((FIELD.value === undefined || FIELD.value === null) ? (FIELD.label || '') : FIELD.value) + '</button>';
   } else if (FIELD.control === 'select' || (FIELD.options && typeof FIELD.options.length === 'number')) {
-    CONTROL = '<select' + ATTRS + ' name="' + NAME + '">' + CONTAINEROPTIONSMARKUP(FIELD.options) + '</select>';
+    CONTROL = '<select' + ATTRS + ' name="' + NAME + '">' + OPTIONSMARKUP(FIELD.options) + '</select>';
   } else {
     var VALUE = (FIELD.value === undefined || FIELD.value === null) ? '' : FIELD.value;
     var EXTRA = '';
-    if (typeof FIELD.inputmode === 'string' && FIELD.inputmode.length > 0) EXTRA += ' inputmode="' + CONTAINERESCAPE(FIELD.inputmode) + '"';
-    if (FIELD.size !== undefined && FIELD.size !== null) EXTRA += ' size="' + CONTAINERESCAPE(FIELD.size) + '"';
-    CONTROL = '<input' + ATTRS + ' type="' + CONTAINERESCAPE(FIELD.type || 'text') +
-      '" name="' + NAME + '" value="' + CONTAINERESCAPE(VALUE) + '"' + EXTRA + ' />';
+    if (typeof FIELD.inputmode === 'string' && FIELD.inputmode.length > 0) EXTRA += ' inputmode="' + MARKUPESCAPE(FIELD.inputmode) + '"';
+    if (FIELD.size !== undefined && FIELD.size !== null) EXTRA += ' size="' + MARKUPESCAPE(FIELD.size) + '"';
+    CONTROL = '<input' + ATTRS + ' type="' + MARKUPESCAPE(FIELD.type || 'text') +
+      '" name="' + NAME + '" value="' + MARKUPESCAPE(VALUE) + '"' + EXTRA + ' />';
   }
   return '<div id="' + ROWID + '">' + LABEL + ' ' + CONTROL + '</div>';
 }
 
-function CONTAINERFIELDIDLIST(ID, SPEC) {
+function FIELDIDLIST(ID, SPEC) {
   var FIELDS = (SPEC && SPEC.fields && typeof SPEC.fields.length === 'number') ? SPEC.fields : [];
   return FIELDS.map(function (FIELD, INDEX) {
-    return CONTAINERFIELDIDOF(ID, FIELD || {}, INDEX);
+    return FIELDIDOF(ID, FIELD || {}, INDEX);
   });
 }
 
-function CONTAINERFINDBYID(ROOT, ID) {
+function DOMFINDBYID(ROOT, ID) {
   if (!ROOT || !ID) return null;
   if (ROOT.id === ID) return ROOT;
   var KIDS = ROOT.children || [];
   var INDEX = 0;
   while (INDEX < KIDS.length) {
-    var FOUND = CONTAINERFINDBYID(KIDS[INDEX], ID);
+    var FOUND = DOMFINDBYID(KIDS[INDEX], ID);
     if (FOUND) return FOUND;
     INDEX = INDEX + 1;
   }
   return null;
 }
 
-function CONTAINERFIELDSMARKUP(ID, SPEC) {
+function FIELDSMARKUP(ID, SPEC) {
   var FIELDS = (SPEC && SPEC.fields && typeof SPEC.fields.length === 'number') ? SPEC.fields : [];
   var OUT = [];
   var GROUP = null;
@@ -439,21 +439,21 @@ function CONTAINERFIELDSMARKUP(ID, SPEC) {
     var ENTRY = FIELD || {};
     if (typeof ENTRY.group === 'string' && ENTRY.group.length > 0 && ENTRY.group !== GROUP) {
       GROUP = ENTRY.group;
-      OUT.push('<h4>' + CONTAINERESCAPE(GROUP) + '</h4>');
+      OUT.push('<h4>' + MARKUPESCAPE(GROUP) + '</h4>');
     }
-    OUT.push(CONTAINERFIELDMARKUP(CONTAINERFIELDIDOF(ID, ENTRY, INDEX), ENTRY));
+    OUT.push(FIELDMARKUP(FIELDIDOF(ID, ENTRY, INDEX), ENTRY));
   });
   return OUT.join('');
 }
 
-function CONTAINERCLOSERULES(RECORD) {
+function MODALCLOSERULES(RECORD) {
   var RULES = [{ selector: '#' + RECORD.HOSTID, style: { display: 'none' } }];
   if (RECORD.BACKDROPID) RULES.push({ selector: '#' + RECORD.BACKDROPID, style: { display: 'none' } });
   return RULES;
 }
 
-function CONTAINERCLOSEMODAL(ID) {
-  var RECORD = CONTAINERMODALS[String(ID)];
+function MODALCLOSE(ID) {
+  var RECORD = MODALRECORDS[String(ID)];
   if (!RECORD) return null;
   var HOST = document.getElementById(RECORD.HOSTID);
   var DIM = RECORD.BACKDROPID ? document.getElementById(RECORD.BACKDROPID) : null;
@@ -475,16 +475,16 @@ function CONTAINERCLOSEMODAL(ID) {
   }
   RECORD.FOCUSED = null;
   RECORD.INERTEL = null;
-  var RULES = CONTAINERCLOSERULES(RECORD);
-  CONTAINEREMIT(HOST, 'modalclose', { id: String(ID), formid: RECORD.FORMID });
+  var RULES = MODALCLOSERULES(RECORD);
+  OBJEMIT(HOST, 'modalclose', { id: String(ID), formid: RECORD.FORMID });
   return RULES;
 }
 
-function CONTAINERPRUNEMODAL(ID) {
-  var RECORD = CONTAINERMODALS[String(ID)];
+function MODALPRUNE(ID) {
+  var RECORD = MODALRECORDS[String(ID)];
   if (!RECORD) return false;
   RECORD.FOCUSED = null;
-  delete CONTAINERMODALS[String(ID)];
+  delete MODALRECORDS[String(ID)];
   return true;
 }
 
@@ -493,18 +493,18 @@ function CONTAINERPRUNEMODAL(ID) {
 // its children are objects that name it as their PARENT.
 function RENDERHANDLER_PANELBUILD(ENV, ARGS) {
   var ID = String(ARGS.ID);
-  var PANELID = CONTAINERSUFFIX(ID, '-panel');
+  var PANELID = OBJSUFFIX(ID, '-panel');
   var STACK = (ARGS.STACK === 'row' || ARGS.STACK === 'column') ? ARGS.STACK : 'column';
   var ROLE = (STACK === 'row') ? 'app-shell' : 'reading-column';
   var INSIDE = (typeof ARGS.AGAINST === 'string' && ARGS.AGAINST.length > 0 && ARGS.RELATION === 'inside');
   var PARENTID = (typeof ARGS.PARENT === 'string' && ARGS.PARENT.length > 0) ? ARGS.PARENT
     : ((INSIDE) ? ARGS.AGAINST : null);
   if (PARENTID !== null && document.getElementById(PARENTID) === null) return SKIPPEDELEMENT(PARENTID);
-  CONTAINERCLEAR(PANELID);
-  var PANEL = CONTAINERENSURE(PANELID, 'div', PARENTID);
+  OBJCLEAR(PANELID);
+  var PANEL = OBJENSURE(PANELID, 'div', PARENTID);
   if (!PANEL) return SKIPPEDELEMENT(PARENTID || 'body');
   var SC = (typeof getstylizercore === 'function') ? getstylizercore() : null;
-  var VIEWPORT = CONTAINERVIEWPORT(ARGS.VIEWPORT);
+  var VIEWPORT = SCREENVIEWPORT(ARGS.VIEWPORT);
   var SPACING = (SC && typeof SC.computebasespacing === 'function')
     ? SC.computebasespacing(VIEWPORT.WIDTH) : null;
   var GAP = (SPACING && typeof SPACING.gap === 'number') ? SPACING.gap : 0;
@@ -516,7 +516,7 @@ function RENDERHANDLER_PANELBUILD(ENV, ARGS) {
     ID: PANELID, PARENT: PARENTID, X: RECT.LEFT, Y: RECT.TOP,
     WIDTH: RECT.WIDTH, HEIGHT: (WANTEDHEIGHT === null) ? 0 : WANTEDHEIGHT, Z: RECT.Z, TAG: 'div'
   }]);
-  CONTAINERPANELS[String(PANELID)] = { COLUMNS: 1, GAP: GAP, SHAPE: STACK };
+  PANELPLACEMENTS[String(PANELID)] = { COLUMNS: 1, GAP: GAP, SHAPE: STACK };
   PANELROOTS[String(ID)] = PANELID;
   return { RESPONSE: {
     APPLIED: true, PANELID: PANELID, SHAPE: STACK, ROLE: ROLE,
@@ -530,29 +530,41 @@ function RENDERHANDLER_PANELBUILD(ENV, ARGS) {
 // beneath them in a column — so it can never land on top of one.
 function RENDERHANDLER_PANEBUILD(ENV, ARGS) {
   var ID = String(ARGS.ID);
-  var PANEID = (typeof ARGS.PANEID === 'string' && ARGS.PANEID.length > 0) ? String(ARGS.PANEID) : CONTAINERSUFFIX(ID, '-pane');
-  var PANELID = (typeof ARGS.PANELID === 'string' && ARGS.PANELID.length > 0) ? String(ARGS.PANELID) : CONTAINERSUFFIX(ID, '-panel');
+  var PANEID = (typeof ARGS.PANEID === 'string' && ARGS.PANEID.length > 0) ? String(ARGS.PANEID) : OBJSUFFIX(ID, '-pane');
+  var PANELID = (typeof ARGS.PANELID === 'string' && ARGS.PANELID.length > 0) ? String(ARGS.PANELID) : OBJSUFFIX(ID, '-panel');
   var PANEL = document.getElementById(PANELID);
   if (!PANEL) return SKIPPEDELEMENT(PANELID);
-  var REGISTER = CONTAINERPANELS[String(PANELID)] || { COLUMNS: 1, GAP: 0, SHAPE: 'column' };
+  var REGISTER = PANELPLACEMENTS[String(PANELID)];
+  if (!REGISTER) {
+    var STYLIZER = (typeof getstylizercore === 'function') ? getstylizercore() : null;
+    var VIEWPORTNOW = SCREENVIEWPORT(ARGS.VIEWPORT);
+    var SPACINGNOW = (STYLIZER && typeof STYLIZER.computebasespacing === 'function')
+      ? STYLIZER.computebasespacing(VIEWPORTNOW.WIDTH) : null;
+    REGISTER = {
+      COLUMNS: 1,
+      GAP: (SPACINGNOW && typeof SPACINGNOW.gap === 'number') ? SPACINGNOW.gap : 0,
+      SHAPE: ((ARGS.STACK === 'row' || ARGS.STACK === 'column') ? ARGS.STACK : 'column')
+    };
+    PANELPLACEMENTS[String(PANELID)] = REGISTER;
+  }
   var SHAPE = (ARGS.STACK === 'row' || ARGS.STACK === 'column') ? ARGS.STACK
     : ((REGISTER.SHAPE === 'row' || REGISTER.SHAPE === 'column') ? REGISTER.SHAPE : 'column');
-  var COLUMNS = Math.max(1, Math.min(6, Math.floor(CONTAINERNUM(REGISTER.COLUMNS, 1))));
-  var GAP = Math.max(0, CONTAINERNUM(REGISTER.GAP, 0));
-  CONTAINERCLEAR(PANEID);
-  var PANE = CONTAINERENSURE(PANEID, 'div', PANELID);
+  var COLUMNS = Math.max(1, Math.min(6, Math.floor(OBJNUM(REGISTER.COLUMNS, 1))));
+  var GAP = Math.max(0, OBJNUM(REGISTER.GAP, 0));
+  OBJCLEAR(PANEID);
+  var PANE = OBJENSURE(PANEID, 'div', PANELID);
   if (!PANE) return SKIPPEDELEMENT(PANELID);
   PANELROOTS[String(ID)] = PANEID;
   var SPEC = (ARGS.SPEC && typeof ARGS.SPEC === 'object') ? ARGS.SPEC : {};
   var SOURCE = (typeof SPEC.content === 'string') ? SPEC.content : '';
-  var WRITTEN = CONTAINERAPPLYTRANSFORMERS(SOURCE, ARGS.TRANSFORMERS, []);
+  var WRITTEN = OBJTRANSFORMERS(SOURCE, ARGS.TRANSFORMERS, []);
   DRAWOBJECTS([{
     ID: PANEID, PARENT: PANELID, X: 0, Y: 0, WIDTH: 0, HEIGHT: 0, Z: 0,
     TAG: 'div', CONTENT: WRITTEN.MARKUP
   }]);
-  var CONTEXT = CONTAINERCONTEXT(PANE, PANELID);
+  var CONTEXT = OBJCONTEXT(PANE, PANELID);
   var PLACED = PANELPLACEALL(PANELID, SHAPE, GAP, COLUMNS, REGISTER.POLICY);
-  var CONTENT = CONTAINERCONTENT(PANE);
+  var CONTENT = OBJCONTENT(PANE);
   var RECT = null;
   PLACED.forEach(function (RECORD) { if (RECORD.ID === PANEID) RECT = RECORD; });
   return { RESPONSE: {
@@ -677,7 +689,7 @@ function PANELGUARD(TARGET, FORCE) {
   };
 }
 
-var CONTAINERROOTFORMS = Object.freeze({
+var ROOTFORMS = Object.freeze({
   panel: Object.freeze(['-panel']),
   pane: Object.freeze(['-pane', '-panel'])
 });
@@ -688,10 +700,10 @@ function PANELROOT(ID, KIND) {
   if (SURFACE && SURFACE.PARTS && typeof SURFACE.PARTS.panel === 'string' && document.getElementById(SURFACE.PARTS.panel) !== null) {
     return SURFACE.PARTS.panel;
   }
-  var FORMS = CONTAINERROOTFORMS[String(KIND || '')] || CONTAINERROOTFORMS.panel;
+  var FORMS = ROOTFORMS[String(KIND || '')] || ROOTFORMS.panel;
   var INDEX = -1;
   while (INDEX < FORMS.length) {
-    var CANDIDATE = (INDEX < 0) ? KEY : CONTAINERSUFFIX(KEY, FORMS[INDEX]);
+    var CANDIDATE = (INDEX < 0) ? KEY : OBJSUFFIX(KEY, FORMS[INDEX]);
     if (document.getElementById(CANDIDATE) !== null) return CANDIDATE;
     INDEX = INDEX + 1;
   }
@@ -709,7 +721,7 @@ function RENDERHANDLER_PANELMEASURE(ENV, ARGS) {
   var ID = String(ARGS.ID);
   var PANELID = PANELROOT(ID, ARGS.KIND);
   if (document.getElementById(PANELID) === null) {
-    return { RESPONSE: { ERROR: '[PANEL] measure target absent: ' + ID + ' (kind ' + String(ARGS.KIND || '') + ', forms ' + (CONTAINERROOTFORMS[String(ARGS.KIND || '')] || CONTAINERROOTFORMS.panel).join('/') + ')', PHASE: 'absent' } };
+    return { RESPONSE: { ERROR: '[PANEL] measure target absent: ' + ID + ' (kind ' + String(ARGS.KIND || '') + ', forms ' + (ROOTFORMS[String(ARGS.KIND || '')] || ROOTFORMS.panel).join('/') + ')', PHASE: 'absent' } };
   }
   var DECISION = PANELDECISIONOF(PANELID, { RESERVE: ARGS.RESERVE === true });
   var OUT = PANELRESPONSEOF(PANELID, DECISION);
@@ -735,8 +747,8 @@ REGISTERACTORMESSAGE('LAYOUTACTOR', PANELMEASURETYPE,
 // A panel that cannot take its intended arrangement falls back to the slot the
 // optimizer gives it: one column, every object stacked, nothing overlapping.
 function PANELFALLBACK(PANELID) {
-  var REGISTER = CONTAINERPANELS[String(PANELID)] || { COLUMNS: 1, GAP: 0 };
-  CONTAINERPANELS[String(PANELID)] = { COLUMNS: 1, GAP: REGISTER.GAP, SHAPE: 'column' };
+  var REGISTER = PANELPLACEMENTS[String(PANELID)] || { COLUMNS: 1, GAP: 0 };
+  PANELPLACEMENTS[String(PANELID)] = { COLUMNS: 1, GAP: REGISTER.GAP, SHAPE: 'column' };
   return PANELREDRAW(PANELID, { name: 'stack', columns: 1, reason: 'INFEASIBLE' });
 }
 
@@ -921,13 +933,13 @@ function MODALCENTRE(HOSTID, PANELID) {
   var HOST = document.getElementById(HOSTID);
   var PANEL = document.getElementById(PANELID);
   if (!HOST || !PANEL) return null;
-  var HOSTBOX = CONTAINERBOX(HOST);
-  var VIEWPORT = CONTAINERVIEWPORT(null);
+  var HOSTBOX = OBJBOX(HOST);
+  var VIEWPORT = SCREENVIEWPORT(null);
   var WIDTH = (HOSTBOX.WIDTH > 0) ? HOSTBOX.WIDTH : VIEWPORT.WIDTH;
   var HEIGHT = (HOSTBOX.HEIGHT > 0) ? HOSTBOX.HEIGHT : VIEWPORT.HEIGHT;
-  var PANELWIDTH = CONTAINERBOX(PANEL).WIDTH;
+  var PANELWIDTH = OBJBOX(PANEL).WIDTH;
   if (PANELWIDTH <= 0 || PANELWIDTH > WIDTH) PANELWIDTH = WIDTH;
-  var CONTENTHEIGHT = CONTAINERCONTENTHEIGHT(PANEL);
+  var CONTENTHEIGHT = OBJCONTENTHEIGHT(PANEL);
   var DRAWN = DRAWOBJECTS([{
     ID: PANELID, PARENT: HOSTID,
     X: Math.max(0, Math.round((WIDTH - PANELWIDTH) / 2)),
@@ -945,10 +957,10 @@ function MODALBACKDROPLEVEL(BACKDROP) {
 function RENDERHANDLER_MODALPANEL(ENV, ARGS) {
   var ID = String(ARGS.ID);
   var ACTION = (typeof ARGS.ACTION === 'string' && ARGS.ACTION.length > 0) ? ARGS.ACTION : 'BUILD';
-  var HOSTID = CONTAINERSUFFIX(ID, '-host');
-  var BACKDROPID = CONTAINERSUFFIX(ID, '-backdrop');
-  var PANELID = CONTAINERSUFFIX(ID, '-panel');
-  var VIEWPORT = CONTAINERVIEWPORT(ARGS.VIEWPORT);
+  var HOSTID = OBJSUFFIX(ID, '-host');
+  var BACKDROPID = OBJSUFFIX(ID, '-backdrop');
+  var PANELID = OBJSUFFIX(ID, '-panel');
+  var VIEWPORT = SCREENVIEWPORT(ARGS.VIEWPORT);
   if (ACTION === 'OPEN' || ACTION === 'CLOSE') {
     var HOST = document.getElementById(HOSTID);
     if (!HOST) return { RESPONSE: { ERROR: '[PANEL] update target absent: ' + ID, PHASE: 'absent' } };
@@ -960,7 +972,7 @@ function RENDERHANDLER_MODALPANEL(ENV, ARGS) {
     if (OPEN) {
       try { HOST.focus(); } catch (E) { }
     } else {
-      CONTAINEREMIT(HOST, 'modalclose', { id: ID });
+      OBJEMIT(HOST, 'modalclose', { id: ID });
     }
     return { RESPONSE: { OK: true, ACTION: ACTION, ID: ID, PHASE: OPEN ? 'live' : 'stopped', HOSTID: HOSTID, PANELID: PANELID } };
   }
@@ -968,7 +980,7 @@ function RENDERHANDLER_MODALPANEL(ENV, ARGS) {
   if (!BUILT || !BUILT.RESPONSE || BUILT.RESPONSE.APPLIED !== true) return BUILT;
   var BUILTPANEL = BUILT.RESPONSE.PANELID;
   var PANEL = document.getElementById(BUILTPANEL);
-  var WANTHOST = CONTAINERENSURE(HOSTID, 'div');
+  var WANTHOST = OBJENSURE(HOSTID, 'div');
   if (!WANTHOST || !PANEL) return { RESPONSE: { ERROR: '[PANEL] modal host absent: ' + HOSTID, PHASE: 'absent' } };
   if (PANEL.parentNode !== WANTHOST) WANTHOST.appendChild(PANEL);
   WANTHOST.setAttribute('role', 'dialog');
@@ -976,7 +988,7 @@ function RENDERHANDLER_MODALPANEL(ENV, ARGS) {
   WANTHOST.setAttribute('tabindex', '-1');
   var WANTBACKDROP = !(ARGS.BACKDROP === false);
   var LEVEL = MODALBACKDROPLEVEL(ARGS.BACKDROP);
-  if (!WANTBACKDROP) CONTAINERCLEAR(BACKDROPID);
+  if (!WANTBACKDROP) OBJCLEAR(BACKDROPID);
   DRAWOBJECTS(MODALLAYERRECORDS(WANTBACKDROP ? BACKDROPID : null, HOSTID, VIEWPORT,
     ARGS.OPEN !== false, 39, 40, LEVEL));
   var PANELRECT = MODALCENTRE(HOSTID, BUILTPANEL);
@@ -1031,21 +1043,21 @@ function MODALFORMDIMENSION(DIMENSION, VIEWPORT) {
 
 function RENDERHANDLER_MODALFORM(ENV, ARGS) {
   var ID = String(ARGS.ID);
-  var HOSTID = CONTAINERSUFFIX(ID, '-host');
-  var BACKDROPID = CONTAINERSUFFIX(ID, '-backdrop');
-  var CLOSEID = CONTAINERSUFFIX(ID, '-close');
-  var FORMID = CONTAINERSUFFIX(ID, '-form');
-  var STATUSID = CONTAINERSUFFIX(ID, '-status');
+  var HOSTID = OBJSUFFIX(ID, '-host');
+  var BACKDROPID = OBJSUFFIX(ID, '-backdrop');
+  var CLOSEID = OBJSUFFIX(ID, '-close');
+  var FORMID = OBJSUFFIX(ID, '-form');
+  var STATUSID = OBJSUFFIX(ID, '-status');
   var WANTBACKDROP = !(ARGS.BACKDROP === false);
   var LEVEL = MODALBACKDROPLEVEL(ARGS.BACKDROP);
   var SPEC = (ARGS.SPEC && typeof ARGS.SPEC === 'object') ? ARGS.SPEC : {};
   var CLOSEON = ARGS.CLOSEON;
-  CONTAINERPRUNEMODAL(ID);
-  CONTAINERCLEAR(FORMID);
-  CONTAINERCLEAR(CLOSEID);
-  CONTAINERCLEAR(STATUSID);
-  CONTAINERCLEAR(HOSTID);
-  CONTAINERCLEAR(BACKDROPID);
+  MODALPRUNE(ID);
+  OBJCLEAR(FORMID);
+  OBJCLEAR(CLOSEID);
+  OBJCLEAR(STATUSID);
+  OBJCLEAR(HOSTID);
+  OBJCLEAR(BACKDROPID);
   var FOCUSED = document.activeElement;
   var INERTEL = null;
   if (ARGS.INERT === true || (typeof ARGS.INERT === 'string' && ARGS.INERT.length > 0)) {
@@ -1060,17 +1072,17 @@ function RENDERHANDLER_MODALFORM(ENV, ARGS) {
   // behind, host over it, the form over that, a close and a status beside it.
   // None of them negotiates with anything on the page — they carry their own
   // z, which is exactly what "overlap is allowed here" means.
-  var HOST = CONTAINERENSURE(HOSTID, 'div');
+  var HOST = OBJENSURE(HOSTID, 'div');
   if (!HOST) return { RESPONSE: { ERROR: '[PANEL] modal host absent: ' + HOSTID } };
   HOST.setAttribute('role', 'dialog');
   HOST.setAttribute('aria-modal', 'true');
   HOST.setAttribute('tabindex', '-1');
-  var TITLEID = CONTAINERSUFFIX(FORMID, '-title');
-  var HEADING = (SPEC.title ? '<h3 id="' + TITLEID + '">' + CONTAINERESCAPE(SPEC.title) + '</h3>' : '');
-  var BODY = CONTAINERFIELDSMARKUP(ID, SPEC);
-  var WRITTEN = CONTAINERAPPLYTRANSFORMERS(HEADING + BODY, ARGS.TRANSFORMERS,
-    CONTAINERFIELDIDLIST(ID, SPEC));
-  var VIEWPORT = CONTAINERVIEWPORT(ARGS.VIEWPORT);
+  var TITLEID = OBJSUFFIX(FORMID, '-title');
+  var HEADING = (SPEC.title ? '<h3 id="' + TITLEID + '">' + MARKUPESCAPE(SPEC.title) + '</h3>' : '');
+  var BODY = FIELDSMARKUP(ID, SPEC);
+  var WRITTEN = OBJTRANSFORMERS(HEADING + BODY, ARGS.TRANSFORMERS,
+    FIELDIDLIST(ID, SPEC));
+  var VIEWPORT = SCREENVIEWPORT(ARGS.VIEWPORT);
   var OPEN = ARGS.OPEN !== false;
   var DIMS = MODALFORMDIMENSION(ARGS.DIMENSION, VIEWPORT);
   var FORMWIDTH = DIMS.WIDTH;
@@ -1108,7 +1120,7 @@ function RENDERHANDLER_MODALFORM(ENV, ARGS) {
   STATUS.setAttribute('role', 'status');
   STATUS.setAttribute('aria-live', 'polite');
   if (DIM) DIM.setAttribute('aria-hidden', 'true');
-  var FORMHEIGHT = (FORMEXPLICITHEIGHT !== null) ? FORMEXPLICITHEIGHT : CONTAINERCONTENTHEIGHT(FORM);
+  var FORMHEIGHT = (FORMEXPLICITHEIGHT !== null) ? FORMEXPLICITHEIGHT : OBJCONTENTHEIGHT(FORM);
   var FORMX = Math.max(0, Math.round((VIEWPORT.WIDTH - FORMWIDTH) / 2));
   var FORMY = Math.max(16, Math.round((VIEWPORT.HEIGHT - FORMHEIGHT) / 2));
   var FORMRECORD = { ID: FORMID, PARENT: HOSTID, X: FORMX, Y: FORMY, WIDTH: FORMWIDTH, HEIGHT: FORMHEIGHT, Z: 42, HIDDEN: !OPEN };
@@ -1128,7 +1140,7 @@ function RENDERHANDLER_MODALFORM(ENV, ARGS) {
     });
   }
   DRAWOBJECTS(RECORDS);
-  var FIELDIDS = CONTAINERFIELDIDLIST(ID, SPEC);
+  var FIELDIDS = FIELDIDLIST(ID, SPEC);
   var ELEMENTS = {};
   var ELEMENTLIST = [];
   var ELEMENTIDS = [];
@@ -1138,19 +1150,19 @@ function RENDERHANDLER_MODALFORM(ENV, ARGS) {
     ELEMENTIDS.push(ELID);
     if (EL) ELEMENTLIST.push(EL);
   }
-  register(TITLEID, CONTAINERFINDBYID(FORM, TITLEID));
+  register(TITLEID, DOMFINDBYID(FORM, TITLEID));
   var FIELDS = {};
   var LABELS = {};
   var ROWS = {};
   FIELDIDS.forEach(function (FID) {
-    var EL = CONTAINERFINDBYID(FORM, FID) || document.getElementById(FID);
-    var LABEL = CONTAINERFINDBYID(FORM, CONTAINERSUFFIX(FID, '-label'));
-    var ROW = CONTAINERFINDBYID(FORM, CONTAINERSUFFIX(FID, '-row'));
+    var EL = DOMFINDBYID(FORM, FID) || document.getElementById(FID);
+    var LABEL = DOMFINDBYID(FORM, OBJSUFFIX(FID, '-label'));
+    var ROW = DOMFINDBYID(FORM, OBJSUFFIX(FID, '-row'));
     FIELDS[FID] = EL || null;
     LABELS[FID] = LABEL || null;
     ROWS[FID] = ROW || null;
-    register(CONTAINERSUFFIX(FID, '-row'), ROW);
-    register(CONTAINERSUFFIX(FID, '-label'), LABEL);
+    register(OBJSUFFIX(FID, '-row'), ROW);
+    register(OBJSUFFIX(FID, '-label'), LABEL);
     register(FID, EL);
   });
   register(CLOSEID, CLOSE);
@@ -1160,17 +1172,17 @@ function RENDERHANDLER_MODALFORM(ENV, ARGS) {
     INERTEL: INERTEL, SPEC: SPEC, FIELDIDS: FIELDIDS, ELEMENTS: ELEMENTS,
     ELEMENTIDS: ELEMENTIDS, FIELDS: FIELDS, LABELS: LABELS, ROWS: ROWS,
     FORMELEMENT: FORM, HOSTELEMENT: HOST, CLOSEELEMENT: CLOSE, STATUSELEMENT: STATUS };
-  CONTAINERMODALS[ID] = RECORD;
-  var CLOSEFN = function () { CONTAINERCLOSEMODAL(ID); };
-  if (CONTAINERHAS(CLOSEON, 'close')) CLOSE.addEventListener('click', CLOSEFN);
-  if (DIM && CONTAINERHAS(CLOSEON, 'backdrop')) DIM.addEventListener('click', CLOSEFN);
-  if (CONTAINERHAS(CLOSEON, 'escape')) {
+  MODALRECORDS[ID] = RECORD;
+  var CLOSEFN = function () { MODALCLOSE(ID); };
+  if (LISTHAS(CLOSEON, 'close')) CLOSE.addEventListener('click', CLOSEFN);
+  if (DIM && LISTHAS(CLOSEON, 'backdrop')) DIM.addEventListener('click', CLOSEFN);
+  if (LISTHAS(CLOSEON, 'escape')) {
     HOST.addEventListener('keydown', function (EVENT) {
-      if (EVENT && (EVENT.key === 'Escape' || EVENT.keyCode === 27)) CONTAINERCLOSEMODAL(ID);
+      if (EVENT && (EVENT.key === 'Escape' || EVENT.keyCode === 27)) MODALCLOSE(ID);
     });
   }
   HOST.setAttribute('aria-hidden', (ARGS.OPEN === false) ? 'true' : 'false');
-  if (ARGS.OPEN === false) CONTAINERCLOSEMODAL(ID);
+  if (ARGS.OPEN === false) MODALCLOSE(ID);
   var FIRST = (ARGS.FOCUS === 'first')
     ? (FORM.querySelector('input,select,textarea,button:not([disabled])') || CLOSE)
     : CLOSE;
@@ -1231,7 +1243,7 @@ function RENDERHANDLER_MODALFORM(ENV, ARGS) {
     BACKDROPELEMENT: DIM,
     CLOSEELEMENT: CLOSE,
     STATUSELEMENT: STATUS,
-    RULES: CONTAINERCLOSERULES(RECORD),
+    RULES: MODALCLOSERULES(RECORD),
     TRANSFORMERS: WRITTEN.REFUSED ? 'refused' : 'applied'
   } };
 }

@@ -211,10 +211,10 @@ var readHtml = makeblock('readAppHtml', 'domquery', null, {
 
 ## 6 A CONSTRUCTION BLOCK
 
-**Consumer contract:** Construction blocks (`panelcontainer`, `panecontainer`, `modalpanel`, `modalform`) take `behaviour: null` and bind reflective layout handles via `command.properties` (`js/factory/blockcompilerscontainers.js`):
+**Consumer contract:** Construction blocks (`panel`, `pane`, `modalpanel`, `modalform`) take `behaviour: null` and bind reflective layout handles via `command.properties` (`js/factory/parser.js`):
 
 ```js
-var panel = makeblock('mainPanel', 'panelcontainer', null, {
+var panel = makeblock('mainPanel', 'panel', null, {
   command: { properties: { objectname: 'hostpanel', shape: 'row', parent: 'approot', columns: 2 } },
   outputs: {
     hostpanel: 'object', panelid: 'string', panelelement: 'any',
@@ -222,7 +222,7 @@ var panel = makeblock('mainPanel', 'panelcontainer', null, {
   }
 });
 
-var pane = makeblock('buildMain', 'panecontainer', null, {
+var pane = makeblock('buildMain', 'pane', null, {
   command: { properties: { objectname: 'mainpane', spec: 'panespec', panel: 'mainPanel-panel' } },
   outputs: {
     mainpane: 'object', paneid: 'string', paneelement: 'any',
@@ -234,7 +234,7 @@ var pane = makeblock('buildMain', 'panecontainer', null, {
 
 - **Consumer rules:**
   - `objectname` is mandatory, must appear in `outputs`, and must not already exist in `env` (`[PANEL] ...`).
-  - Declare the compilers key set in `outputs`: `<objectname>`, `<kind>id`, `<kind>element`, `<kind>object`, `<kind>layout`, `<kind>settle` (`<kind>` = `panel` | `pane` | `modalpanel` | `modalform`), plus `panelid`, `panelayout`, `panecontext`, `panecontent` for `panecontainer`, and `modalparts` for `modalpanel`/`modalform`.
+  - Declare the compilers key set in `outputs`: `<objectname>`, `<kind>id`, `<kind>element`, `<kind>object`, `<kind>layout`, `<kind>settle` (`<kind>` = `panel` | `pane` | `modalpanel` | `modalform`), plus `panelid`, `panelayout`, `panecontext`, `panecontent` for `pane`, and `modalparts` for `modalpanel`/`modalform`.
   - Recognized `command.properties` keys: `objectname`, `spec`, `rect`, `against`, `relation`, `stack`, `viewport`, `transformers`, `panel`, `sibling`, `expectfollowing`, `open`, `closeon`, `focus`, `inert`, `backdrop`, `dimension`, `bg`, `background`, `parent`, `paneid`, `reserve`. Modalform: `dimension` chooses the form box (a width number, `narrow`/`normal`/`wide`/`full`, or `{width, height}` in px or `'full'`), `bg` fills the full-screen backdrop behind the modal and `background` fills the modal form itself. An object is placed by an explicit `rect` (`x`, `y`, `width`, `height`) or relative to another object (`against` + `relation`: `below`, `beside`, `inside`, `over`); `stack` (`column` | `row`) arranges its children.
 - **What FRAMEWORK does (`[FRAMEWORK internal]`):** Resolves string properties matching paths/inputs, sends `PANELBUILD`/`PANEBUILD`/`MODALPANEL`/`MODALFORM` to `RENDERACTOR`, wraps the reply in `REFLECTIVEOBJECT`, and runs `settleNow()` when present (`REFLECTIVECONVERGE`).
 
@@ -304,7 +304,7 @@ var spec = makeblock('myRect', 'layoutrectify', null, {
 
 Names published:
 
-- Blocks: `layoutrectify`, `domquery` (every command with its accepted `properties`, `required`, `fields`, `idexempt`), `triggerelement`, `triggerwindow`, `triggerlocation`, `triggerviewport`, `triggertime` (attribute types, required flags, enum `values`, defaults, payload fields), `panelcontainer`, `panecontainer`, `modalpanel`, `modalform`, `legibilityaudit`, `asciilayout`, `executionquery`.
+- Blocks: `layoutrectify`, `domquery` (every command with its accepted `properties`, `required`, `fields`, `idexempt`), `triggerelement`, `triggerwindow`, `triggerlocation`, `triggerviewport`, `triggertime` (attribute types, required flags, enum `values`, defaults, payload fields), `panel`, `pane`, `modalpanel`, `modalform`, `legibilityaudit`, `asciilayout`, `executionquery`.
 - Functions / domain vocabularies: `layoutrules` (the `rules` schema above), `animation` (motion `kinds`, `commands`, `clocks`, `easings`, `defaults`, `commandspec`, and the `modalanimation`/`paneanimation`/`animationupdate` property lists).
 
 A vocabulary entry is frozen plain JS data — arrays of enum values, objects of defaults and key lists, never a string. A `fn` block that needs a legal value reads it through a declared dep whose helper calls `blockvocabulary(...)`; the behaviour itself keeps to `inputs`, `outputs` and `deps`.
@@ -492,7 +492,7 @@ Invocation signatures by block type:
 **Render-actor / domain blocks**
 - `[DOMQUERY] requires COMMAND`, `[DOMQUERY] block "<id>" unknown COMMAND: <cmd>`, `[DOMQUERY] block "<id>" command "<cmd>" rejects property "<prop>"...`, `[DOMQUERY] <cmd> failed for id "<id>": <error>` (`js/factory/blockcompilersblocks.js`), and `DOMQUERY: block "<id>" <error>` (`js/typesystem.js`)
 - `[WRITER] Block "<id>" returned invalid result`, `[WRITER-WRITE-PROOF-FAILED] writer "<id>" reported success but the sentinel was not found in #<target>` (`js/factory/blockcompilersblocks.js`)
-- `[PANEL] block "<id>" must declare objectname as a non-empty string`, `[PANEL] block "<id>" declares objectname "<name>" but its outputs do not`, `[PANEL] objectname "<name>" already bound in this pipeline` (`js/factory/blockcompilerscontainers.js`)
+- `[PANEL] block "<id>" must declare objectname as a non-empty string`, `[PANEL] block "<id>" declares objectname "<name>" but its outputs do not`, `[PANEL] objectname "<name>" already bound in this pipeline` (`js/factory/parser.js`)
 - `[CONTRACT_FAIL:<desc>]` (`js/factory/blockcompilersblocks.js`)
 
 **Stages & triggers**
@@ -1030,7 +1030,7 @@ Use an fnencapsulation block to wrap a function under a contract {name, id, type
 
 ## Style and layout feature map
 
-Styles use rewritestyleattrs with rules or axes paths and transforms (style, stylefn, tag, attrs, wrap, unwrap, text, children, replace); selectors use id, tag or category predicate including attribute state. Palette changes use palettegenerate with a function ruleset returning a palette object. Optimizers and verifiers are optimizecontrast, optimizeharmony, verifycontrast (minratio), verifyharmony and checkfocusvisibility; legibilityaudit reports contrast profiles; layoutrectify applies layoutrules (minwidth, gap, overlap); panelcontainer creates a panel id from block id plus -panel; asciilayout requires a walled ASCII design with bracketed alnum labels matching object ids.
+Styles use rewritestyleattrs with rules or axes paths and transforms (style, stylefn, tag, attrs, wrap, unwrap, text, children, replace); selectors use id, tag or category predicate including attribute state. Palette changes use palettegenerate with a function ruleset returning a palette object. Optimizers and verifiers are optimizecontrast, optimizeharmony, verifycontrast (minratio), verifyharmony and checkfocusvisibility; legibilityaudit reports contrast profiles; layoutrectify applies layoutrules (minwidth, gap, overlap); panel creates a panel id from block id plus -panel; asciilayout requires a walled ASCII design with bracketed alnum labels matching object ids.
 
 ## Trigger vocabulary gap
 

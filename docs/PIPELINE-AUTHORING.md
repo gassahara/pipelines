@@ -2,7 +2,7 @@
 
 ## Block catalogue (type -> purpose)
 
-fn, io, writer, domquery, fnencapsulation, panelcontainer, panecontainer, modalpanel,
+fn, io, writer, domquery, fnencapsulation, panel, pane, modalpanel,
 modalform, paneanimation, modalanimation, animationupdate, ascilayout, layoutrectify,
 legibilityaudit, api, fetch. See docs/BLOCK-DISCIPLINE.md for invocation arms and refusal
 strings, docs/ANIMATION-BLOCKS.md, docs/ASCII-LAYOUT.md, docs/STYLE-WALKER.md and
@@ -43,7 +43,7 @@ fill and `background` is the modal form fill. Both are plain colour strings, nev
 modalform spec fields read keys: id, label, name, control ('input'|'select'|'button'|...),
 type, value, disabled, required, options [{value, label}], group, inputmode, size; title and
 submit. Fields render one element each; SPEC.actions is ignored.
-panelcontainer outputs must equal CONTAINEROUT panel keys for objectname:
+panel outputs must equal OBJOUT panel keys for objectname:
 <objectname>, panelid, panelement, panelobject, panellayout, panelsettle. PANELBUILD creates
 #<blockid>-panel under PARENT.
 

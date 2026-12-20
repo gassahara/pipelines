@@ -174,6 +174,10 @@ function RENDERHANDLER_PANELAYOUT(ENV, ARGS) {
                width: EL.style.width, height: EL.style.height }
     });
   }
+  if (typeof PANELREDRAW === 'function' && typeof PANELPLACEMENTS !== 'undefined' &&
+      Object.prototype.hasOwnProperty.call(PANELPLACEMENTS, String(ARGS.ID))) {
+    PANELREDRAW(String(ARGS.ID));
+  }
   return { RESPONSE: { APPLIED: true, MAXWIDTH: PLACED.WIDTH, SHAPE: STACK, ROLE: ROLE,
                        HEIGHT: HEIGHT, RECT: { ID: PLACED.ID, X: PLACED.LEFT, Y: PLACED.TOP,
                                               WIDTH: PLACED.WIDTH, HEIGHT: (HEIGHT === null) ? 0 : HEIGHT, Z: PLACED.Z } } };

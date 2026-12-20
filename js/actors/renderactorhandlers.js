@@ -464,6 +464,18 @@ function BUILDWRITERDOMCONTEXT(EL, APPEND) {
   };
 }
 
+function PANELREDRAWANCESTORS(EL) {
+  if (typeof PANELREDRAW !== 'function' || typeof PANELPLACEMENTS === 'undefined') return;
+  var NODE = EL;
+  while (NODE && NODE.nodeType === 1) {
+    if (NODE.id && Object.prototype.hasOwnProperty.call(PANELPLACEMENTS, NODE.id)) {
+      PANELREDRAW(NODE.id);
+      return;
+    }
+    NODE = NODE.parentNode;
+  }
+}
+
 function RENDERHANDLER_HTML(ENV, ARGS) {
   return WAITFORDOMREADY()
     .then(function() {
@@ -478,6 +490,7 @@ function RENDERHANDLER_HTML(ENV, ARGS) {
         var FINALMARKUP = SENTINEL + TRANSFORMED;
         if (ARGS.APPEND) EL.insertAdjacentHTML('beforeend', FINALMARKUP);
         else EL.innerHTML = FINALMARKUP;
+        PANELREDRAWANCESTORS(EL);
       });
     })
     .then(function() { return { RESPONSE: true }; })
@@ -706,7 +719,7 @@ var CREATEELEMENTTYPE = messagetype('CREATEELEMENT', {
   TAG: stringtype(),
   PROPS: optionaltype(objecttype())
 });
-var CREATECONTAINERTYPE = messagetype('CREATECONTAINER', {});
+var CREATEDIVTYPE = messagetype('CREATEDIV', {});
 var CREATEFROMHTMLTYPE = messagetype('CREATEFROMHTML', {
   HTML: stringtype()
 });
@@ -760,7 +773,7 @@ function RENDERHANDLER_CREATEELEMENT(ENV, ARGS) {
   } catch (ERR) { return { RESPONSE: { ERROR: ERR.message } }; }
 }
 
-function RENDERHANDLER_CREATECONTAINER(ENV, ARGS) {
+function RENDERHANDLER_CREATEDIV(ENV, ARGS) {
   try {
     var REG2 = ENV.RENDER && ENV.RENDER.ACTORREGISTRY;
     var DOMREFFN2 = (typeof createdomref === 'function') ? createdomref : function(E) { return E; };
@@ -861,10 +874,10 @@ function RENDERHANDLER_LOADINGINDICATOR(ENV, ARGS) {
     var markup = (typeof ARGS.MARKUP === 'string' && ARGS.MARKUP.length > 0) ? ARGS.MARKUP : defaultmarkup;
     var existing = document.getElementById(id);
     if (!existing) {
-      var container = document.createElement('div');
-      container.id = id;
-      container.innerHTML = markup;
-      document.body.appendChild(container);
+      var wrapper = document.createElement('div');
+      wrapper.id = id;
+      wrapper.innerHTML = markup;
+      document.body.appendChild(wrapper);
       return { RESPONSE: { APPLIED: true, ID: id, ACTION: 'SHOW', CREATED: true } };
     }
     existing.innerHTML = markup;
@@ -890,8 +903,8 @@ REGISTERACTORMESSAGE('RENDERACTOR', PERSISTENCETYPE,
 REGISTERACTORMESSAGE('RENDERACTOR', CREATEELEMENTTYPE,
   RENDERHANDLER_CREATEELEMENT);
 
-REGISTERACTORMESSAGE('RENDERACTOR', CREATECONTAINERTYPE,
-  RENDERHANDLER_CREATECONTAINER);
+REGISTERACTORMESSAGE('RENDERACTOR', CREATEDIVTYPE,
+  RENDERHANDLER_CREATEDIV);
 
 REGISTERACTORMESSAGE('RENDERACTOR', CREATEFROMHTMLTYPE,
   RENDERHANDLER_CREATEFROMHTML);
@@ -1081,13 +1094,13 @@ function RENDERHANDLER_CANONICAL(ENV, ARGS) {
 REGISTERACTORMESSAGE('RENDERACTOR', CANONICALTYPE, RENDERHANDLER_CANONICAL);function PANELPANEENTRY(PANEID) {
   var PANE = document.getElementById(PANEID);
   if (!PANE) return null;
-  var CONTENT = CONTAINERCONTENT(PANE);
-  var INTRINSICW = CONTAINERNUM(CONTENT.INTRINSIC.W, 0);
-  var INTRINSICH = CONTAINERNUM(CONTENT.INTRINSIC.H, 0);
+  var CONTENT = OBJCONTENT(PANE);
+  var INTRINSICW = OBJNUM(CONTENT.INTRINSIC.W, 0);
+  var INTRINSICH = OBJNUM(CONTENT.INTRINSIC.H, 0);
   if (INTRINSICW <= 0 && INTRINSICH <= 0) return { HIDDEN: true, ID: PANEID };
   var MINWIDTH = 0;
   {
-    var GUESS = (CONTAINERNUM(CONTENT.CENSUS.BUTTONS, 0) >= 1) ? 260 : INTRINSICW;
+    var GUESS = (OBJNUM(CONTENT.CENSUS.BUTTONS, 0) >= 1) ? 260 : INTRINSICW;
     if (GUESS > 480) GUESS = 480;
     if (GUESS < 200) GUESS = 200;
     MINWIDTH = GUESS;
@@ -1097,10 +1110,10 @@ REGISTERACTORMESSAGE('RENDERACTOR', CANONICALTYPE, RENDERHANDLER_CANONICAL);func
     INTRINSICW: INTRINSICW,
     INTRINSICH: INTRINSICH,
     MINWIDTH: MINWIDTH,
-    TEXT: CONTAINERNUM(CONTENT.CENSUS.TEXT, 0),
-    BUTTONS: CONTAINERNUM(CONTENT.CENSUS.BUTTONS, 0),
-    IMAGES: CONTAINERNUM(CONTENT.CENSUS.IMAGES, 0),
-    SCROLL: CONTAINERNUM(CONTENT.CENSUS.SCROLLCONTAINERS, 0)
+    TEXT: OBJNUM(CONTENT.CENSUS.TEXT, 0),
+    BUTTONS: OBJNUM(CONTENT.CENSUS.BUTTONS, 0),
+    IMAGES: OBJNUM(CONTENT.CENSUS.IMAGES, 0),
+    SCROLL: OBJNUM(CONTENT.CENSUS.SCROLLBOXES, 0)
   };
 }
 
@@ -1124,7 +1137,7 @@ function PANELMEASUREOF(PANELID, RESERVE) {
   var CTX = (typeof RELAYOUTCONTEXT === 'function') ? RELAYOUTCONTEXT(document.body || null) : {};
   var BOX = (typeof RELAYOUTPARENTBOX === 'function' && PANEL) ? RELAYOUTPARENTBOX(PANEL) : { W: 0, H: 0 };
   var GAP = 0;
-  var REGISTER = CONTAINERPANELS[String(PANELID)];
+  var REGISTER = PANELPLACEMENTS[String(PANELID)];
   if (REGISTER && typeof REGISTER.GAP === 'number') GAP = REGISTER.GAP;
   else if (CTX.SPACING && typeof CTX.SPACING.gap === 'number') GAP = CTX.SPACING.gap;
   var COLLECTED = PANELPANESOF(PANELID);
@@ -1135,18 +1148,18 @@ function PANELMEASUREOF(PANELID, RESERVE) {
     if (PANE.MINWIDTH > MINW) MINW = PANE.MINWIDTH;
     if (PANE.INTRINSICW > MAXW) MAXW = PANE.INTRINSICW;
   });
-  var CLIENT = PANEL ? CONTAINERNUM(PANEL.clientWidth, 0) : 0;
+  var CLIENT = PANEL ? OBJNUM(PANEL.clientWidth, 0) : 0;
   var RECT = (PANEL && typeof PANEL.getBoundingClientRect === 'function') ? PANEL.getBoundingClientRect() : null;
-  var PT = RECT ? CONTAINERNUM(RECT.top, 0) : 0;
+  var PT = RECT ? OBJNUM(RECT.top, 0) : 0;
   var RESERVED = CLIENT;
   if (RESERVE === true && MAXW > CLIENT && CLIENT > 0) RESERVED = Math.max(0, CLIENT - 15);
   return {
     W: RESERVED,
-    H: PANEL ? CONTAINERNUM(PANEL.clientHeight, 0) : 0,
+    H: PANEL ? OBJNUM(PANEL.clientHeight, 0) : 0,
     PT: PT,
-    PB: CONTAINERNUM(CTX.ROOTBOTTOM, 0),
-    VW: CONTAINERNUM(CTX.VIEWPORTWIDTH, 0),
-    VH: CONTAINERNUM(CTX.VIEWPORTHEIGHT, 0),
+    PB: OBJNUM(CTX.ROOTBOTTOM, 0),
+    VW: OBJNUM(CTX.VIEWPORTWIDTH, 0),
+    VH: OBJNUM(CTX.VIEWPORTHEIGHT, 0),
     N: PANES.length,
     HIDDEN: COLLECTED.HIDDEN,
     MEASURED: !(PANES.length === 0 && COLLECTED.HIDDEN > 0),
@@ -1156,7 +1169,7 @@ function PANELMEASUREOF(PANELID, RESERVE) {
     MAXW: MAXW,
     PANES: PANES,
     CHILDREN: PANELCHILDOF(PANELID),
-    PARENT: { W: CONTAINERNUM(BOX.W, 0), H: CONTAINERNUM(BOX.H, 0) },
+    PARENT: { W: OBJNUM(BOX.W, 0), H: OBJNUM(BOX.H, 0) },
     RESERVED: (RESERVED !== CLIENT),
     PANELID: String(PANELID)
   };
@@ -1199,18 +1212,18 @@ function PANELAPPLYNAMED(PANELID, DECISION, ENTRY, FORCED) {
   var PANEL = document.getElementById(PANELID);
   if (!PANEL || !ENTRY) return false;
   var SHAPE = (ENTRY.NAME === 'stack') ? 'column' : 'row';
-  var COLUMNS = Math.max(1, Math.floor(CONTAINERNUM(ENTRY.COLS, 1)));
-  var GAP = Math.max(0, CONTAINERNUM(DECISION.GAP, 0));
+  var COLUMNS = Math.max(1, Math.floor(OBJNUM(ENTRY.COLS, 1)));
+  var GAP = Math.max(0, OBJNUM(DECISION.GAP, 0));
   var POLICY = null;
   if (ENTRY.NAME === 'sidebar') {
     POLICY = {
       DOMINANT: (DECISION.CONTENT && DECISION.CONTENT.DOMINANT !== undefined)
         ? String(DECISION.CONTENT.DOMINANT) : null,
-      WIDE: CONTAINERNUM(ENTRY.COLW, 0),
-      NARROW: CONTAINERNUM(ENTRY.NARROW, 0)
+      WIDE: OBJNUM(ENTRY.COLW, 0),
+      NARROW: OBJNUM(ENTRY.NARROW, 0)
     };
   }
-  CONTAINERPANELS[String(PANELID)] = { COLUMNS: COLUMNS, GAP: GAP, SHAPE: SHAPE, POLICY: POLICY };
+  PANELPLACEMENTS[String(PANELID)] = { COLUMNS: COLUMNS, GAP: GAP, SHAPE: SHAPE, POLICY: POLICY };
   return PANELREDRAW(PANELID, {
     name: ENTRY.NAME, columns: COLUMNS, gap: GAP,
     forced: FORCED === true, reason: ENTRY.REASON
@@ -1341,8 +1354,8 @@ function ANIMATIONSURFACEBUILD(ENV, ARGS, KIND) {
   } else if (PANEL.parentNode !== HOST) {
     HOST.appendChild(PANEL);
   }
-  if (typeof CONTAINERPANELS !== 'undefined' && !CONTAINERPANELS[String(PANELID)]) {
-    CONTAINERPANELS[String(PANELID)] = { COLUMNS: 1, GAP: 0, SHAPE: 'column' };
+  if (typeof PANELPLACEMENTS !== 'undefined' && !PANELPLACEMENTS[String(PANELID)]) {
+    PANELPLACEMENTS[String(PANELID)] = { COLUMNS: 1, GAP: 0, SHAPE: 'column' };
   }
   var BUILT = null;
   if (typeof RENDERHANDLER_PANEBUILD === 'function') {
@@ -1400,7 +1413,7 @@ function ANIMATIONSURFACEBUILD(ENV, ARGS, KIND) {
     PANELREGISTER('animation', ID, { host: HOSTID, panel: PANELID, children: [PANEID] });
   }
   if (KIND === 'modal' && typeof DRAWOBJECTS === 'function') {
-    var VIEWPORT = (typeof CONTAINERVIEWPORT === 'function') ? CONTAINERVIEWPORT(null) : { WIDTH: 0, HEIGHT: 0 };
+    var VIEWPORT = (typeof SCREENVIEWPORT === 'function') ? SCREENVIEWPORT(null) : { WIDTH: 0, HEIGHT: 0 };
     var PANELWIDTH = Math.min(512, Math.max(240, Math.round(VIEWPORT.WIDTH * 0.9)));
     DRAWOBJECTS([
       { ID: HOSTID, X: 0, Y: 0, WIDTH: VIEWPORT.WIDTH, HEIGHT: VIEWPORT.HEIGHT, Z: 900, FIXED: true },
@@ -1409,7 +1422,7 @@ function ANIMATIONSURFACEBUILD(ENV, ARGS, KIND) {
       { ID: PANELID, PARENT: HOSTID, X: 0, Y: 0, WIDTH: PANELWIDTH, HEIGHT: 0, Z: 2 }
     ]);
     if (typeof PANELPLACEALL === 'function') PANELPLACEALL(PANELID, 'column', 0, 1);
-    var PANELHEIGHT = CONTAINERNUM(PANE.offsetHeight, 0);
+    var PANELHEIGHT = OBJNUM(PANE.offsetHeight, 0);
     DRAWOBJECTS([{
       ID: PANELID, PARENT: HOSTID,
       X: Math.max(0, Math.round((VIEWPORT.WIDTH - PANELWIDTH) / 2)),

@@ -192,8 +192,8 @@ descriptor is inline describes the pre-update shape and is superseded by this se
 ## BLOCK TYPES VERSUS DOMQUERY COMMANDS (C11)
 
 A block type is a `makeblock(id, type, behaviour, attrs)` kind compiled by its own compiler
-(`fn`, `writer`, `io`, `domquery`, `api`, `fetch`, `fnencapsulation`, `panelcontainer`,
-`panecontainer`, `modalpanel`, `modalform`, `paneanimation`, `modalanimation`,
+(`fn`, `writer`, `io`, `domquery`, `api`, `fetch`, `fnencapsulation`, `panel`,
+`pane`, `modalpanel`, `modalform`, `paneanimation`, `modalanimation`,
 `animationupdate`, `layoutrectify`, `legibilityaudit`, `asciilayout`, ...). A domquery COMMAND
 is a key of `DOMQUERYCOMMANDS` (js/actors/renderactorprimitives.js) passed as
 `command: {COMMAND: '<key>', properties: {...}}`. A block type is never a domquery COMMAND.
