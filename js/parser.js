@@ -5716,6 +5716,9 @@ function compilehttpblock(merged, id, sig, istextual, options) {
         if (typeof merged.validate === 'function' && merged.validate(finalresult) === false) {
           var status = (result && typeof result.STATUS === 'number' && isFinite(result.STATUS)) ? result.STATUS : 0;
           var refusals = (result && result.DATA && typeof result.DATA === 'object' && result.DATA.error && typeof result.DATA.error === 'object') ? result.DATA.error : null;
+          if (refusals === null && result && result.DATA && typeof result.DATA === 'object' && result.DATA.DATA && typeof result.DATA.DATA === 'object' && result.DATA.DATA.error && typeof result.DATA.DATA.error === 'object') {
+            refusals = result.DATA.DATA.error;
+          }
           var code = (refusals && typeof refusals.code === 'string' && refusals.code.length > 0) ? refusals.code : '';
           if (refusals && refusals.details && typeof refusals.details.code === 'string' && refusals.details.code.length > 0) code = refusals.details.code;
           var refusalmessage = (refusals && typeof refusals.message === 'string') ? refusals.message : '';
@@ -7066,12 +7069,22 @@ objectblock('triggerlocation', [], {}, TRIGGERLOCATIONCOMPILER);
 objectblock('triggerviewport', ['minwidthdelta','minheightdelta'], { minwidthdelta: 'number', minheightdelta: 'number' }, TRIGGERVIEWPORTCOMPILER);
 objectblock('triggertime', ['delay','repeat'], { delay: 'number', repeat: 'boolean' }, TRIGGERTIMECOMPILER);
 objectblock('triggervariable', ['variable','condition','delay'], { variable: 'string', condition: 'function', delay: 'number' }, TRIGGERVARIABLECOMPILER);
+// A property string that names a path is made of identifier characters only; a
+// colour like "rgba(15, 23, 42, 0.8)" or "#0b1020" is a value and stays one.
+function CONTAINERISPATHLIKE(VALUE) {
+  var ALLOWED = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-[]'\"";
+  return VALUE.length > 0 && VALUE.split('').every(function (CH) { return ALLOWED.indexOf(CH) !== -1; });
+}
+
 function CONTAINERRESOLVEPROPERTY(VALUE, ENV, SIG) {
   if (typeof VALUE !== 'string' || VALUE.length === 0) return VALUE;
   var INPUTS = (SIG && SIG.inputs) ? SIG.inputs : [];
-  var ISPATH = (typeof containspathaccessorchars === 'function') && containspathaccessorchars(VALUE);
+  var ISPATH = (typeof containspathaccessorchars === 'function') && containspathaccessorchars(VALUE)
+    && CONTAINERISPATHLIKE(VALUE);
   if (ISPATH || INPUTS.indexOf(VALUE) !== -1) {
-    return compilepathaccessor(VALUE)(ENV);
+    var RESOLVED = compilepathaccessor(VALUE)(ENV);
+    if (RESOLVED !== undefined) return RESOLVED;
+    return VALUE;
   }
   return VALUE;
 }
@@ -7110,6 +7123,10 @@ function CONTAINERPAYLOAD(ID, PROPS, SIG, ENV) {
   CONTAINEROPTION(RESOLVED, 'focus', 'FOCUS', PAYLOAD);
   CONTAINEROPTION(RESOLVED, 'inert', 'INERT', PAYLOAD);
   CONTAINEROPTION(RESOLVED, 'backdrop', 'BACKDROP', PAYLOAD);
+  CONTAINEROPTION(RESOLVED, 'dimension', 'DIMENSION', PAYLOAD);
+  CONTAINEROPTION(RESOLVED, 'bg', 'BG', PAYLOAD);
+  CONTAINEROPTION(RESOLVED, 'BG', 'BG', PAYLOAD);
+  CONTAINEROPTION(RESOLVED, 'background', 'BACKGROUND', PAYLOAD);
   CONTAINEROPTION(RESOLVED, 'parent', 'PARENT', PAYLOAD);
   CONTAINEROPTION(RESOLVED, 'paneid', 'PANEID', PAYLOAD);
   CONTAINEROPTION(RESOLVED, 'reserve', 'RESERVE', PAYLOAD);

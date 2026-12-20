@@ -29,6 +29,9 @@ var MODALFORMTYPE = messagetype('MODALFORM', {
   FOCUS: optionaltype(stringtype()),
   INERT: optionaltype(anytype()),
   BACKDROP: optionaltype(anytype()),
+  DIMENSION: optionaltype(anytype()),
+  BG: optionaltype(anytype()),
+  BACKGROUND: optionaltype(anytype()),
   TRANSFORMERS: optionaltype(arraytype()),
   VIEWPORT: optionaltype(objecttype()),
   PARENT: optionaltype(stringtype())
@@ -985,6 +988,36 @@ REGISTERACTORMESSAGE('RENDERACTOR', PANELEDITTYPE,
 REGISTERACTORMESSAGE('RENDERACTOR', MODALPANELTYPE,
   RENDERHANDLER_MODALPANEL);
 
+// What size the modal form asks for: a number is a width, a name is a preset,
+// an object names each axis in numbers or 'full'. The viewport still bounds it.
+function MODALFORMDIMENSION(DIMENSION, VIEWPORT) {
+  var MAXW = Math.max(240, VIEWPORT.WIDTH - 48);
+  var MAXH = Math.max(160, VIEWPORT.HEIGHT - 48);
+  var WIDTH = Math.min(440, MAXW);
+  var HEIGHT = null;
+  var NAME = (typeof DIMENSION === 'string') ? DIMENSION : '';
+  if (NAME === 'narrow') WIDTH = 320;
+  else if (NAME === 'normal') WIDTH = 440;
+  else if (NAME === 'wide') WIDTH = 640;
+  else if (NAME === 'full') WIDTH = MAXW;
+  else {
+    var GIVEN = (DIMENSION && typeof DIMENSION === 'object') ? DIMENSION : null;
+    if (typeof DIMENSION === 'number' && isFinite(DIMENSION) && DIMENSION > 0) WIDTH = DIMENSION;
+    if (GIVEN !== null) {
+      var W = (GIVEN.width !== undefined) ? GIVEN.width : GIVEN.WIDTH;
+      var H = (GIVEN.height !== undefined) ? GIVEN.height : GIVEN.HEIGHT;
+      if (W === 'full' || W === 'viewport' || W === true) WIDTH = MAXW;
+      else if (typeof W === 'number' && isFinite(W) && W > 0) WIDTH = W;
+      if (H === 'full' || H === 'viewport' || H === true) HEIGHT = MAXH;
+      else if (typeof H === 'number' && isFinite(H) && H > 0) HEIGHT = H;
+    }
+  }
+  return {
+    WIDTH: Math.max(1, Math.min(Math.round(WIDTH), MAXW)),
+    HEIGHT: (HEIGHT === null) ? null : Math.max(1, Math.min(Math.round(HEIGHT), MAXH))
+  };
+}
+
 function RENDERHANDLER_MODALFORM(ENV, ARGS) {
   var ID = String(ARGS.ID);
   var HOSTID = CONTAINERSUFFIX(ID, '-host');
@@ -1028,7 +1061,12 @@ function RENDERHANDLER_MODALFORM(ENV, ARGS) {
     CONTAINERFIELDIDLIST(ID, SPEC));
   var VIEWPORT = CONTAINERVIEWPORT(ARGS.VIEWPORT);
   var OPEN = ARGS.OPEN !== false;
-  var FORMWIDTH = Math.min(440, Math.max(240, VIEWPORT.WIDTH - 48));
+  var DIMS = MODALFORMDIMENSION(ARGS.DIMENSION, VIEWPORT);
+  var FORMWIDTH = DIMS.WIDTH;
+  var FORMEXPLICITHEIGHT = DIMS.HEIGHT;
+  var BACKDROPBG = (typeof ARGS.BG === 'string' && ARGS.BG.length > 0)
+    ? ARGS.BG : ('rgba(0, 0, 0, ' + String(LEVEL) + ')');
+  var FORMBG = (typeof ARGS.BACKGROUND === 'string') ? ARGS.BACKGROUND : null;
   // the stack is drawn once at its member widths so the form's content can be
   // measured where it will sit, then drawn again with the measured geometry
   var LAYER = [
@@ -1038,11 +1076,11 @@ function RENDERHANDLER_MODALFORM(ENV, ARGS) {
     { ID: CLOSEID, PARENT: HOSTID, X: 0, Y: 0, WIDTH: 32, HEIGHT: 32, Z: 43, TAG: 'button' },
     { ID: STATUSID, PARENT: HOSTID, X: 0, Y: 0, WIDTH: FORMWIDTH, Z: 44, TAG: 'p' }
   ];
+  if (FORMEXPLICITHEIGHT !== null) LAYER[1].HEIGHT = FORMEXPLICITHEIGHT;
   if (WANTBACKDROP) {
     LAYER.unshift({
       ID: BACKDROPID, X: 0, Y: 0, WIDTH: VIEWPORT.WIDTH, HEIGHT: VIEWPORT.HEIGHT,
-      Z: 40, FIXED: true, TAG: 'div',
-      BACKGROUND: 'rgba(0, 0, 0, ' + String(LEVEL) + ')'
+      Z: 40, FIXED: true, TAG: 'div', BACKGROUND: BACKDROPBG
     });
   }
   DRAWOBJECTS(LAYER);
@@ -1059,12 +1097,14 @@ function RENDERHANDLER_MODALFORM(ENV, ARGS) {
   STATUS.setAttribute('role', 'status');
   STATUS.setAttribute('aria-live', 'polite');
   if (DIM) DIM.setAttribute('aria-hidden', 'true');
-  var FORMHEIGHT = CONTAINERCONTENTHEIGHT(FORM);
+  var FORMHEIGHT = (FORMEXPLICITHEIGHT !== null) ? FORMEXPLICITHEIGHT : CONTAINERCONTENTHEIGHT(FORM);
   var FORMX = Math.max(0, Math.round((VIEWPORT.WIDTH - FORMWIDTH) / 2));
   var FORMY = Math.max(16, Math.round((VIEWPORT.HEIGHT - FORMHEIGHT) / 2));
+  var FORMRECORD = { ID: FORMID, PARENT: HOSTID, X: FORMX, Y: FORMY, WIDTH: FORMWIDTH, HEIGHT: FORMHEIGHT, Z: 42, HIDDEN: !OPEN };
+  if (FORMBG !== null) FORMRECORD.BACKGROUND = FORMBG;
   var RECORDS = [
     { ID: HOSTID, X: 0, Y: 0, WIDTH: VIEWPORT.WIDTH, HEIGHT: VIEWPORT.HEIGHT, Z: 41, FIXED: true, HIDDEN: !OPEN },
-    { ID: FORMID, PARENT: HOSTID, X: FORMX, Y: FORMY, WIDTH: FORMWIDTH, HEIGHT: FORMHEIGHT, Z: 42, HIDDEN: !OPEN },
+    FORMRECORD,
     { ID: CLOSEID, PARENT: HOSTID, X: FORMX + FORMWIDTH - 36, Y: Math.max(8, FORMY - 44),
       WIDTH: 32, HEIGHT: 32, Z: 43, HIDDEN: !OPEN },
     { ID: STATUSID, PARENT: HOSTID, X: FORMX, Y: FORMY + FORMHEIGHT + 12, WIDTH: FORMWIDTH, Z: 44, HIDDEN: !OPEN }
@@ -1073,7 +1113,7 @@ function RENDERHANDLER_MODALFORM(ENV, ARGS) {
     RECORDS.unshift({
       ID: BACKDROPID, X: 0, Y: 0, WIDTH: VIEWPORT.WIDTH, HEIGHT: VIEWPORT.HEIGHT,
       Z: 40, FIXED: true, TAG: 'div', HIDDEN: !OPEN,
-      BACKGROUND: 'rgba(0, 0, 0, ' + String(LEVEL) + ')'
+      BACKGROUND: BACKDROPBG
     });
   }
   DRAWOBJECTS(RECORDS);
@@ -1161,7 +1201,13 @@ function RENDERHANDLER_MODALFORM(ENV, ARGS) {
               title: (SPEC.title || ''), titleid: TITLEID, fieldids: FIELDIDS.slice(),
               elementids: ELEMENTIDS.slice(),
               fields: (SPEC.fields && typeof SPEC.fields.length === 'number') ? SPEC.fields.length : 0,
-              elements: ELEMENTS },
+              elements: ELEMENTS,
+              dimension: { width: FORMWIDTH, height: FORMHEIGHT },
+              bg: WANTBACKDROP ? BACKDROPBG : null,
+              background: FORMBG },
+    DIMENSION: { WIDTH: FORMWIDTH, HEIGHT: FORMHEIGHT },
+    BG: WANTBACKDROP ? BACKDROPBG : null,
+    BACKGROUND: FORMBG,
     FIELDIDS: FIELDIDS.slice(),
     ELEMENTIDS: ELEMENTIDS.slice(),
     ELEMENTS: ELEMENTS,

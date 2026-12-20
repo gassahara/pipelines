@@ -33,8 +33,13 @@ below|next-to|behind|front-of, target, gap}), axis ('x-first'|'y-first'). Others
 rect objects or id strings resolved from census relations. layoutrectify outputs: rectifiedid,
 rectifiedobject, rectifiedcontext, rectifiedrelations, rectifiedreport (conforms, passes,
 applied, violations, termination CONVERGED|STALLED|EXHAUSTED).
-panelayout properties: id, shape ('row'|'column'), viewport, height ('viewport' or number),
-force. Its viewport prop resolves from a declared input; height 'viewport' is literal.
+panelayout properties: id, stack ('row'|'column'), viewport, rect ({height:'viewport'} or numbers),
+against, relation, force. Its viewport prop resolves from a declared input; rect is JS geometry.
+
+modalform properties: objectname, spec, open, closeon, focus, inert, backdrop, dimension, bg,
+background, transformers, viewport, parent. `dimension` is a width number, a preset
+('narrow'|'normal'|'wide'|'full') or {width, height} in pixels or 'full'; `bg` (or `BG`) is the backdrop
+fill and `background` is the modal form fill. Both are plain colour strings, never CSS order.
 modalform spec fields read keys: id, label, name, control ('input'|'select'|'button'|...),
 type, value, disabled, required, options [{value, label}], group, inputmode, size; title and
 submit. Fields render one element each; SPEC.actions is ignored.
