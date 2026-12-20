@@ -113,6 +113,9 @@ function CONTAINERCLEAR(ID) {
 }
 
 var CONTAINERPANELS = {};
+// Object id -> the element it built (panel-, pane- or modal root): one lookup,
+// no naming guesswork, so a paneid that differs from its block id still settles.
+var PANELROOTS = {};
 
 // ---- the screen ------------------------------------------------------
 // Geometry arrives as values and leaves as drawn records: an object keeps
@@ -514,6 +517,7 @@ function RENDERHANDLER_PANELBUILD(ENV, ARGS) {
     WIDTH: RECT.WIDTH, HEIGHT: (WANTEDHEIGHT === null) ? 0 : WANTEDHEIGHT, Z: RECT.Z, TAG: 'div'
   }]);
   CONTAINERPANELS[String(PANELID)] = { COLUMNS: 1, GAP: GAP, SHAPE: STACK };
+  PANELROOTS[String(ID)] = PANELID;
   return { RESPONSE: {
     APPLIED: true, PANELID: PANELID, SHAPE: STACK, ROLE: ROLE,
     MAXWIDTH: RECT.WIDTH, GAP: GAP, HEIGHT: WANTEDHEIGHT, COLUMNS: 1, PARENTID: PARENTID,
@@ -538,6 +542,7 @@ function RENDERHANDLER_PANEBUILD(ENV, ARGS) {
   CONTAINERCLEAR(PANEID);
   var PANE = CONTAINERENSURE(PANEID, 'div', PANELID);
   if (!PANE) return SKIPPEDELEMENT(PANELID);
+  PANELROOTS[String(ID)] = PANEID;
   var SPEC = (ARGS.SPEC && typeof ARGS.SPEC === 'object') ? ARGS.SPEC : {};
   var SOURCE = (typeof SPEC.content === 'string') ? SPEC.content : '';
   var WRITTEN = CONTAINERAPPLYTRANSFORMERS(SOURCE, ARGS.TRANSFORMERS, []);
@@ -677,14 +682,20 @@ var CONTAINERROOTFORMS = Object.freeze({
   pane: Object.freeze(['-pane', '-panel'])
 });
 function PANELROOT(ID, KIND) {
+  var KEY = String(ID);
+  if (typeof PANELROOTS[KEY] === 'string' && document.getElementById(PANELROOTS[KEY]) !== null) return PANELROOTS[KEY];
+  var SURFACE = PANELSURFACES[KEY];
+  if (SURFACE && SURFACE.PARTS && typeof SURFACE.PARTS.panel === 'string' && document.getElementById(SURFACE.PARTS.panel) !== null) {
+    return SURFACE.PARTS.panel;
+  }
   var FORMS = CONTAINERROOTFORMS[String(KIND || '')] || CONTAINERROOTFORMS.panel;
   var INDEX = -1;
   while (INDEX < FORMS.length) {
-    var CANDIDATE = (INDEX < 0) ? String(ID) : CONTAINERSUFFIX(ID, FORMS[INDEX]);
+    var CANDIDATE = (INDEX < 0) ? KEY : CONTAINERSUFFIX(KEY, FORMS[INDEX]);
     if (document.getElementById(CANDIDATE) !== null) return CANDIDATE;
     INDEX = INDEX + 1;
   }
-  return String(ID);
+  return KEY;
 }
 
 var PANELMEASURETYPE = messagetype('PANELMEASURE', {
