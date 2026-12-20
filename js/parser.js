@@ -7210,9 +7210,12 @@ function CONTAINEROBJECT(KIND, ID, REPLY, NAME) {
     OBJECT.rows = REPLY.ROWS || {};
     OBJECT.formelement = REPLY.FORMELEMENT || null;
     OBJECT.hostelement = REPLY.HOSTELEMENT || null;
+    OBJECT.backdropelement = REPLY.BACKDROPELEMENT || null;
     OBJECT.closeelement = REPLY.CLOSEELEMENT || null;
     OBJECT.statuselement = REPLY.STATUSELEMENT || null;
     OBJECT.formid = REPLY.FORMID || null;
+    OBJECT.titleid = (REPLY.OBJECT && typeof REPLY.OBJECT.titleid === 'string')
+      ? REPLY.OBJECT.titleid : null;
   }
   return OBJECT;
 }

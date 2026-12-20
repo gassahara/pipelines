@@ -4,6 +4,8 @@
 //  - RENDERACTOR live DOM object (GETELEMENT + domquery getelement)
 //  - new block types: styler, layout (object + ordered array parametrisation),
 //    styleoptimize/layoutoptimize, writerapply
+//  - modalform shape: spec -> id + object of every spec'd element on the
+//    general object, with no implicit submit rendered
 window.testrootinit = function (opts) {
   function runone(name, stage, baseenv) {
     var p = pipeline('test', name, { baseenv: baseenv || {} });
@@ -160,6 +162,69 @@ window.testrootinit = function (opts) {
       })
       .then(function (envwr) {
         probes.writerapply = envwr.written === true && envwr.targetid === 'probe';
+        // --- modalform shape: a spec returns the id and object of every spec'd
+        // element plus the general object; no implicit submit is rendered ---
+        var modalstage = appendblock(makestage('modst', {}), makeblock('formprobe', 'modalform', null, {
+          command: { properties: {
+            objectname: 'formprobe',
+            closeon: ['close', 'escape'],
+            spec: {
+              title: 'Probe form',
+              fields: [
+                { id: 'probeuser', label: 'user', name: 'user', control: 'input', type: 'text' },
+                { id: 'probeok', label: 'ok', control: 'button' }
+              ]
+            }
+          } },
+          inputs: [],
+          outputs: {
+            formprobe: 'object', formprobeid: 'string', formprobeformid: 'string', formprobetitleid: 'string',
+            formprobeelementids: 'array', formprobeelements: 'array', formprobefields: 'object',
+            formprobelabels: 'object', formproberows: 'object', formprobeall: 'object',
+            modalformid: 'string', modalformobject: 'object', modalparts: 'object'
+          },
+          allowundefinedinputs: true
+        }));
+        return runone('modalpipeline', modalstage, {});
+      })
+      .then(function (envmodal) {
+        var ids = Array.isArray(envmodal.formprobeelementids) ? envmodal.formprobeelementids : [];
+        var all = envmodal.formprobeall || {};
+        var fields = envmodal.formprobefields || {};
+        var labels = envmodal.formprobelabels || {};
+        var rows = envmodal.formproberows || {};
+        var general = envmodal.formprobe;
+        var nosubmit = true;
+        Object.keys(all).forEach(function (key) {
+          var el = all[key];
+          if (!el || typeof el !== 'object') return;
+          if (el.tagName === 'INPUT' && el.getAttribute('type') === 'submit') nosubmit = false;
+          if (el.tagName === 'BUTTON' && el.getAttribute('type') !== 'button') nosubmit = false;
+        });
+        probes.modalform = !!(
+          envmodal.formprobeid === 'formprobe' &&
+          envmodal.formprobeformid === 'formprobe-form' &&
+          envmodal.formprobetitleid === 'formprobe-form-title' &&
+          envmodal.modalformid === 'formprobe' &&
+          envmodal.modalformobject === general &&
+          ids.indexOf('probeuser') !== -1 &&
+          ids.indexOf('probeok') !== -1 &&
+          ids.indexOf('probeuser-row') !== -1 &&
+          ids.indexOf('probeuser-label') !== -1 &&
+          ids.indexOf('formprobe-form-title') !== -1 &&
+          ids.indexOf('formprobe-close') !== -1 &&
+          ids.indexOf('formprobe-status') !== -1 &&
+          fields.probeuser && fields.probeok &&
+          labels.probeuser && rows.probeuser &&
+          all.probeuser && all.probeok &&
+          general && general.titleid === 'formprobe-form-title' &&
+          general.formid === 'formprobe-form' &&
+          general.fields === fields &&
+          general.elements === all &&
+          typeof general.fields.probeok.focus === 'function' &&
+          Array.isArray(general.elementids) && general.elementids.length === ids.length &&
+          envmodal.modalparts && envmodal.modalparts.form === 'formprobe-form' &&
+          nosubmit);
         var typedreject = false;
         try { compileblock(makeblock('badstyler', 'styler', null, { params: { fn: 'not-a-function' } }), {}, makecompilerconstants({}), {}); }
         catch (terr) { typedreject = String(terr && terr.message ? terr.message : terr).indexOf('BLOCKPARAMS') !== -1; }
@@ -170,7 +235,8 @@ window.testrootinit = function (opts) {
         var allprobes = probes.styled && probes.routed && probes.blockref && probes.stageref &&
           probes.bootstage && probes.asyncruntype && probes.triggervariablecompile &&
           probes.varmonitorregistered && probes.varmonitorfired &&
-          probes.livedom && probes.styler && probes.layout && probes.styleoptimize && probes.writerapply && probes.typedinterface && probes.optimizergrammar;
+          probes.livedom && probes.styler && probes.layout && probes.styleoptimize && probes.writerapply && probes.typedinterface && probes.optimizergrammar &&
+          probes.modalform;
         return {
           ok: env0.answer === 42 && allprobes === true,
           answer: env0.answer,

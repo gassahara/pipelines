@@ -11,6 +11,81 @@ var ROOT = path.resolve(__dirname, '..');
 var JSROOT = path.join(ROOT, 'js');
 var QUIET = process.argv.indexOf('--quiet') !== -1;
 
+// Minimal markup materialiser for the stub DOM: a descent walk over the tag
+// string (no regex) so innerHTML writes become live children the container
+// handlers can find with CONTAINERFINDBYID.
+var STUBVOIDTAGS = { input: true, br: true, img: true, hr: true, meta: true, link: true };
+
+function stubtextnode(parent, text) {
+  if (!text) return;
+  parent.childNodes.push({ nodeType: 3, textContent: text, parentNode: parent });
+  parent.textContent += text;
+}
+
+function stubattrvalue(source, start) {
+  var quote = source.charAt(start);
+  if (quote === '"' || quote === "'") {
+    var close = source.indexOf(quote, start + 1);
+    if (close === -1) return { value: source.slice(start + 1), next: source.length };
+    return { value: source.slice(start + 1, close), next: close + 1 };
+  }
+  var end = start;
+  while (end < source.length && source.charAt(end) !== ' ' && source.charAt(end) !== '\t' && source.charAt(end) !== '\n') end += 1;
+  return { value: source.slice(start, end), next: end };
+}
+
+function stubmaterialize(el, markup) {
+  el.children.length = 0;
+  el.childNodes.length = 0;
+  el.textContent = '';
+  var source = String(markup === undefined || markup === null ? '' : markup);
+  var stack = [el];
+  var pos = 0;
+  while (pos < source.length) {
+    var lt = source.indexOf('<', pos);
+    if (lt === -1) break;
+    if (lt > pos) stubtextnode(stack[stack.length - 1], source.slice(pos, lt));
+    if (source.charAt(lt + 1) === '/') {
+      var closegt = source.indexOf('>', lt);
+      if (stack.length > 1) stack.pop();
+      pos = closegt === -1 ? source.length : closegt + 1;
+      continue;
+    }
+    var gt = source.indexOf('>', lt);
+    if (gt === -1) break;
+    var inner = source.slice(lt + 1, gt);
+    var selfclose = false;
+    if (inner.charAt(inner.length - 1) === '/') {
+      selfclose = true;
+      inner = inner.slice(0, inner.length - 1);
+    }
+    var cursor = 0;
+    while (cursor < inner.length && inner.charAt(cursor) !== ' ' && inner.charAt(cursor) !== '\t' && inner.charAt(cursor) !== '\n') cursor += 1;
+    var tag = inner.slice(0, cursor);
+    var child = makeelement(tag || 'div');
+    while (cursor < inner.length) {
+      while (cursor < inner.length && (inner.charAt(cursor) === ' ' || inner.charAt(cursor) === '\t' || inner.charAt(cursor) === '\n')) cursor += 1;
+      if (cursor >= inner.length) break;
+      var keystart = cursor;
+      while (cursor < inner.length && inner.charAt(cursor) !== '=' && inner.charAt(cursor) !== ' ' && inner.charAt(cursor) !== '\t' && inner.charAt(cursor) !== '\n') cursor += 1;
+      var key = inner.slice(keystart, cursor);
+      var value = '';
+      if (inner.charAt(cursor) === '=') {
+        var got = stubattrvalue(inner, cursor + 1);
+        value = got.value;
+        cursor = got.next;
+      }
+      if (key.length > 0) child.setAttribute(key, value);
+    }
+    var parent = stack[stack.length - 1];
+    parent.children.push(child);
+    parent.childNodes.push(child);
+    child.parentNode = parent;
+    if (!selfclose && !STUBVOIDTAGS[tag]) stack.push(child);
+    pos = gt + 1;
+  }
+}
+
 function makeelement(tag) {
   var el = {
     tagName: String(tag || 'div').toUpperCase(),
@@ -22,7 +97,6 @@ function makeelement(tag) {
     parentNode: null,
     dataset: {},
     textContent: '',
-    innerHTML: '',
     value: '',
     classList: { add: function () {}, remove: function () {}, toggle: function () {}, contains: function () { return false; } },
     appendChild: function (c) { this.children.push(c); this.childNodes.push(c); c.parentNode = this; return c; },
@@ -51,6 +125,25 @@ function makeelement(tag) {
     cloneNode: function () { return makeelement(tag); },
     firstChild: null
   };
+  // input/button `type` reflects to the attribute, the way the DOM does it, so
+  // `el.type = 'button'` is visible to getAttribute('type').
+  var typevalue = '';
+  Object.defineProperty(el, 'type', {
+    get: function () { return typevalue; },
+    set: function (value) { typevalue = String(value === undefined || value === null ? '' : value); this.attributes.type = typevalue; },
+    enumerable: true,
+    configurable: true
+  });
+  var markup = '';
+  Object.defineProperty(el, 'innerHTML', {
+    get: function () { return markup; },
+    set: function (value) {
+      markup = String(value === undefined || value === null ? '' : value);
+      stubmaterialize(el, markup);
+    },
+    enumerable: true,
+    configurable: true
+  });
   return el;
 }
 
