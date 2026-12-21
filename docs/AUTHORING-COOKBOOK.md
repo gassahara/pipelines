@@ -258,6 +258,7 @@ All remaining consumer-facing block types (`js/factory/blockcompiler.js`, `js/fa
   - `makeblock(id, 'loader', function (properties, state) { return keepPolling; }, { inputs, interval, timeout, markup })`. `[FRAMEWORK internal]` Shows `LOADINGINDICATOR`, polls in background, hides when predicate returns falsy or `timeout` elapses.
 - **`captureerror`** (`makecaptureerror(wrappedBlock, policyFn)`, `js/factory/blockcompilers.js`):
   - Wraps a block with a policy receiving `{ ERROR, DIAGNOSTIC, ENV, ATTEMPT, TARGETID }` and returning `'retry'`, `'continue'`, or anything else to abort.
+  - Every failed attempt writes `msg.DIAGNOSTIC` into the pipeline env as `<blockid>refusal` before the policy decides — a triggervalue monitor watching that name can show a failure region (remember to clear it, or an identical later failure will not re-fire). A `'continue'` resolves the block with an empty result, so the stage's later blocks run with the wrapped block's outputs undefined — guard their inputs. The diagnostic can be circular (a debug trace may reference the env): compare a flat signature of its fields, never a serialization of the whole object.
 - **`canonical`** (`js/factory/blockcompilersblocks.js`):
   - Behaviour returns `{ values: [...], format?, rules? }`. `[FRAMEWORK internal]` Converts via `RENDERACTOR` `CANONICAL`, converges via `txconvert` (<= 8 passes), and asserts `tx.assertnormal`.
 - **`assertion`** (`js/factory/blockcompilersblocks.js` + `makecontract` in `js/factory/contract.js`):
