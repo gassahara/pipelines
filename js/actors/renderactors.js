@@ -285,14 +285,41 @@ function TRIGGERMAPOF(EVENTSLICE) {
   return GETTRIGGERMAP(EVENTSLICE.TRIGGERS);
 }
 
+// [Actor] EVENTACTOR never reads the world map's state: it asks for it once, by
+// message, and keeps the snapshot the world map pushes on every change. The
+// request is made when a trigger registers — never at boot — so an idle EVENTACTOR
+// exchanges no messages at all.
+var EVENTWORLDSNAPSHOT = { current: null, requested: false };
+
+function OBSERVEWORLDMAPONCE() {
+  if (EVENTWORLDSNAPSHOT.requested) return;
+  EVENTWORLDSNAPSHOT.requested = true;
+  SENDINSTRUCTION('WORLDMAPACTOR', 'OBSERVE', {
+    OBSERVER: function (ENV) { EVENTWORLDSNAPSHOT.current = ENV; }
+  });
+}
+
+// [Actor] A pipeline's env is one slot in the world: this is the only variable a
+// fired stage walks, and the only one a value monitor watches.
+function PIPELINEENVOF(PIPELINEID) {
+  var WORLD = EVENTWORLDSNAPSHOT.current;
+  if (WORLD !== null && WORLD.PIPELINES && typeof WORLD.PIPELINES === 'object' &&
+      WORLD.PIPELINES[PIPELINEID] !== undefined) {
+    return WORLD.PIPELINES[PIPELINEID];
+  }
+  return {};
+}
+
 function TRIGGERFIRE(RECORD, PAYLOAD) {
+  // [Actor] The fired stage acts on the pipeline's env as it is now, not as it was
+  // when the trigger was registered.
   var EVENTTRIGGERPAYLOAD = {
     PIPELINEID: RECORD.PIPELINEID,
     STAGEID: RECORD.STAGEID,
     STAGEPATH: RECORD.STAGEPATH,
     EVENTPAYLOAD: PAYLOAD,
     STAGE: RECORD.STAGE,
-    ENV: RECORD.ENV,
+    ENV: PIPELINEENVOF(RECORD.PIPELINEID),
     OPTIONS: RECORD.OPTIONS
   };
   EVENTMONITORRECORD(PAYLOAD && PAYLOAD.KIND, PAYLOAD && PAYLOAD.TYPE,
@@ -405,7 +432,7 @@ function ENSUREEVENTOBSERVER(EVENTSLICE) {
             TARGETID: TARGETID, TIMESTAMP: Date.now()
           },
           STAGE: METADATA.STAGE,
-          ENV: METADATA.ENV,
+          ENV: PIPELINEENVOF(CONSUMER.PIPELINEID),
           OPTIONS: METADATA.OPTIONS
         }, null, 'EVENTACTOR');
       });
@@ -482,7 +509,6 @@ function EVENTHANDLER_REGISTEREVENTLISTENER(ENV, ARGS) {
     MINHEIGHTDELTA: TRIGGER.MINHEIGHTDELTA,
     LASTVIEWPORT: null,
     STAGE: ARGS.STAGE,
-    ENV: ARGS.ENV || {},
     OPTIONS: ARGS.OPTIONS || {},
     FIRECOUNT: 0
   };
@@ -600,7 +626,8 @@ var REGISTERVARIABLEMONITORTYPE = messagetype('REGISTERVARIABLEMONITOR', {
   ENV: optionaltype(anytype()),
   VARIABLE: optionaltype(stringtype()),
   CONDITION: optionaltype(anytype()),
-  DELAY: optionaltype(anytype()),
+  INTERVAL: optionaltype(anytype()),
+  TIMEOUT: optionaltype(anytype()),
   READ: optionaltype(anytype())
 });
 
@@ -626,11 +653,18 @@ function EVENTHANDLER_REGISTERVARIABLEMONITOR(ENV, ARGS) {
     ? ARGS.VARIABLE
     : ((typeof TRIGGER.VARIABLE === 'string' && TRIGGER.VARIABLE.length > 0) ? TRIGGER.VARIABLE : (ARGS.SOURCEID || ''));
   var CONDITION = (ARGS.CONDITION !== undefined && ARGS.CONDITION !== null) ? ARGS.CONDITION : (TRIGGER.CONDITION || null);
-  var DELAY = (typeof ARGS.DELAY === 'number' && ARGS.DELAY > 0)
-    ? ARGS.DELAY
-    : ((typeof TRIGGER.DELAY === 'number' && TRIGGER.DELAY > 0) ? TRIGGER.DELAY : 50);
+  var INTERVAL = (typeof ARGS.INTERVAL === 'number' && ARGS.INTERVAL > 0)
+    ? ARGS.INTERVAL
+    : ((typeof TRIGGER.INTERVAL === 'number' && TRIGGER.INTERVAL > 0) ? TRIGGER.INTERVAL : null);
+  var TIMEOUT = (typeof ARGS.TIMEOUT === 'number' && ARGS.TIMEOUT > 0)
+    ? ARGS.TIMEOUT
+    : ((typeof TRIGGER.TIMEOUT === 'number' && TRIGGER.TIMEOUT > 0) ? TRIGGER.TIMEOUT : null);
   var READ = (typeof ARGS.READ === 'function') ? ARGS.READ : null;
   if (!VARIABLE) return { ENV: NEXTENV, RESPONSE: { error: '[registervariablemonitor] variable name required' } };
+  if (INTERVAL === null) return { ENV: NEXTENV, RESPONSE: { error: '[registervariablemonitor] interval is required' } };
+  // [Actor] The monitor watches the pipeline's env, so the world map is asked for
+  // its changes here — at registration, never at boot.
+  OBSERVEWORLDMAPONCE();
   var KEY = TRIGGERKEY(ARGS.PIPELINEID, ARGS.STAGEID, ARGS.CONTROL && ARGS.CONTROL.trigger && ARGS.CONTROL.trigger.id ? ARGS.CONTROL.trigger.id : ARGS.STAGEID);
   var PREVIOUS = GETTRIGGERMAP(EVENTSLICE.TRIGGERS)[KEY] || null;
   if (PREVIOUS && typeof PREVIOUS.CANCEL === 'function') PREVIOUS.CANCEL();
@@ -638,14 +672,31 @@ function EVENTHANDLER_REGISTERVARIABLEMONITOR(ENV, ARGS) {
     KEY: KEY, PIPELINEID: ARGS.PIPELINEID, STAGEID: ARGS.STAGEID, STAGEPATH: ARGS.STAGEPATH || [],
     KIND: 'variable', VARIABLE: VARIABLE, EVENT: 'variable', SOURCEID: VARIABLE, DOMEVENT: null,
     STAGE: (ARGS.STAGE && typeof ARGS.STAGE === 'object') ? ARGS.STAGE : {},
-    ENV: ARGS.ENV || {}, OPTIONS: ARGS.OPTIONS || {}, FIRECOUNT: 0, LAST: false
+    OPTIONS: ARGS.OPTIONS || {}, FIRECOUNT: 0, LAST: false,
+    INTERVAL: INTERVAL, TIMEOUT: TIMEOUT, TIMER: null, CANCELLED: false,
+    EXPIRES: (TIMEOUT === null) ? null : (Date.now() + TIMEOUT)
   };
+  RECORD.CANCEL = function() {
+    RECORD.CANCELLED = true;
+    if (RECORD.TIMER !== null) { clearTimeout(RECORD.TIMER); RECORD.TIMER = null; }
+    if (typeof UNREGISTERTRIGGER === 'function') UNREGISTERTRIGGER(EVENTSLICE.TRIGGERS, KEY);
+  };
+  // [Actor] A monitor tick is an actor task: look at the pipeline's env — the
+  // snapshot the world map pushed — evaluate, and write nothing back; a monitor
+  // observes, it never mutates. One setTimeout per task, armed only because this
+  // monitor was registered.
   var TICK = function() {
+    RECORD.TIMER = null;
+    if (RECORD.CANCELLED) return;
+    if (RECORD.EXPIRES !== null && Date.now() >= RECORD.EXPIRES) {
+      RECORD.CANCEL();
+      return;
+    }
     try {
-      var SNAPSHOT = READ ? READ() : {};
-      var VALUE = VARIABLEVALUEOF(SNAPSHOT, VARIABLE);
+      var PENV = (READ !== null) ? READ() : PIPELINEENVOF(RECORD.PIPELINEID);
+      var VALUE = VARIABLEVALUEOF(PENV, VARIABLE);
       var MET = false;
-      try { MET = VARIABLECONDITIONMET(CONDITION, VALUE, SNAPSHOT); } catch (e) { MET = false; }
+      try { MET = VARIABLECONDITIONMET(CONDITION, VALUE, PENV); } catch (e) { MET = false; }
       if (MET && RECORD.LAST !== true) {
         RECORD.FIRECOUNT += 1;
         TRIGGERFIRE(RECORD, { KIND: 'variable', TYPE: 'variable', VARIABLE: VARIABLE, VALUE: VALUE, TIMESTAMP: Date.now() });
@@ -654,15 +705,12 @@ function EVENTHANDLER_REGISTERVARIABLEMONITOR(ENV, ARGS) {
     } catch (tickerr) {
       RECORD.LAST = false;
     }
-  };
-  RECORD.TIMER = setInterval(TICK, DELAY);
-  RECORD.CANCEL = function() {
-    if (RECORD.TIMER !== null) { clearInterval(RECORD.TIMER); RECORD.TIMER = null; }
-    if (typeof UNREGISTERTRIGGER === 'function') UNREGISTERTRIGGER(EVENTSLICE.TRIGGERS, KEY);
+    if (!RECORD.CANCELLED && RECORD.TIMER === null) RECORD.TIMER = setTimeout(TICK, RECORD.INTERVAL);
   };
   REGISTERTRIGGER(EVENTSLICE.TRIGGERS, KEY, RECORD);
   if (!EVENTSLICE.MONITORS[VARIABLE]) EVENTSLICE.MONITORS[VARIABLE] = [];
   EVENTSLICE.MONITORS[VARIABLE].push(KEY);
+  RECORD.TIMER = setTimeout(TICK, RECORD.INTERVAL);
   return { ENV: NEXTENV, RESPONSE: { REGISTERED: true, KIND: 'variable', VARIABLE: VARIABLE, KEY: KEY } };
 }
 
