@@ -173,7 +173,7 @@ fields (`ANALYSIS.md` §7 P7):
 
 | block type | KIND | TYPE | DOMEVENT | TARGETID | LOCATION | VIEWPORT | DELAY | FIRECOUNT | TIMESTAMP |
 |---|---|---|---|---|---|---|---|---|---|
-| `triggerelement` click/input/change | element | declared event | DOM name | target id | — | — | — | — | ms |
+| `triggerelement` click/input/change | element | declared event | DOM name | nearest id-bearing ancestor-or-self of the target | — | — | — | — | ms |
 | `triggerelement` hover/mouseexit | element | `hover`/`mouseexit` | `mouseenter`/`mouseleave` | `SOURCEID` | — | — | — | — | ms |
 | `triggerwindow` | window | declared event | — | — | — | — | — | — | ms |
 | `triggerlocation` | location | `popstate`/`hashchange` | — | — | `{ HREF }` | — | — | — | ms |

@@ -372,7 +372,7 @@ var recover = appendblock(makestage('recover', {
 
 | block type | attrs | legal values / defaults | fires on |
 |---|---|---|---|
-| `triggerelement` | `sourceid`, `event` (required) | `sourceid` non-empty string; `event` one of `click`, `input`, `change`, `hover`, `mouseexit` | document capture for `click`/`input`/`change` on matching target id; element-bound `mouseenter`/`mouseleave` for `hover`/`mouseexit` |
+| `triggerelement` | `sourceid`, `event` (required) | `sourceid` non-empty string; `event` one of `click`, `input`, `change`, `hover`, `mouseexit` | document capture for `click`/`input`/`change`: the target resolves up to the nearest id-bearing ancestor-or-self, so clicks on the markup inside a button fire the button's trigger; element-bound `mouseenter`/`mouseleave` for `hover`/`mouseexit` |
 | `triggerwindow` | `event` (required) | `resize`, `orientationchange`, `popstate`, `hashchange` | that window event |
 | `triggerlocation` | none | — | `popstate`, `hashchange` (`history.pushState`/`replaceState` fire neither) |
 | `triggerviewport` | `minwidthdelta`, `minheightdelta` (optional) | finite >= 0; defaults `8` and `0` | `resize`/`orientationchange` when `|Δw| >= minwidthdelta` OR `|Δh| >= minheightdelta` (first event only seeds the baseline) |

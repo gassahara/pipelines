@@ -405,8 +405,15 @@ function ENSUREEVENTOBSERVER(EVENTSLICE) {
   loginfo(EVENTSLICE, '[EVENTACTOR]', 'INSTALLING GLOBAL DOM EVENT OBSERVER FOR EVENT STAGES');
 
   var ELEMENTHANDLER = function(EVENT) {
+    // A click lands on the deepest node under the pointer — often the markup
+    // inside a button, not the button itself. The trigger names the element
+    // the author declared, so the target resolves up to the nearest ancestor
+    // that carries an id: the button, or whatever id-bearing object holds
+    // the clicked node.
     var TARGET = EVENT.target;
-    var TARGETID = TARGET && TARGET.id;
+    var IDBEARER = TARGET;
+    while (IDBEARER && !IDBEARER.id) IDBEARER = IDBEARER.parentElement;
+    var TARGETID = IDBEARER ? IDBEARER.id : null;
     var GC = EVENTSLICE.GC;
     if (!TARGETID || !GC) return;
     var LISTFN = (typeof LISTOBJECTS === 'function') ? LISTOBJECTS : function() { return []; };
