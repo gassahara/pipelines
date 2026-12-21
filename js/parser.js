@@ -5042,14 +5042,16 @@ function registereventstage(stage, pipelinename, stagepath, env, options) {
     BRIEFCASE: stage.briefcase || {},
     OPTIONS: options || {}
   };
-  // Variable monitoring: EVENTACTOR polls READ() for the live env and evaluates the
-  // condition function passed with the trigger; no backchannel is used.
+  // Variable monitoring: EVENTACTOR watches the pipeline's env — the slot the
+  // block compiler keeps current in the world map by message. The registration
+  // carries only names and numbers; the values arrive by push, never by a
+  // closure reading another actor's state.
   var MESSAGE = (TRIGGER.KIND === 'variable') ? 'REGISTERVARIABLEMONITOR' : 'REGISTEREVENTLISTENER';
   if (TRIGGER.KIND === 'variable') {
-    payload.READ = function() { return env || {}; };
     payload.VARIABLE = TRIGGER.VARIABLE;
     payload.CONDITION = TRIGGER.CONDITION;
-    payload.DELAY = TRIGGER.DELAY;
+    payload.INTERVAL = TRIGGER.INTERVAL;
+    payload.TIMEOUT = TRIGGER.TIMEOUT;
   }
   return sendandawait('EVENTACTOR', MESSAGE, payload, mailboxresolve('mailboxwaittimeout'), 'EVENTLISTENERREGISTERED')
     .then(function(response) {
@@ -7047,34 +7049,40 @@ TRIGGERLOCATIONCOMPILER.sync = true;
 TRIGGERVIEWPORTCOMPILER.sync = true;
 TRIGGERTIMECOMPILER.sync = true;
 
-// VARIABLE MONITORING trigger: stage runs when a variable meets a condition expression.
-function TRIGGERVARIABLECOMPILER(MERGED, ID, SIG, INHERITED) {
+// VALUE MONITORING trigger: the stage runs when a watched variable meets a condition.
+// interval is required (how often the value is sampled); timeout is optional (after
+// which the monitor cancels itself). A monitor exists only while it is registered.
+function TRIGGERVALUECOMPILER(MERGED, ID, SIG, INHERITED) {
   var VARIABLE = MERGED.variable;
   if (typeof VARIABLE !== 'string' || VARIABLE.length === 0) {
-    throw TRIGGERFAIL('variable', 'variable must be a non-empty string');
+    throw TRIGGERFAIL('value', 'variable must be a non-empty string');
   }
   var CONDITION = MERGED.condition;
   if (CONDITION !== undefined && typeof CONDITION !== 'function') {
-    throw TRIGGERFAIL('variable', 'condition must be a function (value, env) => boolean');
+    throw TRIGGERFAIL('value', 'condition must be a function (value, env) => boolean');
   }
-  if (MERGED.delay !== undefined && (typeof MERGED.delay !== 'number' || !isFinite(MERGED.delay) || MERGED.delay <= 0)) {
-    throw TRIGGERFAIL('variable', 'delay must be a finite number > 0');
+  if (typeof MERGED.interval !== 'number' || !isFinite(MERGED.interval) || MERGED.interval <= 0) {
+    throw TRIGGERFAIL('value', 'interval is required and must be a finite number > 0');
+  }
+  if (MERGED.timeout !== undefined && (typeof MERGED.timeout !== 'number' || !isFinite(MERGED.timeout) || MERGED.timeout <= 0)) {
+    throw TRIGGERFAIL('value', 'timeout must be a finite number > 0');
   }
   var SPEC = Object.freeze({
     KIND: 'variable', VARIABLE: VARIABLE,
     CONDITION: CONDITION || null,
-    DELAY: (MERGED.delay === undefined) ? null : MERGED.delay
+    INTERVAL: MERGED.interval,
+    TIMEOUT: (MERGED.timeout === undefined) ? null : MERGED.timeout
   });
   return function(env) { return { TRIGGER: SPEC }; };
 }
-TRIGGERVARIABLECOMPILER.sync = true;
+TRIGGERVALUECOMPILER.sync = true;
 
 objectblock('triggerelement', ['sourceid','event','source'], { sourceid: 'string', event: 'string', source: 'any' }, TRIGGERELEMENTCOMPILER);
 objectblock('triggerwindow', ['event'], { event: 'string' }, TRIGGERWINDOWCOMPILER);
 objectblock('triggerlocation', [], {}, TRIGGERLOCATIONCOMPILER);
 objectblock('triggerviewport', ['minwidthdelta','minheightdelta'], { minwidthdelta: 'number', minheightdelta: 'number' }, TRIGGERVIEWPORTCOMPILER);
 objectblock('triggertime', ['delay','repeat'], { delay: 'number', repeat: 'boolean' }, TRIGGERTIMECOMPILER);
-objectblock('triggervariable', ['variable','condition','delay'], { variable: 'string', condition: 'function', delay: 'number' }, TRIGGERVARIABLECOMPILER);
+objectblock('triggervalue', ['variable','condition','interval','timeout'], { variable: 'string', condition: 'function', interval: 'number', timeout: 'number' }, TRIGGERVALUECOMPILER);
 // A property string that names a path is made of identifier characters only; a
 // colour like "rgba(15, 23, 42, 0.8)" or "#0b1020" is a value and stays one.
 function PATHLIKE(VALUE) {
