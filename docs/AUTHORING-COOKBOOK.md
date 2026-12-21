@@ -377,6 +377,7 @@ var recover = appendblock(makestage('recover', {
 | `triggerlocation` | none | — | `popstate`, `hashchange` (`history.pushState`/`replaceState` fire neither) |
 | `triggerviewport` | `minwidthdelta`, `minheightdelta` (optional) | finite >= 0; defaults `8` and `0` | `resize`/`orientationchange` when `|Δw| >= minwidthdelta` OR `|Δh| >= minheightdelta` (first event only seeds the baseline) |
 | `triggertime` | `delay` (required), `repeat` (optional) | `delay` finite > 0; `repeat` boolean default `false` | `setTimeout` timer owned by `RENDERACTOR`: one-shot by default, repeats at `delay` ms when `repeat: true` |
+| `triggervalue` | `variable` (required), `interval` (required), `condition` (optional), `timeout` (optional) | `variable` non-empty path string; `interval` finite > 0; `timeout` finite > 0; `condition` `(value, env) => boolean` (absent = value is not null/undefined/false) | `EVENTACTOR` samples the world map's `variable` path every `interval` ms and fires the stage on each false→true transition of `condition`; with `timeout` the monitor cancels itself `timeout` ms after registration |
 
 Example — element hover (`#editor` must exist in DOM when the stage registers):
 
@@ -429,11 +430,13 @@ Common fields: `KIND`, `TYPE`, `TIMESTAMP`.
 - `triggerlocation`: adds `LOCATION: { HREF }`
 - `triggerviewport`: adds `VIEWPORT: { WIDTH, HEIGHT }`
 - `triggertime`: adds `DELAY`, `FIRECOUNT` (starts at `1`)
+- `triggervalue`: adds `VARIABLE`, `VALUE` (the sampled world-map value)
 
 **What FRAMEWORK owns (`[FRAMEWORK internal]`):**
 - `js/factory/blockcompilerstriggers.js` compiles trigger blocks purely into frozen `TRIGGER` specs.
 - `RENDERACTOR` (`js/actors/renderactorevents.js`, `js/actors/renderactorhandlerio.js`) owns all `document`, `window`, element, and `setTimeout` listeners, keyed by `PIPELINEID + '\u0000' + STAGEID + '\u0000' + BLOCKID` (re-registering replaces the prior record; one-shot `triggertime` timers auto-remove after firing; `RENDERACTOR` also exposes `UNREGISTERTRIGGER` at the actor/host level for explicit cancellation).
-- Every fire sends `EVENTTRIGGERED` to `HYPERVISORACTOR` (`js/actors/hypervisoractor.js`), which runs the stage on a shallow copy of the registration `env` (`ISOLATEDENV`) with `triggerevent` attached — so prior pipeline writes are visible, and the fired stages own writes are discarded.
+- Every fire sends `EVENTTRIGGERED` to `HYPERVISORACTOR` (`js/actors/drawing.js`), which runs the stage on a shallow copy of the **current world map** (`ISOLATEDENV`) with `triggerevent` attached — the trigger record holds no env copy, so the fired stage sees prior pipeline writes; the walk's own writes are published back to the world map when it settles.
+- `triggervalue` monitors are owned by `EVENTACTOR` (`js/actors/renderactors.js` `REGISTERVARIABLEMONITOR`): the record is armed only when the trigger registers (no boot timer), each tick is a `setTimeout` task that reads the world map and evaluates `condition`, and `timeout` cancels the monitor.
 - Layout triggers (`RENDERRELAYOUTAFTER` / `RENDERRELAYOUTWATCH` in `js/actors/renderactorrelayout.js`) are a separate `RENDERACTOR` internal mechanism and do not fire pipeline `EVENT` stages.
 
 **Failure messages you can meet:**
@@ -442,6 +445,7 @@ Common fields: `KIND`, `TYPE`, `TIMESTAMP`.
 - `[trigger:window] event must be one of resize, orientationchange, popstate, hashchange`
 - `[trigger:viewport] minwidthdelta must be a finite number >= 0` / `minheightdelta must be a finite number >= 0`
 - `[trigger:time] delay must be a finite number > 0` / `repeat must be a boolean`
+- `[trigger:value] variable must be a non-empty string` / `condition must be a function (value, env) => boolean` / `interval is required and must be a finite number > 0` / `timeout must be a finite number > 0`
 - `[registereventstage] EVENT stage control.trigger must be a block value`
 - `[registereventstage] trigger block <id> produced no trigger`
 - `[registereventstage] EVENT stage missing sourceid/event` (legacy form)

@@ -179,12 +179,17 @@ fields (`ANALYSIS.md` §7 P7):
 | `triggerlocation` | location | `popstate`/`hashchange` | — | — | `{ HREF }` | — | — | — | ms |
 | `triggerviewport` | viewport | `resize`/`orientationchange` | — | — | — | `{ WIDTH, HEIGHT }` | — | — | ms |
 | `triggertime` | time | `time` | — | — | — | — | `DELAY` | from 1 | ms |
+| `triggervalue` | variable | `variable` | — | — | — | — | — | — | ms |
 
-**Fired walk and env channel.** `HYPERVISORBEHAVIOREVENTTRIGGERED` (`js/actors/hypervisoractor.js:280-304`)
-shallow-copies `ARGS.ENV` into `ISOLATEDENV`, shallow-copies `ARGS.EVENTPAYLOAD` into `COPY`, sets
+`triggervalue` adds `VARIABLE` and `VALUE` (the sampled world-map value). `interval` is required; `timeout`
+cancels the monitor; the monitor's `setTimeout` is armed by the registration itself, never at boot.
+
+**Fired walk and env channel.** `HYPERVISORBEHAVIOREVENTTRIGGERED` (`js/actors/drawing.js`)
+shallow-copies the current world map into `ISOLATEDENV`, shallow-copies `ARGS.EVENTPAYLOAD` into `COPY`, sets
 `ISOLATEDENV.triggerevent = COPY`, walks `orchestratestage(ARGS.STAGE, ARGS.PIPELINEID || 'event', ISOLATEDENV,
-ARGS.STAGEPATH || [], ARGS.OPTIONS || {}, true)`, and returns a copy of the resolved env. The input env is not
-mutated; the fired run's writes are discarded. Blocks in the fired stage read the payload from `inputs.triggerevent`.
+ARGS.STAGEPATH || [], ARGS.OPTIONS || {}, true)`, and returns the resolved env, which the dispatcher publishes back
+to the world map. Blocks in the fired stage read the payload from `inputs.triggerevent`. Trigger records hold no
+env copy: `TRIGGERFIRE` reads the world map at fire time.
 
 ---
 
