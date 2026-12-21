@@ -181,8 +181,12 @@ fields (`ANALYSIS.md` §7 P7):
 | `triggertime` | time | `time` | — | — | — | — | `DELAY` | from 1 | ms |
 | `triggervalue` | variable | `variable` | — | — | — | — | — | — | ms |
 
-`triggervalue` adds `VARIABLE` and `VALUE` (the sampled world-map value). `interval` is required; `timeout`
-cancels the monitor; the monitor's `setTimeout` is armed by the registration itself, never at boot.
+`triggervalue` adds `VARIABLE` and `VALUE` (the sampled value from the pipeline's env slot —
+`worldmap.PIPELINES.<pipeline>`, the slot the block compiler keeps current). `interval` is required; `timeout`
+cancels the monitor; the monitor's `setTimeout` is armed by the registration itself, never at boot. Conditions
+and stamp bodies are self-contained (see the value-driven redraw recipe in docs/AUTHORING-COOKBOOK.md): keys
+and paths are literals in the block's own body, and trigger conditions are not purity-gated, so the
+self-containment is on the author.
 
 **Fired walk and env channel.** `HYPERVISORBEHAVIOREVENTTRIGGERED` (`js/actors/drawing.js`)
 shallow-copies the current world map into `ISOLATEDENV`, shallow-copies `ARGS.EVENTPAYLOAD` into `COPY`, sets

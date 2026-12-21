@@ -97,7 +97,7 @@ var compose = makeblock('composeLabel', 'fn', function (inputs) {
 **What you must obey (Consumer):**
 - **Return a plain object, not a scalar or array.** `[FRAMEWORK internal]` `callwithstack` (`js/evalstack.js`) enforces a `resultrule` on `'fn:'` calls requiring `v != null && typeof v === 'object' && !Array.isArray(v)`, throwing `[CCC:TYPEVIOLATION] return value failed type check` before the element seam runs.
 - **Declare `inputs` as an array, `outputs` as a plain object, and `deps` (if used) as an array** (`[FN_CONTRACT]` in `js/factory/blockcompilers.js`, `buildblockproperties`).
-- **No free identifiers, `this`, or DOM/style access.** `[FRAMEWORK internal]` `analyzefnblock` (`js/factory/fnblock.js`) parses `fn.toString()` via `parsesource` (`js/factory/parser.js`) and rejects any free variable not in `deps`, `inputs`, host builtins, or `frameworkblockids()`. Because `createblockanalyzers` scans the raw source text for `document.` and `containsstyleaccess`, never write `document.` or `.style` even inside a comment in an `fn` or `writer` body. Source text is capped at `fnmaxsourcechars` (`50000`, `js/factory/mailboxconfig.js`).
+- **No free identifiers, `this`, or DOM/style access.** `[FRAMEWORK internal]` `analyzefnblock` (`js/factory/fnblock.js`) parses `fn.toString()` via `parsesource` (`js/factory/parser.js`) and rejects any free variable not in `deps`, `inputs`, host builtins, or `frameworkblockids()`. Because `createblockanalyzers` scans the raw source text for `document.` and `containsstyleaccess`, never write `document.` or `.style` even inside a comment in an `fn` or `writer` body. Source text is capped at `fnmaxsourcechars` (`50000`, `js/factory/mailboxconfig.js`). A helper a block needs travels as a declared input (see `inputs.writemonitorwidget` in a kitchen pipeline) or is written inline in the block's own body — never as a closure over authoring-time variables and never as a call to a function defined outside the block. The same discipline covers trigger `condition` functions, which the gate does not check: write them as literal function expressions whose keys and paths are literals in the body.
 - **Inputs must be defined before the block runs,** else `[BLOCK_INPUT_UNDEFINED]` is thrown unless you set `allowundefinedinputs: true` (`assertdefinedinputs`, `js/factory/fnblock.js`).
 - **`strictinputs: true` checks `properties.inputs.<key>`, not `inputs.<key>`.** `[FRAMEWORK internal]` `analyzeinputusage` (`js/factory/fnblock.js`) scans for `properties.inputs.<name>` reads; enabling `strictinputs: true` while reading the first parameter `inputs.first` triggers `[FN_INPUT_UNUSED]`.
 - **Type vocabulary** (enforced at Seam B): `'string'`, `'number'`, `'boolean'`, `'object'` (non-null, non-array), `'array'`, `'any'`, and any of these with a trailing `?`.
@@ -377,7 +377,7 @@ var recover = appendblock(makestage('recover', {
 | `triggerlocation` | none | — | `popstate`, `hashchange` (`history.pushState`/`replaceState` fire neither) |
 | `triggerviewport` | `minwidthdelta`, `minheightdelta` (optional) | finite >= 0; defaults `8` and `0` | `resize`/`orientationchange` when `|Δw| >= minwidthdelta` OR `|Δh| >= minheightdelta` (first event only seeds the baseline) |
 | `triggertime` | `delay` (required), `repeat` (optional) | `delay` finite > 0; `repeat` boolean default `false` | `setTimeout` timer owned by `RENDERACTOR`: one-shot by default, repeats at `delay` ms when `repeat: true` |
-| `triggervalue` | `variable` (required), `interval` (required), `condition` (optional), `timeout` (optional) | `variable` non-empty path string; `interval` finite > 0; `timeout` finite > 0; `condition` `(value, env) => boolean` (absent = value is not null/undefined/false) | `EVENTACTOR` samples the world map's `variable` path every `interval` ms and fires the stage on each false→true transition of `condition`; with `timeout` the monitor cancels itself `timeout` ms after registration |
+| `triggervalue` | `variable` (required), `interval` (required), `condition` (optional), `timeout` (optional) | `variable` non-empty path string; `interval` finite > 0; `timeout` finite > 0; `condition` `(value, env) => boolean` (absent = value is not null/undefined/false) | `EVENTACTOR` samples `variable` inside the pipeline's env — the `PIPELINES.<pipeline>` slot the block compiler keeps current in the world map — every `interval` ms and fires the stage on each false→true transition of `condition`; with `timeout` the monitor cancels itself `timeout` ms after registration |
 
 Example — element hover (`#editor` must exist in DOM when the stage registers):
 
@@ -401,6 +401,56 @@ var logTick = makeblock('logTick', 'fn', function (inputs) {
 }, { inputs: ['triggerevent'], outputs: { ticks: 'number' } });
 var onTick = appendblock(makestage('onTick', { command: 'EVENT', trigger: trgTick }), logTick);
 ```
+
+Recipe — value-driven redraw (`triggervalue` + stamp). A visible region draws when its
+ledger value changes, never on a clock: the monitor watches the variable, the stage
+draws, and a stamp block writes back what was drawn so the monitor goes quiet until the
+value changes again. The monitor fires on the false→true edge of the condition, so the
+condition compares the sampled value against the stamp — and because the stage writes
+the stamp, the next tick is false.
+
+**Discipline (this is the block contract, not advice):** the condition and the stamp
+body are self-contained. A key a block needs — the stamp name, the watched path — is a
+literal written in that block's own body. Never close over authoring-time variables,
+never call a helper function from a block body: `analyzefnblock` rejects free
+identifiers in `fn`/`writer` bodies at compile time (`[FN_PURITY_VIOLATION]`), and
+trigger conditions carry behaviour functions that the gate does **not** check — the
+self-containment of a condition is on the author, so write it as a literal function
+expression in the trigger block, exactly like the one below.
+
+```js
+// the pane draws when ledger.site changes (fires on the edge, not on every sample)
+var placeview = makestage('placeview', {
+  command: 'EVENT', name: 'placeview', substages: ['watch', 'draw'],
+  trigger: makeblock('placeviewtrigger', 'triggervalue', null, {
+    variable: 'ledger.site',
+    condition: function (value, env) {
+      var now = '';
+      try { now = JSON.stringify(value === undefined ? null : value); } catch (e) { now = ''; }
+      var last = '';
+      try { last = String(env.placestamp === undefined ? '' : env.placestamp); } catch (e) { last = ''; }
+      return now !== last;
+    },
+    interval: 300
+  })
+});
+placeview = appendblock(placeview, makeblock('placeviewstamp', 'fn', function (inputs) {
+  var l = inputs.ledger && typeof inputs.ledger === 'object' ? inputs.ledger : {};
+  var drawn = '';
+  try { drawn = JSON.stringify(l.site === undefined ? null : l.site); } catch (e) { drawn = ''; }
+  return { placestamp: drawn };
+}, { inputs: ['ledger'], outputs: { placestamp: 'string' }, allowundefinedinputs: true }));
+placeview = appendblock(placeview, makeblock('placeviewdraw', 'writer', panewriter, {
+  targetlabel: 'place', replace: true, panetarget: 'place',
+  inputs: ['ledger'], outputs: {}, allowundefinedinputs: true
+}));
+```
+
+One region, one monitor, one stamp key. Two regions watching the same variable (for
+example `ledger.site` feeding both a place pane and a coordinates pane) are two stages
+with two stamp keys; their walks are independent, each sees the other's stamp through
+the shared env, and a redraw is idempotent so a colliding settle costs one extra draw,
+never a lost one.
 
 Example — viewport with explicit thresholds (note the test is an **OR**, so set `minheightdelta` > 0 if gating height too):
 
@@ -430,13 +480,13 @@ Common fields: `KIND`, `TYPE`, `TIMESTAMP`.
 - `triggerlocation`: adds `LOCATION: { HREF }`
 - `triggerviewport`: adds `VIEWPORT: { WIDTH, HEIGHT }`
 - `triggertime`: adds `DELAY`, `FIRECOUNT` (starts at `1`)
-- `triggervalue`: adds `VARIABLE`, `VALUE` (the sampled world-map value)
+- `triggervalue`: adds `VARIABLE`, `VALUE` (the sampled value from the pipeline's env slot)
 
 **What FRAMEWORK owns (`[FRAMEWORK internal]`):**
 - `js/factory/blockcompilerstriggers.js` compiles trigger blocks purely into frozen `TRIGGER` specs.
 - `RENDERACTOR` (`js/actors/renderactorevents.js`, `js/actors/renderactorhandlerio.js`) owns all `document`, `window`, element, and `setTimeout` listeners, keyed by `PIPELINEID + '\u0000' + STAGEID + '\u0000' + BLOCKID` (re-registering replaces the prior record; one-shot `triggertime` timers auto-remove after firing; `RENDERACTOR` also exposes `UNREGISTERTRIGGER` at the actor/host level for explicit cancellation).
-- Every fire sends `EVENTTRIGGERED` to `HYPERVISORACTOR` (`js/actors/drawing.js`), which runs the stage on a shallow copy of the **current world map** (`ISOLATEDENV`) with `triggerevent` attached — the trigger record holds no env copy, so the fired stage sees prior pipeline writes; the walk's own writes are published back to the world map when it settles.
-- `triggervalue` monitors are owned by `EVENTACTOR` (`js/actors/renderactors.js` `REGISTERVARIABLEMONITOR`): the record is armed only when the trigger registers (no boot timer), each tick is a `setTimeout` task that reads the world map and evaluates `condition`, and `timeout` cancels the monitor.
+- Every fire sends `EVENTTRIGGERED` to `HYPERVISORACTOR` (`js/actors/drawing.js`), which runs the stage on a shallow copy of the **pipeline's env slot** (`ISOLATEDENV`, read at fire time) with `triggerevent` attached — the trigger record holds no env copy, so the fired stage sees prior pipeline writes; the walk's own writes are published back to the pipeline slot when it settles.
+- `triggervalue` monitors are owned by `EVENTACTOR` (`js/actors/renderactors.js` `REGISTERVARIABLEMONITOR`): the record is armed only when the trigger registers (no boot timer), each tick is a `setTimeout` task that reads the world snapshot `WORLDMAPACTOR` pushes to registered observers (requested once by `OBSERVE` message at first registration) and evaluates `condition` against the pipeline's env slot, and `timeout` cancels the monitor.
 - Layout triggers (`RENDERRELAYOUTAFTER` / `RENDERRELAYOUTWATCH` in `js/actors/renderactorrelayout.js`) are a separate `RENDERACTOR` internal mechanism and do not fire pipeline `EVENT` stages.
 
 **Failure messages you can meet:**
