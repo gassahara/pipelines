@@ -1487,7 +1487,13 @@ function HYPERVISORBEHAVIOREVENTTRIGGERED(ENV, ARGS) {
   ).then(function(RESOLVED) {
     var NEXTENV = {};
     Object.keys(RESOLVED || {}).forEach(function(K) { NEXTENV[K] = RESOLVED[K]; });
-    return NEXTENV;
+    // [Actor] The walk acted on the pipeline's env; write it back to the pipeline
+    // slot so the next task — and every monitor — sees the writes. The world outside
+    // the slot is untouched.
+    if (ARGS.PIPELINEID) {
+      SENDWORLDMAPPATCH({ UPDATES: [{ PATH: 'PIPELINES.' + String(ARGS.PIPELINEID), VALUE: NEXTENV }] });
+    }
+    return { ENV: ENV, RESPONSE: NEXTENV };
   });
 }
 
@@ -1615,7 +1621,7 @@ function ENQUEUEHYPERVISORACTIVATEACTORS(RESPONSESPEC) { return ENQUEUEHYPERVISO
 function STARTHYPERVISORACTOR(OPTIONS) {
   if (OPTIONS !== undefined) {
     var LVL = verbositylevel(OPTIONS);
-    if (LVL !== undefined) { var ENV = GETACTORSTATE('WORLDMAPACTOR'); if (ENV) ENV.VERBOSITY = LVL; }
+    if (LVL !== undefined) { SETWORLDMAPVERBOSITY(LVL); }
   }
   return {
     GETSTATE: function() { return GETACTORSTATE('WORLDMAPACTOR'); },

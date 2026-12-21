@@ -270,7 +270,7 @@ function DBDELETE(KEY) { return DBDELETESEND(KEY); }
 function STARTDBACTOR(OPTIONS) {
   if (OPTIONS !== undefined) {
     var LVL = verbositylevel(OPTIONS);
-    if (LVL !== undefined) { var ENV = GETACTORSTATE('WORLDMAPACTOR'); if (ENV) ENV.VERBOSITY = LVL; }
+    if (LVL !== undefined) { SETWORLDMAPVERBOSITY(LVL); }
   }
   return {
     GETSTATE: function() { return GETACTORSTATE('WORLDMAPACTOR'); },

@@ -17,12 +17,6 @@ var GETENVTYPE = messagetype('GETENV', {
 
 var WORLDMAPSTATE = { level: createverbosityconstants().DEBUG };
 
-var FRAMEWORKKEYS = {
-    DEBUG: true, EXECUTION: true, MAIL: true, HYPERVISOR: true, RENDER: true,
-    db: true, VERBOSITY: true, OBSERVERS: true, pipestate: true,
-    PIPELINEUSEDKEYS: true, DISPATCHERS: true
-};
-
 var PERSISTENTSLICES = { HYPERVISOR: true, db: true };
 
 var PERSISTDEBOUNCE = 500;
@@ -32,24 +26,6 @@ var PERSISTMAXTIMER = null;
 var PERSISTPENDING = false;
 
 function ISSETTLEDTASK(TASK) { return ISSETTLED(TASK); }
-
-function ISUNUSEDKEY(KEY, ENV) {
-    if (FRAMEWORKKEYS[KEY] === true) return false;
-    var USEDMAP = ENV && ENV.PIPELINEUSEDKEYS;
-    if (USEDMAP) {
-	var FOUND = false;
-	Object.keys(USEDMAP).forEach(function(PID) { if (FOUND) return; if (USEDMAP[PID] && USEDMAP[PID][KEY] === true) FOUND = true; });
-	if (FOUND) return false;
-    }
-    return true;
-}
-
-function CONSOLIDATEENV(ENV) {
-    if (!ENV || typeof ENV !== 'object') return ENV;
-    var OUT = {};
-    Object.keys(ENV).forEach(function(K) { if (!ISUNUSEDKEY(K, ENV)) OUT[K] = ENV[K]; });
-    return OUT;
-}
 
 function SELECTPERSISTENTSLICES(ENV) {
     if (!ENV || typeof ENV !== 'object') return {};
@@ -110,7 +86,7 @@ function RECOVERENV() {
     logdebug({}, '[WORLDMAPACTOR]', 'RECOVERENV START');
     var RESTOREFN = (typeof DBRESTORE === 'function') ? DBRESTORE : (typeof DB_RESTORE === 'function' ? DB_RESTORE : function() { return Promise.resolve(null); });
     return RESTOREFN('actor:state:env').then(function(SAVED) {
-	if (SAVED !== null && SAVED !== undefined) { loginfo(SAVED, '[WORLDMAPACTOR]', 'RECOVERENV RESTORED ENV'); return CONSOLIDATEENV(SAVED); }
+	if (SAVED !== null && SAVED !== undefined) { loginfo(SAVED, '[WORLDMAPACTOR]', 'RECOVERENV RESTORED ENV'); return SAVED; }
 	loginfo({}, '[WORLDMAPACTOR]', 'RECOVERENV NO SAVED ENV, USING EMPTY OBJECT');
 	return {};
     });
@@ -121,11 +97,10 @@ function WORLDMAPBEHAVIORUPDATE(ENV, ARGS) {
 	logwarn(ENV, '[WORLDMAPACTOR]', 'UPDATE MISSING UPDATES ARRAY');
 	return ENV;
     }
-    var MERGED = APPLYVALUESET(ENV, ARGS.UPDATES);
-    var NEWENV = CONSOLIDATEENV(MERGED);
-    (NEWENV.OBSERVERS || []).forEach(function(OBSERVER) {
-	try { OBSERVER(NEWENV); } catch (ERR) { logwarn(NEWENV, '[WORLDMAPACTOR]', 'OBSERVER NOTIFICATION FAILED:', ERR); }
-    });
+    // [Actor] The world changes only here and through UPDATEFN, by message; the
+    // publish that follows is what pushes the new world to every observer, so the
+    // push itself lives in one place.
+    var NEWENV = APPLYVALUESET(ENV, ARGS.UPDATES);
     PERSISTENV(NEWENV);
     return NEWENV;
 }
@@ -133,12 +108,8 @@ function WORLDMAPBEHAVIORUPDATE(ENV, ARGS) {
 function WORLDMAPBEHAVIORUPDATEFN(ENV, ARGS) {
     var RESULT = ARGS.FN(ENV);
     if (RESULT === undefined) RESULT = ENV;
-    var NEXTENV = CONSOLIDATEENV(RESULT);
-    (NEXTENV.OBSERVERS || []).forEach(function(OBSERVER) {
-	try { OBSERVER(NEXTENV); } catch (ERR) { logwarn(NEXTENV, '[WORLDMAPACTOR]', 'OBSERVER NOTIFICATION FAILED:', ERR); }
-    });
-    PERSISTENV(NEXTENV);
-    return NEXTENV;
+    PERSISTENV(RESULT);
+    return RESULT;
 }
 
 function WORLDMAPBEHAVIOROBSERVE(ENV, ARGS) {
@@ -184,14 +155,15 @@ function STARTWORLDMAPACTOR(OPTIONS) {
 	var LVL = verbositylevel(OPTIONS);
 	if (LVL !== undefined) {
 	    WORLDMAPSTATE = { level: LVL };
-	    var ENVFORVERBOSITY = GETACTORSTATE('WORLDMAPACTOR');
-	    if (ENVFORVERBOSITY) SETACTORSTATE('WORLDMAPACTOR', SETINPATH(ENVFORVERBOSITY, 'VERBOSITY', LVL));
+	    SETWORLDMAPVERBOSITY(LVL);
 	}
     }
     var CURRENTENV = GETACTORSTATE('WORLDMAPACTOR') || {};
     return RECOVERENV().then(function(SAVED) {
-	SETACTORSTATE('WORLDMAPACTOR', SAVED);
-	return SAVED;
+	// [Actor] Recovery restores the persisted slices; it never replaces the world,
+	// or every slot and observer registered since boot would be lost.
+	SETACTORSTATE('WORLDMAPACTOR', MERGEWORLDMAP(SAVED));
+	return GETACTORSTATE('WORLDMAPACTOR');
     }).catch(function(ERR) {
 	logwarn(CURRENTENV, '[WORLDMAPACTOR]', 'STATE RESTORE FAILED:', ERR);
 	return CURRENTENV;
@@ -1119,12 +1091,14 @@ function EXECUTIONBEHAVIORPIPELINELOADED(ENV, ARGS) {
 }
 
 function EXECUTIONBEHAVIORENVUPDATED(ENV, ARGS) {
-    var NEXTENV = ENSUREEXECUTIONSLICE(ENV);
-    var EXECSLICE = NEXTENV.execution;
-    var P3 = ENSUREPIPELINE(EXECSLICE, ARGS.PIPELINEID);
-    P3.ENV = SANITIZEFORSTATE(ARGS.ENV || {});
-    SENDEXECUTIONUPDATE(EXECSLICE);
-    return NEXTENV;
+    // [Actor] The block compiler hands the pipeline's env to the world map after
+    // every evaluated output. The pipeline's slot is the one variable a consumer —
+    // including a triggervalue monitor — reads: the latest ENV lives in state, and
+    // the DB is only persistence running beside it.
+    if (typeof ARGS.PIPELINEID === 'string' && ARGS.PIPELINEID.length > 0) {
+	SENDWORLDMAPPATCH({ UPDATES: [{ PATH: 'PIPELINES.' + ARGS.PIPELINEID, VALUE: (ARGS.ENV || {}) }] });
+    }
+    return ENV;
 }
 
 function EXECUTIONBEHAVIORGETSTATUS(ENV, ARGS) {
@@ -1439,6 +1413,9 @@ function RUNELEMENTTASK(TASKID, DESCRIPTOR, ENV) {
     }
     return EXECUTIONPROMISE.then(function(RESULT) {
 	logdebug(ENV, '[EXECUTIONACTOR]', 'RUNELEMENTTASK COMPLETED:', TASKID, DESCRIPTOR.ELEMENTID);
+	if (typeof DESCRIPTOR.PIPELINEID === 'string' && DESCRIPTOR.PIPELINEID.length > 0) {
+	    ENQUEUEEXECUTIONENVUPDATED(DESCRIPTOR.PIPELINEID, EXECUTIONCONTEXT.ENV);
+	}
 	return SETTLETASK(TASKID, 'EXECUTED', RESULT || {}, null, ENV);
     }).catch(function(ERR) {
 	logerror(ENV, '[EXECUTIONACTOR]', 'RUNELEMENTTASK FAILED:', TASKID, DESCRIPTOR.ELEMENTID, ERR);
@@ -1465,7 +1442,7 @@ function ENQUEUEEXECUTIONPING(RESPONSESPEC) { makeenqueue('EXECUTIONACTOR', 'PIN
 function STARTEXECUTIONACTOR(OPTIONS) {
     if (OPTIONS !== undefined) {
 	var LVL = verbositylevel(OPTIONS);
-	if (LVL !== undefined) { var ENV = GETACTORSTATE('WORLDMAPACTOR'); if (ENV) ENV.VERBOSITY = LVL; }
+	if (LVL !== undefined) SETWORLDMAPVERBOSITY(LVL);
     }
     return {
 	GETSTATE: function() { return GETACTORSTATE('WORLDMAPACTOR'); },

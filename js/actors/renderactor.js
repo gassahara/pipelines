@@ -656,10 +656,7 @@ var ENQUEUEMATCHMEDIA = CREATEENQUEUER('MATCHMEDIA', false, function(REST) { ret
 var STARTRENDERACTOR = function(OPTIONS) {
   if (OPTIONS !== undefined) {
     var LVL = typeof OPTIONS === 'number' ? OPTIONS : (OPTIONS && OPTIONS.VERBOSITY !== undefined ? OPTIONS.VERBOSITY : (OPTIONS && OPTIONS.VERBOSITYLEVEL));
-    if (LVL !== undefined) {
-      var ENV = GETACTORSTATE('WORLDMAPACTOR');
-      if (ENV) ENV.VERBOSITY = LVL;
-    }
+    if (LVL !== undefined) SETWORLDMAPVERBOSITY(LVL);
   }
   return {
     GETSTATE: function() { return GETACTORSTATE('WORLDMAPACTOR'); },

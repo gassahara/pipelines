@@ -16,8 +16,6 @@ function REGISTERDISPATCH(ACTORNAME, BEHAVIOR) {
   return WRAPPED;
 }
 
-var ACTORSTATESREF = { current: Object.freeze({}) };
-
 var ACTORAFTERHOOKSREF = { current: Object.freeze({}) };
 
 function REGISTERACTORAFTERHOOK(ACTORNAME, FN) {
@@ -53,35 +51,144 @@ function DISPATCHAFTERHOOKS(ACTORNAME, ENV, MESSAGE, OUT) {
   return RESULT;
 }
 
+var WORLDMAPACTORNAME = 'WORLDMAPACTOR';
+
+// [Actor] The world map is the environment every actor acts in. One owner (the world
+// map actor), one writer (a message carrying UPDATES or FN), and readers that ask for
+// it the way they ask for anything else — by sending a message. An actor's state is a
+// slot inside it, so state and environment are one store and never two copies.
+var WORLDMAPREF = { current: Object.freeze({}) };
+
+function GETENVFROMWORLDMAP() {
+  return WORLDMAPREF.current;
+}
+
+function UPDATEWORLDMAP(ENV) {
+  var NEXT = Object.freeze(ENV && typeof ENV === 'object' ? ENV : {});
+  WORLDMAPREF.current = NEXT;
+  // [Actor] Every change of the world is announced to whoever asked for it: an
+  // observer is a request answered by push, and push is how the env leaves its
+  // owner. No actor reads another's state to learn it.
+  (NEXT.OBSERVERS || []).forEach(function (OBSERVER) {
+    try { OBSERVER(NEXT); } catch (ERR) { }
+  });
+  return NEXT;
+}
+
+function READWORLDMAP(PATH) {
+  var NOW = WORLDMAPREF.current;
+  if (typeof PATH !== 'string' || PATH.length === 0) return NOW;
+  var KEYS = PATH.split('.');
+  var AT = NOW;
+  var K = 0;
+  while (K < KEYS.length && AT !== null && AT !== undefined) {
+    AT = typeof AT === 'object' ? AT[KEYS[K]] : undefined;
+    K = K + 1;
+  }
+  return AT;
+}
+
+// [Actor] Registration tables are never patched: slots and observers are registered
+// one at a time, so a patch written before a registration cannot undo it.
+var WORLDMAPREGISTRATIONS = { ACTOR: true, OBSERVERS: true };
+
+function MERGEWORLDMAP(PATCH) {
+  if (PATCH === null || typeof PATCH !== 'object') return WORLDMAPREF.current;
+  var NOW = WORLDMAPREF.current;
+  var NEXT = {};
+  copykeys(NOW, NEXT);
+  Object.keys(PATCH).forEach(function (K) {
+    if (WORLDMAPREGISTRATIONS[K] !== true) NEXT[K] = PATCH[K];
+  });
+  if (PATCH.ACTOR !== null && typeof PATCH.ACTOR === 'object') {
+    var SLOTS = {};
+    copykeys(NOW.ACTOR || {}, SLOTS);
+    Object.keys(PATCH.ACTOR).forEach(function (K) { SLOTS[K] = PATCH.ACTOR[K]; });
+    NEXT.ACTOR = SLOTS;
+  }
+  if (Array.isArray(PATCH.OBSERVERS)) {
+    var SEEN = NOW.OBSERVERS || [];
+    PATCH.OBSERVERS.forEach(function (OBS) { if (SEEN.indexOf(OBS) === -1) SEEN = SEEN.concat([OBS]); });
+    NEXT.OBSERVERS = SEEN;
+  }
+  return UPDATEWORLDMAP(NEXT);
+}
+
+// [Actor] The task discipline in one place: look at the world, act, publish what
+// changed. Nothing reads the world without writing it back.
+function WITHWORLDMAP(WORK) {
+  var BEFORE = WORLDMAPREF.current;
+  var RESULT = WORK(BEFORE);
+  var AFTER = (RESULT !== null && typeof RESULT === 'object' && RESULT.ENV !== undefined)
+    ? RESULT.ENV
+    : BEFORE;
+  if (AFTER !== BEFORE) MERGEWORLDMAP(AFTER);
+  return RESULT;
+}
+
+// [Actor] Registration is message dispatch and nothing else: one mechanism, one
+// registry — the slot table of the world map.
+function REGISTERSLOT(ACTORNAME, SLOT) {
+  if (typeof ACTORNAME !== 'string' || ACTORNAME.length === 0) {
+    throw new Error('[REGISTERSLOT] ACTORNAME must be a non-empty string');
+  }
+  if (SLOT === undefined) throw new Error('[REGISTERSLOT] SLOT must be a value');
+  var NOW = WORLDMAPREF.current;
+  var SLOTS = {};
+  copykeys(NOW.ACTOR || {}, SLOTS);
+  SLOTS[ACTORNAME] = SLOT;
+  var NEXT = {};
+  copykeys(NOW, NEXT);
+  NEXT.ACTOR = SLOTS;
+  return UPDATEWORLDMAP(NEXT);
+}
+
+function GETSLOT(ACTORNAME) {
+  var SLOTS = READWORLDMAP('ACTOR');
+  return SLOTS !== null && typeof SLOTS === 'object' ? SLOTS[ACTORNAME] : undefined;
+}
+
 function REGISTERACTORSTATE(ACTORNAME, INITIAL) {
   if (typeof ACTORNAME !== 'string' || ACTORNAME.length === 0) {
     throw new Error('[REGISTERACTORSTATE] ACTORNAME must be a non-empty string');
   }
-  var CURRENT = ACTORSTATESREF.current;
-  if (Object.prototype.hasOwnProperty.call(CURRENT, ACTORNAME)) {
-    return CURRENT[ACTORNAME];
-  }
-  var NEXT = {};
-  copykeys(CURRENT, NEXT);
-  NEXT[ACTORNAME] = INITIAL;
-  ACTORSTATESREF.current = Object.freeze(NEXT);
-  return INITIAL;
+  if (ACTORNAME === WORLDMAPACTORNAME) return UPDATEWORLDMAP(INITIAL);
+  var EXISTING = GETSLOT(ACTORNAME);
+  if (EXISTING !== undefined) return EXISTING;
+  return REGISTERSLOT(ACTORNAME, INITIAL === undefined ? {} : INITIAL);
 }
 
+// [Actor] Reading an actor's state reads its slot in the world map, so there is one
+// value of the world at any moment and no actor can be looking at an older one.
 function GETACTORSTATE(ACTORNAME) {
-  var CURRENT = ACTORSTATESREF.current;
-  return Object.prototype.hasOwnProperty.call(CURRENT, ACTORNAME)
-    ? CURRENT[ACTORNAME]
-    : undefined;
+  if (typeof ACTORNAME !== 'string' || ACTORNAME.length === 0) {
+    throw new Error('[GETACTORSTATE] ACTORNAME must be a non-empty string');
+  }
+  if (ACTORNAME === WORLDMAPACTORNAME) return WORLDMAPREF.current;
+  return GETSLOT(ACTORNAME);
 }
 
 function SETACTORSTATE(ACTORNAME, ENV) {
-  var CURRENT = ACTORSTATESREF.current;
-  var NEXT = {};
-  copykeys(CURRENT, NEXT);
-  NEXT[ACTORNAME] = ENV;
-  ACTORSTATESREF.current = Object.freeze(NEXT);
+  if (typeof ACTORNAME !== 'string' || ACTORNAME.length === 0) {
+    throw new Error('[SETACTORSTATE] ACTORNAME must be a non-empty string');
+  }
+  if (ACTORNAME === WORLDMAPACTORNAME) return UPDATEWORLDMAP(ENV);
+  REGISTERSLOT(ACTORNAME, ENV === undefined ? {} : ENV);
   return ENV;
+}
+
+function SETWORLDMAPVERBOSITY(LVL) {
+  if (LVL === undefined) return WORLDMAPREF.current;
+  // [Actor] Even configuration travels as a message: the world map is asked to
+  // change, never changed from outside.
+  if (typeof SENDINSTRUCTION === 'function') {
+    SENDINSTRUCTION('WORLDMAPACTOR', 'UPDATE', { UPDATES: [{ PATH: 'VERBOSITY', VALUE: LVL }] });
+    return WORLDMAPREF.current;
+  }
+  var NEXT = {};
+  copykeys(WORLDMAPREF.current, NEXT);
+  NEXT.VERBOSITY = LVL;
+  return UPDATEWORLDMAP(NEXT);
 }
 
 function ENSUREENVSLICE(ENV, SLICENAME, INITFN) {
@@ -109,10 +216,15 @@ function DISPATCHPROJECT(VALUE, MESSAGE, ACTORNAME) {
   return OUT;
 }
 
+// [Actor] What a behaviour returns is its own slot; only WORLDMAPACTOR publishes the
+// world itself. Everything lands in the same store — the world map.
 function DISPATCHPUBLISH(ACTORNAME, ENV) {
-  if (ENV !== undefined) {
-    SETACTORSTATE(ACTORNAME, ENV);
+  if (ENV === undefined || ENV === null) return;
+  if (ACTORNAME === WORLDMAPACTORNAME) {
+    UPDATEWORLDMAP(ENV);
+    return;
   }
+  SETACTORSTATE(ACTORNAME, ENV);
 }
 
 function DISPATCHRESPOND(MESSAGE, RESPONSE, ACTORNAME) {
@@ -145,13 +257,25 @@ function DISPATCHTOACTOR(ACTORNAME, BEHAVIOR, MESSAGE, INSTALLER) {
   }
   var ENV = GETACTORSTATE(ACTORNAME);
   if (ENV === undefined) ENV = {};
-  return Promise.resolve(BEHAVIOR(ENV, MESSAGE)).then(function (RESOLVED) {
+  // [Actor] Publish in the same turn the behaviour returns: a deferred publish
+  // would write an env read before someone else's update and silently undo it.
+  function PUBLISH(RESOLVED) {
     var OUT = DISPATCHPROJECT(RESOLVED, MESSAGE, ACTORNAME);
     DISPATCHPUBLISH(ACTORNAME, OUT.ENV);
     DISPATCHINSTALL(INSTALLER, MESSAGE);
     DISPATCHRESPOND(MESSAGE, OUT.RESPONSE, ACTORNAME);
     return RESOLVED;
-  });
+  }
+  var RESOLVED;
+  try {
+    RESOLVED = BEHAVIOR(ENV, MESSAGE);
+  } catch (ERR) {
+    return Promise.reject(ERR);
+  }
+  if (RESOLVED !== null && typeof RESOLVED === 'object' && typeof RESOLVED.then === 'function') {
+    return RESOLVED.then(PUBLISH);
+  }
+  return Promise.resolve(PUBLISH(RESOLVED));
 }
 
 function DISPATCHIMMUTABLE(ACTORNAME, BEHAVIOR, MESSAGE) {
