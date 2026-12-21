@@ -6611,7 +6611,7 @@ function createblockcompilers(blocktypes, inheritedkeys) {
 
   return compilers;
 }
-var blockcompilerstate = { level: createverbosityconstants().DEBUG };
+var blockcompilerstate = { level: createverbosityconstants().INFO };
 
 var frontendbase = (typeof window !== 'undefined') ? window.location.origin + '/' : '';
 
