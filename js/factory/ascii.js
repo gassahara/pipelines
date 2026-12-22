@@ -146,6 +146,16 @@ function asciitokens(GRID) {
 function asciikindsof(GRID, TOKENS) {
   var KIND = {};
   TOKENS.forEach(function (TOKEN) {
+    // A bracketed mark is always a name. A bare run of word characters is a name
+    // too — unless it sits between wall characters, in which case it is written
+    // INTO the border (a measure such as 400px or 50%) and must not open a hole in
+    // the wall it belongs to.
+    if (TOKEN.BRACKETED !== true) {
+      var LINE = GRID.ROWS[TOKEN.ROW] || '';
+      var BEFORE = TOKEN.COL > 0 ? LINE.charAt(TOKEN.COL - 1) : '';
+      var AFTER = TOKEN.ENDCOL < LINE.length ? LINE.charAt(TOKEN.ENDCOL) : '';
+      if (asciiiswall(BEFORE) || asciiiswall(AFTER)) return;
+    }
     var COL = TOKEN.COL;
     while (COL < TOKEN.ENDCOL) {
       KIND[TOKEN.ROW + ':' + COL] = 'word';
@@ -363,7 +373,7 @@ function asciinamematch(ID, TOKEN) {
   return asciistriphash(String(ID)) === asciistriphash(TOKEN.TEXT);
 }
 
-function asciiplan(TEXT, IDS, GIVENBOUNDS, GIVENRULES) {
+function asciiplan(TEXT, IDS, GIVENBOUNDS, GIVENRULES, VIEWPORT) {
   var RULES = asciirules(GIVENRULES);
   var BOUNDS = asciibounds(GIVENBOUNDS);
   var GRID = asciigrid(TEXT);
@@ -376,8 +386,33 @@ function asciiplan(TEXT, IDS, GIVENBOUNDS, GIVENRULES) {
   });
   var FOUNDTOKENS = asciitokens(GRID);
   var KINDS = asciikindsof(GRID, FOUNDTOKENS);
+  var MEASURES = asciimeasures(GRID);
+  // a measure belongs to the border it is written in: a width runs along a
+  // horizontal wall and replaces those cells, a height sits on a vertical wall and
+  // only its anchor cell is the border — the rest is annotation inside the object
+  MEASURES.forEach(function (M) {
+    if (M.AXIS === 'width') {
+      var C = M.COL;
+      while (C < M.END) { KINDS[M.ROW + ':' + C] = 'wall'; C = C + 1; }
+      return;
+    }
+    KINDS[M.ROW + ':' + M.COL] = 'wall';
+  });
   var FRAME = asciiframe(GRID, KINDS);
   if (FRAME === null) throw asciifail('DESIGN_FRAMELESS', 'the design carries no wall character');
+  // When the outermost wall states an extent, that becomes the object's box: the
+  // walls describe the object being relayed out, and everything drawn inside it is
+  // relative to what the frame now says — never to the box it happened to have.
+  var FRAMESTATED = ascimeasurefor(MEASURES, FRAME);
+  if (FRAMESTATED.WIDTH !== null || FRAMESTATED.HEIGHT !== null) {
+    var VPW = (VIEWPORT && Number(VIEWPORT.WIDTH) > 0) ? Number(VIEWPORT.WIDTH) : (BOUNDS.RIGHT - BOUNDS.LEFT);
+    var VPH = (VIEWPORT && Number(VIEWPORT.HEIGHT) > 0) ? Number(VIEWPORT.HEIGHT) : (BOUNDS.BOTTOM - BOUNDS.TOP);
+    var FW = FRAMESTATED.WIDTH === null ? (BOUNDS.RIGHT - BOUNDS.LEFT)
+      : (FRAMESTATED.WIDTH.UNIT === 'px' ? FRAMESTATED.WIDTH.VALUE : FRAMESTATED.WIDTH.VALUE * VPW / 100);
+    var FH = FRAMESTATED.HEIGHT === null ? (BOUNDS.BOTTOM - BOUNDS.TOP)
+      : (FRAMESTATED.HEIGHT.UNIT === 'px' ? FRAMESTATED.HEIGHT.VALUE : FRAMESTATED.HEIGHT.VALUE * VPH / 100);
+    BOUNDS = { LEFT: BOUNDS.LEFT, TOP: BOUNDS.TOP, RIGHT: BOUNDS.LEFT + Math.round(FW), BOTTOM: BOUNDS.TOP + Math.round(FH) };
+  }
   var PART = asciipartition(GRID, KINDS, RULES);
   var REGIONS = asciidepths(PART.REGIONS);
   var TOKENS = [];
@@ -404,6 +439,22 @@ function asciiplan(TEXT, IDS, GIVENBOUNDS, GIVENRULES) {
       REGION.EMPTY = false;
     }
     var CHAIN = asciichainof(GRID, KINDS, TOKEN.ROW, TOKEN.COL, RULES, RULES.chainlimit);
+    // the box the label names, and what its walls state about it
+    var OBJECTBOX = (CHAIN.length > 0) ? CHAIN[0]
+      : ((REGION !== null && REGION.CLOSED === true)
+        ? { TOP: REGION.TOP, BOTTOM: REGION.BOTTOM, LEFT: REGION.LEFT, RIGHT: REGION.RIGHT }
+        : { TOP: CELL.TOP, BOTTOM: CELL.BOTTOM, LEFT: CELL.LEFT, RIGHT: CELL.RIGHT });
+    // A dimension states the extent of a DRAWN object, so it binds to a box: a bare
+    // label has no walls of its own and never inherits the frame's measure.
+    var STATED = (CHAIN.length === 0 || relisframebox(OBJECTBOX, FRAME))
+      ? { WIDTH: null, HEIGHT: null } : ascimeasurefor(MEASURES, OBJECTBOX);
+    var PARENTBOX = (CHAIN.length > 1) ? CHAIN[1] : null;
+    var PARENTRECT = (PARENTBOX === null) ? null : asciirectof(PARENTBOX, FRAME, BOUNDS, RULES);
+    var BASEW = (PARENTRECT !== null) ? PARENTRECT.WIDTH : (BOUNDS.RIGHT - BOUNDS.LEFT);
+    var BASEH = (PARENTRECT !== null) ? PARENTRECT.HEIGHT : (BOUNDS.BOTTOM - BOUNDS.TOP);
+    var CHOSEN = (RULES.rectify === 'container' && CONTAINERRECT !== null) ? CONTAINERRECT : LABELRECT;
+    CHOSEN = asciiapplymeasure(CHOSEN, STATED.WIDTH, BASEW, BASEH);
+    CHOSEN = asciiapplymeasure(CHOSEN, STATED.HEIGHT, BASEW, BASEH);
     TOKENS.push({
       ID: String(ID),
       TEXT: TOKEN.TEXT,
@@ -413,7 +464,8 @@ function asciiplan(TEXT, IDS, GIVENBOUNDS, GIVENRULES) {
       CONTAINED: CONTAINED,
       DEPTH: (CHAIN.length === 0) ? 0 : CHAIN.length - 1,
       CHAIN: CHAIN,
-      RECT: (RULES.rectify === 'container' && CONTAINERRECT !== null) ? CONTAINERRECT : LABELRECT,
+      STATED: STATED,
+      RECT: CHOSEN,
       LABELRECT: LABELRECT,
       CONTAINERRECT: CONTAINERRECT,
       CELLS: (REGION === null) ? 1 : REGION.CELLS
@@ -473,6 +525,9 @@ function asciiplan(TEXT, IDS, GIVENBOUNDS, GIVENRULES) {
   });
   return {
     FRAME: FRAME,
+    MEASURES: MEASURES,
+    FRAMESTATED: FRAMESTATED,
+    FRAMEMEASURE: ascimeasurefor(MEASURES, { TOP: FRAME.TOP, BOTTOM: FRAME.BOTTOM, LEFT: FRAME.LEFT, RIGHT: FRAME.RIGHT }),
     GRIDWIDTH: GRID.WIDTH,
     GRIDHEIGHT: GRID.HEIGHT,
     BOUNDS: BOUNDS,
@@ -519,6 +574,149 @@ function asciiplace(OBJECTS, PLAN) {
   });
 }
 
+// The parsed drawing becomes drawing orders: a placed object carries the rect
+// the design gave it (relative to the frame, in pixels of the subject's own
+// box), and an order is what the single drawing primitive consumes — id, parent,
+// x, y, width, height, z. Nothing here writes style properties: the language
+// ends at geometry, and the render actor decides how geometry reaches the screen.
+function asciiorders(PLACED, PLAN, ROOTID, VIEWPORT) {
+  var MAP = asciibyid(PLAN);
+  var ORDERS = (Array.isArray(PLACED) ? PLACED : []).reduce(function (ACC, OBJECT) {
+    if (!OBJECT || OBJECT.PLACED !== true) return ACC;
+    var ID = (OBJECT.ID !== undefined) ? OBJECT.ID : OBJECT.id;
+    if (ID === undefined || ID === null || String(ID).length === 0) return ACC;
+    var TOKEN = MAP[String(ID)] || MAP[asciistriphash(String(ID))] || null;
+    var DEPTH = (TOKEN === null) ? 0 : (typeof TOKEN.DEPTH === 'number' ? TOKEN.DEPTH : 0);
+    var Z = (typeof OBJECT.Z === 'number' && isFinite(OBJECT.Z)) ? OBJECT.Z : DEPTH;
+    var PARENT = (typeof OBJECT.PARENT === 'string' && OBJECT.PARENT.length > 0)
+      ? OBJECT.PARENT : (typeof ROOTID === 'string' && ROOTID.length > 0 ? ROOTID : null);
+    var ORDER = {
+      ID: String(ID),
+      X: OBJECT.X, Y: OBJECT.Y,
+      WIDTH: OBJECT.WIDTH, HEIGHT: OBJECT.HEIGHT,
+      Z: Z
+    };
+    if (PARENT !== null) ORDER.PARENT = PARENT;
+    return ACC.concat([ORDER]);
+  }, []);
+  // the outermost object is not resized — unless its own wall says so, and then a
+  // percentage of the frame is a percentage of the viewport, not of itself
+  var STATED = (PLAN && PLAN.FRAMEMEASURE) ? PLAN.FRAMEMEASURE : null;
+  if (ROOTID !== null && ROOTID !== undefined && STATED !== null &&
+      (STATED.WIDTH !== null || STATED.HEIGHT !== null)) {
+    // the parse already rebased the bounds to what the frame states
+    var B = PLAN.BOUNDS;
+    ORDERS.unshift({
+      ID: String(ROOTID), X: B.LEFT, Y: B.TOP,
+      WIDTH: B.RIGHT - B.LEFT, HEIGHT: B.BOTTOM - B.TOP,
+      Z: 0, PARENT: null
+    });
+  }
+  return ORDERS;
+}
+
+// A measure written into a wall states the extent of the object that wall bounds:
+// "|---400px-----|" is four hundred pixels wide, "|----50%------|" is half of the
+// box that contains it — half of the viewport when it is the outermost frame. The
+// characters of a measure are wall, not content: the border keeps running through
+// them, so enclosure still reads. Without a measure, a wall's cell count against
+// the outer frame's cell count is the proportion, and the outer frame itself is
+// one hundred percent of the object that was passed.
+// Dimensions are stated with a token of their own, and the token says which axis it
+// measures, so nothing has to be guessed from the neighbours:
+//   <400px>  <50%>   a horizontal dimension, the width of the object whose wall it
+//                     is written in — it replaces cells of that wall
+//   {400px}  {50%}   a vertical dimension, the height of that object — it sits at the
+//                     wall and reads down the side it belongs to
+// Pixels are pixels. A percentage is of the containing box, or of the viewport when
+// it is written on the outermost frame.
+function asciisdigits(TEXT) {
+  if (TEXT.length === 0) return false;
+  var I = 0;
+  while (I < TEXT.length) {
+    if (!(TEXT.charAt(I) >= '0' && TEXT.charAt(I) <= '9')) return false;
+    I = I + 1;
+  }
+  return true;
+}
+
+function asciimeasureat(LINE, COL) {
+  var OPEN = LINE.charAt(COL);
+  var CLOSE = OPEN === '<' ? '>' : (OPEN === '{' ? '}' : '');
+  if (CLOSE === '') return null;
+  var AT = COL + 1;
+  while (AT < LINE.length && LINE.charAt(AT) !== CLOSE) AT = AT + 1;
+  if (AT >= LINE.length) return null;
+  var BODY = LINE.slice(COL + 1, AT);
+  if (BODY.length < 2 || BODY.length > 7) return null;
+  var UNIT = null;
+  var DIGITS = BODY;
+  if (BODY.charAt(BODY.length - 1) === '%') {
+    UNIT = 'percent';
+    DIGITS = BODY.slice(0, BODY.length - 1);
+  } else if (BODY.charAt(BODY.length - 1) === 'x' && BODY.charAt(BODY.length - 2) === 'p') {
+    UNIT = 'px';
+    DIGITS = BODY.slice(0, BODY.length - 2);
+  }
+  if (UNIT === null || !asciisdigits(DIGITS)) return null;
+  var VALUE = Number(DIGITS);
+  if (!(VALUE > 0)) return null;
+  return {
+    LENGTH: AT - COL + 1, VALUE: VALUE, UNIT: UNIT,
+    AXIS: OPEN === '<' ? 'width' : 'height'
+  };
+}
+
+function asciimeasures(GRID) {
+  var OUT = [];
+  var ROW = 0;
+  while (ROW < GRID.HEIGHT) {
+    var LINE = GRID.ROWS[ROW];
+    var COL = 0;
+    while (COL < LINE.length) {
+      var READ = asciimeasureat(LINE, COL);
+      if (READ === null) { COL = COL + 1; continue; }
+      OUT.push({ ROW: ROW, COL: COL, END: COL + READ.LENGTH, VALUE: READ.VALUE, UNIT: READ.UNIT, AXIS: READ.AXIS });
+      COL = COL + READ.LENGTH;
+    }
+    ROW = ROW + 1;
+  }
+  return OUT;
+}
+
+// The measure that belongs to an object: the horizontal token is written in its top
+// or bottom wall, the vertical token along its left or right side. A region is the
+// interior of a box, so its wall is the ring just outside; a box named by its walls
+// (the frame) matches on its own rows and columns.
+function ascimeasurefor(MEASURES, BOX) {
+  var W = null;
+  var H = null;
+  if (BOX === null) return { WIDTH: null, HEIGHT: null };
+  MEASURES.forEach(function (M) {
+    var ONTOP = M.ROW === BOX.TOP || M.ROW === BOX.BOTTOM ||
+      M.ROW === BOX.TOP - 1 || M.ROW === BOX.BOTTOM + 1;
+    var INX = M.COL >= BOX.LEFT - 1 && M.END <= BOX.RIGHT + 2;
+    if (M.AXIS === 'width' && ONTOP && INX && W === null) W = M;
+    var ONSIDE = M.COL === BOX.LEFT || M.COL === BOX.RIGHT ||
+      M.COL === BOX.LEFT - 1 || M.COL === BOX.RIGHT + 1;
+    var INY = M.ROW >= BOX.TOP - 1 && M.ROW <= BOX.BOTTOM + 1;
+    if (M.AXIS === 'height' && INY && H === null &&
+        (ONSIDE || (M.ROW === BOX.TOP - 1 || M.ROW === BOX.BOTTOM + 1))) H = M;
+  });
+  return { WIDTH: W, HEIGHT: H };
+}
+
+function asciiapplymeasure(RECT, MEASURE, BASEW, BASEH) {
+  if (RECT === null || MEASURE === null) return RECT;
+  var PX = MEASURE.UNIT === 'px' ? Math.round(MEASURE.VALUE)
+    : Math.round(MEASURE.VALUE * (MEASURE.AXIS === 'width' ? BASEW : BASEH) / 100);
+  if (!(PX > 0)) return RECT;
+  var OUT = { LEFT: RECT.LEFT, TOP: RECT.TOP, WIDTH: RECT.WIDTH, HEIGHT: RECT.HEIGHT };
+  if (MEASURE.AXIS === 'width') OUT.WIDTH = Math.min(PX, BASEW);
+  else OUT.HEIGHT = Math.min(PX, BASEH);
+  return OUT;
+}
+
 function asciiids(OBJECTS) {
   return (Array.isArray(OBJECTS) ? OBJECTS : []).reduce(function (ACC, OBJECT) {
     if (!OBJECT || typeof OBJECT !== 'object') return ACC;
@@ -549,14 +747,44 @@ function relrules(GIVEN) {
   return OUT;
 }
 
-function relnode(TOKEN) {
+function relparentbox(CHAIN, PLAN) {
+  var FRAME = (PLAN && PLAN.FRAME) ? PLAN.FRAME : null;
+  var INDEX = 1;
+  while (INDEX < CHAIN.length && relisframebox(CHAIN[INDEX], FRAME)) INDEX = INDEX + 1;
+  if (INDEX >= CHAIN.length) return -1;
+  var HIT = relboxindex(PLAN, CHAIN[INDEX]);
+  return HIT === null ? -1 : HIT;
+}
+
+function relisframebox(BOX, FRAME) {
+  if (!BOX || !FRAME) return false;
+  return BOX.TOP <= FRAME.TOP + 1 && BOX.BOTTOM >= FRAME.BOTTOM - 1 &&
+    BOX.LEFT <= FRAME.LEFT + 1 && BOX.RIGHT >= FRAME.RIGHT - 1;
+}
+
+function relnode(TOKEN, PLAN) {
+  // A label inside a closed box NAMES that box: the walls are the object, so its
+  // extent is the box and not the single line of text drawn inside it. A bare
+  // label keeps its own cells. The parent is the next box out, which is what
+  // makes two sibling objects relatable at all.
+  var CHAIN = Array.isArray(TOKEN.CHAIN) ? TOKEN.CHAIN : [];
+  var FRAME = (PLAN && PLAN.FRAME) ? PLAN.FRAME : null;
+  // A label inside a closed box NAMES that box: the walls are the object, so its
+  // extent is the box and not the line of text drawn inside it. A bare label, or one
+  // whose only enclosing wall is the frame, keeps its own cells.
+  var OWNED = CHAIN.length > 0 && !relisframebox(CHAIN[0], FRAME);
+  var EXTENT = OWNED ? CHAIN[0] : TOKEN.CELL;
   return {
     ID: TOKEN.ID,
-    ROW: TOKEN.CELL.TOP,
-    COL: TOKEN.CELL.LEFT,
-    ENDCOL: TOKEN.CELL.RIGHT,
-    WIDTH: TOKEN.CELL.RIGHT - TOKEN.CELL.LEFT + 1,
+    ROW: EXTENT.TOP, ENDROW: EXTENT.BOTTOM,
+    COL: EXTENT.LEFT, ENDCOL: EXTENT.RIGHT,
+    WIDTH: EXTENT.RIGHT - EXTENT.LEFT + 1,
+    LABELROW: TOKEN.CELL.TOP,
     CONTAINER: TOKEN.CONTAINER,
+    // Siblings are objects inside the same enclosing wall. The frame's interior is
+    // the frame, so an object whose only enclosing wall is the frame groups with the
+    // other top-level objects instead of standing apart.
+    PARENTBOX: relparentbox(CHAIN, PLAN),
     DEPTH: TOKEN.DEPTH,
     CHAIN: TOKEN.CHAIN
   };
@@ -583,7 +811,7 @@ function relparent(NODE, PLAN) {
 }
 
 function relordered(PLAN) {
-  return PLAN.TOKENS.map(relnode).sort(function (A, B) {
+  return PLAN.TOKENS.map(function (TOKEN) { return relnode(TOKEN, PLAN); }).sort(function (A, B) {
     if (A.ROW !== B.ROW) return A.ROW - B.ROW;
     return A.COL - B.COL;
   });
@@ -630,21 +858,49 @@ function relfraction(NODE, CONTAINER) {
   var W = CONTAINER.CELL.RIGHT - CONTAINER.CELL.LEFT + 1;
   var H = CONTAINER.CELL.BOTTOM - CONTAINER.CELL.TOP + 1;
   if (W <= 0 || H <= 0) return null;
+  // the object's share of its container on both axes: the drawing states size
+  // as a proportion of the surrounding walls, never in pixels
   return {
     x: Math.round((NODE.COL - CONTAINER.CELL.LEFT) * 1000 / W) / 1000,
     y: Math.round((NODE.ROW - CONTAINER.CELL.TOP) * 1000 / H) / 1000,
     w: Math.round(relwidth(NODE) * 1000 / W) / 1000,
-    h: Math.round(1 * 1000 / H) / 1000
+    h: Math.round(relheight(NODE) * 1000 / H) / 1000
   };
 }
 
-function relneighbours(NODES, NODE, RULES) {
-  var SAMEBAND = NODES.filter(function (OTHER) {
-    return OTHER.ROW === NODE.ROW && OTHER.ID !== NODE.ID;
+function relheight(NODE) {
+  return (NODE.ENDROW === undefined ? NODE.ROW : NODE.ENDROW) - NODE.ROW + 1;
+}
+
+function relbottom(NODE) {
+  return NODE.ENDROW === undefined ? NODE.ROW : NODE.ENDROW;
+}
+
+// The spatial awareness of the language: two objects are beside one another when
+// their boxes overlap on one axis and are separated on the other, and the counted
+// cells between the walls are the gap. Being inside the same enclosing wall is
+// what makes them comparable at all.
+function relsharesrows(A, B) {
+  return A.ROW <= B.ENDROW && B.ROW <= A.ENDROW;
+}
+
+function relsharescols(A, B) {
+  return A.COL <= B.ENDCOL && B.COL <= A.ENDCOL;
+}
+
+function relsiblings(NODES, NODE) {
+  return NODES.filter(function (OTHER) {
+    return OTHER.ID !== NODE.ID && OTHER.PARENTBOX === NODE.PARENTBOX;
   });
+}
+
+function relneighbours(NODES, NODE, RULES) {
+  var SIBLINGS = relsiblings(NODES, NODE);
   var LEFT = null;
   var RIGHT = null;
-  SAMEBAND.forEach(function (OTHER) {
+  SIBLINGS.filter(function (OTHER) {
+    return relsharesrows(OTHER, NODE);
+  }).forEach(function (OTHER) {
     if (OTHER.ENDCOL < NODE.COL) {
       if (LEFT === null || OTHER.COL > LEFT.COL) LEFT = OTHER;
     }
@@ -654,13 +910,13 @@ function relneighbours(NODES, NODE, RULES) {
   });
   var ABOVE = null;
   var BELOW = null;
-  NODES.forEach(function (OTHER) {
-    if (OTHER.ID === NODE.ID) return;
-    if (OTHER.CONTAINER !== NODE.CONTAINER) return;
-    if (OTHER.ROW < NODE.ROW) {
-      if (ABOVE === null || OTHER.ROW > ABOVE.ROW) ABOVE = OTHER;
+  SIBLINGS.filter(function (OTHER) {
+    return relsharescols(OTHER, NODE);
+  }).forEach(function (OTHER) {
+    if (OTHER.ENDROW < NODE.ROW) {
+      if (ABOVE === null || OTHER.ENDROW > ABOVE.ENDROW) ABOVE = OTHER;
     }
-    if (OTHER.ROW > NODE.ROW) {
+    if (OTHER.ROW > NODE.ENDROW) {
       if (BELOW === null || OTHER.ROW < BELOW.ROW) BELOW = OTHER;
     }
   });
@@ -668,8 +924,8 @@ function relneighbours(NODES, NODE, RULES) {
     LEFT: LEFT, RIGHT: RIGHT, ABOVE: ABOVE, BELOW: BELOW,
     GAPLEFT: LEFT === null ? null : relgap(LEFT, NODE),
     GAPRIGHT: RIGHT === null ? null : relgap(NODE, RIGHT),
-    GAPUP: ABOVE === null ? null : NODE.ROW - ABOVE.ROW - 1,
-    GAPDOWN: BELOW === null ? null : BELOW.ROW - NODE.ROW - 1
+    GAPUP: ABOVE === null ? null : NODE.ROW - relbottom(ABOVE) - 1,
+    GAPDOWN: BELOW === null ? null : BELOW.ROW - relbottom(NODE) - 1
   };
 }
 
@@ -789,7 +1045,7 @@ function relrelate(PLAN, GIVENRULES) {
       SIBLINGS: SIBLINGS.length,
       PARENTBOX: PARENT.INDEX,
       PARENTFRACTION: PARENT.FRACTION,
-      FRACTION: relfraction(NODE, CONTAINER),
+      FRACTION: relfraction(NODE, { CELL: PLAN.FRAME }),
       CENTREDINCONTAINER: CONTAINER === null ? false :
         Math.abs(relcentre(NODE.COL, NODE.ENDCOL) - relcentre(CONTAINER.CELL.LEFT, CONTAINER.CELL.RIGHT)) <= RULES.tolcenter
     };

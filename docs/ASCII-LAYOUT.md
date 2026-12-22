@@ -5,7 +5,32 @@
 Exactly one of `objects` (array) or `id` (string element id whose live children are censused);
 `design` (string, required, newline separated wall grid); `bounds` {left, top, right, bottom};
 `cells` {mincellwidth, mincellheight, maxcells, chainlimit, rectify, requireclosed};
-`relations` {adjacentgap, tolwidth, tolcenter, minband, topoverlap}.
+`relations` {adjacentgap, tolwidth, tolcenter, minband, topoverlap}; `draw` (boolean literal — when
+true the parsed drawing is turned into drawing orders and the render actor draws them, so a layout
+never leaves the consumer to translate rects into style).
+
+## The drawing as a language
+
+- **Walls are object definitions.** A bracketed mark (`[id]`) names the closed box it sits in; the
+  box's walls are the object's extent, and nesting depth is read from the walls that enclose it.
+- **The outermost frame is 100% of the object passed.** Cell counts are relative sizing: a box of
+  3 cells in a frame of 18 reads as ~25% wide. When `bounds` is absent the frame is the subject's own
+  measured box, never a default viewport.
+- **The passed object is not resized.** A sheet organises the object's contents; the outer frame is
+  not drawn unless it states a dimension of its own.
+- **Dimensions are written as tokens in a wall:**
+  - `<400px>` / `<50%>` — horizontal, the width of the object whose wall it is in;
+  - `{400px}` / `{50%}` — vertical, the height of that object.
+  Pixels are absolute. A percentage is of the containing box, and of the **viewport** when it is on
+  the outermost frame. A dimension belongs to the narrowest box written into it, so give a region a
+  wall row of its own instead of sharing the frame's row.
+- **Spatial awareness yields relations**, not cells: `next`/`prev` (left-of/right-of), `above`/`below`,
+  the counted gap between the walls, alignment peers, equal widths, and each object's fraction of the
+  frame. Siblings are objects inside the same enclosing wall; the frame interior counts as the frame.
+- **Drawn geometry is declared geometry.** A geometry that arrived from a drawing is author intent: the
+  panel arrangement leaves those objects' slots alone and works around them, and the fit passes refuse
+  to trade a drawn extent for utilisation (`drawn-geometry`). An arrangement pass may not relabel its
+  own decision as a drawing.
 
 Outputs: asciifield {placed, wanted, missing, duplicates, unlabelled, containers, emptyboxes,
 frame, gridwidth, gridheight, termination}; asciiobjects (records with placed, ID, LEFT, TOP,

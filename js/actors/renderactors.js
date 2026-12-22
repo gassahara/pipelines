@@ -1834,12 +1834,21 @@ function LCGEOBOX(EL) {
     return { top: TOP, bottom: TOP + (EL.offsetHeight || 0), left: LEFT, right: LEFT + (EL.offsetWidth || 0) };
 }
 
-// clearance between neighbours: whichever axis separates them — beside each
-// other or below each other — is the gap that counts
+// clearance between neighbours: the gap that counts is on the axis that actually
+// separates the two boxes, in either direction. Two objects drawn side by side are
+// separated horizontally even when the second one is the one on the left, and
+// boxes that overlap on both axes are not a spacing question but an overlap one.
 function LCGAPPIX(A, B) {
     var BOXA = LCGEOBOX(A);
     var BOXB = LCGEOBOX(B);
-    return Math.max(BOXB.top - BOXA.bottom, BOXB.left - BOXA.right);
+    var VERTICAL = Math.max(BOXB.top - BOXA.bottom, BOXA.top - BOXB.bottom);
+    var HORIZONTAL = Math.max(BOXB.left - BOXA.right, BOXA.left - BOXB.right);
+    var SHAREDX = BOXA.left < BOXB.right && BOXB.left < BOXA.right;
+    var SHAREDY = BOXA.top < BOXB.bottom && BOXB.top < BOXA.bottom;
+    if (SHAREDX && SHAREDY) return -1;
+    if (SHAREDX) return VERTICAL;
+    if (SHAREDY) return HORIZONTAL;
+    return Math.max(VERTICAL, HORIZONTAL);
 }
 
 function LCCHECKSPACINGDOC(root, mingap, stylizercore) {
@@ -1904,6 +1913,9 @@ function LCCORRECTSPACINGDOC(ROOT, MINGAP, STYLIZERCORE, VIEWPORT) {
             if (!B || !B.style) return false;
             var POSITION = String(B.style.position || '');
             if (POSITION !== 'absolute' && POSITION !== 'fixed') return false;
+            // an object the design drew keeps its place: clearance between drawn
+            // objects is stated by the sheet, not by a minimum gap
+            if (typeof DRAWHONOURS === 'function' && DRAWHONOURS(B.id) !== null) return false;
             var SHIFT = MINGAP - V.gap;
             if (!(SHIFT > 0)) return false;
             var TOP = parseFloat(B.style.top);

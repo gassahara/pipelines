@@ -8329,7 +8329,7 @@ function ASCIILAID(RELATIONS, LAYERS) {
   return OUT;
 }
 
-function ASCIIBIND(PLAN, OBJECTS, RELATIONS, CENSUS) {
+function ASCIIBIND(PLAN, OBJECTS, RELATIONS, CENSUS, DRAWN) {
   var TERMINATION = 'EMPTY';
   if (PLAN.PLACED > 0) {
     TERMINATION = (PLAN.PLACED === PLAN.WANTED && PLAN.MISSING.length === 0 && PLAN.DUPLICATES.length === 0)
@@ -8353,7 +8353,8 @@ function ASCIIBIND(PLAN, OBJECTS, RELATIONS, CENSUS) {
     asciitokens: PLAN.TOKENS,
     asciicontainers: PLAN.CONTAINERS,
     asciirelations: RELATIONS,
-    asciimeasured: (CENSUS && CENSUS.MEASURED === true)
+    asciimeasured: (CENSUS && CENSUS.MEASURED === true),
+    asciidrawn: (DRAWN === undefined || DRAWN === null) ? null : DRAWN
   };
 }
 
@@ -8379,17 +8380,51 @@ function compileasciilayoutblock(MERGED, ID, SIG, INHERITEDPROPERTIES) {
     return ASCIICENSUSOF(subject).then(function (CENSUS) {
       var objects = ASCIIOBJECTS(CENSUS, subject);
       var ids = asciiids(objects);
-      var plan = asciiplan(design, ids, givenbounds, givenrules);
+      // The drawing is relative sizing, so it needs the real subject box: without
+      // declared bounds the measured content box of the object being relayed out
+      // is the frame. The design then holds at every viewport because the sheet is
+      // proportions, never pixels.
+      var framebounds = givenbounds;
+      if (framebounds === null || framebounds === undefined) {
+        var MEASURED = (CENSUS && CENSUS.CONTENT) ? CENSUS.CONTENT : null;
+        var BOXW = MEASURED ? Number(MEASURED.CLIENTWIDTH || MEASURED.WIDTH || 0) : 0;
+        var BOXH = MEASURED ? Number(MEASURED.CLIENTHEIGHT || MEASURED.HEIGHT || 0) : 0;
+        if (BOXW > 0 && BOXH > 0) {
+          framebounds = { left: 0, top: 0, right: Math.round(BOXW), bottom: Math.round(BOXH) };
+        }
+      }
+      var plan = asciiplan(design, ids, framebounds, givenrules, (CENSUS && CENSUS.VIEWPORT) || null);
+      // the sheet's proportions are the object's own: with no measured box there is
+      // nothing to be relative to, and drawing numbers invented from a default
+      // viewport would place objects off the screen. The layout reports instead.
+      var measured = framebounds !== null && framebounds !== undefined;
       var placed = asciiplace(objects, plan);
       var relations = relrelate(plan, givenrelrules);
       var layered = ASCIILAID(relations, ASCIILAYERS(objects));
-      return wrapblockresult(ASCIIBIND(plan, placed, layered, CENSUS), SIG);
+      var wantdraw = OPTIONVALUE(PROPS.draw === undefined ? false : PROPS.draw, env, SIG) === true;
+      if (!wantdraw) {
+        return wrapblockresult(ASCIIBIND(plan, placed, layered, CENSUS, null), SIG);
+      }
+      // The design is not a suggestion the consumer has to implement: the parsed
+      // drawing turns into drawing orders and the render actor draws them.
+      var rootid = (subject.FORM === 'element') ? String(subject.SUBJECT) : null;
+      var orders = asciiorders(placed, plan, rootid, (CENSUS && CENSUS.VIEWPORT) || null);
+      if (orders.length === 0) {
+        return wrapblockresult(ASCIIBIND(plan, placed, layered, CENSUS, { COUNT: 0, ORDERS: [] }), SIG);
+      }
+      return ASCIISEND('DRAW', { OBJECTS: orders, ROOT: rootid === null ? 'body' : rootid })
+        .then(function (REPLY) {
+          return wrapblockresult(ASCIIBIND(plan, placed, layered, CENSUS, {
+            COUNT: (REPLY && typeof REPLY.COUNT === 'number') ? REPLY.COUNT : orders.length,
+            ORDERS: orders
+          }), SIG);
+        });
     });
   };
   return innerfn;
 }
 
-objectblock('asciilayout', ['objects','id','design','bounds','cells','relations'], { objects: 'array', id: 'string', design: 'object' }, compileasciilayoutblock);
+objectblock('asciilayout', ['objects','id','design','bounds','cells','relations','draw'], { objects: 'array', id: 'string', design: 'object' }, compileasciilayoutblock);
 
 // UNIFIED OPTIMIZER GRAMMAR — legibility, contrast/harmony/visibility functions, layout
 // organizers/rectifiers/corrections and style rules are all INSTANCES of one typed optimizer

@@ -305,6 +305,11 @@ function DRAWENSURE(RECORD, ROOT) {
   if (typeof RECORD.PARENT === 'string' && RECORD.PARENT.length > 0) {
     PARENT = document.getElementById(RECORD.PARENT) || ROOT;
   }
+  // an object is never moved into itself: the frame of a drawing is the object being
+  // relayed out, and its own record only restates its extent
+  if (PARENT === EL || (typeof EL.contains === 'function' && EL.contains(PARENT))) {
+    return EL;
+  }
   if (EL.parentNode !== PARENT) PARENT.appendChild(EL);
   return EL;
 }
@@ -358,6 +363,9 @@ function RENDERHANDLER_DRAW(ENV, ARGS) {
   if (!ROOT) return { RESPONSE: { ERROR: 'draw root absent: ' + ROOTID } };
   var OBJECTS = (ARGS.OBJECTS && typeof ARGS.OBJECTS.length === 'number') ? ARGS.OBJECTS : [];
   var DRAWN = DRAWWALK(OBJECTS, 0, ROOT, []);
+  // a DRAW message is the design speaking: what it places is author intent, and the
+  // fit and arrangement passes keep their hands off it
+  if (typeof DRAWREGISTER === 'function') DRAWREGISTER(OBJECTS, DRAWN, true);
   return { RESPONSE: { ROOT: ROOTID, DRAWN: DRAWN, COUNT: DRAWN.length } };
 }
 

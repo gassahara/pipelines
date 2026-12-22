@@ -109,6 +109,8 @@ function OBJCLEAR(ID) {
   var OLD = (typeof document !== 'undefined') ? document.getElementById(ID) : null;
   if (!OLD || !OLD.parentNode) return false;
   OLD.parentNode.removeChild(OLD);
+  // an object that leaves the screen stops being a declared one
+  DRAWRELEASE(ID);
   return true;
 }
 
@@ -180,7 +182,60 @@ function OBJINTRINSICWIDTH(EL) {
 function DRAWOBJECTS(RECORDS) {
   if (typeof document === 'undefined' || !document.body) return [];
   if (typeof DRAWWALK !== 'function') return [];
-  return DRAWWALK(RECORDS, 0, document.body, []);
+  // an arrangement records what it decided, not what the design stated
+  return DRAWREGISTER(RECORDS, DRAWWALK(RECORDS, 0, document.body, []), false);
+}
+
+// Geometry the design drew. An object whose rect arrived from a drawing is
+// declared, not incidental: the arrangement pass keeps its slot and the fit
+// passes leave its extent alone. The record lives beside the placement data and
+// never on the element, so nothing in the DOM carries state.
+var DRAWNGEOMETRY = {};
+
+function DRAWREGISTER(RECORDS, DRAWN, DECLARED) {
+  var BYID = {};
+  (Array.isArray(RECORDS) ? RECORDS : []).forEach(function (RECORD) {
+    if (RECORD && RECORD.ID !== undefined && RECORD.ID !== null) BYID[String(RECORD.ID)] = RECORD;
+  });
+  var INDEX = 0;
+  while (INDEX < DRAWN.length) {
+    var ENTRY = DRAWN[INDEX];
+    if (ENTRY && ENTRY.ID) {
+      var KEY = String(ENTRY.ID);
+      var GIVEN = BYID[KEY] || {};
+      // An arrangement pass draws what it decided; a drawing draws what the design
+      // stated. Only the stated one is author intent, and a later fit may not
+      // relabel itself as one — otherwise the sheet loses its own argument.
+      var PRIOR = Object.prototype.hasOwnProperty.call(DRAWNGEOMETRY, KEY) ? DRAWNGEOMETRY[KEY] : null;
+      if (PRIOR !== null && PRIOR.DECLARED === true && DECLARED !== true) {
+        INDEX += 1;
+        continue;
+      }
+      DRAWNGEOMETRY[KEY] = {
+        ID: KEY, X: ENTRY.X, Y: ENTRY.Y,
+        WIDTH: ENTRY.WIDTH, HEIGHT: ENTRY.HEIGHT, Z: ENTRY.Z,
+        PARENT: (typeof GIVEN.PARENT === 'string' && GIVEN.PARENT.length > 0) ? GIVEN.PARENT : null,
+        DECLARED: DECLARED === true
+      };
+    }
+    INDEX += 1;
+  }
+  return DRAWN;
+}
+
+function DRAWHONOURS(ID, PANELID) {
+  if (ID === undefined || ID === null) return null;
+  if (!Object.prototype.hasOwnProperty.call(DRAWNGEOMETRY, String(ID))) return null;
+  var RECORD = DRAWNGEOMETRY[String(ID)];
+  if (PANELID !== undefined && PANELID !== null && RECORD.PARENT !== null && String(RECORD.PARENT) !== String(PANELID)) return null;
+  return RECORD;
+}
+
+function DRAWRELEASE(ID) {
+  if (ID === undefined || ID === null) return false;
+  if (!Object.prototype.hasOwnProperty.call(DRAWNGEOMETRY, String(ID))) return false;
+  delete DRAWNGEOMETRY[String(ID)];
+  return true;
 }
 
 // ---- placement -------------------------------------------------------
@@ -244,15 +299,20 @@ function PANELPLACEALL(PANELID, SHAPE, GAP, COLUMNS, POLICY) {
   if (PANELWIDTH <= 0) PANELWIDTH = VIEWPORT.WIDTH;
   if (PANELWIDTH <= 0) return [];
   var G = Math.max(0, OBJNUM(GAP, 0));
-  var SIZES = PANELSIZES(CHILDREN, SHAPE, COLUMNS, G, PANELWIDTH, POLICY);
-  CHILDREN.forEach(function (EL, INDEX) { EL.style.width = String(SIZES[INDEX]) + 'px'; });
-  var HEIGHTS = CHILDREN.map(OBJCONTENTHEIGHT);
+  var DRAWN = CHILDREN.map(function (EL) { return DRAWHONOURS(EL.id, PANELID); });
+  // A child the design drew inside this panel is not the panel's to arrange: the
+  // sheet already decided its slot. It keeps that rect and joins the set the rest
+  // must avoid, so the two authorities can never fight over one object.
+  var FREE = CHILDREN.filter(function (EL, INDEX) { return DRAWN[INDEX] === null; });
+  var SIZES = PANELSIZES(FREE, SHAPE, COLUMNS, G, PANELWIDTH, POLICY);
+  FREE.forEach(function (EL, INDEX) { EL.style.width = String(SIZES[INDEX]) + 'px'; });
+  var HEIGHTS = FREE.map(OBJCONTENTHEIGHT);
   var DECLARED = Math.max(1, Math.floor(OBJNUM(COLUMNS, 1)));
-  var COLS = (DECLARED > 1) ? DECLARED : ((SHAPE === 'row') ? CHILDREN.length : 1);
+  var COLS = (DECLARED > 1) ? DECLARED : ((SHAPE === 'row') ? FREE.length : 1);
   var ROWHEIGHTS = [];
   var ROWTOPS = [];
   var ACCUMULATED = 0;
-  CHILDREN.forEach(function (EL, INDEX) {
+  FREE.forEach(function (EL, INDEX) {
     var ROW = Math.floor(INDEX / COLS);
     ROWHEIGHTS[ROW] = Math.max(OBJNUM(ROWHEIGHTS[ROW], 0), HEIGHTS[INDEX]);
   });
@@ -260,9 +320,17 @@ function PANELPLACEALL(PANELID, SHAPE, GAP, COLUMNS, POLICY) {
     ROWTOPS[ROW] = ACCUMULATED;
     ACCUMULATED += HEIGHT + G;
   });
-  var PLACED = [];
-  var RECORDS = [];
-  CHILDREN.forEach(function (EL, INDEX) {
+  var PLACED = CHILDREN.reduce(function (ACC, EL, INDEX) {
+    var RECORD = DRAWN[INDEX];
+    if (RECORD === null) return ACC;
+    return ACC.concat([{ ID: EL.id, LEFT: RECORD.X, TOP: RECORD.Y,
+      WIDTH: RECORD.WIDTH, HEIGHT: RECORD.HEIGHT, Z: RECORD.Z }]);
+  }, []);
+  var RECORDS = PLACED.map(function (RECT) {
+    return { ID: RECT.ID, PARENT: PANELID, X: RECT.LEFT, Y: RECT.TOP,
+      WIDTH: RECT.WIDTH, HEIGHT: RECT.HEIGHT, Z: RECT.Z };
+  });
+  FREE.forEach(function (EL, INDEX) {
     var COLUMN = INDEX % COLS;
     var ROW = Math.floor(INDEX / COLS);
     var RULES = layoutrules({
