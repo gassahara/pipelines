@@ -366,13 +366,11 @@ function RELAYOUTAPPLYFIT(PROP, OPTS, SC, ROOT, CTX) {
   if (PROP.KIND === 'extend') { PROPERTY = 'height'; }
   if (PROP.KIND === 'shrink') { PROPERTY = 'width'; }
   if (PROP.KIND === 'reflow') { PROPERTY = 'width'; }
-  // a drawn extent is the design's own: the fit pass reports it as kept as it
-  // stands rather than trading it for utilisation
+
   if (typeof DRAWHONOURS === 'function' && DRAWHONOURS(EL.id) !== null) {
     return { KIND: PROP.KIND, ELEMENT: R.ELEMENT, FROM: PROP.FROM, TO: PROP.FROM, GAIN: 0, KEPT: false, REASON: 'drawn-geometry' };
   }
-  // every fit is geometry: an object's extent is written as a rect — never as
-  // a growth share, and never by reordering the objects around it
+
   if (PROP.KIND === 'stretch') {
     EL.style.width = (PROP.TO > 0) ? PROP.TO + 'px' : '100%';
   } else if (PROP.KIND === 'extend') {

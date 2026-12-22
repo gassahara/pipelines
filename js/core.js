@@ -68,8 +68,6 @@ function escapehtml(str) {
     }).join('');
 }
 
-// ---- ACTOR MESSAGE TYPES & PARSER -----------------------------------
-
 var MESSAGETYPESBLOCK = {
     NAMES: Object.freeze({}),
     VALUES: Object.freeze({})
@@ -482,8 +480,6 @@ function MAILPARSE(TYPEVALUE, SOURCE) {
     return MAILPARSEMEMBERMAP(TYPEVALUE.iface, SOURCE, null, true);
 }
 
-// ---- LOGGING --------------------------------------------------------
-
 function createverbosityconstants() {
     var levels = { none: 0, critical: 0, error: 1, warn: 2, info: 3, debug: 4, all: 4 };
     Object.keys(levels).forEach(function (name) {
@@ -567,8 +563,6 @@ function verbositylevel(options) {
     if (options && options.VERBOSITY !== undefined) return options.VERBOSITY;
     return options && options.VERBOSITYLEVEL;
 }
-
-// ---- MAYBE & CONTINUATION STACK -------------------------------------
 
 function just(value) {
     return Object.freeze({ tag: 'just', value: value });
@@ -744,8 +738,6 @@ function callwithstack(initialstate, label, type, fn, args, options) {
     promise.cont = k;
     return promise;
 }
-
-// ---- ACTOR DISPATCH, WORLDMAP & REGISTRIES ----------------------------
 
 var WORLDMAPACTORNAME = 'WORLDMAPACTOR';
 var WORLDMAPREGISTRATIONS = Object.freeze({ ACTOR: true, OBSERVERS: true });
@@ -1251,8 +1243,6 @@ function makebehaviour(ACTORNAME) {
 	return OUT.matched !== true ? ENV : OUT.result;
     };
 }
-
-// ---- COLOUR & STYLIZER CORE -----------------------------------------
 
 var colorcore = {
     createcolorconstants: function () {
@@ -1772,8 +1762,6 @@ var stylizercore = {
     }
 };
 
-// ---- DEBUG TRACE & API CONFIG (BLOCK ENCAPSULATED) ------------------
-
 function formatdebugtrace(error, framelist) {
     var err = error || {};
     var message = (typeof err === 'string') ? err : (err.message || 'unknown error');
@@ -1856,8 +1844,6 @@ function createapiconstants() {
 	APIBASE: typeof api.apibase === 'string' ? api.apibase : ''
     });
 }
-
-// ---- LEGIBILITY PROFILE & VALIDATION --------------------------------
 
 function legibilityrowsfrom(fields, rows) {
     return rows.map(function (a) {
@@ -2068,8 +2054,6 @@ function legibilityfamilystate(family, profile) {
     return inscope === 0 ? 'UNCHECKED' : 'CHECKED';
 }
 
-// ---- FRAMEWORK BLOCKS & YJ AST / RULE TABLE -------------------------
-
 var frameworkblockblock = { current: Object.freeze({}) };
 
 function registerframeworkblock(id, spec) {
@@ -2234,8 +2218,6 @@ registerframeworkblock('rule.validate', {
     outputs: { rules: 'rule-table' },
     fn: function (input) { return { rules: yjtruletable(input.rules) }; }
 });
-
-// ---- WRITER HTML AST PARSER & TRANSFORMERS --------------------------
 
 var wtvoidtags = Object.freeze({
     area: true, base: true, br: true, col: true, embed: true,
@@ -2829,13 +2811,6 @@ function applywritertransformers(html, domcontext, transformerset) {
     }, ast);
     return wtserializenode(finalast);
 }
-
-// ---- CONSOLIDATED FROM support.js (single foundation module) ---------------------
-// The dispatch, worldmap, trigger and colour/stylizer cores moved here with the merge.
-// These are the remaining support-owned primitives the runtime still calls by name:
-// the render-actor registry, live DOM references, and the schema gate an api block runs
-// a response through before binding it. The actor-consumer table is NOT repeated here —
-// REGISTERDISPATCH owns it in ACTORREGISTRYBLOCK.CONSUMERS and GETACTORCONSUMER reads it.
 
 function SETRENDERACTOR(REGISTRY, ACTOR) {
   if (!REGISTRY || typeof REGISTRY !== 'object') {

@@ -1,8 +1,4 @@
-// ASCII DESIGN -- a character grid becomes regions, regions become placement.
-// No regular expressions: every scan is charAt/slice, as in factory/tokenscanner.js.
-// A LABEL is a delimited token ([#id], [id], or a bare id) and marks a POSITION.
-// The box around it marks a CONTAINER; many labels legitimately share one container.
-// Label cells are never walls: [#nav-logo] contains '#', which is otherwise a wall glyph.
+
 
 var ASCIIWALLFAMILIES = Object.freeze({
   horizontal: Object.freeze(['-', '=', '_', '~', '\u2500', '\u2501', '\u2504', '\u2505', '\u2508', '\u254c', '\u2550']),
@@ -146,10 +142,7 @@ function asciitokens(GRID) {
 function asciikindsof(GRID, TOKENS) {
   var KIND = {};
   TOKENS.forEach(function (TOKEN) {
-    // A bracketed mark is always a name. A bare run of word characters is a name
-    // too — unless it sits between wall characters, in which case it is written
-    // INTO the border (a measure such as 400px or 50%) and must not open a hole in
-    // the wall it belongs to.
+
     if (TOKEN.BRACKETED !== true) {
       var LINE = GRID.ROWS[TOKEN.ROW] || '';
       var BEFORE = TOKEN.COL > 0 ? LINE.charAt(TOKEN.COL - 1) : '';
@@ -387,12 +380,8 @@ function asciiplan(TEXT, IDS, GIVENBOUNDS, GIVENRULES, VIEWPORT) {
   var FOUNDTOKENS = asciitokens(GRID);
   var KINDS = asciikindsof(GRID, FOUNDTOKENS);
   var MEASURES = asciimeasures(GRID);
-  // a measure belongs to the border it is written in: a width runs along a
-  // horizontal wall and replaces those cells, a height sits on a vertical wall and
-  // only its anchor cell is the border — the rest is annotation inside the object
+
   MEASURES.forEach(function (M) {
-    // Every cell a token occupies is wall, or the border it is written into would be
-    // broken by its own characters and the region inside would leak.
     var alongwall = M.AXIS === 'width';
     if (M.AXIS === 'height') {
       var WALLS = 0;
@@ -404,7 +393,6 @@ function asciiplan(TEXT, IDS, GIVENBOUNDS, GIVENRULES, VIEWPORT) {
     var C = M.COL;
     while (C < M.END) { KINDS[M.ROW + ':' + C] = 'wall'; C = C + 1; }
     if (alongwall === false) {
-      // inside an object, a vertical token is annotation: only its anchor is border
       var BACK = M.COL + 1;
       while (BACK < M.END) { KINDS[M.ROW + ':' + BACK] = 'space'; BACK = BACK + 1; }
     }
@@ -413,14 +401,12 @@ function asciiplan(TEXT, IDS, GIVENBOUNDS, GIVENRULES, VIEWPORT) {
   if (FRAME === null) throw asciifail('DESIGN_FRAMELESS', 'the design carries no wall character');
   var PART = asciipartition(GRID, KINDS, RULES);
   var REGIONS = asciidepths(PART.REGIONS);
-  // who owns each stated dimension: the narrowest wall it is written in
+
   var OWNED = asciimeasureowners(MEASURES.filter(function (M) {
     return M.AXIS === 'width' || M.AXIS === 'height';
   }), REGIONS, FRAME);
   var FRAMESTATED = asciiframeworkmeasures(OWNED, FRAME);
-  // When the outermost wall states an extent, that becomes the object's box: the
-  // walls describe the object being relayed out, and everything drawn inside it is
-  // relative to what the frame now says — never to the box it happened to have.
+
   if (FRAMESTATED.WIDTH !== null || FRAMESTATED.HEIGHT !== null) {
     var VPW = (VIEWPORT && Number(VIEWPORT.WIDTH) > 0) ? Number(VIEWPORT.WIDTH) : (BOUNDS.RIGHT - BOUNDS.LEFT);
     var VPH = (VIEWPORT && Number(VIEWPORT.HEIGHT) > 0) ? Number(VIEWPORT.HEIGHT) : (BOUNDS.BOTTOM - BOUNDS.TOP);
@@ -454,13 +440,12 @@ function asciiplan(TEXT, IDS, GIVENBOUNDS, GIVENRULES, VIEWPORT) {
       REGION.EMPTY = false;
     }
     var CHAIN = asciichainof(GRID, KINDS, TOKEN.ROW, TOKEN.COL, RULES, RULES.chainlimit);
-    // the box the label names, and what its walls state about it
+
     var OBJECTBOX = (CHAIN.length > 0) ? CHAIN[0]
       : ((REGION !== null && REGION.CLOSED === true)
         ? { TOP: REGION.TOP, BOTTOM: REGION.BOTTOM, LEFT: REGION.LEFT, RIGHT: REGION.RIGHT }
         : { TOP: CELL.TOP, BOTTOM: CELL.BOTTOM, LEFT: CELL.LEFT, RIGHT: CELL.RIGHT });
-    // A dimension states the extent of a DRAWN object, so it binds to a box: a bare
-    // label has no walls of its own and never inherits the frame's measure.
+
     var STATED = (CHAIN.length === 0) ? { WIDTH: null, HEIGHT: null } : asciimeasuresfor(OWNED, OBJECTBOX);
     var PARENTBOX = (CHAIN.length > 1) ? CHAIN[1] : null;
     var PARENTRECT = (PARENTBOX === null) ? null : asciirectof(PARENTBOX, FRAME, BOUNDS, RULES);
@@ -589,11 +574,6 @@ function asciiplace(OBJECTS, PLAN) {
   });
 }
 
-// The parsed drawing becomes drawing orders: a placed object carries the rect
-// the design gave it (relative to the frame, in pixels of the subject's own
-// box), and an order is what the single drawing primitive consumes — id, parent,
-// x, y, width, height, z. Nothing here writes style properties: the language
-// ends at geometry, and the render actor decides how geometry reaches the screen.
 function asciiorders(PLACED, PLAN, ROOTID, VIEWPORT) {
   var MAP = asciibyid(PLAN);
   var ORDERS = (Array.isArray(PLACED) ? PLACED : []).reduce(function (ACC, OBJECT) {
@@ -614,12 +594,11 @@ function asciiorders(PLACED, PLAN, ROOTID, VIEWPORT) {
     if (PARENT !== null) ORDER.PARENT = PARENT;
     return ACC.concat([ORDER]);
   }, []);
-  // the outermost object is not resized — unless its own wall says so, and then a
-  // percentage of the frame is a percentage of the viewport, not of itself
+
   var STATED = (PLAN && PLAN.FRAMEMEASURE) ? PLAN.FRAMEMEASURE : null;
   if (ROOTID !== null && ROOTID !== undefined && STATED !== null &&
       (STATED.WIDTH !== null || STATED.HEIGHT !== null)) {
-    // the parse already rebased the bounds to what the frame states
+
     var B = PLAN.BOUNDS;
     ORDERS.unshift({
       ID: String(ROOTID), X: B.LEFT, Y: B.TOP,
@@ -630,21 +609,6 @@ function asciiorders(PLACED, PLAN, ROOTID, VIEWPORT) {
   return ORDERS;
 }
 
-// A measure written into a wall states the extent of the object that wall bounds:
-// "|---400px-----|" is four hundred pixels wide, "|----50%------|" is half of the
-// box that contains it — half of the viewport when it is the outermost frame. The
-// characters of a measure are wall, not content: the border keeps running through
-// them, so enclosure still reads. Without a measure, a wall's cell count against
-// the outer frame's cell count is the proportion, and the outer frame itself is
-// one hundred percent of the object that was passed.
-// Dimensions are stated with a token of their own, and the token says which axis it
-// measures, so nothing has to be guessed from the neighbours:
-//   <400px>  <50%>   a horizontal dimension, the width of the object whose wall it
-//                     is written in — it replaces cells of that wall
-//   {400px}  {50%}   a vertical dimension, the height of that object — it sits at the
-//                     wall and reads down the side it belongs to
-// Pixels are pixels. A percentage is of the containing box, or of the viewport when
-// it is written on the outermost frame.
 function asciisdigits(TEXT) {
   if (TEXT.length === 0) return false;
   var I = 0;
@@ -699,10 +663,6 @@ function asciimeasures(GRID) {
   return OUT;
 }
 
-// The measure that belongs to an object: the horizontal token is written in its top
-// or bottom wall, the vertical token along its left or right side. A region is the
-// interior of a box, so its wall is the ring just outside; a box named by its walls
-// (the frame) matches on its own rows and columns.
 function ascimeasurefor(MEASURES, BOX) {
   var W = null;
   var H = null;
@@ -721,29 +681,21 @@ function ascimeasurefor(MEASURES, BOX) {
   return { WIDTH: W, HEIGHT: H };
 }
 
-// A wall run can belong to several objects at once: the top wall of the topmost
-// boxes IS the frame. A dimension therefore belongs to the narrowest wall that
-// contains it, and no wider one — otherwise a sheet that states a pane's width
-// silently restates the whole board's.
 function asciimeasureowners(MEASURES, REGIONS, FRAME) {
   var OWNED = [];
   MEASURES.forEach(function (M) {
     var BEST = null;
     var BESTSPAN = Infinity;
-    // a height written on a band's wall belongs to every box hanging from that wall
+
     var SHARED = [];
     REGIONS.forEach(function (REGION) {
       if (REGION.CLOSED !== true) return;
       var span = M.AXIS === 'width' ? REGION.RIGHT - REGION.LEFT + 1 : REGION.BOTTOM - REGION.TOP + 1;
-      // A wall a dimension is written into measures the object that hangs BELOW it
-      // (for a width) or to its RIGHT (for a height). A divider between two bands
-      // belongs to the band underneath, never to the one it closes.
+
       var owns = M.AXIS === 'width'
         ? (M.ROW === REGION.TOP || M.ROW === REGION.TOP - 1)
         : (M.COL === REGION.LEFT || M.COL === REGION.LEFT - 1);
-      // A height written into a band's top wall measures the whole band: every box that
-      // starts at that row receives it, so the design states a row's height once instead
-      // of repeating a mark inside each cell of the band.
+
       var onwall = M.AXIS === 'height' && (M.ROW === REGION.TOP || M.ROW === REGION.TOP - 1);
       if (onwall) owns = true;
       var onaxis = M.AXIS === 'width'
@@ -759,16 +711,15 @@ function asciimeasureowners(MEASURES, REGIONS, FRAME) {
       BEST = { KIND: 'box', OWNS: owns, TOP: REGION.TOP, BOTTOM: REGION.BOTTOM, LEFT: REGION.LEFT, RIGHT: REGION.RIGHT };
       BESTSPAN = span;
     });
-    var framespan = M.AXIS === 'width' ? FRAME.RIGHT - FRAME.LEFT + 1 : FRAME.BOTTOM - FRAME.TOP + 1;
     var onframe = M.AXIS === 'width'
       ? (M.ROW === FRAME.TOP || M.ROW === FRAME.BOTTOM) && M.COL >= FRAME.LEFT && M.END <= FRAME.RIGHT + 1
       : (M.COL === FRAME.LEFT || M.COL === FRAME.RIGHT) && M.ROW >= FRAME.TOP && M.ROW <= FRAME.BOTTOM;
-    if (onframe && BEST === null) BEST = { KIND: 'frame', OWNS: true, TOP: FRAME.TOP, BOTTOM: FRAME.BOTTOM, LEFT: FRAME.LEFT, RIGHT: FRAME.RIGHT };
-    if (SHARED.length > 0) {
-      SHARED.forEach(function (BOX) { OWNED.push({ MEASURE: M, OWNER: BOX }); });
-      return;
-    }
-    OWNED.push({ MEASURE: M, OWNER: BEST });
+    var frameowner = null;
+    if (onframe) frameowner = { KIND: 'frame', OWNS: true, TOP: FRAME.TOP, BOTTOM: FRAME.BOTTOM, LEFT: FRAME.LEFT, RIGHT: FRAME.RIGHT };
+    if (BEST === null && frameowner !== null) BEST = frameowner;
+    SHARED.forEach(function (BOX) { OWNED.push({ MEASURE: M, OWNER: BOX }); });
+    if (SHARED.length > 0 && frameowner !== null) OWNED.push({ MEASURE: M, OWNER: frameowner });
+    if (SHARED.length === 0) OWNED.push({ MEASURE: M, OWNER: BEST });
   });
   return OWNED;
 }
@@ -788,8 +739,6 @@ function asciimeasuresfor(OWNED, BOX) {
   return { WIDTH: W, HEIGHT: H };
 }
 
-// The dimensions written on the frame itself, and only those: a token that also
-// lies inside a narrower box belongs to that box, not to the object being drawn.
 function asciiframeworkmeasures(OWNED, FRAME) {
   var W = null;
   var H = null;
@@ -813,10 +762,6 @@ function asciiapplymeasure(RECT, MEASURE, BASEW, BASEH) {
   return OUT;
 }
 
-// Which drawn objects are smaller than what they hold. The engine does not invent
-// placement here: a band that cannot hold its content is a defect of the DRAWING, so
-// it is reported on the field for the design to fix, and the object keeps the rect the
-// sheet stated (with overflow, which is what a band that is too short must do).
 function asciicropreport(PLACED, OBJECTS) {
   var FLOORS = {};
   (Array.isArray(OBJECTS) ? OBJECTS : []).forEach(function (OBJECT) {
@@ -847,9 +792,6 @@ function asciiids(OBJECTS) {
     return ACC.concat([TEXT]);
   }, []);
 }
-// RELATIONS -- what the drawing says about how objects sit relative to each other.
-// Positions are a by-product; the deliverable is the relation graph.
-// No regular expressions. ES5.
 
 var RELDEFAULTS = Object.freeze({
   adjacentgap: 2,
@@ -883,15 +825,10 @@ function relisframebox(BOX, FRAME) {
 }
 
 function relnode(TOKEN, PLAN) {
-  // A label inside a closed box NAMES that box: the walls are the object, so its
-  // extent is the box and not the single line of text drawn inside it. A bare
-  // label keeps its own cells. The parent is the next box out, which is what
-  // makes two sibling objects relatable at all.
+
   var CHAIN = Array.isArray(TOKEN.CHAIN) ? TOKEN.CHAIN : [];
   var FRAME = (PLAN && PLAN.FRAME) ? PLAN.FRAME : null;
-  // A label inside a closed box NAMES that box: the walls are the object, so its
-  // extent is the box and not the line of text drawn inside it. A bare label, or one
-  // whose only enclosing wall is the frame, keeps its own cells.
+
   var OWNED = CHAIN.length > 0 && !relisframebox(CHAIN[0], FRAME);
   var EXTENT = OWNED ? CHAIN[0] : TOKEN.CELL;
   return {
@@ -901,9 +838,7 @@ function relnode(TOKEN, PLAN) {
     WIDTH: EXTENT.RIGHT - EXTENT.LEFT + 1,
     LABELROW: TOKEN.CELL.TOP,
     CONTAINER: TOKEN.CONTAINER,
-    // Siblings are objects inside the same enclosing wall. The frame's interior is
-    // the frame, so an object whose only enclosing wall is the frame groups with the
-    // other top-level objects instead of standing apart.
+
     PARENTBOX: relparentbox(CHAIN, PLAN),
     DEPTH: TOKEN.DEPTH,
     CHAIN: TOKEN.CHAIN
@@ -978,8 +913,7 @@ function relfraction(NODE, CONTAINER) {
   var W = CONTAINER.CELL.RIGHT - CONTAINER.CELL.LEFT + 1;
   var H = CONTAINER.CELL.BOTTOM - CONTAINER.CELL.TOP + 1;
   if (W <= 0 || H <= 0) return null;
-  // the object's share of its container on both axes: the drawing states size
-  // as a proportion of the surrounding walls, never in pixels
+
   return {
     x: Math.round((NODE.COL - CONTAINER.CELL.LEFT) * 1000 / W) / 1000,
     y: Math.round((NODE.ROW - CONTAINER.CELL.TOP) * 1000 / H) / 1000,
@@ -996,10 +930,6 @@ function relbottom(NODE) {
   return NODE.ENDROW === undefined ? NODE.ROW : NODE.ENDROW;
 }
 
-// The spatial awareness of the language: two objects are beside one another when
-// their boxes overlap on one axis and are separated on the other, and the counted
-// cells between the walls are the gap. Being inside the same enclosing wall is
-// what makes them comparable at all.
 function relsharesrows(A, B) {
   return A.ROW <= B.ENDROW && B.ROW <= A.ENDROW;
 }

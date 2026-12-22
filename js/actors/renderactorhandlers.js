@@ -24,8 +24,7 @@ var GETELEMENTSTYPE = messagetype('GETELEMENTS', {
   TAGNAME: optionaltype(stringtype()),
   LIMIT: optionaltype(numbertype())
 });
-// GETELEMENT returns the LIVE DOM OBJECT itself, so it can be passed as a VALUE
-// to other blocks (STYLERACTOR/LAYOUTACTOR/...).
+
 var GETELEMENTTYPE = messagetype('GETELEMENT', {
   ID: stringtype()
 });
@@ -278,11 +277,6 @@ function RENDERHANDLER_ELEMENTCENSUS(ENV, ARGS) {
 
 REGISTERACTORMESSAGE('LAYOUTACTOR', ELEMENTCENSUSTYPE, RENDERHANDLER_ELEMENTCENSUS);
 
-// DRAW — the single drawing primitive: one object record becomes one element placed
-// in the screen at x/y with a z layer. Geometry arrives as values and the drawn
-// records leave as values; nothing is kept between calls and no attribute carries
-// state. Overlap is decided by the layout optimizers before DRAW is called — modal,
-// backdrop and animation objects simply arrive with a higher z.
 var DRAWTYPE = messagetype('DRAW', {
   OBJECTS: arraytype(),
   ROOT: optionaltype(stringtype())
@@ -305,8 +299,7 @@ function DRAWENSURE(RECORD, ROOT) {
   if (typeof RECORD.PARENT === 'string' && RECORD.PARENT.length > 0) {
     PARENT = document.getElementById(RECORD.PARENT) || ROOT;
   }
-  // an object is never moved into itself: the frame of a drawing is the object being
-  // relayed out, and its own record only restates its extent
+
   if (PARENT === EL || (typeof EL.contains === 'function' && EL.contains(PARENT))) {
     return EL;
   }
@@ -333,8 +326,7 @@ function DRAWWRITE(EL, RECORD) {
   if (Object.prototype.hasOwnProperty.call(RECORD, 'HIDDEN')) {
     EL.style.display = (RECORD.HIDDEN === true) ? 'none' : '';
   }
-  // CONTENT is written only when the record carries it: a placement pass never
-  // declares content, so redrawing an object's geometry leaves its subtree alone.
+
   if (Object.prototype.hasOwnProperty.call(RECORD, 'CONTENT')) {
     EL.innerHTML = (typeof RECORD.CONTENT === 'string') ? RECORD.CONTENT : '';
   }
@@ -363,8 +355,7 @@ function RENDERHANDLER_DRAW(ENV, ARGS) {
   if (!ROOT) return { RESPONSE: { ERROR: 'draw root absent: ' + ROOTID } };
   var OBJECTS = (ARGS.OBJECTS && typeof ARGS.OBJECTS.length === 'number') ? ARGS.OBJECTS : [];
   var DRAWN = DRAWWALK(OBJECTS, 0, ROOT, []);
-  // a DRAW message is the design speaking: what it places is author intent, and the
-  // fit and arrangement passes keep their hands off it
+
   if (typeof DRAWREGISTER === 'function') DRAWREGISTER(OBJECTS, DRAWN, true);
   return { RESPONSE: { ROOT: ROOTID, DRAWN: DRAWN, COUNT: DRAWN.length } };
 }
@@ -682,8 +673,6 @@ function RENDERHANDLER_SETACCENT(ENV, ARGS) {
   return { RESPONSE: { APPLIED: applied, REF: ARGS.REF || null, HEX: HEX, PROP: PROP } };
 }
 
-// The colour/style optimizer handlers are generated from the unified optimizer grammar:
-// each handler dispatches to the optimizer instance registered for the command.
 var RENDERHANDLER_OPTIMIZECONTRAST = OPTIMIZERHANDLERFOR('optimizecontrast');
 var RENDERHANDLER_OPTIMIZEHARMONY = OPTIMIZERHANDLERFOR('optimizeharmony');
 var RENDERHANDLER_OPTIMIZETEXTVISIBILITY = OPTIMIZERHANDLERFOR('optimizetextvisibility');
@@ -1213,9 +1202,6 @@ function PANELDECISIONOF(PANELID, OPTIONS) {
   return DECISION;
 }
 
-// A named arrangement is data the optimizer reads, not a set of CSS rules: the
-// name fixes the shape, the decision fixes the column count, the gap and who
-// gets the room, and the placement pass gives every object its slot.
 function PANELAPPLYNAMED(PANELID, DECISION, ENTRY, FORCED) {
   var PANEL = document.getElementById(PANELID);
   if (!PANEL || !ENTRY) return false;
@@ -1342,9 +1328,7 @@ function ANIMATIONSURFACEBUILD(ENV, ARGS, KIND) {
     EXISTING.parentNode.removeChild(EXISTING);
   }
   var PARENT = ANIMATIONPARENT(ARGS.PARENT || 'body');
-  // a non-modal surface is content of the object it sits in and keeps ordinary
-  // flow; a modal one is a drawn stack — backdrop, host and panel at their own
-  // z, over everything, because an animation is instructed stacking
+
   var HOSTSTYLE = (KIND === 'modal')
     ? { position: 'fixed', top: '0', left: '0', width: '100%', height: '100%', zIndex: '900' }
     : { position: 'relative', display: 'block', width: '100%' };

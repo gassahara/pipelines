@@ -109,20 +109,14 @@ function OBJCLEAR(ID) {
   var OLD = (typeof document !== 'undefined') ? document.getElementById(ID) : null;
   if (!OLD || !OLD.parentNode) return false;
   OLD.parentNode.removeChild(OLD);
-  // an object that leaves the screen stops being a declared one
+
   DRAWRELEASE(ID);
   return true;
 }
 
 var PANELPLACEMENTS = {};
-// Object id -> the element it built (panel-, pane- or modal root): one lookup,
-// no naming guesswork, so a paneid that differs from its block id still settles.
-var PANELROOTS = {};
 
-// ---- the screen ------------------------------------------------------
-// Geometry arrives as values and leaves as drawn records: an object keeps
-// nothing between calls and no attribute carries state. The render actor is
-// the only thing that touches the DOM.
+var PANELROOTS = {};
 
 function SCREENVIEWPORT(VIEWPORT) {
   var GIVEN = (VIEWPORT && typeof VIEWPORT === 'object') ? VIEWPORT : {};
@@ -158,8 +152,6 @@ function OBJCHILDREN(PANEL) {
   return OUT;
 }
 
-// What an object's own content asks for, read at the width it is about to
-// occupy and written back by the draw that follows.
 function OBJCONTENTHEIGHT(EL) {
   var PREVIOUS = EL.style.height;
   EL.style.height = '';
@@ -178,18 +170,13 @@ function OBJINTRINSICWIDTH(EL) {
   return WIDTH;
 }
 
-// The drawing primitive, used directly: values in, drawn records out.
 function DRAWOBJECTS(RECORDS) {
   if (typeof document === 'undefined' || !document.body) return [];
   if (typeof DRAWWALK !== 'function') return [];
-  // an arrangement records what it decided, not what the design stated
+
   return DRAWREGISTER(RECORDS, DRAWWALK(RECORDS, 0, document.body, []), false);
 }
 
-// Geometry the design drew. An object whose rect arrived from a drawing is
-// declared, not incidental: the arrangement pass keeps its slot and the fit
-// passes leave its extent alone. The record lives beside the placement data and
-// never on the element, so nothing in the DOM carries state.
 var DRAWNGEOMETRY = {};
 
 function DRAWREGISTER(RECORDS, DRAWN, DECLARED) {
@@ -203,9 +190,7 @@ function DRAWREGISTER(RECORDS, DRAWN, DECLARED) {
     if (ENTRY && ENTRY.ID) {
       var KEY = String(ENTRY.ID);
       var GIVEN = BYID[KEY] || {};
-      // An arrangement pass draws what it decided; a drawing draws what the design
-      // stated. Only the stated one is author intent, and a later fit may not
-      // relabel itself as one — otherwise the sheet loses its own argument.
+
       var PRIOR = Object.prototype.hasOwnProperty.call(DRAWNGEOMETRY, KEY) ? DRAWNGEOMETRY[KEY] : null;
       if (PRIOR !== null && PRIOR.DECLARED === true && DECLARED !== true) {
         INDEX += 1;
@@ -238,13 +223,6 @@ function DRAWRELEASE(ID) {
   return true;
 }
 
-// ---- placement -------------------------------------------------------
-// The optimizers own where objects go. A row divides the panel by what its
-// objects ask for, a column stacks them, declared columns lay a grid — and
-// layoutpassonce then enforces the bounds and the no-overlap rule against the
-// objects already placed. Overlap is only ever lifted by an instruction: a
-// modal, a backdrop or an animation carries its own z and never comes here.
-
 function PANELSIZES(CHILDREN, SHAPE, COLUMNS, GAP, PANELWIDTH, POLICY) {
   var COUNT = CHILDREN.length;
   if (COUNT === 0) return [];
@@ -253,8 +231,7 @@ function PANELSIZES(CHILDREN, SHAPE, COLUMNS, GAP, PANELWIDTH, POLICY) {
   var OUT = [];
   var INDEX = 0;
   var FREE = Math.max(COUNT, PANELWIDTH - G * (COUNT - 1));
-  // a dominant/narrow arrangement: the named layout already decided who gets
-  // the room, so the optimizer only has to fit that intent to the panel
+
   if (POLICY && typeof POLICY.WIDE === 'number' && typeof POLICY.NARROW === 'number') {
     var WIDE = Math.max(1, Math.floor(POLICY.WIDE));
     var OTHERS = COUNT - 1;
@@ -292,17 +269,14 @@ function PANELPLACEALL(PANELID, SHAPE, GAP, COLUMNS, POLICY) {
   if (CHILDREN.length === 0) return [];
   var BOX = OBJBOX(PANEL);
   var VIEWPORT = SCREENVIEWPORT(null);
-  // children are placed in the content box: padding belongs to the object's
-  // own rendering, not to the screen geometry
+
   var PANELWIDTH = OBJNUM(PANEL.clientWidth, 0);
   if (PANELWIDTH <= 0) PANELWIDTH = BOX.WIDTH;
   if (PANELWIDTH <= 0) PANELWIDTH = VIEWPORT.WIDTH;
   if (PANELWIDTH <= 0) return [];
   var G = Math.max(0, OBJNUM(GAP, 0));
   var DRAWN = CHILDREN.map(function (EL) { return DRAWHONOURS(EL.id, PANELID); });
-  // A child the design drew inside this panel is not the panel's to arrange: the
-  // sheet already decided its slot. It keeps that rect and joins the set the rest
-  // must avoid, so the two authorities can never fight over one object.
+
   var FREE = CHILDREN.filter(function (EL, INDEX) { return DRAWN[INDEX] === null; });
   var SIZES = PANELSIZES(FREE, SHAPE, COLUMNS, G, PANELWIDTH, POLICY);
   FREE.forEach(function (EL, INDEX) { EL.style.width = String(SIZES[INDEX]) + 'px'; });
@@ -356,9 +330,6 @@ function PANELPLACEALL(PANELID, SHAPE, GAP, COLUMNS, POLICY) {
   return DRAWOBJECTS(RECORDS);
 }
 
-// Place everything drawn in a panel under the arrangement it was declared
-// with. The arrangement is data the optimizer reads; the placement itself is
-// always the same pass — slots, then bounds, then no overlap.
 function PANELREDRAW(PANELID, DETAIL) {
   var REGISTER = PANELPLACEMENTS[String(PANELID)] || { COLUMNS: 1, GAP: 0, SHAPE: 'column' };
   var SHAPE = (REGISTER.SHAPE === 'row' || REGISTER.SHAPE === 'column') ? REGISTER.SHAPE : 'column';
@@ -556,9 +527,6 @@ function MODALPRUNE(ID) {
   return true;
 }
 
-// A panel is one object on the screen — declared, sized by the layout
-// optimizer against the viewport and drawn. Nothing is nested by concept:
-// its children are objects that name it as their PARENT.
 function RENDERHANDLER_PANELBUILD(ENV, ARGS) {
   var ID = String(ARGS.ID);
   var PANELID = OBJSUFFIX(ID, '-panel');
@@ -593,9 +561,6 @@ function RENDERHANDLER_PANELBUILD(ENV, ARGS) {
   } };
 }
 
-// A pane is an object drawn inside a panel: it arrives with its content, then
-// the optimizer gives it the next free slot — beside its siblings in a row,
-// beneath them in a column — so it can never land on top of one.
 function RENDERHANDLER_PANEBUILD(ENV, ARGS) {
   var ID = String(ARGS.ID);
   var PANEID = (typeof ARGS.PANEID === 'string' && ARGS.PANEID.length > 0) ? String(ARGS.PANEID) : OBJSUFFIX(ID, '-pane');
@@ -812,8 +777,6 @@ function RENDERHANDLER_PANELMEASURE(ENV, ARGS) {
 REGISTERACTORMESSAGE('LAYOUTACTOR', PANELMEASURETYPE,
   RENDERHANDLER_PANELMEASURE);
 
-// A panel that cannot take its intended arrangement falls back to the slot the
-// optimizer gives it: one column, every object stacked, nothing overlapping.
 function PANELFALLBACK(PANELID) {
   var REGISTER = PANELPLACEMENTS[String(PANELID)] || { COLUMNS: 1, GAP: 0 };
   PANELPLACEMENTS[String(PANELID)] = { COLUMNS: 1, GAP: REGISTER.GAP, SHAPE: 'column' };
@@ -976,9 +939,6 @@ function RENDERHANDLER_PANELEDIT(ENV, ARGS) {
   return { RESPONSE: { ERROR: '[PANEL] unknown ACTION: ' + ACTION } };
 }
 
-// Modal objects never enter the placement pass: they carry their own z and
-// stack over whatever the page drew. Backdrop behind, host over it, the modal
-// object over that — overlap here is the instruction, not a violation.
 function MODALLAYERRECORDS(BACKDROPID, HOSTID, VIEWPORT, OPEN, BACKDROPZ, HOSTZ, LEVEL) {
   var RECORDS = [{
     ID: HOSTID, X: 0, Y: 0, WIDTH: VIEWPORT.WIDTH, HEIGHT: VIEWPORT.HEIGHT,
@@ -995,8 +955,6 @@ function MODALLAYERRECORDS(BACKDROPID, HOSTID, VIEWPORT, OPEN, BACKDROPZ, HOSTZ,
   return RECORDS;
 }
 
-// A modal's own object sits centred inside the full-screen host it was drawn
-// into — geometry, not a flex box.
 function MODALCENTRE(HOSTID, PANELID) {
   var HOST = document.getElementById(HOSTID);
   var PANEL = document.getElementById(PANELID);
@@ -1079,8 +1037,6 @@ REGISTERACTORMESSAGE('RENDERACTOR', PANELEDITTYPE,
 REGISTERACTORMESSAGE('RENDERACTOR', MODALPANELTYPE,
   RENDERHANDLER_MODALPANEL);
 
-// What size the modal form asks for: a number is a width, a name is a preset,
-// an object names each axis in numbers or 'full'. The viewport still bounds it.
 function MODALFORMDIMENSION(DIMENSION, VIEWPORT) {
   var MAXW = Math.max(240, VIEWPORT.WIDTH - 48);
   var MAXH = Math.max(160, VIEWPORT.HEIGHT - 48);
@@ -1136,10 +1092,7 @@ function RENDERHANDLER_MODALFORM(ENV, ARGS) {
       INERTEL = INERTTARGET;
     }
   }
-  // The modal is a small stack of objects drawn over the page: backdrop
-  // behind, host over it, the form over that, a close and a status beside it.
-  // None of them negotiates with anything on the page — they carry their own
-  // z, which is exactly what "overlap is allowed here" means.
+
   var HOST = OBJENSURE(HOSTID, 'div');
   if (!HOST) return { RESPONSE: { ERROR: '[PANEL] modal host absent: ' + HOSTID } };
   HOST.setAttribute('role', 'dialog');
@@ -1158,8 +1111,7 @@ function RENDERHANDLER_MODALFORM(ENV, ARGS) {
   var BACKDROPBG = (typeof ARGS.BG === 'string' && ARGS.BG.length > 0)
     ? ARGS.BG : ('rgba(0, 0, 0, ' + String(LEVEL) + ')');
   var FORMBG = (typeof ARGS.BACKGROUND === 'string') ? ARGS.BACKGROUND : null;
-  // the stack is drawn once at its member widths so the form's content can be
-  // measured where it will sit, then drawn again with the measured geometry
+
   var LAYER = [
     { ID: HOSTID, X: 0, Y: 0, WIDTH: VIEWPORT.WIDTH, HEIGHT: VIEWPORT.HEIGHT, Z: 41, FIXED: true },
     { ID: FORMID, PARENT: HOSTID, X: 0, Y: 0, WIDTH: FORMWIDTH, HEIGHT: 0, Z: 42,
@@ -1555,9 +1507,7 @@ function HYPERVISORBEHAVIOREVENTTRIGGERED(ENV, ARGS) {
   ).then(function(RESOLVED) {
     var NEXTENV = {};
     Object.keys(RESOLVED || {}).forEach(function(K) { NEXTENV[K] = RESOLVED[K]; });
-    // [Actor] The walk acted on the pipeline's env; write it back to the pipeline
-    // slot so the next task — and every monitor — sees the writes. The world outside
-    // the slot is untouched.
+
     if (ARGS.PIPELINEID) {
       SENDWORLDMAPPATCH({ UPDATES: [{ PATH: 'PIPELINES.' + String(ARGS.PIPELINEID), VALUE: NEXTENV }] });
     }

@@ -57,8 +57,6 @@ var PANELAYOUTTYPE = messagetype('PANELAYOUT', {
   FORCE: optionaltype(booleantype())
 });
 
-// Layout optimizer handlers are generated from the unified optimizer grammar:
-// each command dispatches to the optimizer instance registered for it.
 var RENDERHANDLER_CHECKOVERFLOW = OPTIMIZERHANDLERFOR('checkoverflow');
 var RENDERHANDLER_CORRECTOVERFLOW = OPTIMIZERHANDLERFOR('correctoverflow');
 var RENDERHANDLER_CHECKSPACING = OPTIMIZERHANDLERFOR('checkspacing');
@@ -72,10 +70,6 @@ var RENDERHANDLER_CORRECTCONTROLLEDOVERLAY = OPTIMIZERHANDLERFOR('correctcontrol
 var RENDERHANDLER_REWRITESTYLEATTRS = OPTIMIZERHANDLERFOR('rewritestyleattrs');
 var RENDERHANDLER_CONSOLIDATESTYLES = OPTIMIZERHANDLERFOR('consolidatestyles');
 
-// The panel box is a drawn object: its extent is decided by the layout optimizer
-// against viewport bounds (max width as JS vocabulary, centring as computed x) and
-// written as geometry. No flex, no margin, no CSS ordering.
-// The maximum is a number the optimizer works with — never a CSS declaration.
 function layoutmaxwidthpx(VALUE, VIEWPORTWIDTH) {
   if (typeof VALUE === 'number' && isFinite(VALUE)) return Math.round(VALUE);
   var N = Number(VALUE);
@@ -98,9 +92,6 @@ function layoutpanelrect(ARGS, VW, VH, ROLE, SC) {
   };
 }
 
-// A declaration places an object either by an explicit rect or in relation to
-// another object on the screen: below it, beside it, inside it or over it.
-// The optimizer still bounds the result; the relation only names the intent.
 function layoutdeclaredrect(ARGS, ID, VW, VH, ROLE, SC, GAP) {
   var BASE = layoutpanelrect({ ID: ID }, VW, VH, ROLE, SC);
   function numberof(VALUE, FALLBACK) {
@@ -842,8 +833,6 @@ function SUCHECKNONTEXTCONTRAST(root, rows, sc) {
   return found;
 }
 
-// the space an object leaves after itself is the clearance to the next object
-// on the same layer — read from where the drawing put them, not from a margin
 function LCPARAGRAPHGAP(EL) {
   var next = EL ? EL.nextElementSibling : null;
   if (!next || (next.style && next.style.display === 'none')) return 0;
@@ -1261,8 +1250,7 @@ function SULEGIBILITYCORRECT(root, violations, profile, sc) {
     if (finding.FIX === 'paragraph-spacing') {
       var size = LEGIBILITYFONTSIZE(EL, sc);
       var need = Math.round(row.THRESHOLD * size);
-      // paragraph spacing is a position, not a padding: the object that follows
-      // moves down and nothing declares a margin
+
       var next = EL.nextElementSibling;
       if (!next || !next.style || next.style.display === 'none') return;
       if (!LCLAYERSAME(EL, next)) return;

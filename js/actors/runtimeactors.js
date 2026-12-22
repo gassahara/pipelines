@@ -16,8 +16,7 @@ var GETENVTYPE = messagetype('GETENV', {
 });
 
 var WORLDMAPSTATE = { level: createverbosityconstants().INFO };
-// [Actor] A behaviour logs against its actor's own verbosity state, never against
-// the env it is handling: the env belongs to whoever sent the message.
+
 var EXECUTIONSTATE = { level: createverbosityconstants().INFO };
 var APISTATE = { level: createverbosityconstants().INFO };
 var DEBUGACTORSTATE = { level: createverbosityconstants().INFO };
@@ -102,9 +101,7 @@ function WORLDMAPBEHAVIORUPDATE(ENV, ARGS) {
 	logwarn(ENV, '[WORLDMAPACTOR]', 'UPDATE MISSING UPDATES ARRAY');
 	return ENV;
     }
-    // [Actor] The world changes only here and through UPDATEFN, by message; the
-    // publish that follows is what pushes the new world to every observer, so the
-    // push itself lives in one place.
+
     var NEWENV = APPLYVALUESET(ENV, ARGS.UPDATES);
     PERSISTENV(NEWENV);
     return NEWENV;
@@ -165,8 +162,7 @@ function STARTWORLDMAPACTOR(OPTIONS) {
     }
     var CURRENTENV = GETACTORSTATE('WORLDMAPACTOR') || {};
     return RECOVERENV().then(function(SAVED) {
-	// [Actor] Recovery restores the persisted slices; it never replaces the world,
-	// or every slot and observer registered since boot would be lost.
+
 	SETACTORSTATE('WORLDMAPACTOR', MERGEWORLDMAP(SAVED));
 	return GETACTORSTATE('WORLDMAPACTOR');
     }).catch(function(ERR) {
@@ -550,8 +546,6 @@ function BUILDLOGVIEWERHTML(LOGS, FILTER, AUTO) {
     return HTML;
 }
 
-// the log viewer is a stack, not a flex box: the toolbar sits at the top of the
-// panel and the list is drawn underneath it, measured after the markup lands
 function POSITIONLOGVIEWER(PANEL) {
     var TOOLBAR = PANEL ? PANEL.firstElementChild : null;
     var LIST = (typeof document !== 'undefined') ? document.getElementById('debugloglist') : null;
@@ -1096,10 +1090,7 @@ function EXECUTIONBEHAVIORPIPELINELOADED(ENV, ARGS) {
 }
 
 function EXECUTIONBEHAVIORENVUPDATED(ENV, ARGS) {
-    // [Actor] The block compiler hands the pipeline's env to the world map after
-    // every evaluated output. The pipeline's slot is the one variable a consumer —
-    // including a triggervalue monitor — reads: the latest ENV lives in state, and
-    // the DB is only persistence running beside it.
+
     if (typeof ARGS.PIPELINEID === 'string' && ARGS.PIPELINEID.length > 0) {
 	SENDWORLDMAPPATCH({ UPDATES: [{ PATH: 'PIPELINES.' + ARGS.PIPELINEID, VALUE: (ARGS.ENV || {}) }] });
     }

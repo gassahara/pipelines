@@ -304,16 +304,12 @@ var MAILACTORVOCABULARY = {};
 
 var MAILACTORENVELOPEKEYS = MESSAGEENVELOPEKEYS;
 
-// Is TYPE bound to ACTORNAME in the single vocabulary? Used by senders as a cheap,
-// strongly typed pre-flight check instead of a hand-maintained name table.
 function ACTORTYPEBOUND(ACTORNAME, TYPE) {
   if (typeof MAILACTORVOCABULARY === 'undefined' || !MAILACTORVOCABULARY) return false;
   var ENTRY = MAILACTORVOCABULARY[ACTORNAME];
   return !!(ENTRY && Object.prototype.hasOwnProperty.call(ENTRY, TYPE));
 }
 
-// The actor that owns TYPE, derived from the vocabulary. Returns null when the type is
-// unbound or bound to more than one actor (control messages such as PING).
 function ACTORFORTYPE(TYPE) {
   if (typeof MAILACTORVOCABULARY === 'undefined' || !MAILACTORVOCABULARY) return null;
   var ACTORS = Object.keys(MAILACTORVOCABULARY);
@@ -453,11 +449,6 @@ function MAILACTORBUILD(ACTORNAME, TYPEARG, PAYLOAD) {
   return { TYPE: TYPE, PAYLOAD: OUT };
 }
 
-// SINGLE REGISTRATION PATH.
-//   handler function -> the actor consumes the type itself (request)
-//   handler null     -> the type is a broadcast: consumed by subscription fan-out
-// One call registers the type globally AND binds it to the actor AND, for broadcasts,
-// marks it as a broadcast type. Nothing else needs a second registration.
 function REGISTERACTORMESSAGE(ACTORNAME, TYPEVALUE, HANDLERFN) {
   if (typeof ACTORNAME !== 'string' || ACTORNAME.length === 0) {
     throw new Error('[REGISTERACTORMESSAGE] ACTORNAME must be a non-empty string');

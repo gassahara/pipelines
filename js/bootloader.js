@@ -1104,9 +1104,6 @@ function checkexistence(entry) {
   return { ok: missing.length === 0, missing: missing };
 }
 
-// SINGLE REGISTRATION GATE: the manifest no longer declares ownership — the live actor
-// vocabulary built by REGISTERACTORMESSAGE is the only source of truth. This walks it and
-// demands every binding be strongly typed: an interface object plus a handler function.
 function checkvocabulary() {
   var ROWS = [];
   if (typeof MAILACTORVOCABULARY === 'undefined' || !MAILACTORVOCABULARY) {
@@ -1126,8 +1123,7 @@ function checkvocabulary() {
         ROWS.push({ ACTOR: actor, TYPE: type, KIND: 'missing-iface' });
       }
       if (typeof BINDING.handler !== 'function') {
-        // a null handler is legal only for broadcast types, which are consumed by
-        // subscription fan-out rather than by an actor handler
+
         var isbroadcast = typeof GETBROADCASTTYPES === 'function' && GETBROADCASTTYPES()[type] === true;
         if (!isbroadcast) ROWS.push({ ACTOR: actor, TYPE: type, KIND: 'missing-handler' });
       }
@@ -1536,5 +1532,4 @@ var boot = (function () {
   };
 })();
 
-// boot is the parametrized entry point; bootapplication is kept as the host alias.
 var bootapplication = boot;

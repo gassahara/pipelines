@@ -53,10 +53,6 @@ function DISPATCHAFTERHOOKS(ACTORNAME, ENV, MESSAGE, OUT) {
 
 var WORLDMAPACTORNAME = 'WORLDMAPACTOR';
 
-// [Actor] The world map is the environment every actor acts in. One owner (the world
-// map actor), one writer (a message carrying UPDATES or FN), and readers that ask for
-// it the way they ask for anything else — by sending a message. An actor's state is a
-// slot inside it, so state and environment are one store and never two copies.
 var WORLDMAPREF = { current: Object.freeze({}) };
 
 function GETENVFROMWORLDMAP() {
@@ -66,9 +62,7 @@ function GETENVFROMWORLDMAP() {
 function UPDATEWORLDMAP(ENV) {
   var NEXT = Object.freeze(ENV && typeof ENV === 'object' ? ENV : {});
   WORLDMAPREF.current = NEXT;
-  // [Actor] Every change of the world is announced to whoever asked for it: an
-  // observer is a request answered by push, and push is how the env leaves its
-  // owner. No actor reads another's state to learn it.
+
   (NEXT.OBSERVERS || []).forEach(function (OBSERVER) {
     try { OBSERVER(NEXT); } catch (ERR) { }
   });
@@ -88,8 +82,6 @@ function READWORLDMAP(PATH) {
   return AT;
 }
 
-// [Actor] Registration tables are never patched: slots and observers are registered
-// one at a time, so a patch written before a registration cannot undo it.
 var WORLDMAPREGISTRATIONS = { ACTOR: true, OBSERVERS: true };
 
 function MERGEWORLDMAP(PATCH) {
@@ -114,8 +106,6 @@ function MERGEWORLDMAP(PATCH) {
   return UPDATEWORLDMAP(NEXT);
 }
 
-// [Actor] The task discipline in one place: look at the world, act, publish what
-// changed. Nothing reads the world without writing it back.
 function WITHWORLDMAP(WORK) {
   var BEFORE = WORLDMAPREF.current;
   var RESULT = WORK(BEFORE);
@@ -126,8 +116,6 @@ function WITHWORLDMAP(WORK) {
   return RESULT;
 }
 
-// [Actor] Registration is message dispatch and nothing else: one mechanism, one
-// registry — the slot table of the world map.
 function REGISTERSLOT(ACTORNAME, SLOT) {
   if (typeof ACTORNAME !== 'string' || ACTORNAME.length === 0) {
     throw new Error('[REGISTERSLOT] ACTORNAME must be a non-empty string');
@@ -158,8 +146,6 @@ function REGISTERACTORSTATE(ACTORNAME, INITIAL) {
   return REGISTERSLOT(ACTORNAME, INITIAL === undefined ? {} : INITIAL);
 }
 
-// [Actor] Reading an actor's state reads its slot in the world map, so there is one
-// value of the world at any moment and no actor can be looking at an older one.
 function GETACTORSTATE(ACTORNAME) {
   if (typeof ACTORNAME !== 'string' || ACTORNAME.length === 0) {
     throw new Error('[GETACTORSTATE] ACTORNAME must be a non-empty string');
@@ -179,8 +165,7 @@ function SETACTORSTATE(ACTORNAME, ENV) {
 
 function SETWORLDMAPVERBOSITY(LVL) {
   if (LVL === undefined) return WORLDMAPREF.current;
-  // [Actor] Even configuration travels as a message: the world map is asked to
-  // change, never changed from outside.
+
   if (typeof SENDINSTRUCTION === 'function') {
     SENDINSTRUCTION('WORLDMAPACTOR', 'UPDATE', { UPDATES: [{ PATH: 'VERBOSITY', VALUE: LVL }] });
     return WORLDMAPREF.current;
@@ -216,8 +201,6 @@ function DISPATCHPROJECT(VALUE, MESSAGE, ACTORNAME) {
   return OUT;
 }
 
-// [Actor] What a behaviour returns is its own slot; only WORLDMAPACTOR publishes the
-// world itself. Everything lands in the same store — the world map.
 function DISPATCHPUBLISH(ACTORNAME, ENV) {
   if (ENV === undefined || ENV === null) return;
   if (ACTORNAME === WORLDMAPACTORNAME) {
@@ -257,8 +240,7 @@ function DISPATCHTOACTOR(ACTORNAME, BEHAVIOR, MESSAGE, INSTALLER) {
   }
   var ENV = GETACTORSTATE(ACTORNAME);
   if (ENV === undefined) ENV = {};
-  // [Actor] Publish in the same turn the behaviour returns: a deferred publish
-  // would write an env read before someone else's update and silently undo it.
+
   function PUBLISH(RESOLVED) {
     var OUT = DISPATCHPROJECT(RESOLVED, MESSAGE, ACTORNAME);
     DISPATCHPUBLISH(ACTORNAME, OUT.ENV);

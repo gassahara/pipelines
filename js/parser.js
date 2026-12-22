@@ -1,6 +1,4 @@
-// MAILBOX CONFIG — one value block, no window backchannel.
-// The whole configuration is a single encapsulated block: callers pass values,
-// bootloadermailboxconfig copies them in, mailboxresolve reads the current copy.
+
 
 var MAILBOXCONFIG = Object.freeze({
   expectationtimeout: 20000,
@@ -354,8 +352,6 @@ function emitinitializationroster(p) {
 
   walk(p.elements);
 }
-
-
 
 var hasown = Object.prototype.hasOwnProperty;
 
@@ -1525,12 +1521,6 @@ function parsesource(source) {
   }
 }
 
-// TYPED BLOCK INTERFACES — blocks are described by typed interface values, not by
-// registration side effects. Each interface declares its parametrization (named OBJECT or
-// ordered ARRAY of value objects: object/string/number/boolean/function when declared),
-// optional analyzer, and the translation function (compile). The parser (compileblock)
-// looks the interface up, validates the parameters against the declaration, then translates.
-
 var BLOCKINTERFACESBLOCK = { current: Object.freeze({}) };
 
 function blockparams(MODE, ORDER, TYPES) {
@@ -1609,12 +1599,10 @@ function getblockinterfaces() {
   return BLOCKINTERFACESBLOCK.current;
 }
 
-// Named-object block interface abstraction (object parametrization).
 function objectblock(TYPE, ORDER, TYPES, COMPILE) {
   return blockinterface(TYPE, { params: blockparams('object', ORDER, TYPES), compile: COMPILE, sync: COMPILE.sync === true });
 }
 
-// Object-or-array block interface abstraction (both parametrizations).
 function bothblock(TYPE, ORDER, TYPES, COMPILE) {
   return blockinterface(TYPE, { params: blockparams('both', ORDER, TYPES), compile: COMPILE, sync: COMPILE.sync === true });
 }
@@ -2287,8 +2275,6 @@ function txfreeze(n) {
     return Object.freeze(n);
 }
 
-// A transformer verb marks the node it produced as a value property of the
-// node — never as an attribute on the markup. Marks are not serialised.
 function txmarked(n) {
     return !!(n && typeof n === 'object' && typeof n.tx === 'string' && n.tx.length > 0);
 }
@@ -3432,7 +3418,6 @@ function txlistitems(node) {
     });
 }
 
-
 function makelib(src, provides) {
   return { src: src, provides: provides };
 }
@@ -3451,8 +3436,6 @@ function makestage(id, control, attrs) {
   return stage;
 }
 
-// REF registry: a STAGE or BLOCK instance saved in a file and referred to by name.
-// Encapsulated in a block so no bare global is exposed.
 var REFREGISTRYBLOCK = { current: Object.freeze({}) };
 
 function registerref(NAME, VALUE) {
@@ -3550,7 +3533,6 @@ function pipeline(type, name, options) {
   };
 }
 
-// Shared immutable node helpers used by the stage/block builders.
 function shallowclone(node) {
   return cloneobj(node || {});
 }
@@ -3848,7 +3830,7 @@ function createpersistentelementwrapper(compiledelement, elementdef, stagepath, 
   if (compiledelement.blockmeta) wrapper.blockmeta = compiledelement.blockmeta;
   return wrapper;
 }
-// TYPED BLOCK PARAMETER DECLARATIONS for the core block types.
+
 var COREBLOCKPARAMS = {
   fn: blockparams('object', ['behaviour', 'inputs', 'outputs', 'deps'], { behaviour: 'function', inputs: 'array', outputs: 'object', deps: 'array' }),
   fnencapsulation: blockparams('object', ['name', 'behaviour', 'inputs', 'returns', 'deps'], { name: 'string', behaviour: 'function', inputs: 'array', returns: 'object', deps: 'array' }),
@@ -3889,8 +3871,6 @@ function makecompilerconstants(options) {
   };
 }
 
-// Resolve  against the encapsulated REFREGISTRYBLOCK: a saved BLOCK value
-// in another file is merged with the referencing block's overrides (id/inputs/outputs/attrs).
 function resolveblockref(block) {
   if (!block || typeof block.ref !== 'string' || block.ref.length === 0) return block;
   var REFD = (typeof getref === 'function') ? getref(block.ref) : null;
@@ -4960,8 +4940,6 @@ function processpipelineelement(el, pipelinename, stagepath, inherited, options)
   return wrapcompiledfn(innerfn, 'pipeline', elementid, 'pipeline');
 }
 
-// Resolve `ref: '<name>'` against the REFREGISTRYBLOCK: a saved STAGE value in another
-// file is merged with the referencing stage's overrides (id/control/elements/attrs).
 function resolvestageelement(stage) {
   if (!stage || typeof stage !== 'object') return stage;
   if (typeof stage.ref !== 'string' || stage.ref.length === 0) return stage;
@@ -4984,8 +4962,6 @@ function resolvestageelement(stage) {
   return MERGED;
 }
 
-// Two RUN TYPES: SYNC (default; the stage blocks until its blocks finish) and ASYNC
-// (the stage starts and does not block the pipeline).
 function stageruntype(stage) {
   if (!stage) return 'sync';
   if (stage.run === 'async' || stage.async === true) return 'async';
@@ -5042,10 +5018,7 @@ function registereventstage(stage, pipelinename, stagepath, env, options) {
     BRIEFCASE: stage.briefcase || {},
     OPTIONS: options || {}
   };
-  // Variable monitoring: EVENTACTOR watches the pipeline's env — the slot the
-  // block compiler keeps current in the world map by message. The registration
-  // carries only names and numbers; the values arrive by push, never by a
-  // closure reading another actor's state.
+
   var MESSAGE = (TRIGGER.KIND === 'variable') ? 'REGISTERVARIABLEMONITOR' : 'REGISTEREVENTLISTENER';
   if (TRIGGER.KIND === 'variable') {
     payload.VARIABLE = TRIGGER.VARIABLE;
@@ -5205,7 +5178,7 @@ function runstage(stage, pipelinename, stagepath, env, options, runblocks) {
   }
 
   if (kind === 'BOOT' || stage.boot === true) {
-    // BOOT stages run sequentially at initialization (sync run).
+
     return orchestratestage(stage, pipelinename, env, stagepath, options, runblocks);
   }
 
@@ -5450,7 +5423,6 @@ function buildblockproperties(merged, inherited, io, env) {
   return properties;
 }
 
-// Resolve a declared dependency list from the host scope (shared by fn analysis paths).
 function RESOLVEDEPSLIST(names, id) {
   var scoped = (typeof window !== 'undefined') ? window : (typeof globalThis !== 'undefined' ? globalThis : {});
   var out = {};
@@ -5872,8 +5844,6 @@ function buildtheoriesdebug_full(theories_block, original_input, deps, mode, fix
     return snapshot;
 }
 
-// A DOMQUERY command resolves to a message type; the type must actually be bound in the
-// single vocabulary, and its owning actor is derived from the vocabulary (no name tables).
 function DOMQUERYMSGTYPEFOR(cmd) {
   if (typeof cmd !== 'string' || cmd.length === 0) return null;
   if (typeof DOMQUERYCOMMANDS === 'undefined' || !Object.prototype.hasOwnProperty.call(DOMQUERYCOMMANDS, cmd)) return null;
@@ -7049,9 +7019,6 @@ TRIGGERLOCATIONCOMPILER.sync = true;
 TRIGGERVIEWPORTCOMPILER.sync = true;
 TRIGGERTIMECOMPILER.sync = true;
 
-// VALUE MONITORING trigger: the stage runs when a watched variable meets a condition.
-// interval is required (how often the value is sampled); timeout is optional (after
-// which the monitor cancels itself). A monitor exists only while it is registered.
 function TRIGGERVALUECOMPILER(MERGED, ID, SIG, INHERITED) {
   var VARIABLE = MERGED.variable;
   if (typeof VARIABLE !== 'string' || VARIABLE.length === 0) {
@@ -7083,8 +7050,7 @@ objectblock('triggerlocation', [], {}, TRIGGERLOCATIONCOMPILER);
 objectblock('triggerviewport', ['minwidthdelta','minheightdelta'], { minwidthdelta: 'number', minheightdelta: 'number' }, TRIGGERVIEWPORTCOMPILER);
 objectblock('triggertime', ['delay','repeat'], { delay: 'number', repeat: 'boolean' }, TRIGGERTIMECOMPILER);
 objectblock('triggervalue', ['variable','condition','interval','timeout'], { variable: 'string', condition: 'function', interval: 'number', timeout: 'number' }, TRIGGERVALUECOMPILER);
-// A property string that names a path is made of identifier characters only; a
-// colour like "rgba(15, 23, 42, 0.8)" or "#0b1020" is a value and stays one.
+
 function PATHLIKE(VALUE) {
   var ALLOWED = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-[]'\"";
   return VALUE.length > 0 && VALUE.split('').every(function (CH) { return ALLOWED.indexOf(CH) !== -1; });
@@ -7116,9 +7082,6 @@ function OPTIONINTO(SOURCE, PROPNAME, PAYLOADNAME, PAYLOAD) {
   PAYLOAD[PAYLOADNAME] = SOURCE[PROPNAME];
 }
 
-// An object's declaration is a plain rect — where it is drawn and how large it
-// is — or a relation to another object (AGAINST + RELATION). STACK says how
-// its children are arranged. Nothing else is carried.
 function OBJPAYLOAD(ID, PROPS, SIG, ENV) {
   var RESOLVED = RESOLVEDPROPS(PROPS, ENV, SIG);
   var PAYLOAD = { ID: ID };
@@ -7301,8 +7264,6 @@ function OBJOUT(KIND, ID, OBJECT, NAME, REPLY) {
   return OUT;
 }
 
-// Return the LIVE DOM OBJECT for the drawn object as a value usable by other
-// blocks (passed through the GETELEMENT message of RENDERACTOR).
 function OBJLIVE(OUT, KIND, ELEMENTID, NAME) {
   if (typeof ELEMENTID !== 'string' || ELEMENTID.length === 0) {
     OUT[KIND + 'dom'] = null;
@@ -7740,8 +7701,6 @@ objectblock('paneanimation', [], {}, compilepaneanimationblock);
 objectblock('animationupdate', [], {}, compileanimationupdateblock);
 var LEGIBILITYMAXPASSES = 8;
 
-// Shared subject resolver for the domain blocks (legibility/layout/ascii). CFG:
-// { key, keykind: 'object' | 'array', form, allowfn: bool, label }.
 function DOMAINRESOLVESUBJECT(PROPS, ENV, SIG, CFG) {
   var ABSENT = 'subject absent: declare ' + CFG.label;
   var OVER = 'subject over-specified: exactly one of ' + CFG.label;
@@ -7910,8 +7869,6 @@ function LAYOUTRULEIDS(RULES) {
   return IDS;
 }
 
-// Shared send/await for the domain blocks: routes to the actor owning the type (from the
-// vocabulary) and normalises error responses.
 function DOMAINSEND(TYPE, PAYLOAD, LABEL, KIND, KEEPDIAG) {
   var ACTOR = (typeof ACTORFORTYPE === 'function' && ACTORFORTYPE(TYPE)) || 'RENDERACTOR';
   return sendandawait(ACTOR, TYPE, PAYLOAD, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT')
@@ -8009,12 +7966,6 @@ function compilelayoutrectifyblock(MERGED, ID, SIG, INHERITEDPROPERTIES) {
 }
 
 objectblock('layoutrectify', ['rules','census','pass'], { rules: 'object', census: 'object', pass: 'number' }, compilelayoutrectifyblock);
-// Style / layout / optimization / writer-application block types.
-//
-// PARAMETRIZATION: blocks are function application. A block gets its parameters either as
-// a single OBJECT (named parametrization — properties are seen by name) or as an ARRAY of
-// objects (ordered parametrization — parameter i is the i-th entry). Parameter values are
-// values only (object / string / number), never references.
 
 function BLOCKPARAMORDER(BLOCKTYPE) {
   var IFACE = (typeof getblockinterface === 'function') ? getblockinterface(BLOCKTYPE) : null;
@@ -8030,7 +7981,7 @@ function PARAMSTONAMED(BLOCKTYPE, PARAMS) {
       if (ENTRY === null || typeof ENTRY !== 'object') {
         throw new Error('[BLOCKPARAMS] block type ' + BLOCKTYPE + ' ordered parameter ' + I + ' must be an object');
       }
-      // an entry that carries known parameter names is merged by name
+
       var NAMED = false;
       for (var K = 0; K < ORDER.length; K += 1) {
         if (Object.prototype.hasOwnProperty.call(ENTRY, ORDER[K])) NAMED = true;
@@ -8038,7 +7989,7 @@ function PARAMSTONAMED(BLOCKTYPE, PARAMS) {
       if (NAMED) {
         Object.keys(ENTRY).forEach(function (KEY) { OUT[KEY] = ENTRY[KEY]; });
       } else if (I < ORDER.length) {
-        // otherwise it is the ordered (positional) value for slot I; {} skips the slot
+
         if (Object.keys(ENTRY).length > 0) OUT[ORDER[I]] = ENTRY;
       } else {
         Object.keys(ENTRY).forEach(function (KEY) { OUT[KEY] = ENTRY[KEY]; });
@@ -8083,7 +8034,6 @@ function PARAMSMODE(MERGED, PARAMS) {
   return 'sync';
 }
 
-// One goal of an optimization DSL: a DOMQUERY command name or { goal, options, ... }.
 function GOALCOMMANDOF(GOAL) {
   if (typeof GOAL === 'string') return { cmd: GOAL, goal: GOAL };
   if (GOAL && typeof GOAL === 'object' && typeof GOAL.goal === 'string') {
@@ -8145,7 +8095,6 @@ function RUNGOALS(GOALS, DOM, PARAMS, ENV, MODE) {
   });
 }
 
-// --- primitive styler / layout blocks: (dom, env, fn, rules) applied by the actor ---
 function APPLYBLOCKCOMPILER(ACTOR, MSGTYPE, BLOCKTYPE) {
   return function (MERGED, ID, SIG, INHERITED) {
     return function (env) {
@@ -8175,12 +8124,9 @@ function APPLYBLOCKCOMPILER(ACTOR, MSGTYPE, BLOCKTYPE) {
 var STYLERBLOCKCOMPILER = APPLYBLOCKCOMPILER('STYLERACTOR', 'APPLYSTYLE', 'styler');
 var LAYOUTBLOCKCOMPILER = APPLYBLOCKCOMPILER('LAYOUTACTOR', 'APPLYLAYOUT', 'layout');
 
-// --- optimization blocks: goals DSL over a DOM object ---
 var OPTIMIZERGOALTYPES = { dom: 'any', env: 'object', goals: 'array', options: 'object', mode: 'string' };
 var OPTIMIZERSINGLETYPES = { dom: 'any', options: 'object', mode: 'string' };
 
-// OPTIMIZER ABSTRACTION: a block whose parametrization is (dom + goals DSL), compiled by
-// the shared goal runner.
 function optimizerblock(TYPE, ORDER, TYPES, DEFAULTGOALS) {
   return bothblock(TYPE, ORDER, TYPES, OPTIMIZEBLOCKCOMPILER(TYPE, DEFAULTGOALS));
 }
@@ -8224,7 +8170,6 @@ var compileOptimizeContrastBlock = OPTIMIZEBLOCKCOMPILER('optimizecontrast', ['o
 var compileOptimizeHarmonyBlock = OPTIMIZEBLOCKCOMPILER('optimizeharmony', ['optimizeharmony']);
 var compileOptimizeLayoutBlock = OPTIMIZEBLOCKCOMPILER('optimizelayout', LAYOUTOPTIMIZEGOALS);
 
-// --- writer chain: write markup, apply styler/layout + transformations, return DOM object ---
 function WRITERAPPLYCOMPILER(MERGED, ID, SIG, INHERITED) {
   return function (env) {
     var PARAMS = BLOCKPARAMS(MERGED, 'writerapply');
@@ -8381,10 +8326,7 @@ function compileasciilayoutblock(MERGED, ID, SIG, INHERITEDPROPERTIES) {
     return ASCIICENSUSOF(subject).then(function (CENSUS) {
       var objects = ASCIIOBJECTS(CENSUS, subject);
       var ids = asciiids(objects);
-      // The drawing is relative sizing, so it needs the real subject box: without
-      // declared bounds the measured content box of the object being relayed out
-      // is the frame. The design then holds at every viewport because the sheet is
-      // proportions, never pixels.
+
       var framebounds = givenbounds;
       if (framebounds === null || framebounds === undefined) {
         var MEASURED = (CENSUS && CENSUS.CONTENT) ? CENSUS.CONTENT : null;
@@ -8395,9 +8337,7 @@ function compileasciilayoutblock(MERGED, ID, SIG, INHERITEDPROPERTIES) {
         }
       }
       var plan = asciiplan(design, ids, framebounds, givenrules, (CENSUS && CENSUS.VIEWPORT) || null);
-      // the sheet's proportions are the object's own: with no measured box there is
-      // nothing to be relative to, and drawing numbers invented from a default
-      // viewport would place objects off the screen. The layout reports instead.
+
       var measured = framebounds !== null && framebounds !== undefined;
       var placed = asciiplace(objects, plan);
       var cropped = asciicropreport(placed, objects);
@@ -8407,15 +8347,11 @@ function compileasciilayoutblock(MERGED, ID, SIG, INHERITEDPROPERTIES) {
       if (!wantdraw) {
         return wrapblockresult(ASCIIBIND(plan, placed, layered, CENSUS, null, cropped), SIG);
       }
-      // A surface that measures nothing has no proportions to be relative to: drawing
-      // against the parser's default box would place objects far outside the element
-      // the design meant. The layout reports and leaves the geometry alone until the
-      // object has a box (a hidden dialog is drawn by the pass that opens it).
+
       if (!measured) {
         return wrapblockresult(ASCIIBIND(plan, placed, layered, CENSUS, { COUNT: 0, ORDERS: [], SKIPPED: 'unmeasured' }, cropped), SIG);
       }
-      // The design is not a suggestion the consumer has to implement: the parsed
-      // drawing turns into drawing orders and the render actor draws them.
+
       var rootid = (subject.FORM === 'element') ? String(subject.SUBJECT) : null;
       var orders = asciiorders(placed, plan, rootid, (CENSUS && CENSUS.VIEWPORT) || null);
       if (orders.length === 0) {
@@ -8434,14 +8370,6 @@ function compileasciilayoutblock(MERGED, ID, SIG, INHERITEDPROPERTIES) {
 }
 
 objectblock('asciilayout', ['objects','id','design','bounds','cells','relations','draw'], { objects: 'array', id: 'string', design: 'object' }, compileasciilayoutblock);
-
-// UNIFIED OPTIMIZER GRAMMAR — legibility, contrast/harmony/visibility functions, layout
-// organizers/rectifiers/corrections and style rules are all INSTANCES of one typed optimizer
-// descriptor built on the same blockparams parametrization grammar:
-//   optimizertype(NAME, { domain, actor, commands:{check,apply}, params, check, apply })
-//   check(root, args, sc) measures -> violations/report
-//   apply(root, args, sc) corrects -> applied count or result object
-// Actor handlers and block goal dispatchers resolve optimizers through this single grammar.
 
 var OPTIMIZERBLOCK = { current: Object.freeze({}) };
 
@@ -8540,7 +8468,6 @@ function OPTIMIZERHANDLERFOR(COMMAND) {
   return OPTIMIZERHANDLERCACHE[COMMAND];
 }
 
-// --- style / colour optimizers ---
 optimizertype('contrast', {
   domain: 'style', actor: 'STYLERACTOR', commands: { apply: 'optimizecontrast', check: 'verifycontrast' },
   params: blockparams('object', ['id', 'themestyles', 'options', 'minratio'], { id: 'string', themestyles: 'object', options: 'object', minratio: 'number' }),
@@ -8590,7 +8517,6 @@ optimizertype('styleconsolidate', {
   }
 });
 
-// --- layout optimizers / organizers ---
 function LAYOUTOPTIONSVIEWPORT(opts) {
   var VW = (typeof opts.viewportwidth === 'number' && opts.viewportwidth > 0) ? opts.viewportwidth : SUDETECTVIEWPORTWIDTH();
   if (VW === null) return null;
@@ -8680,7 +8606,6 @@ optimizertype('panelorganizer', {
   }
 });
 
-// --- legibility optimizer ---
 optimizertype('legibility', {
   domain: 'legibility', actor: 'STYLERACTOR', commands: { check: 'legibilityaudit', apply: 'legibilityaudit' },
   params: blockparams('object', ['id', 'value', 'options', 'census', 'pass', 'correct'], { id: 'string', value: 'any', options: 'object', census: 'object', pass: 'number', correct: 'boolean' }),

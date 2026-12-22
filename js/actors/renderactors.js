@@ -2,7 +2,6 @@ function domquerycmd(CMD, KIND, MSGTYPE, MEMBERS, BLOCKPROPS, IDEXEMPT, REQUIRED
   return Object.freeze({ CMD: CMD, KIND: KIND, MSGTYPE: MSGTYPE, MEMBERS: Object.freeze(MEMBERS), BLOCKPROPS: Object.freeze(BLOCKPROPS), IDEXEMPT: IDEXEMPT, REQUIREDPROPS: Object.freeze(REQUIREDPROPS) });
 }
 
-// Each command is declared as typed values: CMD, KIND, MSGTYPE, MEMBERS, BLOCKPROPS, IDEXEMPT, REQUIREDPROPS.
 var DOMQUERYCOMMANDS = Object.freeze({
   gethtml: domquerycmd('gethtml', 'getter', 'GETHTML', ['ID'], ['id'], false, []),
   getvalue: domquerycmd('getvalue', 'getter', 'GETVALUE', ['ID'], ['id'], false, []),
@@ -56,7 +55,6 @@ var DOMQUERYMESSAGEFIELDS = DOMQUERYTABLEFROMCOMMANDS('MEMBERS');
 
 var DOMQUERYBLOCKPROPERTIES = DOMQUERYTABLEFROMCOMMANDS('BLOCKPROPS');
 
-// Normalise a DOM object | id string | array of either into a flat list of elements.
 function DOMWALKELEMENTS(SUBJECT) {
   var OUT = [];
   function add(S) {
@@ -75,7 +73,6 @@ function DOMWALKELEMENTS(SUBJECT) {
   return OUT;
 }
 
-// Full subtree of a DOM element (element + descendants).
 function DOMDESCENDANTS(EL) {
   var OUT = [];
   function walk(NODE) {
@@ -200,15 +197,11 @@ function SUDETECTVIEWPORTHEIGHT() {
   }
   return null;
 }
-// EVENTACTOR — event registration, the event monitor, and the dispatchers.
-// Owns its own tables (trigger registry + monitor) and speaks only via messages.
 
 var EVENTLISTENERREGISTEREDTYPE = messagetype('EVENTLISTENERREGISTERED', {});
 REGISTERMESSAGETYPE(EVENTLISTENERREGISTEREDTYPE);
 REGISTERRESPONSETYPE('EVENTLISTENERREGISTERED');
 
-// The monitor is the stack of fired events that feeds dispatchers. Encapsulated in a
-// block because it is the one piece of cross-message state that is not in the env slice.
 var EVENTMONITORBLOCK = { entries: [] };
 var EVENTMONITORMAX = 256;
 
@@ -236,7 +229,6 @@ function ENSUREEVENTSLICE(ENV) {
   });
 }
 
-// DOM EVENTS VOCABULARY — the only events a DOM object monitor may subscribe to.
 var DOMEVENTVOCABULARY = Object.freeze({
   click: true, change: true, focus: true, blur: true, input: true, submit: true, reset: true,
   keydown: true, keyup: true, keypress: true, mousedown: true, mouseup: true, mousemove: true,
@@ -285,10 +277,6 @@ function TRIGGERMAPOF(EVENTSLICE) {
   return GETTRIGGERMAP(EVENTSLICE.TRIGGERS);
 }
 
-// [Actor] EVENTACTOR never reads the world map's state: it asks for it once, by
-// message, and keeps the snapshot the world map pushes on every change. The
-// request is made when a trigger registers — never at boot — so an idle EVENTACTOR
-// exchanges no messages at all.
 var EVENTWORLDSNAPSHOT = { current: null, requested: false };
 
 function OBSERVEWORLDMAPONCE() {
@@ -299,8 +287,6 @@ function OBSERVEWORLDMAPONCE() {
   });
 }
 
-// [Actor] A pipeline's env is one slot in the world: this is the only variable a
-// fired stage walks, and the only one a value monitor watches.
 function PIPELINEENVOF(PIPELINEID) {
   var WORLD = EVENTWORLDSNAPSHOT.current;
   if (WORLD !== null && WORLD.PIPELINES && typeof WORLD.PIPELINES === 'object' &&
@@ -311,8 +297,7 @@ function PIPELINEENVOF(PIPELINEID) {
 }
 
 function TRIGGERFIRE(RECORD, PAYLOAD) {
-  // [Actor] The fired stage acts on the pipeline's env as it is now, not as it was
-  // when the trigger was registered.
+
   var EVENTTRIGGERPAYLOAD = {
     PIPELINEID: RECORD.PIPELINEID,
     STAGEID: RECORD.STAGEID,
@@ -405,11 +390,7 @@ function ENSUREEVENTOBSERVER(EVENTSLICE) {
   loginfo(EVENTSLICE, '[EVENTACTOR]', 'INSTALLING GLOBAL DOM EVENT OBSERVER FOR EVENT STAGES');
 
   var ELEMENTHANDLER = function(EVENT) {
-    // A click lands on the deepest node under the pointer — often the markup
-    // inside a button, not the button itself. The trigger names the element
-    // the author declared, so the target resolves up to the nearest ancestor
-    // that carries an id: the button, or whatever id-bearing object holds
-    // the clicked node.
+
     var TARGET = EVENT.target;
     var IDBEARER = TARGET;
     while (IDBEARER && !IDBEARER.id) IDBEARER = IDBEARER.parentElement;
@@ -617,7 +598,6 @@ function EVENTHANDLER_UNREGISTERTRIGGER(ENV, ARGS) {
 REGISTERACTORMESSAGE('EVENTACTOR', REGISTEREVENTLISTENERTYPE, EVENTHANDLER_REGISTEREVENTLISTENER);
 REGISTERACTORMESSAGE('EVENTACTOR', UNREGISTERTRIGGERTYPE, EVENTHANDLER_UNREGISTERTRIGGER);
 
-// VARIABLE MONITORING: the stage runs when a variable meets a condition expression.
 var REGISTERVARIABLEMONITORTYPE = messagetype('REGISTERVARIABLEMONITOR', {
   PIPELINEID: stringtype(),
   STAGEID: stringtype(),
@@ -669,8 +649,7 @@ function EVENTHANDLER_REGISTERVARIABLEMONITOR(ENV, ARGS) {
   var READ = (typeof ARGS.READ === 'function') ? ARGS.READ : null;
   if (!VARIABLE) return { ENV: NEXTENV, RESPONSE: { error: '[registervariablemonitor] variable name required' } };
   if (INTERVAL === null) return { ENV: NEXTENV, RESPONSE: { error: '[registervariablemonitor] interval is required' } };
-  // [Actor] The monitor watches the pipeline's env, so the world map is asked for
-  // its changes here — at registration, never at boot.
+
   OBSERVEWORLDMAPONCE();
   var KEY = TRIGGERKEY(ARGS.PIPELINEID, ARGS.STAGEID, ARGS.CONTROL && ARGS.CONTROL.trigger && ARGS.CONTROL.trigger.id ? ARGS.CONTROL.trigger.id : ARGS.STAGEID);
   var PREVIOUS = GETTRIGGERMAP(EVENTSLICE.TRIGGERS)[KEY] || null;
@@ -688,10 +667,7 @@ function EVENTHANDLER_REGISTERVARIABLEMONITOR(ENV, ARGS) {
     if (RECORD.TIMER !== null) { clearTimeout(RECORD.TIMER); RECORD.TIMER = null; }
     if (typeof UNREGISTERTRIGGER === 'function') UNREGISTERTRIGGER(EVENTSLICE.TRIGGERS, KEY);
   };
-  // [Actor] A monitor tick is an actor task: look at the pipeline's env — the
-  // snapshot the world map pushed — evaluate, and write nothing back; a monitor
-  // observes, it never mutates. One setTimeout per task, armed only because this
-  // monitor was registered.
+
   var TICK = function() {
     RECORD.TIMER = null;
     if (RECORD.CANCELLED) return;
@@ -726,11 +702,6 @@ REGISTERACTORMESSAGE('EVENTACTOR', REGISTERVARIABLEMONITORTYPE, EVENTHANDLER_REG
 var EVENTBEHAVIOR = makebehaviour('EVENTACTOR');
 REGISTERDISPATCH('EVENTACTOR', EVENTBEHAVIOR);
 
-// STYLERACTOR — style rule application and the element -> style table.
-// Owns its table (encapsulated in a block) and speaks only via messages.
-// Rule application is context- and content-aware: rules may inspect the element's
-// ancestors/siblings (context) and its text (content) before deciding a style.
-
 var STYLETABLEBLOCK = { current: Object.freeze({}) };
 
 function STYLETABLE() {
@@ -742,7 +713,6 @@ function STYLETABLEGET(ID) {
   return Object.prototype.hasOwnProperty.call(CURRENT, ID) ? CURRENT[ID] : null;
 }
 
-// Describe the context around and the content of the styled element.
 function styledcontextofl(EL) {
   if (!EL) return null;
   var PARENT = EL.parentNode || null;
@@ -756,7 +726,6 @@ function styledcontextofl(EL) {
   });
 }
 
-// Record which style properties belong to which element (copy-on-write).
 function STYLETABLERECORD(EL, STYLE) {
   if (!EL || !EL.id || !STYLE) return false;
   var CURRENT = STYLETABLEBLOCK.current;
@@ -789,8 +758,6 @@ function ENSURESTYLESLICE(ENV) {
 var STYLEBEHAVIOR = makebehaviour('STYLERACTOR');
 REGISTERDISPATCH('STYLERACTOR', STYLEBEHAVIOR);
 
-// Rule application on the DOM: a JS function passed as a property (FN) and/or rules DSL
-// (RULES) applied through the style engine. ARGS.OBJECT is a live DOM object, id, or array.
 var APPLYSTYLETYPE = messagetype('APPLYSTYLE', {
   OBJECT: anytype(),
   ENV: optionaltype(anytype()),
@@ -842,11 +809,6 @@ function STYLEHANDLER_APPLYSTYLE(ENV, ARGS) {
 
 REGISTERACTORMESSAGE('STYLERACTOR', APPLYSTYLETYPE, STYLEHANDLER_APPLYSTYLE);
 
-// LAYOUTACTOR — layout rule application and the element -> layout table.
-// Owns its table (encapsulated in a block) and speaks only via messages.
-// Like STYLERACTOR it can inspect the context around and the content of the element
-// whose layout is being applied.
-
 var LAYOUTTABLEBLOCK = { current: Object.freeze({}) };
 
 function LAYOUTTABLE() {
@@ -870,7 +832,6 @@ function layoutcontextofl(EL) {
   });
 }
 
-// Record which layout rule/properties belong to which element (copy-on-write).
 function LAYOUTTABLERECORD(EL, ENTRY) {
   if (!EL || !EL.id || !ENTRY) return false;
   var CURRENT = LAYOUTTABLEBLOCK.current;
@@ -904,8 +865,6 @@ function ENSURELAYOUTSLICE(ENV) {
 var LAYOUTBEHAVIOR = makebehaviour('LAYOUTACTOR');
 REGISTERDISPATCH('LAYOUTACTOR', LAYOUTBEHAVIOR);
 
-// Layout rule application: a JS function passed as property FN and/or rules DSL (RULES)
-// over a DOM object / id / array. Rules see the element's context and content.
 var APPLYLAYOUTTYPE = messagetype('APPLYLAYOUT', {
   OBJECT: anytype(),
   ENV: optionaltype(anytype()),
@@ -1373,9 +1332,7 @@ function SUCOMPUTEINTRINSICSIZE(NODE, propertymap, inheritedprops, stylizercore)
     }
     var children = Array.prototype.slice.call(NODE.childNodes);
     if (!children.length) return { width: padh, height: padv };
-    // intrinsic size is a column: the widest child sets the width, the heights
-    // add up. There is no row mode — a row is a placement decision, not a
-    // property of an object's content.
+
     var maxw = 0, totalh = 0;
     children.forEach(function(child) {
         var s = SUCOMPUTEINTRINSICSIZE(child, propertymap, props, sc);
@@ -1816,14 +1773,10 @@ function LCZINDEXOF(EL) {
     return (Z === '') ? 'auto' : Z;
 }
 
-// two objects on different layers were told to stack — their proximity is the
-// instruction, not a violation of anything
 function LCLAYERSAME(A, B) {
     return LCZINDEXOF(A) === LCZINDEXOF(B);
 }
 
-// the box an object actually occupies on the screen, read from geometry: no
-// margin is consulted, because none is declared
 function LCGEOBOX(EL) {
     if (EL.getBoundingClientRect) {
         var R = EL.getBoundingClientRect();
@@ -1834,10 +1787,6 @@ function LCGEOBOX(EL) {
     return { top: TOP, bottom: TOP + (EL.offsetHeight || 0), left: LEFT, right: LEFT + (EL.offsetWidth || 0) };
 }
 
-// clearance between neighbours: the gap that counts is on the axis that actually
-// separates the two boxes, in either direction. Two objects drawn side by side are
-// separated horizontally even when the second one is the one on the left, and
-// boxes that overlap on both axes are not a spacing question but an overlap one.
 function LCGAPPIX(A, B) {
     var BOXA = LCGEOBOX(A);
     var BOXB = LCGEOBOX(B);
@@ -1900,9 +1849,6 @@ function LCCHECKSPACINGDOC(root, mingap, stylizercore) {
     return walk(root, []);
 }
 
-// spacing is corrected by moving the object, never by padding it: a margin is
-// not part of the drawing, so the fix is a position the placement pass can
-// reason about. Objects in ordinary flow are left alone — they are not drawn.
 function LCCORRECTSPACINGDOC(ROOT, MINGAP, STYLIZERCORE, VIEWPORT) {
     if (MINGAP === undefined) MINGAP = 12;
     return convergeloop(ROOT,
@@ -1913,8 +1859,7 @@ function LCCORRECTSPACINGDOC(ROOT, MINGAP, STYLIZERCORE, VIEWPORT) {
             if (!B || !B.style) return false;
             var POSITION = String(B.style.position || '');
             if (POSITION !== 'absolute' && POSITION !== 'fixed') return false;
-            // an object the design drew keeps its place: clearance between drawn
-            // objects is stated by the sheet, not by a minimum gap
+
             if (typeof DRAWHONOURS === 'function' && DRAWHONOURS(B.id) !== null) return false;
             var SHIFT = MINGAP - V.gap;
             if (!(SHIFT > 0)) return false;
@@ -1929,8 +1874,7 @@ function LCCHECKOVERLAPDOC(root) {
     var positioned = Array.prototype.slice.call(root.getElementsByTagName('*')).filter(function(EL) { return EL.style && (EL.style.position === 'absolute' || EL.style.position === 'fixed'); });
     return positioned.reduce(function(acc, a, i) {
         return positioned.slice(i + 1).reduce(function(inneracc, b) {
-            // an object drawn inside another is not overlapping it — it is its
-            // content — and objects on different layers were told to stack
+
             if (a.contains(b) || b.contains(a)) return inneracc;
             if (!LCLAYERSAME(a, b)) return inneracc;
             var BOXA = LCGEOBOX(a), BOXB = LCGEOBOX(b);
@@ -1949,10 +1893,7 @@ function LCCORRECTOVERLAPDOC(ROOT, VIEWPORT) {
         function(R) { return LCCHECKOVERLAPDOC(R); },
         function(V) { return V.elementbref; },
         function(V) { var EL = V.elementbref; if (!EL) return false;
-            // A placement the design drew is not negotiable by demotion: making a drawn
-            // object relative turns its drawn left/top into offsets and moves it onto
-            // other objects. Residual overlap between drawn objects is left for the
-            // report — the sheet, not the pass, decides where they sit.
+
             if (typeof DRAWHONOURS === 'function' && DRAWHONOURS(EL.id) !== null) return false;
             EL.style.position = 'relative'; return true; });
 }
