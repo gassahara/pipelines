@@ -8468,7 +8468,7 @@ function OPTIMIZERARGS(ARGS) {
     value: ARGS.VALUE,
     census: ARGS.CENSUS,
     pass: ARGS.PASS,
-    profile: (ARGS.OPTIONS && ARGS.OPTIONS.profile) || (LEGIBILITYPROFILE ? LEGIBILITYPROFILE.defaults.profile : 'aa')
+    profile: (ARGS.OPTIONS && ARGS.OPTIONS.profile) || (legibilityprofile ? legibilityprofile.defaults.profile : 'aa')
   };
 }
 
@@ -8641,7 +8641,7 @@ optimizertype('legibility', {
   domain: 'legibility', actor: 'STYLERACTOR', commands: { check: 'legibilityaudit', apply: 'legibilityaudit' },
   params: blockparams('object', ['id', 'value', 'options', 'census', 'pass', 'correct'], { id: 'string', value: 'any', options: 'object', census: 'object', pass: 'number', correct: 'boolean' }),
   check: function (root, args, sc) {
-    var profile = args.profile || LEGIBILITYPROFILE.defaults.profile;
+    var profile = args.profile || legibilityprofile.defaults.profile;
     var rows = legibilityrows(profile);
     return { profile: profile, rows: rows, bound: LEGIBILITYBINDREPORT(root, SULEGIBILITYCHECK(root, rows, profile, sc)) };
   },

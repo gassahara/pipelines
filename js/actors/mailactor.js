@@ -804,7 +804,7 @@ function SENDINSTRUCTION(RECIPIENT, TYPEARG, PAYLOAD, TAG, SENDER, RESPONSESPEC,
     }
   } else if (IFACES && Object.keys(IFACES).length > 0) {
     throw new Error('[MAILACTOR] Message validation failed for ' + RECIPIENT + ': unknown message type: ' + TYPE);
-  } else if (typeof ACTORCONSUMERS[RECIPIENT] === 'function') {
+  } else if (typeof GETACTORCONSUMER(RECIPIENT) === 'function') {
     throw new Error('[MAILACTOR] no-interface-for-recipient: ' + RECIPIENT +
       ' has a registered dispatch behaviour but no registered message-type ifaces');
   }
@@ -822,7 +822,7 @@ function SENDINSTRUCTION(RECIPIENT, TYPEARG, PAYLOAD, TAG, SENDER, RESPONSESPEC,
     return Promise.resolve(TAG);
   }
   if (STRATEGY.route === 'direct') {
-    var CONSUMER = ACTORCONSUMERS[RECIPIENT];
+    var CONSUMER = GETACTORCONSUMER(RECIPIENT);
     if (typeof CONSUMER === 'function') {
       var INSTALLER = function(stagedmessage) {
         var stagedspec = stagedmessage && stagedmessage.RESPONSESPEC;
@@ -929,7 +929,7 @@ function MAILDELIVER(MESSAGE) {
   if (STRATEGY.suppress === true) return;
   if (STRATEGY.route === 'broadcast') { DISPATCHBROADCAST(MESSAGE); return; }
   if (STRATEGY.route === 'direct') {
-    var CONSUMER = ACTORCONSUMERS[RECIPIENT];
+    var CONSUMER = GETACTORCONSUMER(RECIPIENT);
     if (typeof CONSUMER === 'function') { DISPATCHTOACTOR(RECIPIENT, CONSUMER, MESSAGE); return; }
   }
   logwarn(MAILSTATE, '[MAILACTOR]', 'DISCARDED UNROUTABLE ENVELOPE:', TYPE, TAG);

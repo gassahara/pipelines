@@ -745,7 +745,7 @@ function LEGIBILITYRATIO(fg, bg, sc) {
 
 function LEGIBILITYEXEMPT(EL, row) {
   if (!row || !row.EXEMPT || row.EXEMPT.length === 0) return false;
-  var TOKENS = LEGIBILITYROWTYPE.EXEMPTTOKENS;
+  var TOKENS = legibilityrowtype.EXEMPTTOKENS;
   for (var I = 0; I < row.EXEMPT.length; I += 1) {
     var T = row.EXEMPT[I];
     if (TOKENS.indexOf(T) === -1) continue;
@@ -1167,7 +1167,7 @@ function SUCHECKCONTENT(root, rows, sc) {
 }
 
 function LEGIBILITYCHECKDISPATCH(metric) {
-  if (typeof LEGIBILITYROWTYPE === 'undefined' || LEGIBILITYROWTYPE.METRICS.indexOf(metric) === -1) return null;
+  if (typeof legibilityrowtype === 'undefined' || legibilityrowtype.METRICS.indexOf(metric) === -1) return null;
   var CHECKERS = {
     'wcag2-ratio': SUCHECKTEXTCONTRAST,
     'wcag2-ratio-nontext': SUCHECKNONTEXTCONTRAST,
@@ -1187,8 +1187,8 @@ function LEGIBILITYCHECKDISPATCH(metric) {
 }
 
 function SULEGIBILITYCHECK(root, rows, profile, sc) {
-  if (typeof PARSELEGIBILITYPROFILE === 'function') {
-    var PARSED = PARSELEGIBILITYPROFILE(LEGIBILITYPROFILE);
+  if (typeof parselegibilityprofile === 'function') {
+    var PARSED = parselegibilityprofile(legibilityprofile);
     if (PARSED.ok !== true) {
       var PERR = new Error('[LEGIBILITY] profile row ' + PARSED.error.path + ' failed parse: expected ' + String(PARSED.error.expected) + ' got ' + String(PARSED.error.received));
       PERR.diagnostic = { KIND: 'legibility-profile-invalid', PATH: PARSED.error.path, REASON: PARSED.error.reason, EXPECTED: PARSED.error.expected, RECEIVED: PARSED.error.received };
@@ -1358,7 +1358,7 @@ function SULEGIBILITYSEMANTICS(root, violations) {
 
 function LEGIBILITYFAMILYVERDICTS(report, profile) {
   var verdicts = [];
-  LEGIBILITYPROFILE.families.forEach(function(family) {
+  legibilityprofile.families.forEach(function(family) {
     var state = legibilityfamilystate(family, profile);
     var verdict = state;
     if (state === 'CHECKED') {
@@ -1376,7 +1376,7 @@ function LEGIBILITYFAMILYVERDICTS(report, profile) {
 
 function RENDERHANDLER_LEGIBILITYAUDIT(ENV, ARGS) {
   var OPTIONS = ARGS.OPTIONS || {};
-  var profile = OPTIONS.profile === undefined ? LEGIBILITYPROFILE.defaults.profile : String(OPTIONS.profile);
+  var profile = OPTIONS.profile === undefined ? legibilityprofile.defaults.profile : String(OPTIONS.profile);
   var rows = legibilityrows(profile);
   if (rows.length === 0) {
     return { RESPONSE: { ERROR: 'unknown legibility profile: ' + profile } };
@@ -1420,7 +1420,7 @@ function RENDERHANDLER_LEGIBILITYAUDIT(ENV, ARGS) {
     blockers: violations.filter(function(finding) { return finding.KIND === 'BLOCKER'; }),
     families: [],
     profile: profile,
-    version: LEGIBILITYPROFILE.version,
+    version: legibilityprofile.version,
     measured: rows.length - unmeasured.length,
     termination: null
   };

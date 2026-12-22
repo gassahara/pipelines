@@ -4,14 +4,29 @@ This document describes the boot contract as it stands in `js/bootloader.js` (`b
 `bootpipeline`), the host descriptor, and the trigger block vocabulary in
 `js/factory/blockcompilerstriggers.js`. Source symbols are authoritative; line numbers are not.
 
-## 1 MANIFEST AND FIVE GATES
+## 1 MANIFEST AND BOOT GATES
 
 `js/bootloader.js` carries the manifest rows before the gates and boot block. `bootpipeline(ondone, options)`
-loads every manifest row and runs five gates: `checkexistence`, `checkregistration`,
-`checkmanifesttypes` (with `manifestdrift`), `checkstateregistration`, `checkrequirements`.
-`bootpipeline` returns `{ok, failures, loaded, manifestdrift}` and preserves its signature.
-The manifest is unchanged by the C1-C5 implementation; documentation tables must read its row count
-from `js/bootloader.js` rather than repeat a stale count.
+loads every manifest row sequentially (`runpipelineboot` -> `loadnext`) and `aggregate()` then runs the
+gates that exist in the file: `checkexistence` per loaded row (each advertised name must be a global once
+that script has run), `checkvocabulary` (every `REGISTERACTORMESSAGE` binding must be strongly typed with
+an `iface`, and — except for broadcast types — carry a handler), `checkworldmapstate`
+(`WORLDMAPACTOR` state registered) and `checkrequirements` (each row's `requires` names must already be
+`provides`-declared by an earlier row and must not be host globals). `checkregistration`,
+`checkmanifesttypes` and `checkstateregistration` are **not present in the source** and must not be cited
+as gates. `bootpipeline` returns `{ok, failures, loaded, manifestdrift}`; **`manifestdrift` is currently
+produced as an empty list.**
+
+The manifest no longer declares actor ownership — the live vocabulary built by `REGISTERACTORMESSAGE` is
+the source of truth — so `provides` exists to feed `checkexistence` and `checkrequirements` only.
+
+Since the single-foundation-module consolidation, the first manifest row is `core.js` alone: it absorbs
+what `support.js` used to carry (worldmap, dispatch, triggers, GC, batch, ccc, response types, verbosity
+and logging, colours/stylizer, apiconfig, legibility tables, frameworkblock, yjrule tables,
+writer-transformers, DOM references and the schema `validate` gate). `support.js` is **not** a manifest
+row and is not loaded. The actor-consumer table lives in `ACTORREGISTRYBLOCK.CONSUMERS` and is read only
+through `GETACTORCONSUMER`. Documentation tables must read the row count and each row's names from
+`js/bootloader.js` rather than repeat a stale count.
 
 ## 2 BOOTAPPLICATION
 
