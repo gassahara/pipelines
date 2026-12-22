@@ -22,8 +22,11 @@ never leaves the consumer to translate rects into style).
   - `<400px>` / `<50%>` — horizontal, the width of the object whose wall it is in;
   - `{400px}` / `{50%}` — vertical, the height of that object.
   Pixels are absolute. A percentage is of the containing box, and of the **viewport** when it is on
-  the outermost frame. A dimension belongs to the narrowest box written into it, so give a region a
-  wall row of its own instead of sharing the frame's row.
+  the outermost frame.
+- **A dimension belongs to the narrowest wall it is written in, and to the object that hangs below
+  it** (a width) or to its right (a height). A divider between two bands measures the band
+  underneath, never the one it closes; the outer frame claims a dimension only when no box hangs
+  below it. This is why a region's wall row is written on its own line rather than shared.
 - **Spatial awareness yields relations**, not cells: `next`/`prev` (left-of/right-of), `above`/`below`,
   the counted gap between the walls, alignment peers, equal widths, and each object's fraction of the
   frame. Siblings are objects inside the same enclosing wall; the frame interior counts as the frame.

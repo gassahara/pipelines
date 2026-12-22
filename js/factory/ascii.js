@@ -400,10 +400,16 @@ function asciiplan(TEXT, IDS, GIVENBOUNDS, GIVENRULES, VIEWPORT) {
   });
   var FRAME = asciiframe(GRID, KINDS);
   if (FRAME === null) throw asciifail('DESIGN_FRAMELESS', 'the design carries no wall character');
+  var PART = asciipartition(GRID, KINDS, RULES);
+  var REGIONS = asciidepths(PART.REGIONS);
+  // who owns each stated dimension: the narrowest wall it is written in
+  var OWNED = asciimeasureowners(MEASURES.filter(function (M) {
+    return M.AXIS === 'width' || M.AXIS === 'height';
+  }), REGIONS, FRAME);
+  var FRAMESTATED = asciiframeworkmeasures(OWNED, FRAME);
   // When the outermost wall states an extent, that becomes the object's box: the
   // walls describe the object being relayed out, and everything drawn inside it is
   // relative to what the frame now says — never to the box it happened to have.
-  var FRAMESTATED = ascimeasurefor(MEASURES, FRAME);
   if (FRAMESTATED.WIDTH !== null || FRAMESTATED.HEIGHT !== null) {
     var VPW = (VIEWPORT && Number(VIEWPORT.WIDTH) > 0) ? Number(VIEWPORT.WIDTH) : (BOUNDS.RIGHT - BOUNDS.LEFT);
     var VPH = (VIEWPORT && Number(VIEWPORT.HEIGHT) > 0) ? Number(VIEWPORT.HEIGHT) : (BOUNDS.BOTTOM - BOUNDS.TOP);
@@ -413,8 +419,6 @@ function asciiplan(TEXT, IDS, GIVENBOUNDS, GIVENRULES, VIEWPORT) {
       : (FRAMESTATED.HEIGHT.UNIT === 'px' ? FRAMESTATED.HEIGHT.VALUE : FRAMESTATED.HEIGHT.VALUE * VPH / 100);
     BOUNDS = { LEFT: BOUNDS.LEFT, TOP: BOUNDS.TOP, RIGHT: BOUNDS.LEFT + Math.round(FW), BOTTOM: BOUNDS.TOP + Math.round(FH) };
   }
-  var PART = asciipartition(GRID, KINDS, RULES);
-  var REGIONS = asciidepths(PART.REGIONS);
   var TOKENS = [];
   var MISSING = [];
   var DUPLICATES = [];
@@ -446,8 +450,7 @@ function asciiplan(TEXT, IDS, GIVENBOUNDS, GIVENRULES, VIEWPORT) {
         : { TOP: CELL.TOP, BOTTOM: CELL.BOTTOM, LEFT: CELL.LEFT, RIGHT: CELL.RIGHT });
     // A dimension states the extent of a DRAWN object, so it binds to a box: a bare
     // label has no walls of its own and never inherits the frame's measure.
-    var STATED = (CHAIN.length === 0 || relisframebox(OBJECTBOX, FRAME))
-      ? { WIDTH: null, HEIGHT: null } : ascimeasurefor(MEASURES, OBJECTBOX);
+    var STATED = (CHAIN.length === 0) ? { WIDTH: null, HEIGHT: null } : asciimeasuresfor(OWNED, OBJECTBOX);
     var PARENTBOX = (CHAIN.length > 1) ? CHAIN[1] : null;
     var PARENTRECT = (PARENTBOX === null) ? null : asciirectof(PARENTBOX, FRAME, BOUNDS, RULES);
     var BASEW = (PARENTRECT !== null) ? PARENTRECT.WIDTH : (BOUNDS.RIGHT - BOUNDS.LEFT);
@@ -527,7 +530,8 @@ function asciiplan(TEXT, IDS, GIVENBOUNDS, GIVENRULES, VIEWPORT) {
     FRAME: FRAME,
     MEASURES: MEASURES,
     FRAMESTATED: FRAMESTATED,
-    FRAMEMEASURE: ascimeasurefor(MEASURES, { TOP: FRAME.TOP, BOTTOM: FRAME.BOTTOM, LEFT: FRAME.LEFT, RIGHT: FRAME.RIGHT }),
+    FRAMEMEASURE: FRAMESTATED,
+    OWNED: OWNED,
     GRIDWIDTH: GRID.WIDTH,
     GRIDHEIGHT: GRID.HEIGHT,
     BOUNDS: BOUNDS,
@@ -702,6 +706,72 @@ function ascimeasurefor(MEASURES, BOX) {
     var INY = M.ROW >= BOX.TOP - 1 && M.ROW <= BOX.BOTTOM + 1;
     if (M.AXIS === 'height' && INY && H === null &&
         (ONSIDE || (M.ROW === BOX.TOP - 1 || M.ROW === BOX.BOTTOM + 1))) H = M;
+  });
+  return { WIDTH: W, HEIGHT: H };
+}
+
+// A wall run can belong to several objects at once: the top wall of the topmost
+// boxes IS the frame. A dimension therefore belongs to the narrowest wall that
+// contains it, and no wider one — otherwise a sheet that states a pane's width
+// silently restates the whole board's.
+function asciimeasureowners(MEASURES, REGIONS, FRAME) {
+  var OWNED = [];
+  MEASURES.forEach(function (M) {
+    var BEST = null;
+    var BESTSPAN = Infinity;
+    REGIONS.forEach(function (REGION) {
+      if (REGION.CLOSED !== true) return;
+      var span = M.AXIS === 'width' ? REGION.RIGHT - REGION.LEFT + 1 : REGION.BOTTOM - REGION.TOP + 1;
+      // A wall a dimension is written into measures the object that hangs BELOW it
+      // (for a width) or to its RIGHT (for a height). A divider between two bands
+      // belongs to the band underneath, never to the one it closes.
+      var owns = M.AXIS === 'width'
+        ? (M.ROW === REGION.TOP || M.ROW === REGION.TOP - 1)
+        : (M.COL === REGION.LEFT || M.COL === REGION.LEFT - 1);
+      var onaxis = M.AXIS === 'width'
+        ? (M.COL >= REGION.LEFT - 1 && M.END <= REGION.RIGHT + 2)
+        : (M.ROW >= REGION.TOP - 1 && M.ROW <= REGION.BOTTOM + 2);
+      if (!onaxis) return;
+      if (owns === false && (BEST !== null && (BEST.OWNS === true || span >= BESTSPAN))) return;
+      if (owns === true && BEST !== null && BEST.OWNS === true && span >= BESTSPAN) return;
+      BEST = { KIND: 'box', OWNS: owns, TOP: REGION.TOP, BOTTOM: REGION.BOTTOM, LEFT: REGION.LEFT, RIGHT: REGION.RIGHT };
+      BESTSPAN = span;
+    });
+    var framespan = M.AXIS === 'width' ? FRAME.RIGHT - FRAME.LEFT + 1 : FRAME.BOTTOM - FRAME.TOP + 1;
+    var onframe = M.AXIS === 'width'
+      ? (M.ROW === FRAME.TOP || M.ROW === FRAME.BOTTOM) && M.COL >= FRAME.LEFT && M.END <= FRAME.RIGHT + 1
+      : (M.COL === FRAME.LEFT || M.COL === FRAME.RIGHT) && M.ROW >= FRAME.TOP && M.ROW <= FRAME.BOTTOM;
+    if (onframe && BEST === null) BEST = { KIND: 'frame', OWNS: true, TOP: FRAME.TOP, BOTTOM: FRAME.BOTTOM, LEFT: FRAME.LEFT, RIGHT: FRAME.RIGHT };
+    OWNED.push({ MEASURE: M, OWNER: BEST });
+  });
+  return OWNED;
+}
+
+function asciimeasuresfor(OWNED, BOX) {
+  var W = null;
+  var H = null;
+  if (BOX === null) return { WIDTH: null, HEIGHT: null };
+  OWNED.forEach(function (ENTRY) {
+    var M = ENTRY.MEASURE;
+    var O = ENTRY.OWNER;
+    if (O === null) return;
+    if (O.TOP !== BOX.TOP || O.BOTTOM !== BOX.BOTTOM || O.LEFT !== BOX.LEFT || O.RIGHT !== BOX.RIGHT) return;
+    if (M.AXIS === 'width' && W === null) W = M;
+    if (M.AXIS === 'height' && H === null) H = M;
+  });
+  return { WIDTH: W, HEIGHT: H };
+}
+
+// The dimensions written on the frame itself, and only those: a token that also
+// lies inside a narrower box belongs to that box, not to the object being drawn.
+function asciiframeworkmeasures(OWNED, FRAME) {
+  var W = null;
+  var H = null;
+  OWNED.forEach(function (ENTRY) {
+    var O = ENTRY.OWNER;
+    if (O === null || O.KIND !== 'frame') return;
+    if (ENTRY.MEASURE.AXIS === 'width' && W === null) W = ENTRY.MEASURE;
+    if (ENTRY.MEASURE.AXIS === 'height' && H === null) H = ENTRY.MEASURE;
   });
   return { WIDTH: W, HEIGHT: H };
 }
