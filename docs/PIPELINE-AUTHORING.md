@@ -3,7 +3,7 @@
 ## Block catalogue (type -> purpose)
 
 fn, io, writer, domquery, fnencapsulation, panel, pane, modalpanel,
-modalform, paneanimation, modalanimation, animationupdate, ascilayout, layoutrectify,
+modalform, paneanimation, modalanimation, animationupdate, asciilayout, layoutrectify,
 legibilityaudit, api, fetch. See docs/BLOCK-DISCIPLINE.md for invocation arms and refusal
 strings, docs/ANIMATION-BLOCKS.md, docs/ASCII-LAYOUT.md, docs/STYLE-WALKER.md and
 docs/TRANSFORMATIONS.md for each contract.

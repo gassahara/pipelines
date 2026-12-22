@@ -21,7 +21,7 @@ allowundefinedinputs, targetlabel, replace, command, ...). Property keys are low
 
 Block types: fn, io, writer, canonical, domquery, api, fetch, wait, loader, crypto,
 captureerror, theory, assertion, fnencapsulation, panel, pane, modalpanel,
-modalform, paneanimation, modalanimation, animationupdate, ascilayout, layoutrectify,
+modalform, paneanimation, modalanimation, animationupdate, asciilayout, layoutrectify,
 legibilityaudit. DOMQUERYCOMMANDS keys: gethtml, getvalue, getstyle, getposition, getlayout,
 sethtml, setposition, setstyle, setvalue, setlayout, toggleclass, property, getviewport,
 getscreen, matchmedia, getelements, checkoverflow, checkspacing, checkoverlap,

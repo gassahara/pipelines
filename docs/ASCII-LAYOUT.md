@@ -1,6 +1,6 @@
 # ASCII-LAYOUT
 
-## ascilayout block properties
+## asciilayout block properties
 
 Exactly one of `objects` (array) or `id` (string element id whose live children are censused);
 `design` (string, required, newline separated wall grid); `bounds` {left, top, right, bottom};
@@ -31,7 +31,7 @@ Refusals: `[ASCII] DESIGN_EMPTY: the design is empty`,
 
 ## Wiring into layout and style
 
-A writer product must exist before ascilayout with id: (its live children are the census).
+A writer product must exist before asciilayout with id: (its live children are the census).
 Derive layoutrectify rules from BANDS/EDGES: obligations {relation: 'right-of'|'below',
 target: <id>, gap: <number>}; others from placed object rects; bounds from viewport.
 `rules.relations` is NOT read by layoutrectify: only the LAYOUTRULEDEFAULTS keys are copied
@@ -42,7 +42,7 @@ docs/PIPELINE-AUTHORING.md.
 
 ## OUTPUT TYPE NOTE
 
-The ascilayout outputs above follow the framework compiler contract: asciifield object,
+The asciilayout outputs above follow the framework compiler contract: asciifield object,
 asciiobjects array, asciitokens array, asciicontainers array, asciirelations object and
 asciimeasured boolean (framework-owned exception: it stays boolean, not number). General type
 spec rules and the enforcement matrix are in docs/BLOCK-CONTRACTS.md.
