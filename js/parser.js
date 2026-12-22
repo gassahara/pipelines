@@ -8329,7 +8329,7 @@ function ASCIILAID(RELATIONS, LAYERS) {
   return OUT;
 }
 
-function ASCIIBIND(PLAN, OBJECTS, RELATIONS, CENSUS, DRAWN) {
+function ASCIIBIND(PLAN, OBJECTS, RELATIONS, CENSUS, DRAWN, CROPPED) {
   var TERMINATION = 'EMPTY';
   if (PLAN.PLACED > 0) {
     TERMINATION = (PLAN.PLACED === PLAN.WANTED && PLAN.MISSING.length === 0 && PLAN.DUPLICATES.length === 0)
@@ -8347,6 +8347,7 @@ function ASCIIBIND(PLAN, OBJECTS, RELATIONS, CENSUS, DRAWN) {
       frame: PLAN.FRAME,
       gridwidth: PLAN.GRIDWIDTH,
       gridheight: PLAN.GRIDHEIGHT,
+      cropped: Array.isArray(CROPPED) ? CROPPED : [],
       termination: TERMINATION
     },
     asciiobjects: OBJECTS,
@@ -8398,33 +8399,34 @@ function compileasciilayoutblock(MERGED, ID, SIG, INHERITEDPROPERTIES) {
       // nothing to be relative to, and drawing numbers invented from a default
       // viewport would place objects off the screen. The layout reports instead.
       var measured = framebounds !== null && framebounds !== undefined;
-      var placed = asciiunfold(asciiplace(objects, plan), objects);
+      var placed = asciiplace(objects, plan);
+      var cropped = asciicropreport(placed, objects);
       var relations = relrelate(plan, givenrelrules);
       var layered = ASCIILAID(relations, ASCIILAYERS(objects));
       var wantdraw = OPTIONVALUE(PROPS.draw === undefined ? false : PROPS.draw, env, SIG) === true;
       if (!wantdraw) {
-        return wrapblockresult(ASCIIBIND(plan, placed, layered, CENSUS, null), SIG);
+        return wrapblockresult(ASCIIBIND(plan, placed, layered, CENSUS, null, cropped), SIG);
       }
       // A surface that measures nothing has no proportions to be relative to: drawing
       // against the parser's default box would place objects far outside the element
       // the design meant. The layout reports and leaves the geometry alone until the
       // object has a box (a hidden dialog is drawn by the pass that opens it).
       if (!measured) {
-        return wrapblockresult(ASCIIBIND(plan, placed, layered, CENSUS, { COUNT: 0, ORDERS: [], SKIPPED: 'unmeasured' }), SIG);
+        return wrapblockresult(ASCIIBIND(plan, placed, layered, CENSUS, { COUNT: 0, ORDERS: [], SKIPPED: 'unmeasured' }, cropped), SIG);
       }
       // The design is not a suggestion the consumer has to implement: the parsed
       // drawing turns into drawing orders and the render actor draws them.
       var rootid = (subject.FORM === 'element') ? String(subject.SUBJECT) : null;
       var orders = asciiorders(placed, plan, rootid, (CENSUS && CENSUS.VIEWPORT) || null);
       if (orders.length === 0) {
-        return wrapblockresult(ASCIIBIND(plan, placed, layered, CENSUS, { COUNT: 0, ORDERS: [] }), SIG);
+        return wrapblockresult(ASCIIBIND(plan, placed, layered, CENSUS, { COUNT: 0, ORDERS: [] }, cropped), SIG);
       }
       return ASCIISEND('DRAW', { OBJECTS: orders, ROOT: rootid === null ? 'body' : rootid })
         .then(function (REPLY) {
           return wrapblockresult(ASCIIBIND(plan, placed, layered, CENSUS, {
             COUNT: (REPLY && typeof REPLY.COUNT === 'number') ? REPLY.COUNT : orders.length,
             ORDERS: orders
-          }), SIG);
+          }, cropped), SIG);
         });
     });
   };

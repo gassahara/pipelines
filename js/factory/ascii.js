@@ -391,12 +391,23 @@ function asciiplan(TEXT, IDS, GIVENBOUNDS, GIVENRULES, VIEWPORT) {
   // horizontal wall and replaces those cells, a height sits on a vertical wall and
   // only its anchor cell is the border — the rest is annotation inside the object
   MEASURES.forEach(function (M) {
-    if (M.AXIS === 'width') {
-      var C = M.COL;
-      while (C < M.END) { KINDS[M.ROW + ':' + C] = 'wall'; C = C + 1; }
-      return;
+    // Every cell a token occupies is wall, or the border it is written into would be
+    // broken by its own characters and the region inside would leak.
+    var alongwall = M.AXIS === 'width';
+    if (M.AXIS === 'height') {
+      var WALLS = 0;
+      var SCAN = 0;
+      var LINE = GRID.ROWS[M.ROW] || '';
+      while (SCAN < LINE.length) { if (asciiiswall(LINE.charAt(SCAN))) WALLS = WALLS + 1; SCAN = SCAN + 1; }
+      alongwall = LINE.length > 0 && WALLS > (LINE.length / 2);
     }
-    KINDS[M.ROW + ':' + M.COL] = 'wall';
+    var C = M.COL;
+    while (C < M.END) { KINDS[M.ROW + ':' + C] = 'wall'; C = C + 1; }
+    if (alongwall === false) {
+      // inside an object, a vertical token is annotation: only its anchor is border
+      var BACK = M.COL + 1;
+      while (BACK < M.END) { KINDS[M.ROW + ':' + BACK] = 'space'; BACK = BACK + 1; }
+    }
   });
   var FRAME = asciiframe(GRID, KINDS);
   if (FRAME === null) throw asciifail('DESIGN_FRAMELESS', 'the design carries no wall character');
@@ -719,6 +730,8 @@ function asciimeasureowners(MEASURES, REGIONS, FRAME) {
   MEASURES.forEach(function (M) {
     var BEST = null;
     var BESTSPAN = Infinity;
+    // a height written on a band's wall belongs to every box hanging from that wall
+    var SHARED = [];
     REGIONS.forEach(function (REGION) {
       if (REGION.CLOSED !== true) return;
       var span = M.AXIS === 'width' ? REGION.RIGHT - REGION.LEFT + 1 : REGION.BOTTOM - REGION.TOP + 1;
@@ -728,10 +741,19 @@ function asciimeasureowners(MEASURES, REGIONS, FRAME) {
       var owns = M.AXIS === 'width'
         ? (M.ROW === REGION.TOP || M.ROW === REGION.TOP - 1)
         : (M.COL === REGION.LEFT || M.COL === REGION.LEFT - 1);
+      // A height written into a band's top wall measures the whole band: every box that
+      // starts at that row receives it, so the design states a row's height once instead
+      // of repeating a mark inside each cell of the band.
+      var onwall = M.AXIS === 'height' && (M.ROW === REGION.TOP || M.ROW === REGION.TOP - 1);
+      if (onwall) owns = true;
       var onaxis = M.AXIS === 'width'
         ? (M.COL >= REGION.LEFT - 1 && M.END <= REGION.RIGHT + 2)
-        : (M.ROW >= REGION.TOP - 1 && M.ROW <= REGION.BOTTOM + 2);
+        : (onwall ? true : (M.ROW >= REGION.TOP - 1 && M.ROW <= REGION.BOTTOM + 2));
       if (!onaxis) return;
+      if (onwall) {
+        SHARED.push({ KIND: 'box', OWNS: true, TOP: REGION.TOP, BOTTOM: REGION.BOTTOM, LEFT: REGION.LEFT, RIGHT: REGION.RIGHT });
+        return;
+      }
       if (owns === false && (BEST !== null && (BEST.OWNS === true || span >= BESTSPAN))) return;
       if (owns === true && BEST !== null && BEST.OWNS === true && span >= BESTSPAN) return;
       BEST = { KIND: 'box', OWNS: owns, TOP: REGION.TOP, BOTTOM: REGION.BOTTOM, LEFT: REGION.LEFT, RIGHT: REGION.RIGHT };
@@ -742,6 +764,10 @@ function asciimeasureowners(MEASURES, REGIONS, FRAME) {
       ? (M.ROW === FRAME.TOP || M.ROW === FRAME.BOTTOM) && M.COL >= FRAME.LEFT && M.END <= FRAME.RIGHT + 1
       : (M.COL === FRAME.LEFT || M.COL === FRAME.RIGHT) && M.ROW >= FRAME.TOP && M.ROW <= FRAME.BOTTOM;
     if (onframe && BEST === null) BEST = { KIND: 'frame', OWNS: true, TOP: FRAME.TOP, BOTTOM: FRAME.BOTTOM, LEFT: FRAME.LEFT, RIGHT: FRAME.RIGHT };
+    if (SHARED.length > 0) {
+      SHARED.forEach(function (BOX) { OWNED.push({ MEASURE: M, OWNER: BOX }); });
+      return;
+    }
     OWNED.push({ MEASURE: M, OWNER: BEST });
   });
   return OWNED;
@@ -787,37 +813,28 @@ function asciiapplymeasure(RECT, MEASURE, BASEW, BASEH) {
   return OUT;
 }
 
-// A drawing may state proportions, but it may not crop an object: an object's own
-// measured content is its floor. Bands that came out smaller than what they hold are
-// grown to that floor here, keeping the mark's position and width, and the layout
-// passes then settle whatever the growth pushed into. The sheet still decides the
-// arrangement — it simply cannot decide to hide content.
-function asciiunfold(PLACED, OBJECTS) {
-  var MINIMA = {};
+// Which drawn objects are smaller than what they hold. The engine does not invent
+// placement here: a band that cannot hold its content is a defect of the DRAWING, so
+// it is reported on the field for the design to fix, and the object keeps the rect the
+// sheet stated (with overflow, which is what a band that is too short must do).
+function asciicropreport(PLACED, OBJECTS) {
+  var FLOORS = {};
   (Array.isArray(OBJECTS) ? OBJECTS : []).forEach(function (OBJECT) {
     if (!OBJECT) return;
     var ID = (OBJECT.ID !== undefined) ? OBJECT.ID : OBJECT.id;
     if (ID === undefined || ID === null) return;
-    // the scroll box is the content floor: after a draw the element's own rect is the
-    // drawn one, so only the scroll extent still says what the object has to hold
-    MINIMA[String(ID)] = {
-      W: Number(OBJECT.SCROLLWIDTH) || Number(OBJECT.WIDTH) || 0,
-      H: Number(OBJECT.SCROLLHEIGHT) || Number(OBJECT.HEIGHT) || 0
-    };
+    var SCROLLH = Number(OBJECT.SCROLLHEIGHT) || 0;
+    var SCROLLW = Number(OBJECT.SCROLLWIDTH) || 0;
+    FLOORS[String(ID)] = { H: SCROLLH, W: SCROLLW };
   });
-  return (Array.isArray(PLACED) ? PLACED : []).map(function (OBJECT) {
-    if (!OBJECT || OBJECT.PLACED !== true) return OBJECT;
-    var NEED = MINIMA[String(OBJECT.ID)] || null;
-    if (NEED === null) return OBJECT;
-    var OUT = {};
-    Object.keys(OBJECT).forEach(function (KEY) { OUT[KEY] = OBJECT[KEY]; });
-    if (NEED.W > OBJECT.WIDTH) OUT.WIDTH = Math.round(NEED.W);
-    if (NEED.H > OBJECT.HEIGHT) OUT.HEIGHT = Math.round(NEED.H);
-    OUT.RIGHT = OUT.LEFT + OUT.WIDTH;
-    OUT.BOTTOM = OUT.TOP + OUT.HEIGHT;
-    OUT.GROWN = (OUT.WIDTH !== OBJECT.WIDTH || OUT.HEIGHT !== OBJECT.HEIGHT);
-    return OUT;
-  });
+  return (Array.isArray(PLACED) ? PLACED : []).reduce(function (ACC, OBJECT) {
+    if (!OBJECT || OBJECT.PLACED !== true) return ACC;
+    var FLOOR = FLOORS[String(OBJECT.ID)] || { H: 0, W: 0 };
+    var SHORT = FLOOR.H > OBJECT.HEIGHT + 1 ? FLOOR.H - OBJECT.HEIGHT : 0;
+    var NARROW = FLOOR.W > OBJECT.WIDTH + 1 ? FLOOR.W - OBJECT.WIDTH : 0;
+    if (SHORT === 0 && NARROW === 0) return ACC;
+    return ACC.concat([{ ID: String(OBJECT.ID), NEEDSHEIGHT: SHORT, NEEDSWIDTH: NARROW }]);
+  }, []);
 }
 
 function asciiids(OBJECTS) {

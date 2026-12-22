@@ -988,7 +988,7 @@ var pipelinesmanifest = [
       'asciiplan',
       'asciibyid',
       'asciiplace',
-      'asciiunfold',
+      'asciicropreport',
       'asciiorders',
       'asciisdigits',
       'asciimeasureat',

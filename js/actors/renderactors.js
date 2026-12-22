@@ -1948,7 +1948,13 @@ function LCCORRECTOVERLAPDOC(ROOT, VIEWPORT) {
     return convergeloop(ROOT,
         function(R) { return LCCHECKOVERLAPDOC(R); },
         function(V) { return V.elementbref; },
-        function(V) { var EL = V.elementbref; if (!EL) return false; EL.style.position = 'relative'; return true; });
+        function(V) { var EL = V.elementbref; if (!EL) return false;
+            // A placement the design drew is not negotiable by demotion: making a drawn
+            // object relative turns its drawn left/top into offsets and moves it onto
+            // other objects. Residual overlap between drawn objects is left for the
+            // report — the sheet, not the pass, decides where they sit.
+            if (typeof DRAWHONOURS === 'function' && DRAWHONOURS(EL.id) !== null) return false;
+            EL.style.position = 'relative'; return true; });
 }
 
 function LCCHECKSCROLLABILITYDOC(root) {
