@@ -787,6 +787,39 @@ function asciiapplymeasure(RECT, MEASURE, BASEW, BASEH) {
   return OUT;
 }
 
+// A drawing may state proportions, but it may not crop an object: an object's own
+// measured content is its floor. Bands that came out smaller than what they hold are
+// grown to that floor here, keeping the mark's position and width, and the layout
+// passes then settle whatever the growth pushed into. The sheet still decides the
+// arrangement — it simply cannot decide to hide content.
+function asciiunfold(PLACED, OBJECTS) {
+  var MINIMA = {};
+  (Array.isArray(OBJECTS) ? OBJECTS : []).forEach(function (OBJECT) {
+    if (!OBJECT) return;
+    var ID = (OBJECT.ID !== undefined) ? OBJECT.ID : OBJECT.id;
+    if (ID === undefined || ID === null) return;
+    // the scroll box is the content floor: after a draw the element's own rect is the
+    // drawn one, so only the scroll extent still says what the object has to hold
+    MINIMA[String(ID)] = {
+      W: Number(OBJECT.SCROLLWIDTH) || Number(OBJECT.WIDTH) || 0,
+      H: Number(OBJECT.SCROLLHEIGHT) || Number(OBJECT.HEIGHT) || 0
+    };
+  });
+  return (Array.isArray(PLACED) ? PLACED : []).map(function (OBJECT) {
+    if (!OBJECT || OBJECT.PLACED !== true) return OBJECT;
+    var NEED = MINIMA[String(OBJECT.ID)] || null;
+    if (NEED === null) return OBJECT;
+    var OUT = {};
+    Object.keys(OBJECT).forEach(function (KEY) { OUT[KEY] = OBJECT[KEY]; });
+    if (NEED.W > OBJECT.WIDTH) OUT.WIDTH = Math.round(NEED.W);
+    if (NEED.H > OBJECT.HEIGHT) OUT.HEIGHT = Math.round(NEED.H);
+    OUT.RIGHT = OUT.LEFT + OUT.WIDTH;
+    OUT.BOTTOM = OUT.TOP + OUT.HEIGHT;
+    OUT.GROWN = (OUT.WIDTH !== OBJECT.WIDTH || OUT.HEIGHT !== OBJECT.HEIGHT);
+    return OUT;
+  });
+}
+
 function asciiids(OBJECTS) {
   return (Array.isArray(OBJECTS) ? OBJECTS : []).reduce(function (ACC, OBJECT) {
     if (!OBJECT || typeof OBJECT !== 'object') return ACC;
