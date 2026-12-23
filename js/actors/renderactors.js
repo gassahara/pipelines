@@ -658,7 +658,7 @@ function EVENTHANDLER_REGISTERVARIABLEMONITOR(ENV, ARGS) {
     KEY: KEY, PIPELINEID: ARGS.PIPELINEID, STAGEID: ARGS.STAGEID, STAGEPATH: ARGS.STAGEPATH || [],
     KIND: 'variable', VARIABLE: VARIABLE, EVENT: 'variable', SOURCEID: VARIABLE, DOMEVENT: null,
     STAGE: (ARGS.STAGE && typeof ARGS.STAGE === 'object') ? ARGS.STAGE : {},
-    OPTIONS: ARGS.OPTIONS || {}, FIRECOUNT: 0, LAST: false,
+    OPTIONS: ARGS.OPTIONS || {}, FIRECOUNT: 0, FIRED: false, LASTVALUE: null,
     INTERVAL: INTERVAL, TIMEOUT: TIMEOUT, TIMER: null, CANCELLED: false,
     EXPIRES: (TIMEOUT === null) ? null : (Date.now() + TIMEOUT)
   };
@@ -680,13 +680,18 @@ function EVENTHANDLER_REGISTERVARIABLEMONITOR(ENV, ARGS) {
       var VALUE = VARIABLEVALUEOF(PENV, VARIABLE);
       var MET = false;
       try { MET = VARIABLECONDITIONMET(CONDITION, VALUE, PENV); } catch (e) { MET = false; }
-      if (MET && RECORD.LAST !== true) {
+      if (MET && (!RECORD.FIRED || RECORD.LASTVALUE !== VALUE)) {
+        RECORD.FIRED = true;
+        RECORD.LASTVALUE = VALUE;
         RECORD.FIRECOUNT += 1;
         TRIGGERFIRE(RECORD, { KIND: 'variable', TYPE: 'variable', VARIABLE: VARIABLE, VALUE: VALUE, TIMESTAMP: Date.now() });
+      } else if (!MET) {
+        RECORD.FIRED = false;
+        RECORD.LASTVALUE = null;
       }
-      RECORD.LAST = MET === true;
     } catch (tickerr) {
-      RECORD.LAST = false;
+      RECORD.FIRED = false;
+      RECORD.LASTVALUE = null;
     }
     if (!RECORD.CANCELLED && RECORD.TIMER === null) RECORD.TIMER = setTimeout(TICK, RECORD.INTERVAL);
   };
