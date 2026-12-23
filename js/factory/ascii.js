@@ -315,26 +315,10 @@ function asciirectof(CELL, FRAME, BOUNDS, RULES) {
   if (SPANW <= 0 || SPANH <= 0) throw asciifail('FRAME_DEGENERATE', 'the frame spans no cells');
   var AVAILW = BOUNDS.RIGHT - BOUNDS.LEFT;
   var AVAILH = BOUNDS.BOTTOM - BOUNDS.TOP;
-  var ROWY = (RULES && RULES.ROWY) ? RULES.ROWY : null;
-  var COLX = (RULES && RULES.COLX) ? RULES.COLX : null;
-  var WIDTH;
-  var HEIGHT;
-  var LEFTPX;
-  var TOPPX;
-  if (ROWY !== null && ROWY[CELL.TOP] !== undefined && ROWY[CELL.BOTTOM + 1] !== undefined) {
-    TOPPX = ROWY[CELL.TOP];
-    HEIGHT = ROWY[CELL.BOTTOM + 1] - TOPPX;
-  } else {
-    HEIGHT = Math.round((CELL.BOTTOM - CELL.TOP + 1) * AVAILH / SPANH);
-    TOPPX = BOUNDS.TOP + Math.round((CELL.TOP - FRAME.TOP) * AVAILH / SPANH);
-  }
-  if (COLX !== null && COLX[CELL.LEFT] !== undefined && COLX[CELL.RIGHT + 1] !== undefined) {
-    LEFTPX = COLX[CELL.LEFT];
-    WIDTH = COLX[CELL.RIGHT + 1] - LEFTPX;
-  } else {
-    WIDTH = Math.round((CELL.RIGHT - CELL.LEFT + 1) * AVAILW / SPANW);
-    LEFTPX = BOUNDS.LEFT + Math.round((CELL.LEFT - FRAME.LEFT) * AVAILW / SPANW);
-  }
+  var WIDTH = Math.round((CELL.RIGHT - CELL.LEFT + 1) * AVAILW / SPANW);
+  var HEIGHT = Math.round((CELL.BOTTOM - CELL.TOP + 1) * AVAILH / SPANH);
+  var LEFTPX = BOUNDS.LEFT + Math.round((CELL.LEFT - FRAME.LEFT) * AVAILW / SPANW);
+  var TOPPX = BOUNDS.TOP + Math.round((CELL.TOP - FRAME.TOP) * AVAILH / SPANH);
   if (WIDTH < RULES.mincellwidth) WIDTH = RULES.mincellwidth;
   if (HEIGHT < RULES.mincellheight) HEIGHT = RULES.mincellheight;
   if (LEFTPX + WIDTH > BOUNDS.RIGHT) LEFTPX = BOUNDS.RIGHT - WIDTH;
@@ -424,19 +408,28 @@ function asciihangowners(M, REGIONS) {
   var OUT = [];
   REGIONS.forEach(function (REGION) {
     if (REGION.CLOSED !== true) return;
-    var onaxis = M.AXIS === 'width'
-      ? (M.COL >= REGION.LEFT - 1 && M.END <= REGION.RIGHT + 2)
-      : (M.ROW >= REGION.TOP - 1 && M.ROW <= REGION.BOTTOM + 2);
-    if (!onaxis) return;
-    if (M.AXIS === 'height' && (M.ROW === REGION.TOP || M.ROW === REGION.TOP - 1)) return;
-    var owns = M.AXIS === 'width'
-      ? (M.ROW === REGION.TOP || M.ROW === REGION.TOP - 1)
-      : (M.COL === REGION.LEFT || M.COL === REGION.LEFT - 1);
+    var inx = M.COL >= REGION.LEFT - 1 && M.END <= REGION.RIGHT + 2;
+    var iny = M.ROW >= REGION.TOP - 1 && M.ROW <= REGION.BOTTOM + 2;
     var span = M.AXIS === 'width' ? REGION.RIGHT - REGION.LEFT + 1 : REGION.BOTTOM - REGION.TOP + 1;
-    OUT.push({ OWNS: owns, SPAN: span, TOP: REGION.TOP, BOTTOM: REGION.BOTTOM, LEFT: REGION.LEFT, RIGHT: REGION.RIGHT });
+    var KIND = '';
+    if (M.AXIS === 'width') {
+      if (inx && (M.ROW === REGION.TOP || M.ROW === REGION.TOP - 1)) KIND = 'own';
+      else if (iny && (M.COL === REGION.LEFT || M.COL === REGION.LEFT - 1)) KIND = 'side';
+    } else {
+      if (inx && M.ROW === REGION.TOP - 1) KIND = 'own';
+      else if (inx && M.ROW === REGION.BOTTOM + 1) KIND = 'over';
+      else if (iny && (M.COL === REGION.LEFT || M.COL === REGION.LEFT - 1)) KIND = 'side';
+      else if (iny && (M.COL === REGION.RIGHT || M.COL === REGION.RIGHT + 1)) KIND = 'side';
+    }
+    if (KIND === '') return;
+    OUT.push({
+      KIND: KIND, OWNS: true, SPAN: span,
+      TOP: REGION.TOP, BOTTOM: REGION.BOTTOM, LEFT: REGION.LEFT, RIGHT: REGION.RIGHT
+    });
   });
   OUT.sort(function (A, B) {
-    if (A.OWNS !== B.OWNS) return A.OWNS === true ? -1 : 1;
+    var RANK = { own: 0, side: 1, over: 2 };
+    if (RANK[A.KIND] !== RANK[B.KIND]) return RANK[A.KIND] - RANK[B.KIND];
     return A.SPAN - B.SPAN;
   });
   return OUT;
@@ -445,20 +438,23 @@ function asciihangowners(M, REGIONS) {
 function asciiproposals(MEASURES, FACTS, FRAME, REGIONS) {
   var OUT = [];
   MEASURES.forEach(function (M, MI) {
-    var wallrow = M.AXIS === 'height' && FACTS.WALLROWS.indexOf(M.ROW) !== -1 && M.ROW < FRAME.BOTTOM;
     var mixed = FACTS.MIXED[M.ROW] === true;
     var onframe = asciionframewall(M, FRAME);
     var owners = asciihangowners(M, REGIONS);
-    var hang = owners.length > 0 ? owners[0] : { ABSENT: true };
     var subjectpossible = M.AXIS === 'width'
       ? (onframe && mixed === false)
       : ((M.ROW === FRAME.TOP || M.ROW === FRAME.BOTTOM) && mixed === false);
     if (subjectpossible) OUT.push({ MI: MI, M: M, READING: 'subject', FAMILY: 1 });
-    if (wallrow && M.ROW !== FRAME.TOP) OUT.push({ MI: MI, M: M, READING: 'band', FAMILY: 2 });
-    if (wallrow && M.ROW === FRAME.TOP && mixed) OUT.push({ MI: MI, M: M, READING: 'band', FAMILY: 3 });
-    if (hang.ABSENT !== true) OUT.push({ MI: MI, M: M, READING: 'hang', OWNER: hang, FAMILY: 4 });
+    owners.forEach(function (OWNER) {
+      if (OWNER.KIND === 'own') OUT.push({ MI: MI, M: M, READING: 'own', OWNER: OWNER, FAMILY: 2 });
+    });
+    owners.forEach(function (OWNER) {
+      if (OWNER.KIND === 'side') OUT.push({ MI: MI, M: M, READING: 'side', OWNER: OWNER, FAMILY: 3 });
+    });
+    owners.forEach(function (OWNER) {
+      if (OWNER.KIND === 'over') OUT.push({ MI: MI, M: M, READING: 'over', OWNER: OWNER, FAMILY: 6 });
+    });
     if (onframe && mixed && (M.ROW === FRAME.TOP || M.ROW === FRAME.BOTTOM)) OUT.push({ MI: MI, M: M, READING: 'subject', FAMILY: 5 });
-    if (wallrow && M.ROW === FRAME.TOP && mixed === false) OUT.push({ MI: MI, M: M, READING: 'band', FAMILY: 6 });
     OUT.push({ MI: MI, M: M, READING: 'unbound', FAMILY: 9 });
   });
   OUT.sort(function (A, B) {
@@ -495,14 +491,18 @@ function asciitheory(CANDIDATES) {
       subs[AX].forEach(function (C) { subterms[C.ID] = 1; });
       P = lprule(P, { name: 'subject' + AX, terms: subterms, sense: '<=', rhs: 1, points: 500, hard: true });
     });
-    var bandterms = {};
-    var bandcount = 0;
+    var claims = {};
     CANDIDATES.forEach(function (C) {
-      if (C.READING !== 'band' || C.M.UNIT !== 'percent') return;
-      bandterms[C.ID] = C.M.VALUE;
-      bandcount = bandcount + 1;
+      if (C.READING !== 'own' && C.READING !== 'side' && C.READING !== 'over') return;
+      var KEY = C.M.AXIS + '|' + C.OWNER.TOP + ':' + C.OWNER.LEFT + ':' + C.OWNER.BOTTOM + ':' + C.OWNER.RIGHT;
+      claims[KEY] = (claims[KEY] || []).concat([C]);
     });
-    if (bandcount > 1) P = lprule(P, { name: 'bandsum', terms: bandterms, sense: '<=', rhs: 100, points: 200, hard: true });
+    Object.keys(claims).forEach(function (KEY) {
+      if (claims[KEY].length < 2) return;
+      var claimterms = {};
+      claims[KEY].forEach(function (C) { claimterms[C.ID] = 1; });
+      P = lprule(P, { name: 'claim:' + KEY, terms: claimterms, sense: '<=', rhs: 1, points: 400, hard: true });
+    });
     var goal = {};
     CANDIDATES.forEach(function (C) { goal[C.ID] = C.W; });
     P = lpgoal(P, goal);
@@ -529,7 +529,6 @@ function asciitheory(CANDIDATES) {
 function asciicommitreadings(THEORY, MEASURES) {
   if (asciitype('list', THEORY.CHOSEN) === false) throw asciifail('INTERFACE_SHAPE', 'theory.CHOSEN expects a list');
   var SUBJECTS = { width: [], height: [] };
-  var BANDS = [];
   var OWNED = [];
   var SEEN = {};
   THEORY.CHOSEN.forEach(function (C) {
@@ -541,13 +540,7 @@ function asciicommitreadings(THEORY, MEASURES) {
       if (SUBJECTS[C.M.AXIS].length === 0) SUBJECTS[C.M.AXIS].push(C.M);
       return;
     }
-    if (C.READING === 'band') {
-      if (BANDS.some(function (B) { return B.ROW === C.M.ROW; }) === false) {
-        BANDS.push({ ROW: C.M.ROW, MEASURE: C.M });
-      }
-      return;
-    }
-    if (C.READING === 'hang') {
+    if (C.READING === 'own' || C.READING === 'side' || C.READING === 'over') {
       asciivalidate('ownerbox', C.OWNER);
       OWNED.push({ MEASURE: C.M, OWNER: C.OWNER });
     }
@@ -555,70 +548,14 @@ function asciicommitreadings(THEORY, MEASURES) {
   MEASURES.forEach(function (M, MI) {
     if (SEEN[MI] !== true) throw asciifail('THEORY_INCOMPLETE', 'measure at row ' + M.ROW + ' col ' + M.COL + ' has no reading');
   });
-  return { SUBJECTS: SUBJECTS, BANDS: BANDS, OWNED: OWNED };
+  return { SUBJECTS: SUBJECTS, OWNED: OWNED };
 }
 
-function asciirowoffsets(BANDS, FACTS, FRAME, BOUNDS) {
-  asciivaluelist('bandread', BANDS);
-  var MARKS = FACTS.WALLROWS.slice();
-  if (MARKS.length === 0 || MARKS[MARKS.length - 1] !== FRAME.BOTTOM + 1) MARKS.push(FRAME.BOTTOM + 1);
-  var AVAIL = BOUNDS.BOTTOM - BOUNDS.TOP;
-  var SEGMENTS = [];
-  var m = 0;
-  while (m < MARKS.length - 1) {
-    var TOPROW = MARKS[m];
-    var ENDROW = MARKS[m + 1];
-    var DECLS = BANDS.filter(function (B) { return B.ROW === TOPROW; });
-    var PX = 0;
-    var DECLARED = false;
-    if (DECLS.length > 0) {
-      var DECL = DECLS[0].MEASURE;
-      PX = DECL.UNIT === 'px' ? Math.round(DECL.VALUE) : Math.round(DECL.VALUE * AVAIL / 100);
-      if (!(PX > 0)) PX = 0;
-      DECLARED = PX > 0;
-    }
-    SEGMENTS.push({ TOP: TOPROW, END: ENDROW, CELLS: ENDROW - TOPROW - 1, PX: DECLARED ? PX : 0, DECLARED: DECLARED });
-    m = m + 1;
-  }
-  var used = 0;
-  var freecells = 0;
-  SEGMENTS.forEach(function (S) {
-    if (S.DECLARED) used = used + S.PX;
-    else freecells = freecells + S.CELLS;
-  });
-  if (used > AVAIL && used > 0) {
-    SEGMENTS.forEach(function (S) { if (S.DECLARED) S.PX = Math.max(1, Math.round(S.PX * AVAIL / used)); });
-    used = SEGMENTS.reduce(function (A, S) { return S.DECLARED ? A + S.PX : A; }, 0);
-  }
-  var rest = AVAIL - used;
-  if (rest < 0) rest = 0;
-  var OUT = [];
-  var cursor = BOUNDS.TOP;
-  SEGMENTS.forEach(function (S) {
-    var px = S.DECLARED ? S.PX : (freecells > 0 ? Math.round(S.CELLS * rest / freecells) : 0);
-    OUT[S.TOP] = Math.round(cursor);
-    var r = 1;
-    while (r < S.CELLS + 1) { OUT[S.TOP + r] = Math.round(cursor); r = r + 1; }
-    cursor = cursor + px;
-    OUT[S.END] = Math.round(cursor);
-  });
-  if (MARKS.length > 0) OUT[MARKS[MARKS.length - 1]] = BOUNDS.BOTTOM;
-  var V = FACTS.WALLROWS.length > 0 ? FACTS.WALLROWS[0] : FRAME.TOP;
-  while (V <= FRAME.BOTTOM + 1) {
-    if (typeof OUT[V] !== 'number' || isFinite(OUT[V]) === false) {
-      throw asciifail('ROWY_HOLES', 'grid row ' + V + ' has no pixel offset');
-    }
-    V = V + 1;
-  }
-  return OUT;
-}
-
-var ASCIIREADINGS = Object.freeze(['subject', 'band', 'hang', 'unbound']);
+var ASCIIREADINGS = Object.freeze(['subject', 'own', 'side', 'over', 'unbound']);
 var ASCIIINTERFACES = Object.freeze({
   measure: Object.freeze({ ROW: 'number', COL: 'number', END: 'number', VALUE: 'number', UNIT: 'string', AXIS: 'string' }),
   ownerbox: Object.freeze({ OWNS: 'boolean', SPAN: 'number', TOP: 'number', BOTTOM: 'number', LEFT: 'number', RIGHT: 'number' }),
   candidate: Object.freeze({ ID: 'string', MI: 'number', M: 'measure', READING: 'reading', FAMILY: 'number' }),
-  bandread: Object.freeze({ ROW: 'number', MEASURE: 'measure' }),
   ownedread: Object.freeze({ MEASURE: 'measure', OWNER: 'ownerbox' })
 });
 
@@ -760,7 +697,6 @@ function asciiplan(TEXT, IDS, GIVENBOUNDS, GIVENRULES, VIEWPORT) {
       : (FRAMESTATED.HEIGHT[0].UNIT === 'px' ? FRAMESTATED.HEIGHT[0].VALUE : FRAMESTATED.HEIGHT[0].VALUE * VPH / 100);
     BOUNDS = { LEFT: BOUNDS.LEFT, TOP: BOUNDS.TOP, RIGHT: BOUNDS.LEFT + Math.round(FW), BOTTOM: BOUNDS.TOP + Math.round(FH) };
   }
-  RULES.ROWY = asciirowoffsets(READ.BANDS, FACTS, FRAME, BOUNDS);
   var TOKENS = [];
   var MISSING = [];
   var DUPLICATES = [];
@@ -885,7 +821,6 @@ function asciiplan(TEXT, IDS, GIVENBOUNDS, GIVENRULES, VIEWPORT) {
     FRAMESTATED: FRAMESTATED,
     FRAMEMEASURE: FRAMESTATED,
     OWNED: OWNED,
-    BANDS: READ.BANDS,
     THEORY: { CANDIDATES: CANDIDATES.length, SCORE: THEORY.SCORE, METHOD: THEORY.METHOD,
       READINGS: CANDIDATES.filter(function (C) { return THEORY.CHOSEN.indexOf(C) !== -1; })
         .map(function (C) { return C.M.AXIS + ':' + C.M.ROW + ':' + C.M.COL + '=' + C.READING; }) },
