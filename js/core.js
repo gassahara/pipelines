@@ -951,6 +951,23 @@ function DISPATCHPUBLISH(ACTORNAME, ENV) {
     SETACTORSTATE(ACTORNAME, ENV);
 }
 
+function ERRORCAUSECHAIN(E) {
+    if (E === undefined || E === null) return [];
+    if (typeof E === 'string') return [{ MESSAGE: E }];
+    var HEAD = { MESSAGE: String(E.message === undefined ? (E.MESSAGE === undefined ? String(E) : E.MESSAGE) : E.message) };
+    var D = (E.diagnostic !== null && typeof E.diagnostic === 'object') ? E.diagnostic
+      : ((E.DIAGNOSTIC !== null && typeof E.DIAGNOSTIC === 'object') ? E.DIAGNOSTIC : null);
+    if (D !== null) {
+	HEAD.KIND = D.KIND;
+	HEAD.PHASE = D.ORIGINPHASE !== undefined ? D.ORIGINPHASE : D.PHASE;
+	HEAD.BLOCKID = D.BLOCKID;
+	HEAD.PIPELINE = D.PIPELINE;
+	HEAD.STAGEPATH = D.STAGEPATH;
+	if (Array.isArray(D.CHAIN)) return D.CHAIN.concat([HEAD]);
+    }
+    return [HEAD];
+}
+
 function DISPATCHRESPOND(MESSAGE, RESPONSE, ACTORNAME) {
     if (MESSAGE && MESSAGE.WAITMODE === 'promise') return;
     if (RESPONSE !== undefined && MESSAGE.SENDER && MESSAGE.TAG) {
@@ -959,11 +976,15 @@ function DISPATCHRESPOND(MESSAGE, RESPONSE, ACTORNAME) {
 	SENDRESPONSE(MESSAGE.SENDER, MESSAGE.TAG, RESPONSE, ACTORNAME, RESPONSETYPE);
     }
     if (MESSAGE && MESSAGE.CCCTOKEN !== undefined) {
+	var CCCFAILED = RESPONSE !== null && typeof RESPONSE === 'object' && RESPONSE.ERROR !== undefined;
 	CCCNOTIFY(MESSAGE.CCCTOKEN, {
 	    TYPE: MESSAGE.TYPE,
 	    TAG: MESSAGE.TAG,
 	    SENDER: MESSAGE.SENDER,
-	    RESPONSE: RESPONSE
+	    RECIPIENT: ACTORNAME,
+	    RESPONSE: RESPONSE,
+	    FAILED: CCCFAILED,
+	    CAUSE: CCCFAILED === true ? ERRORCAUSECHAIN(RESPONSE.ERROR) : []
 	});
     }
 }

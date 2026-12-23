@@ -3474,6 +3474,100 @@ function makestageref(id, refname, attrs) {
   return stage;
 }
 
+function blockdeferror(BLOCK, PROBLEM, EXPECTED, GIVEN) {
+  var ERR = new Error('[BLOCKDEF] block "' + String(BLOCK.id) + '" of type "' + String(BLOCK.type) + '": ' + PROBLEM +
+    (EXPECTED === undefined ? '' : ' — expected ' + EXPECTED) +
+    (GIVEN === undefined ? '' : ' — found ' + GIVEN));
+  ERR.diagnostic = {
+    KIND: 'block-definition',
+    PHASE: 'define',
+    BLOCKID: String(BLOCK.id),
+    BLOCKTYPE: String(BLOCK.type),
+    PROBLEM: PROBLEM
+  };
+  throw ERR;
+}
+
+function blockdefchain(ERR, PHASE, BLOCK) {
+  if (ERR && typeof ERR === 'object') {
+    if (typeof ERR.diagnostic !== 'object' || ERR.diagnostic === null) ERR.diagnostic = {};
+    if (ERR.diagnostic.ORIGINPHASE === undefined) {
+      ERR.diagnostic.ORIGINPHASE = PHASE;
+      ERR.diagnostic.BLOCKID = String(BLOCK.id);
+      ERR.diagnostic.BLOCKTYPE = String(BLOCK.type);
+    }
+    if (ERR.diagnostic.CHAIN === undefined) {
+      ERR.diagnostic.CHAIN = [{ PHASE: PHASE, BLOCKID: String(BLOCK.id), BLOCKTYPE: String(BLOCK.type), MESSAGE: String(ERR.message || ERR) }];
+    }
+  }
+  throw ERR;
+}
+
+function blockinterfacetyped(TYPE) {
+  var REGISTERED = getblockinterfaces();
+  if (REGISTERED[TYPE] !== undefined && REGISTERED[TYPE].params !== undefined) return REGISTERED[TYPE].params;
+  if (COREBLOCKPARAMS[TYPE] !== undefined) return COREBLOCKPARAMS[TYPE];
+  return null;
+}
+
+function definecheckblock(B) {
+  if (B.behaviour !== undefined && typeof B.behaviour !== 'function') {
+    blockdeferror(B, 'behaviour must be a function', 'a function', typeof B.behaviour);
+  }
+  if (B.inputs !== undefined) {
+    if (!Array.isArray(B.inputs)) blockdeferror(B, 'inputs must be a list', 'an array of names', typeof B.inputs);
+    var seenin = {};
+    B.inputs.forEach(function (NAME, AT) {
+      if (typeof NAME !== 'string' || NAME.length === 0) blockdeferror(B, 'inputs entry ' + String(AT) + ' must be a non-empty string', 'a name', String(NAME));
+      if (seenin[NAME] === true) blockdeferror(B, 'inputs repeats "' + NAME + '"', 'distinct names', 'duplicate');
+      seenin[NAME] = true;
+    });
+  }
+  if (B.outputs !== undefined) {
+    if (typeof B.outputs !== 'object' || B.outputs === null || Array.isArray(B.outputs)) {
+      blockdeferror(B, 'outputs must be a typed record', 'an object mapping names to type names', typeof B.outputs);
+    }
+    Object.keys(B.outputs).forEach(function (KEY) {
+      var DECL = B.outputs[KEY];
+      if (typeof DECL !== 'string' || DECL.length === 0) {
+        blockdeferror(B, 'output "' + KEY + '" must declare a type name', 'one of string/number/boolean/array/object/any/function (suffix ? = nullable)', String(DECL));
+      }
+    });
+  }
+  if (B.command !== undefined && B.command !== null) {
+    if (typeof B.command !== 'object' || Array.isArray(B.command)) blockdeferror(B, 'command must be a record', 'an object', typeof B.command);
+    if (B.type === 'domquery') {
+      var CMD = B.command.COMMAND;
+      if (typeof CMD !== 'string' || CMD.length === 0) blockdeferror(B, 'domquery requires command.COMMAND', 'a domquery command name', String(CMD));
+      if (typeof DOMQUERYCOMMANDS !== 'undefined' && !Object.prototype.hasOwnProperty.call(DOMQUERYCOMMANDS, CMD)) {
+        blockdeferror(B, 'unknown domquery command "' + String(CMD) + '"', Object.keys(DOMQUERYCOMMANDS).sort().join(', '), CMD);
+      }
+    }
+    var PROPS = B.command.properties;
+    if (PROPS !== undefined && typeof PROPS === 'object' && PROPS !== null && typeof PROPS.objectname === 'string') {
+      var ONAME = PROPS.objectname;
+      var OUTS = B.outputs || {};
+      if (!Object.prototype.hasOwnProperty.call(OUTS, ONAME)) {
+        blockdeferror(B, 'objectname "' + ONAME + '" must appear as an output key', '"' + ONAME + '" among outputs', Object.keys(OUTS).sort().join(', '));
+      }
+    }
+  }
+  var SPECS = blockinterfacetyped(B.type);
+  if (SPECS !== null && SPECS.types !== undefined) {
+    Object.keys(SPECS.types).forEach(function (KEY) {
+      var V = B[KEY];
+      if (V === undefined) return;
+      if (V === null) blockdeferror(B, 'attribute "' + KEY + '" is null', 'a value or absent', 'null');
+      var DECL = SPECS.types[KEY];
+      if ((DECL === 'array' || DECL === 'object' || DECL === 'function') && typeof V === 'string' && V.length > 0) return;
+      if (blockparamallowed(DECL, V) === false) {
+        blockdeferror(B, 'attribute "' + KEY + '" must be ' + DECL, DECL, typeof V);
+      }
+    });
+  }
+  return B;
+}
+
 function makeblock(id, type, behaviour, attrs) {
   var a = attrs || {};
   var b = {};
@@ -3483,7 +3577,7 @@ function makeblock(id, type, behaviour, attrs) {
   b.type = type;
   b.token = GENERATETAG();
   if (behaviour !== null && behaviour !== undefined) b.behaviour = behaviour;
-  return b;
+  return definecheckblock(b);
 }
 
 function makegenerator(type, wrapped, behaviour, attrs) {
@@ -3772,7 +3866,7 @@ function createpersistentelementwrapper(compiledelement, elementdef, stagepath, 
           failureError.diagnostic.BLOCKID = elementid;
           failureError.diagnostic.PIPELINEID = pipelinename;
           failureError.diagnostic.TASKID = result.TASKID || null;
-          ['RETRYTOKEN', 'CONTINUATION', 'KIND', 'PHASE', 'STATUS', 'CODE', 'MESSAGE', 'CONTEXT', 'CONTRACT_FAIL', 'values', 'table'].forEach(function (K) {
+          ['RETRYTOKEN', 'CONTINUATION', 'KIND', 'PHASE', 'STATUS', 'CODE', 'MESSAGE', 'CONTEXT', 'CONTRACT_FAIL', 'values', 'table', 'CHAIN', 'ORIGINPHASE', 'BLOCKTYPE', 'PIPELINE', 'STAGEPATH', 'ELEMENTID'].forEach(function (K) {
             if (failurediagnostic[K] !== undefined) failureError.diagnostic[K] = failurediagnostic[K];
           });
           throw failureError;
@@ -3913,14 +4007,28 @@ function compileblock(block, inherited, constants, options) {
   }
 
   var iface = constants.interfaces[block.type];
-  if (!iface) throw new Error('[compileblock] Unknown block type: ' + block.type);
-  validateblockparams(iface, block);
+  if (!iface) {
+    var KNOWN = Object.keys(constants.interfaces).sort();
+    var UNK = new Error('[compileblock] unknown block type "' + block.type + '" in block "' + String(block.id) + '" — known types: ' + KNOWN.join(', '));
+    UNK.diagnostic = { KIND: 'block-compile', PHASE: 'interface', BLOCKID: String(block.id), BLOCKTYPE: String(block.type), KNOWN: KNOWN };
+    throw UNK;
+  }
+  try { validateblockparams(iface, block); }
+  catch (PARAMERR) { blockdefchain(PARAMERR, 'params', block); }
   if (iface.analyze) {
-    var check = iface.analyze(block);
-    if (!check.valid) throw new Error('[compileblock] Analysis failed: ' + check.errors.join(', '));
+    var check;
+    try { check = iface.analyze(block); }
+    catch (ANALYZEERR) { blockdefchain(ANALYZEERR, 'analyze', block); }
+    if (!check.valid) {
+      var ANERR = new Error('[compileblock] analysis failed for block "' + String(block.id) + '" of type "' + block.type + '": ' + check.errors.join('; '));
+      ANERR.diagnostic = { KIND: 'block-compile', PHASE: 'analyze', BLOCKID: String(block.id), BLOCKTYPE: block.type, ERRORS: check.errors };
+      throw ANERR;
+    }
   }
   var blockio = { inputs: block.inputs || [], outputs: block.outputs || {} };
-  var compiled = iface.compile(block, block.id, blockio, inherited, options);
+  var compiled;
+  try { compiled = iface.compile(block, block.id, blockio, inherited, options); }
+  catch (COMPILEERR) { blockdefchain(COMPILEERR, 'compile', block); }
   if (iface.sync === true) return compiled;
   if (typeof compiled !== 'function') {
     throw new Error('[compileblock] compiler "' + block.type + '" returned no compiled function for block "' + (block.id || 'unknown') + '"');
@@ -5265,7 +5373,16 @@ function orchestratestage(stage, pipelinename, env, stagepath, options, runblock
       return runnext();
     }).catch(function(err) {
       stagetoken.CANCELLED = true;
-      logerror(blockcompilerstate, '[BLOCKCOMPILER]', 'Element failed:', elementdef.id, err);
+      if (err && typeof err === 'object') {
+        if (typeof err.diagnostic !== 'object' || err.diagnostic === null) err.diagnostic = {};
+        err.diagnostic.PIPELINE = pipelinename;
+        err.diagnostic.STAGEPATH = stagepath.join('/');
+        err.diagnostic.ELEMENTID = elementdef.id;
+        if (Array.isArray(err.diagnostic.CHAIN)) {
+          err.diagnostic.CHAIN.push({ PHASE: 'execute', PIPELINE: pipelinename, STAGEPATH: stagepath.join('/'), BLOCKID: elementdef.id, MESSAGE: String(err.message || err) });
+        }
+      }
+      logerror(blockcompilerstate, '[BLOCKCOMPILER]', 'Element failed:', pipelinename, stagepath.join('/'), elementdef.id, err);
       throw err;
     });
   }
@@ -7147,12 +7264,13 @@ function OBJNAME(PROPS, SIG, ID, ENV) {
   }
   var DECLARED = (SIG && SIG.outputs) ? Object.prototype.hasOwnProperty.call(SIG.outputs, NAME) : false;
   if (DECLARED === false) {
-    var UNDECLARED = new Error('[PANEL] block "' + String(ID) + '" declares objectname "' + NAME + '" but its outputs do not');
-    UNDECLARED.diagnostic = { KIND: 'panel-objectname-outputs', BLOCKID: ID, NAME: NAME };
+    var GIVENKEYS = (SIG && SIG.outputs) ? Object.keys(SIG.outputs).sort().join(', ') : '(none)';
+    var UNDECLARED = new Error('[PANEL] block "' + String(ID) + '" declares objectname "' + NAME + '" but its outputs do not carry it: objectname must be one of the block outputs so the bound object lands in the pipeline env — found outputs: ' + GIVENKEYS);
+    UNDECLARED.diagnostic = { KIND: 'panel-objectname-outputs', BLOCKID: ID, NAME: NAME, FOUND: GIVENKEYS };
     throw UNDECLARED;
   }
   if (ENV && ENV[NAME] !== undefined) {
-    var TAKEN = new Error('[PANEL] objectname "' + NAME + '" already bound in this pipeline');
+    var TAKEN = new Error('[PANEL] objectname "' + NAME + '" already bound in this pipeline: one block binds an object for the program lifetime; refresh it with ledger-driven blocks (writers, styles, sheets) instead of a second binding');
     TAKEN.diagnostic = { KIND: 'panel-objectname-bound', BLOCKID: ID, NAME: NAME };
     throw TAKEN;
   }
