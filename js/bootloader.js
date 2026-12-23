@@ -12,6 +12,14 @@ var pipelinesmanifest = [
       'lprule',
       'lpgoal',
       'lpsolve',
+      'WCINTERACTIVES',
+      'WCAGFACTS',
+      'wcagfacts',
+      'wcagcontrastfloor',
+      'wcagtargetfloor',
+      'wcshiftlight',
+      'wcpairtheory',
+      'wcagpairs',
       'lpterms',
       'lpsystemrows',
       'lpfromvector',
@@ -642,9 +650,7 @@ var pipelinesmanifest = [
       'EXECUTIONACTORSUBMISSIONTYPES'
     ] },
   { src: 'actors/renderactors.js',
-    requires: [
-
-    ],
+    requires: [ 'wcagcontrastfloor', 'wcagfacts'],
     provides: [
       'DOMQUERYCOMMANDS',
       'EVENTLISTENERREGISTEREDTYPE',
@@ -719,8 +725,7 @@ var pipelinesmanifest = [
       'anytype',
       'optionaltype',
       'REGISTERMESSAGETYPE',
-      'REGISTERACTORMESSAGE'
-    ],
+      'REGISTERACTORMESSAGE', 'wcagcontrastfloor', 'wcagfacts', 'wcagtargetfloor', 'wcpairtheory'],
     provides: [
       'ELEMENTCENSUSTYPE',
       'DRAWTYPE',

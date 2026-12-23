@@ -3539,6 +3539,113 @@ function lpmemoclear() {
   return { cleared: true };
 }
 
+var WCINTERACTIVES = Object.freeze(['BUTTON', 'INPUT', 'SELECT', 'TEXTAREA', 'A']);
+
+var WCAGFACTS = Object.freeze({
+  CONTRASTNORMAL: 4.5,
+  CONTRASTLARGE: 3,
+  NONTEXTCONTRAST: 3,
+  LARGEFONTPX: 24,
+  BOLDLARGEFONTPX: 18.66,
+  TEXTMINPX: 12,
+  TARGETMIN: 44,
+  TARGETMINAA: 24,
+  SPACINGLINE: 1.5,
+  SPACINGPARAGRAPH: 2,
+  REFLOWWIDTH: 320,
+  FOCUSOUTLINE: 2
+});
+
+function wcagfacts() { return WCAGFACTS; }
+
+function wcagcontrastfloor(KIND, FONTPX, BOLD) {
+  var F = wcagfacts();
+  if (KIND === 'non-text') return F.NONTEXTCONTRAST;
+  if (FONTPX >= F.LARGEFONTPX || (BOLD === true && FONTPX >= F.BOLDLARGEFONTPX)) return F.CONTRASTLARGE;
+  return F.CONTRASTNORMAL;
+}
+
+function wcagtargetfloor(RECORD, EL) {
+  if (RECORD && RECORD.INTERACTIVE === true) return wcagfacts().TARGETMIN;
+  if (RECORD && (RECORD.ROLE === 'button' || RECORD.ROLE === 'link' || RECORD.ROLE === 'checkbox')) return wcagfacts().TARGETMIN;
+  if (EL && EL.tagName && WCINTERACTIVES.indexOf(EL.tagName) !== -1) return wcagfacts().TARGETMIN;
+  return 0;
+}
+
+function wcshiftlight(HEX, DELTA, CORE) {
+  var HSL = CORE.rgbtohsl.apply(null, CORE.hextorgb(HEX, CORE));
+  var L = HSL.l + DELTA;
+  if (L < 0) L = 0;
+  if (L > 100) L = 100;
+  return CORE.hsltohex(HSL.h, HSL.s, L, CORE);
+}
+
+function wcpairtheory(ID, FG, BG, FLOOR, CORE, CONTRAST) {
+  var SHIFTS = [0, 6, -6, 12, -12, 18, -18, 24, -24, 30, -30];
+  var CANDS = [];
+  SHIFTS.forEach(function (S) {
+    var CAND = { NAME: 'f' + (S >= 0 ? 'p' + S : 'n' + (-S)), FG: S === 0 ? FG : wcshiftlight(FG, S, CORE), BG: BG,
+      CHANGE: Math.abs(S) / 30, ORIGINAL: S === 0 ? 1 : 0, FGKEPT: S === 0 ? 1 : 0 };
+    CAND.RATIO = CONTRAST.contrastratio(CAND.FG, CAND.BG, CORE);
+    CANDS.push(CAND);
+  });
+  SHIFTS.forEach(function (S) {
+    if (S === 0) return;
+    var CAND = { NAME: 'b' + (S >= 0 ? 'p' + S : 'n' + (-S)), FG: FG, BG: wcshiftlight(BG, S, CORE),
+      CHANGE: Math.abs(S) / 30, ORIGINAL: 0, FGKEPT: 1 };
+    CAND.RATIO = CONTRAST.contrastratio(CAND.FG, CAND.BG, CORE);
+    CANDS.push(CAND);
+  });
+  var T = ltableau('wcagpair-' + String(ID));
+  T = ltobject(T, 'pair', { FLOOR: FLOOR });
+  var BYNAME = {};
+  CANDS.forEach(function (C) {
+    BYNAME[C.NAME] = C;
+    T = ltcandidate(T, 'pair', C.NAME, { contrast: C.RATIO, change: C.CHANGE, original: C.ORIGINAL, fgkept: C.FGKEPT });
+  });
+  T = ltall(T, 'pair', function (CANDIDATE, SUBJECT) { return CANDIDATE.EVIDENCE.contrast >= SUBJECT.FLOOR ? 1 : 0; });
+  T = ltprefer(T, 'pair', 'keep-original', 8, function (CANDIDATE) { return CANDIDATE.EVIDENCE.original; });
+  T = ltprefer(T, 'pair', 'minimum-change', 10, function (CANDIDATE) { return 1 - CANDIDATE.EVIDENCE.change; });
+  T = ltprefer(T, 'pair', 'preserve-foreground', 2, function (CANDIDATE) { return CANDIDATE.EVIDENCE.fgkept; });
+  var NUM = ltnumber(T);
+  var SOL = lpsolve(NUM.problem, 'simplex');
+  var BEST = '';
+  Object.keys(BYNAME).forEach(function (NAME) {
+    var V = (SOL && SOL.values) ? (SOL.values['pair/' + NAME] || 0) : 0;
+    if (V > 0.5) BEST = NAME;
+  });
+  var WIN = BYNAME[BEST];
+  if (WIN === undefined) {
+    WIN = CANDS.reduce(function (A, B) { return B.RATIO > A.RATIO ? B : A; });
+  }
+  return { ID: String(ID), FG: WIN.FG, BG: WIN.BG, RATIO: WIN.RATIO, FLOOR: FLOOR,
+    KEPT: WIN.ORIGINAL === 1, SATISFIED: WIN.RATIO >= FLOOR };
+}
+
+function wcagpairs(PAIRS, CORE, CONTRAST) {
+  var F = wcagfacts();
+  var OUT = { PAIRS: [], CHANGED: 0, UNSATISFIED: 0 };
+  PAIRS.forEach(function (P) {
+    var KIND = P.KIND || 'text';
+    var FLOOR = P.FLOOR || wcagcontrastfloor(KIND, P.FONT || F.TEXTMINPX, P.BOLD === true);
+    var RES = wcpairtheory(P.ROLE || 'pair', P.FG, P.BG, FLOOR, CORE, CONTRAST);
+    if (RES.KEPT !== true) OUT.CHANGED = OUT.CHANGED + 1;
+    if (RES.SATISFIED !== true) OUT.UNSATISFIED = OUT.UNSATISFIED + 1;
+    OUT.PAIRS.push(RES);
+  });
+  return OUT;
+}
+
+theoryfn('wcag-facts', function () { return wcagfacts(); }, 'wcag');
+theoryfn('wcag-floor', function (SUBJECT) {
+  return wcagcontrastfloor(SUBJECT.KIND || 'text', SUBJECT.FONT || WCAGFACTS.TEXTMINPX, SUBJECT.BOLD === true);
+}, 'wcag');
+theoryfn('wcag-target', function (SUBJECT) { return wcagtargetfloor(SUBJECT.RECORD, SUBJECT.EL); }, 'wcag');
+theoryfn('wcag-pair', function (SUBJECT, PARAMS) {
+  return wcpairtheory(SUBJECT.ROLE || 'pair', SUBJECT.FG, SUBJECT.BG, SUBJECT.FLOOR,
+    PARAMS.CORE, PARAMS.CONTRAST);
+}, 'wcag');
+
 function lpsolve(P, METHOD) {
   if (!P || !Array.isArray(P.variables) || P.variables.length === 0) {
     return { feasible: false, reason: 'no-variables', values: {}, score: 0, violated: [] };

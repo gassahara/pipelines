@@ -313,6 +313,12 @@ function DRAWWRITE(EL, RECORD) {
   var WIDTH = (RECORD.WIDTH === undefined) ? null : DRAWNUMBER(RECORD.WIDTH, 0);
   var HEIGHT = (RECORD.HEIGHT === undefined) ? null : DRAWNUMBER(RECORD.HEIGHT, 0);
   var Z = DRAWNUMBER(RECORD.Z, 0);
+  var WIT = [];
+  var FLOOR = (typeof wcagtargetfloor === 'function') ? wcagtargetfloor(RECORD, EL) : 0;
+  if (FLOOR > 0) {
+    if (WIDTH !== null && WIDTH < FLOOR) { WIDTH = FLOOR; WIT.push('width:' + FLOOR); }
+    if (HEIGHT !== null && HEIGHT < FLOOR) { HEIGHT = FLOOR; WIT.push('height:' + FLOOR); }
+  }
   EL.style.position = (RECORD.FIXED === true) ? 'fixed' : 'absolute';
   EL.style.left = String(X) + 'px';
   EL.style.top = String(Y) + 'px';
@@ -322,6 +328,27 @@ function DRAWWRITE(EL, RECORD) {
   if (Object.prototype.hasOwnProperty.call(RECORD, 'BACKGROUND')) {
     EL.style.background = (typeof RECORD.BACKGROUND === 'string') ? RECORD.BACKGROUND : '';
   }
+  if (typeof RECORD.FONT === 'number') {
+    var MINSIZE = (typeof wcagfacts === 'function') ? wcagfacts().TEXTMINPX : 12;
+    var SIZE = RECORD.FONT < MINSIZE ? MINSIZE : RECORD.FONT;
+    if (SIZE !== RECORD.FONT) WIT.push('font:' + SIZE);
+    EL.style.fontSize = String(SIZE) + 'px';
+  }
+  if (typeof RECORD.BACKGROUND === 'string' && typeof RECORD.COLOR === 'string' &&
+      RECORD.BACKGROUND.length > 0 && RECORD.COLOR.length > 0 &&
+      typeof wcpairtheory === 'function') {
+    var KIND = (typeof wcagtargetfloor === 'function' && wcagtargetfloor(RECORD, EL) > 0 && !RECORD.TEXT) ? 'non-text' : 'text';
+    var RESOLVED = wcpairtheory(String(RECORD.ID), RECORD.COLOR, RECORD.BACKGROUND,
+      wcagcontrastfloor(KIND, RECORD.FONT || wcagfacts().TEXTMINPX, RECORD.BOLD === true),
+      colorcore, colorcontrast);
+    if (RESOLVED.KEPT !== true) {
+      EL.style.color = RESOLVED.FG;
+      EL.style.background = RESOLVED.BG;
+      WIT.push('pair:' + RESOLVED.RATIO.toFixed(1));
+    }
+  } else if (typeof RECORD.COLOR === 'string' && RECORD.COLOR.length > 0) {
+    EL.style.color = RECORD.COLOR;
+  }
   if (typeof RECORD.ROLE === 'string') EL.setAttribute('role', RECORD.ROLE);
   if (Object.prototype.hasOwnProperty.call(RECORD, 'HIDDEN')) {
     EL.style.display = (RECORD.HIDDEN === true) ? 'none' : '';
@@ -330,11 +357,13 @@ function DRAWWRITE(EL, RECORD) {
   if (Object.prototype.hasOwnProperty.call(RECORD, 'CONTENT')) {
     EL.innerHTML = (typeof RECORD.CONTENT === 'string') ? RECORD.CONTENT : '';
   }
-  return {
+  var ENTRY = {
     ID: String(RECORD.ID), X: X, Y: Y,
     WIDTH: (WIDTH === null) ? 0 : WIDTH, HEIGHT: (HEIGHT === null) ? 0 : HEIGHT,
     Z: Z
   };
+  if (WIT.length > 0) ENTRY.WCAG = WIT;
+  return ENTRY;
 }
 
 function DRAWWALK(OBJECTS, INDEX, ROOT, DRAWN) {

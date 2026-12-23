@@ -8805,7 +8805,7 @@ optimizertype('contrast', {
   domain: 'style', actor: 'STYLERACTOR', commands: { apply: 'optimizecontrast', check: 'verifycontrast' },
   params: blockparams('object', ['id', 'themestyles', 'options', 'minratio'], { id: 'string', themestyles: 'object', options: 'object', minratio: 'number' }),
   apply: function (root, args, sc) { return SUOPTIMIZECONTRAST(root, args.themestyles || {}, args.options || {}, sc); },
-  check: function (root, args, sc) { return SUVERIFYCONTRAST(root, args.minratio !== undefined ? args.minratio : 4.5, sc); }
+  check: function (root, args, sc) { return SUVERIFYCONTRAST(root, args.minratio, sc); }
 });
 
 optimizertype('harmony', {

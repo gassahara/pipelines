@@ -1566,7 +1566,7 @@ function SUCONSOLIDATESTYLES(root, safeprops, sc) {
 }
 
 function SUOPTIMIZECONTRAST(root, themestyles, options, sc) {
-    var minratio = (options && options.minratio != null) ? options.minratio : 4.5;
+    var OVERRIDE = (options && options.minratio != null) ? options.minratio : null;
     var count = 0;
     var els = Array.prototype.slice.call(root.getElementsByTagName('*'));
     var core = colorcoreof(sc);
@@ -1579,8 +1579,11 @@ function SUOPTIMIZECONTRAST(root, themestyles, options, sc) {
             if (!bg) return;
             var fghex = SUGETRGBHEX(EL.style.color, sc);
             var bghex = SUGETRGBHEX(bg, sc);
-            if (contrast.contrastratio(fghex, bghex, core) < minratio) {
-                var newfg = contrast.getoptimalforeground(bghex, minratio, { scheme: 'complementary' }, harmony, contrast, core);
+            var FONTPX = OVERRIDE !== null ? 0 : (parseFloat(EL.style.fontSize) || (typeof getComputedStyle === 'function' ? parseFloat(getComputedStyle(EL).fontSize) : 0) || wcagfacts().TEXTMINPX);
+            var BOLD = OVERRIDE !== null ? false : ((parseInt(EL.style.fontWeight, 10) || (typeof getComputedStyle === 'function' ? parseInt(getComputedStyle(EL).fontWeight, 10) : 0) || 400) >= 700);
+            var FLOOR = OVERRIDE !== null ? OVERRIDE : wcagcontrastfloor('text', FONTPX, BOLD);
+            if (contrast.contrastratio(fghex, bghex, core) < FLOOR) {
+                var newfg = contrast.getoptimalforeground(bghex, FLOOR, { scheme: 'complementary' }, harmony, contrast, core);
                 EL.style.color = newfg;
                 count++;
             }
@@ -1650,7 +1653,7 @@ function SUOPTIMIZEBUTTONVISIBILITY(root, sc) {
 }
 
 function SUVERIFYCONTRAST(root, minratio, sc) {
-    if (minratio === undefined) minratio = 4.5;
+    var OVERRIDE = minratio;
     var violations = [];
     var core = colorcoreof(sc);
     var contrast = (sc && sc.color && sc.color.contrast) || (typeof colorcontrast !== 'undefined' ? colorcontrast : null);
@@ -1661,8 +1664,11 @@ function SUVERIFYCONTRAST(root, minratio, sc) {
             if (bg) {
                 var fghex = SUGETRGBHEX(EL.style.color, sc);
                 var bghex = SUGETRGBHEX(bg, sc);
+                var FONTPX = OVERRIDE !== undefined ? 0 : (parseFloat(EL.style.fontSize) || (typeof getComputedStyle === 'function' ? parseFloat(getComputedStyle(EL).fontSize) : 0) || wcagfacts().TEXTMINPX);
+                var BOLD = OVERRIDE !== undefined ? false : ((parseInt(EL.style.fontWeight, 10) || (typeof getComputedStyle === 'function' ? parseInt(getComputedStyle(EL).fontWeight, 10) : 0) || 400) >= 700);
+                var FLOOR = OVERRIDE !== undefined ? OVERRIDE : wcagcontrastfloor('text', FONTPX, BOLD);
                 var ratio = contrast.contrastratio(fghex, bghex, core);
-                if (ratio < minratio) violations.push({ element: EL.tagName + (EL.id ? '#' + EL.id : ''), ratio: ratio, expected: minratio, color: fghex, bg: bghex });
+                if (ratio < FLOOR) violations.push({ element: EL.tagName + (EL.id ? '#' + EL.id : ''), ratio: ratio, expected: FLOOR, color: fghex, bg: bghex });
             }
         }
         Array.prototype.slice.call(EL.children).forEach(walk);

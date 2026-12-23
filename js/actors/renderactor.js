@@ -309,7 +309,8 @@ function RELAYOUTAPPLYROW(NAME, ROOT, CTX, OPTS, SC) {
   if (NAME === 'legibility') {
     if (typeof SUOPTIMIZECONTRAST !== 'function') return { NAME: NAME, APPLIED: 0, CONVERGED: false, ITERATIONS: 0, SKIPPED: 'legibility-helpers-unavailable' };
     if (OPTS.correctlegibility !== true) return { NAME: NAME, APPLIED: 0, CONVERGED: false, ITERATIONS: 0, SKIPPED: 'report-only' };
-    var LC = SUOPTIMIZECONTRAST(ROOT, {}, { minratio: RELAYOUTNUM(OPTS.minratio, 4.5) }, SC);
+    var LCOPTS = typeof OPTS.minratio === 'number' ? { minratio: RELAYOUTNUM(OPTS.minratio, 0) } : {};
+    var LC = SUOPTIMIZECONTRAST(ROOT, {}, LCOPTS, SC);
     return { NAME: NAME, APPLIED: RELAYOUTNUM(LC, 0), CONVERGED: true, ITERATIONS: 1 };
   }
   if (NAME === 'focus') {
