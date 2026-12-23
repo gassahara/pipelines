@@ -696,7 +696,8 @@ function asciimeasureowners(MEASURES, REGIONS, FRAME) {
         ? (M.ROW === REGION.TOP || M.ROW === REGION.TOP - 1)
         : (M.COL === REGION.LEFT || M.COL === REGION.LEFT - 1);
 
-      var onwall = M.AXIS === 'height' && (M.ROW === REGION.TOP || M.ROW === REGION.TOP - 1);
+      var onwall = M.AXIS === 'height' && (M.ROW === REGION.TOP || M.ROW === REGION.TOP - 1)
+        && relisframebox(REGION, FRAME) === false;
       if (onwall) owns = true;
       var onaxis = M.AXIS === 'width'
         ? (M.COL >= REGION.LEFT - 1 && M.END <= REGION.RIGHT + 2)
@@ -713,7 +714,8 @@ function asciimeasureowners(MEASURES, REGIONS, FRAME) {
     });
     var onframe = M.AXIS === 'width'
       ? (M.ROW === FRAME.TOP || M.ROW === FRAME.BOTTOM) && M.COL >= FRAME.LEFT && M.END <= FRAME.RIGHT + 1
-      : (M.COL === FRAME.LEFT || M.COL === FRAME.RIGHT) && M.ROW >= FRAME.TOP && M.ROW <= FRAME.BOTTOM;
+      : ((M.COL === FRAME.LEFT || M.COL === FRAME.RIGHT) && M.ROW >= FRAME.TOP && M.ROW <= FRAME.BOTTOM)
+        || (M.ROW === FRAME.TOP || M.ROW === FRAME.BOTTOM) && M.COL > FRAME.LEFT && M.END <= FRAME.RIGHT;
     var frameowner = null;
     if (onframe) frameowner = { KIND: 'frame', OWNS: true, TOP: FRAME.TOP, BOTTOM: FRAME.BOTTOM, LEFT: FRAME.LEFT, RIGHT: FRAME.RIGHT };
     if (BEST === null && frameowner !== null) BEST = frameowner;
