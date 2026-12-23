@@ -365,13 +365,19 @@ function asciiframecheck(GRID, KINDS, FRAME, DIAG) {
   var R = FRAME.TOP + 1;
   while (R < FRAME.BOTTOM) {
     if (asciiswallrow(GRID.ROWS[R], FRAME)) {
-      var RC = FRAME.LEFT;
-      while (RC <= FRAME.RIGHT) {
-        if (asciikindof(GRID, KINDS, R, RC) !== 'wall') {
-          DIAG.ADD('WALL_INCOMPLETE', 'an interior wall starting at this row breaks at column ' + RC, R, RC);
-          break;
+      var LINE = GRID.ROWS[R];
+      var C2 = FRAME.LEFT;
+      while (C2 <= FRAME.RIGHT) {
+        if (LINE.charAt(C2) === ' ') { C2 = C2 + 1; continue; }
+        var RUNSTART = C2;
+        while (C2 <= FRAME.RIGHT && LINE.charAt(C2) !== ' ') { C2 = C2 + 1; }
+        var RUN = LINE.slice(RUNSTART, C2);
+        var DASHED = false;
+        var q = 0;
+        while (q < RUN.length) { if (RUN.charAt(q) === '-') { DASHED = true; } q = q + 1; }
+        if (DASHED === true && (RUN.charAt(0) !== '+' || RUN.charAt(RUN.length - 1) !== '+')) {
+          DIAG.ADD('WALL_INCOMPLETE', 'a wall run starting here does not close with a corner', R, RUNSTART);
         }
-        RC = RC + 1;
       }
     } else if (asciikindof(GRID, KINDS, R, FRAME.LEFT) !== 'wall' || asciikindof(GRID, KINDS, R, FRAME.RIGHT) !== 'wall') {
       DIAG.ADD('BOX_UNCLOSED_SIDE', 'row ' + R + ' has no wall on both sides of the frame', R, asciikindof(GRID, KINDS, R, FRAME.LEFT) !== 'wall' ? FRAME.LEFT : FRAME.RIGHT);
