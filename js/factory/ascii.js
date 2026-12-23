@@ -312,13 +312,29 @@ function asciichainof(GRID, KINDS, STARTROW, STARTCOL, RULES, LIMIT) {
 function asciirectof(CELL, FRAME, BOUNDS, RULES) {
   var SPANW = FRAME.RIGHT - FRAME.LEFT;
   var SPANH = FRAME.BOTTOM - FRAME.TOP;
-  if (SPANW <= 0 || SPANH <= 0) return null;
+  if (SPANW <= 0 || SPANH <= 0) throw asciifail('FRAME_DEGENERATE', 'the frame spans no cells');
   var AVAILW = BOUNDS.RIGHT - BOUNDS.LEFT;
   var AVAILH = BOUNDS.BOTTOM - BOUNDS.TOP;
-  var WIDTH = Math.round((CELL.RIGHT - CELL.LEFT + 1) * AVAILW / SPANW);
-  var HEIGHT = Math.round((CELL.BOTTOM - CELL.TOP + 1) * AVAILH / SPANH);
-  var LEFTPX = BOUNDS.LEFT + Math.round((CELL.LEFT - FRAME.LEFT) * AVAILW / SPANW);
-  var TOPPX = BOUNDS.TOP + Math.round((CELL.TOP - FRAME.TOP) * AVAILH / SPANH);
+  var ROWY = (RULES && RULES.ROWY) ? RULES.ROWY : null;
+  var COLX = (RULES && RULES.COLX) ? RULES.COLX : null;
+  var WIDTH;
+  var HEIGHT;
+  var LEFTPX;
+  var TOPPX;
+  if (ROWY !== null && ROWY[CELL.TOP] !== undefined && ROWY[CELL.BOTTOM + 1] !== undefined) {
+    TOPPX = ROWY[CELL.TOP];
+    HEIGHT = ROWY[CELL.BOTTOM + 1] - TOPPX;
+  } else {
+    HEIGHT = Math.round((CELL.BOTTOM - CELL.TOP + 1) * AVAILH / SPANH);
+    TOPPX = BOUNDS.TOP + Math.round((CELL.TOP - FRAME.TOP) * AVAILH / SPANH);
+  }
+  if (COLX !== null && COLX[CELL.LEFT] !== undefined && COLX[CELL.RIGHT + 1] !== undefined) {
+    LEFTPX = COLX[CELL.LEFT];
+    WIDTH = COLX[CELL.RIGHT + 1] - LEFTPX;
+  } else {
+    WIDTH = Math.round((CELL.RIGHT - CELL.LEFT + 1) * AVAILW / SPANW);
+    LEFTPX = BOUNDS.LEFT + Math.round((CELL.LEFT - FRAME.LEFT) * AVAILW / SPANW);
+  }
   if (WIDTH < RULES.mincellwidth) WIDTH = RULES.mincellwidth;
   if (HEIGHT < RULES.mincellheight) HEIGHT = RULES.mincellheight;
   if (LEFTPX + WIDTH > BOUNDS.RIGHT) LEFTPX = BOUNDS.RIGHT - WIDTH;
@@ -326,6 +342,320 @@ function asciirectof(CELL, FRAME, BOUNDS, RULES) {
   if (LEFTPX < BOUNDS.LEFT) LEFTPX = BOUNDS.LEFT;
   if (TOPPX < BOUNDS.TOP) TOPPX = BOUNDS.TOP;
   return { LEFT: LEFTPX, TOP: TOPPX, WIDTH: WIDTH, HEIGHT: HEIGHT };
+}
+
+function asciidiags() {
+  var FOUND = [];
+  return {
+    LIST: FOUND,
+    ADD: function (CODE, MESSAGE, ROW, COL, ID) {
+      FOUND.push({ CODE: CODE, MESSAGE: MESSAGE, ROW: ROW, COL: COL, ID: ID === undefined ? '' : String(ID) });
+    },
+    THROWIFANY: function () {
+      if (FOUND.length === 0) return;
+      var ERR = new Error('[ASCII] language defects: ' + FOUND.map(function (D) {
+        return D.CODE + ' at row ' + D.ROW + ' col ' + D.COL + (D.ID === '' ? '' : ' [' + D.ID + ']') + ' - ' + D.MESSAGE;
+      }).join(' ; '));
+      ERR.diagnostic = { KIND: 'ascii-language', CODE: 'LANGUAGE_DEFECTS', DIAGNOSTICS: FOUND };
+      throw ERR;
+    }
+  };
+}
+
+function asciiswallrow(LINE, FRAME) {
+  var AT = LINE.charAt(FRAME.LEFT);
+  return AT === '+' || AT === '=';
+}
+
+function asciiframecheck(GRID, KINDS, FRAME, DIAG) {
+  var TOPBREAK = -1;
+  var BOTTOMBREAK = -1;
+  var C = FRAME.LEFT;
+  while (C <= FRAME.RIGHT) {
+    if (asciikindof(GRID, KINDS, FRAME.TOP, C) !== 'wall' && TOPBREAK === -1) TOPBREAK = C;
+    if (asciikindof(GRID, KINDS, FRAME.BOTTOM, C) !== 'wall' && BOTTOMBREAK === -1) BOTTOMBREAK = C;
+    C = C + 1;
+  }
+  if (TOPBREAK !== -1) DIAG.ADD('WALL_BROKEN', 'the top wall stops being continuous at column ' + TOPBREAK, FRAME.TOP, TOPBREAK);
+  if (BOTTOMBREAK !== -1) DIAG.ADD('WALL_BROKEN', 'the bottom wall stops being continuous at column ' + BOTTOMBREAK, FRAME.BOTTOM, BOTTOMBREAK);
+  var R = FRAME.TOP + 1;
+  while (R < FRAME.BOTTOM) {
+    if (asciiswallrow(GRID.ROWS[R], FRAME)) {
+      var RC = FRAME.LEFT;
+      while (RC <= FRAME.RIGHT) {
+        if (asciikindof(GRID, KINDS, R, RC) !== 'wall') {
+          DIAG.ADD('WALL_INCOMPLETE', 'an interior wall starting at this row breaks at column ' + RC, R, RC);
+          break;
+        }
+        RC = RC + 1;
+      }
+    } else if (asciikindof(GRID, KINDS, R, FRAME.LEFT) !== 'wall' || asciikindof(GRID, KINDS, R, FRAME.RIGHT) !== 'wall') {
+      DIAG.ADD('BOX_UNCLOSED_SIDE', 'row ' + R + ' has no wall on both sides of the frame', R, asciikindof(GRID, KINDS, R, FRAME.LEFT) !== 'wall' ? FRAME.LEFT : FRAME.RIGHT);
+    }
+    R = R + 1;
+  }
+}
+
+function asciifactsof(GRID, FRAME, MEASURES) {
+  var WALLROWS = [];
+  var R = FRAME.TOP;
+  while (R <= FRAME.BOTTOM) {
+    if (R === FRAME.TOP || R === FRAME.BOTTOM || asciiswallrow(GRID.ROWS[R], FRAME)) WALLROWS.push(R);
+    R = R + 1;
+  }
+  var MIXED = {};
+  WALLROWS.forEach(function (WR) {
+    var widths = 0;
+    MEASURES.forEach(function (M) { if (M.AXIS === 'width' && M.ROW === WR) widths = widths + 1; });
+    MIXED[WR] = widths > 0;
+  });
+  return { WALLROWS: WALLROWS, MIXED: MIXED };
+}
+
+function asciionframewall(M, FRAME) {
+  if (M.AXIS === 'width') {
+    return (M.ROW === FRAME.TOP || M.ROW === FRAME.BOTTOM) && M.COL >= FRAME.LEFT && M.COL <= FRAME.RIGHT;
+  }
+  return (M.ROW === FRAME.TOP || M.ROW === FRAME.BOTTOM || M.COL === FRAME.LEFT || M.COL === FRAME.RIGHT)
+    && M.ROW >= FRAME.TOP && M.ROW <= FRAME.BOTTOM;
+}
+
+function asciihangowners(M, REGIONS) {
+  var OUT = [];
+  REGIONS.forEach(function (REGION) {
+    if (REGION.CLOSED !== true) return;
+    var onaxis = M.AXIS === 'width'
+      ? (M.COL >= REGION.LEFT - 1 && M.END <= REGION.RIGHT + 2)
+      : (M.ROW >= REGION.TOP - 1 && M.ROW <= REGION.BOTTOM + 2);
+    if (!onaxis) return;
+    if (M.AXIS === 'height' && (M.ROW === REGION.TOP || M.ROW === REGION.TOP - 1)) return;
+    var owns = M.AXIS === 'width'
+      ? (M.ROW === REGION.TOP || M.ROW === REGION.TOP - 1)
+      : (M.COL === REGION.LEFT || M.COL === REGION.LEFT - 1);
+    var span = M.AXIS === 'width' ? REGION.RIGHT - REGION.LEFT + 1 : REGION.BOTTOM - REGION.TOP + 1;
+    OUT.push({ OWNS: owns, SPAN: span, TOP: REGION.TOP, BOTTOM: REGION.BOTTOM, LEFT: REGION.LEFT, RIGHT: REGION.RIGHT });
+  });
+  OUT.sort(function (A, B) {
+    if (A.OWNS !== B.OWNS) return A.OWNS === true ? -1 : 1;
+    return A.SPAN - B.SPAN;
+  });
+  return OUT;
+}
+
+function asciiproposals(MEASURES, FACTS, FRAME, REGIONS) {
+  var OUT = [];
+  MEASURES.forEach(function (M, MI) {
+    var wallrow = M.AXIS === 'height' && FACTS.WALLROWS.indexOf(M.ROW) !== -1 && M.ROW < FRAME.BOTTOM;
+    var mixed = FACTS.MIXED[M.ROW] === true;
+    var onframe = asciionframewall(M, FRAME);
+    var owners = asciihangowners(M, REGIONS);
+    var hang = owners.length > 0 ? owners[0] : { ABSENT: true };
+    var subjectpossible = M.AXIS === 'width'
+      ? (onframe && mixed === false)
+      : ((M.ROW === FRAME.TOP || M.ROW === FRAME.BOTTOM) && mixed === false);
+    if (subjectpossible) OUT.push({ MI: MI, M: M, READING: 'subject', FAMILY: 1 });
+    if (wallrow && M.ROW !== FRAME.TOP) OUT.push({ MI: MI, M: M, READING: 'band', FAMILY: 2 });
+    if (wallrow && M.ROW === FRAME.TOP && mixed) OUT.push({ MI: MI, M: M, READING: 'band', FAMILY: 3 });
+    if (hang.ABSENT !== true) OUT.push({ MI: MI, M: M, READING: 'hang', OWNER: hang, FAMILY: 4 });
+    if (onframe && mixed && (M.ROW === FRAME.TOP || M.ROW === FRAME.BOTTOM)) OUT.push({ MI: MI, M: M, READING: 'subject', FAMILY: 5 });
+    if (wallrow && M.ROW === FRAME.TOP && mixed === false) OUT.push({ MI: MI, M: M, READING: 'band', FAMILY: 6 });
+    OUT.push({ MI: MI, M: M, READING: 'unbound', FAMILY: 9 });
+  });
+  OUT.sort(function (A, B) {
+    if (A.FAMILY !== B.FAMILY) return A.FAMILY - B.FAMILY;
+    if (B.M.VALUE !== A.M.VALUE) return B.M.VALUE - A.M.VALUE;
+    if (A.MI !== B.MI) return A.MI - B.MI;
+    return A.M.COL - B.M.COL;
+  });
+  OUT.forEach(function (C, I) { C.ID = 'p' + I; });
+  return OUT;
+}
+
+function asciitheory(CANDIDATES) {
+  asciivaluelist('candidate', CANDIDATES);
+  var N = CANDIDATES.length;
+  var WINNERS = {};
+  if (N === 0) return { CHOSEN: [], SCORE: 0, METHOD: 'empty' };
+  CANDIDATES.forEach(function (C, I) { C.W = N <= 52 ? Math.pow(2, N - 1 - I) : (N - I); });
+  var groups = {};
+  CANDIDATES.forEach(function (C) { groups[C.MI] = (groups[C.MI] || []).concat([C]); });
+  if (typeof lpproblem === 'function' && typeof lpsolve === 'function') {
+    var P = lpproblem('asciitheory');
+    CANDIDATES.forEach(function (C) { P = lpvariable(P, C.ID, 0, 1); });
+    Object.keys(groups).forEach(function (MI) {
+      var oneterms = {};
+      groups[MI].forEach(function (C) { oneterms[C.ID] = 1; });
+      P = lprule(P, { name: 'one' + MI, terms: oneterms, sense: '=', rhs: 1, points: 1000, hard: true });
+    });
+    var subs = { width: [], height: [] };
+    CANDIDATES.forEach(function (C) { if (C.READING === 'subject') subs[C.M.AXIS] = subs[C.M.AXIS].concat([C]); });
+    Object.keys(subs).forEach(function (AX) {
+      if (subs[AX].length < 2) return;
+      var subterms = {};
+      subs[AX].forEach(function (C) { subterms[C.ID] = 1; });
+      P = lprule(P, { name: 'subject' + AX, terms: subterms, sense: '<=', rhs: 1, points: 500, hard: true });
+    });
+    var bandterms = {};
+    var bandcount = 0;
+    CANDIDATES.forEach(function (C) {
+      if (C.READING !== 'band' || C.M.UNIT !== 'percent') return;
+      bandterms[C.ID] = C.M.VALUE;
+      bandcount = bandcount + 1;
+    });
+    if (bandcount > 1) P = lprule(P, { name: 'bandsum', terms: bandterms, sense: '<=', rhs: 100, points: 200, hard: true });
+    var goal = {};
+    CANDIDATES.forEach(function (C) { goal[C.ID] = C.W; });
+    P = lpgoal(P, goal);
+    var SOL = lpsolve(P, 'simplex');
+    if (SOL && SOL.feasible === true) {
+      CANDIDATES.forEach(function (C) { if ((SOL.values[C.ID] || 0) > 0.5) WINNERS[C.MI] = C; });
+    }
+  }
+  var taken = {};
+  CANDIDATES.forEach(function (C) {
+    if (WINNERS[C.MI] !== undefined) return;
+    if (C.READING === 'subject') {
+      if (taken[C.M.AXIS] === true) return;
+      taken[C.M.AXIS] = true;
+    }
+    WINNERS[C.MI] = C;
+  });
+  var score = 0;
+  Object.keys(WINNERS).forEach(function (MI) { score = score + WINNERS[MI].W; });
+  var CHOSEN = CANDIDATES.filter(function (C) { return WINNERS[C.MI] === C; });
+  return { CHOSEN: CHOSEN, SCORE: score, METHOD: typeof lpsolve === 'function' ? 'lp' : 'rank' };
+}
+
+function asciicommitreadings(THEORY, MEASURES) {
+  if (asciitype('list', THEORY.CHOSEN) === false) throw asciifail('INTERFACE_SHAPE', 'theory.CHOSEN expects a list');
+  var SUBJECTS = { width: [], height: [] };
+  var BANDS = [];
+  var OWNED = [];
+  var SEEN = {};
+  THEORY.CHOSEN.forEach(function (C) {
+    asciivalidate('candidate', C);
+    if (SEEN[C.MI] === true) throw asciifail('THEORY_DUPLICATE', 'measure ' + C.MI + ' committed twice');
+    SEEN[C.MI] = true;
+    if (C.READING === 'unbound') return;
+    if (C.READING === 'subject') {
+      if (SUBJECTS[C.M.AXIS].length === 0) SUBJECTS[C.M.AXIS].push(C.M);
+      return;
+    }
+    if (C.READING === 'band') {
+      if (BANDS.some(function (B) { return B.ROW === C.M.ROW; }) === false) {
+        BANDS.push({ ROW: C.M.ROW, MEASURE: C.M });
+      }
+      return;
+    }
+    if (C.READING === 'hang') {
+      asciivalidate('ownerbox', C.OWNER);
+      OWNED.push({ MEASURE: C.M, OWNER: C.OWNER });
+    }
+  });
+  MEASURES.forEach(function (M, MI) {
+    if (SEEN[MI] !== true) throw asciifail('THEORY_INCOMPLETE', 'measure at row ' + M.ROW + ' col ' + M.COL + ' has no reading');
+  });
+  return { SUBJECTS: SUBJECTS, BANDS: BANDS, OWNED: OWNED };
+}
+
+function asciirowoffsets(BANDS, FACTS, FRAME, BOUNDS) {
+  asciivaluelist('bandread', BANDS);
+  var MARKS = FACTS.WALLROWS.slice();
+  if (MARKS.length === 0 || MARKS[MARKS.length - 1] !== FRAME.BOTTOM + 1) MARKS.push(FRAME.BOTTOM + 1);
+  var AVAIL = BOUNDS.BOTTOM - BOUNDS.TOP;
+  var SEGMENTS = [];
+  var m = 0;
+  while (m < MARKS.length - 1) {
+    var TOPROW = MARKS[m];
+    var ENDROW = MARKS[m + 1];
+    var DECLS = BANDS.filter(function (B) { return B.ROW === TOPROW; });
+    var PX = 0;
+    var DECLARED = false;
+    if (DECLS.length > 0) {
+      var DECL = DECLS[0].MEASURE;
+      PX = DECL.UNIT === 'px' ? Math.round(DECL.VALUE) : Math.round(DECL.VALUE * AVAIL / 100);
+      if (!(PX > 0)) PX = 0;
+      DECLARED = PX > 0;
+    }
+    SEGMENTS.push({ TOP: TOPROW, END: ENDROW, CELLS: ENDROW - TOPROW - 1, PX: DECLARED ? PX : 0, DECLARED: DECLARED });
+    m = m + 1;
+  }
+  var used = 0;
+  var freecells = 0;
+  SEGMENTS.forEach(function (S) {
+    if (S.DECLARED) used = used + S.PX;
+    else freecells = freecells + S.CELLS;
+  });
+  if (used > AVAIL && used > 0) {
+    SEGMENTS.forEach(function (S) { if (S.DECLARED) S.PX = Math.max(1, Math.round(S.PX * AVAIL / used)); });
+    used = SEGMENTS.reduce(function (A, S) { return S.DECLARED ? A + S.PX : A; }, 0);
+  }
+  var rest = AVAIL - used;
+  if (rest < 0) rest = 0;
+  var OUT = [];
+  var cursor = BOUNDS.TOP;
+  SEGMENTS.forEach(function (S) {
+    var px = S.DECLARED ? S.PX : (freecells > 0 ? Math.round(S.CELLS * rest / freecells) : 0);
+    OUT[S.TOP] = Math.round(cursor);
+    var r = 1;
+    while (r < S.CELLS + 1) { OUT[S.TOP + r] = Math.round(cursor); r = r + 1; }
+    cursor = cursor + px;
+    OUT[S.END] = Math.round(cursor);
+  });
+  if (MARKS.length > 0) OUT[MARKS[MARKS.length - 1]] = BOUNDS.BOTTOM;
+  var V = FACTS.WALLROWS.length > 0 ? FACTS.WALLROWS[0] : FRAME.TOP;
+  while (V <= FRAME.BOTTOM + 1) {
+    if (typeof OUT[V] !== 'number' || isFinite(OUT[V]) === false) {
+      throw asciifail('ROWY_HOLES', 'grid row ' + V + ' has no pixel offset');
+    }
+    V = V + 1;
+  }
+  return OUT;
+}
+
+var ASCIIREADINGS = Object.freeze(['subject', 'band', 'hang', 'unbound']);
+var ASCIIINTERFACES = Object.freeze({
+  measure: Object.freeze({ ROW: 'number', COL: 'number', END: 'number', VALUE: 'number', UNIT: 'string', AXIS: 'string' }),
+  ownerbox: Object.freeze({ OWNS: 'boolean', SPAN: 'number', TOP: 'number', BOTTOM: 'number', LEFT: 'number', RIGHT: 'number' }),
+  candidate: Object.freeze({ ID: 'string', MI: 'number', M: 'measure', READING: 'reading', FAMILY: 'number' }),
+  bandread: Object.freeze({ ROW: 'number', MEASURE: 'measure' }),
+  ownedread: Object.freeze({ MEASURE: 'measure', OWNER: 'ownerbox' })
+});
+
+function asciitype(NAME, VALUE) {
+  if (NAME === 'number') return typeof VALUE === 'number' && isFinite(VALUE);
+  if (NAME === 'string') return typeof VALUE === 'string' && VALUE.length > 0;
+  if (NAME === 'boolean') return typeof VALUE === 'boolean';
+  if (NAME === 'list') return Array.isArray(VALUE);
+  if (NAME === 'record') return typeof VALUE === 'object' && VALUE !== null && Array.isArray(VALUE) === false;
+  if (NAME === 'reading') return ASCIIREADINGS.indexOf(VALUE) !== -1;
+  if (ASCIIINTERFACES[NAME] !== undefined) return asciivalidate(NAME, VALUE);
+  return false;
+}
+
+function asciivalidate(NAME, VALUE) {
+  var SPEC = ASCIIINTERFACES[NAME];
+  if (SPEC === undefined) throw asciifail('INTERFACE_UNKNOWN', NAME + ' is not a declared interface');
+  if (typeof VALUE !== 'object' || VALUE === null || Array.isArray(VALUE) === true) {
+    throw asciifail('INTERFACE_SHAPE', NAME + ' expects a record');
+  }
+  var KEYS = Object.keys(SPEC);
+  var I = 0;
+  var BAD = '';
+  while (I < KEYS.length) {
+    var K = KEYS[I];
+    if (Object.prototype.hasOwnProperty.call(VALUE, K) === false) BAD = K + ' is absent';
+    else if (asciitype(SPEC[K], VALUE[K]) === false) BAD = K + ' is not a valid ' + SPEC[K];
+    if (BAD !== '') throw asciifail('INTERFACE_TYPE', NAME + ': ' + BAD);
+    I = I + 1;
+  }
+  return true;
+}
+
+function asciivaluelist(NAME, LIST) {
+  if (Array.isArray(LIST) === false) throw asciifail('INTERFACE_SHAPE', NAME + ' expects a list');
+  LIST.forEach(function (V) { asciivalidate(NAME, V); });
+  return LIST;
 }
 
 function asciirules(GIVEN) {
@@ -384,11 +714,17 @@ function asciiplan(TEXT, IDS, GIVENBOUNDS, GIVENRULES, VIEWPORT) {
   MEASURES.forEach(function (M) {
     var alongwall = M.AXIS === 'width';
     if (M.AXIS === 'height') {
-      var WALLS = 0;
-      var SCAN = 0;
       var LINE = GRID.ROWS[M.ROW] || '';
-      while (SCAN < LINE.length) { if (asciiiswall(LINE.charAt(SCAN))) WALLS = WALLS + 1; SCAN = SCAN + 1; }
-      alongwall = LINE.length > 0 && WALLS > (LINE.length / 2);
+      var AT = 0;
+      while (AT < LINE.length && LINE.charAt(AT) === ' ') { AT = AT + 1; }
+      var FIRST = LINE.charAt(AT);
+      if (FIRST === '+' || FIRST === '=') alongwall = true;
+      else {
+        var WALLS = 0;
+        var SCAN = 0;
+        while (SCAN < LINE.length) { if (asciiiswall(LINE.charAt(SCAN))) WALLS = WALLS + 1; SCAN = SCAN + 1; }
+        alongwall = LINE.length > 0 && WALLS > (LINE.length / 2);
+      }
     }
     var C = M.COL;
     while (C < M.END) { KINDS[M.ROW + ':' + C] = 'wall'; C = C + 1; }
@@ -399,23 +735,32 @@ function asciiplan(TEXT, IDS, GIVENBOUNDS, GIVENRULES, VIEWPORT) {
   });
   var FRAME = asciiframe(GRID, KINDS);
   if (FRAME === null) throw asciifail('DESIGN_FRAMELESS', 'the design carries no wall character');
+  var DIAG = asciidiags();
+  asciiframecheck(GRID, KINDS, FRAME, DIAG);
   var PART = asciipartition(GRID, KINDS, RULES);
   var REGIONS = asciidepths(PART.REGIONS);
 
-  var OWNED = asciimeasureowners(MEASURES.filter(function (M) {
-    return M.AXIS === 'width' || M.AXIS === 'height';
-  }), REGIONS, FRAME);
-  var FRAMESTATED = asciiframeworkmeasures(OWNED, FRAME);
+  var FACTS = asciifactsof(GRID, FRAME, MEASURES);
+  var CANDIDATES = asciiproposals(MEASURES, FACTS, FRAME, REGIONS);
+  var THEORY = asciitheory(CANDIDATES);
+  var READ = asciicommitreadings(THEORY, MEASURES);
+  THEORY.CHOSEN.forEach(function (C) {
+    if (C.READING !== 'unbound') return;
+    DIAG.ADD('MEASURE_ORPHAN', 'the measure ' + C.M.VALUE + (C.M.UNIT === 'px' ? 'px' : '%') + ' on the ' + C.M.AXIS + ' has no consistent reading (binds no wall, band or box)', C.M.ROW, C.M.COL);
+  });
+  var OWNED = READ.OWNED;
+  var FRAMESTATED = { WIDTH: READ.SUBJECTS.width, HEIGHT: READ.SUBJECTS.height };
 
-  if (FRAMESTATED.WIDTH !== null || FRAMESTATED.HEIGHT !== null) {
+  if (FRAMESTATED.WIDTH.length > 0 || FRAMESTATED.HEIGHT.length > 0) {
     var VPW = (VIEWPORT && Number(VIEWPORT.WIDTH) > 0) ? Number(VIEWPORT.WIDTH) : (BOUNDS.RIGHT - BOUNDS.LEFT);
     var VPH = (VIEWPORT && Number(VIEWPORT.HEIGHT) > 0) ? Number(VIEWPORT.HEIGHT) : (BOUNDS.BOTTOM - BOUNDS.TOP);
-    var FW = FRAMESTATED.WIDTH === null ? (BOUNDS.RIGHT - BOUNDS.LEFT)
-      : (FRAMESTATED.WIDTH.UNIT === 'px' ? FRAMESTATED.WIDTH.VALUE : FRAMESTATED.WIDTH.VALUE * VPW / 100);
-    var FH = FRAMESTATED.HEIGHT === null ? (BOUNDS.BOTTOM - BOUNDS.TOP)
-      : (FRAMESTATED.HEIGHT.UNIT === 'px' ? FRAMESTATED.HEIGHT.VALUE : FRAMESTATED.HEIGHT.VALUE * VPH / 100);
+    var FW = FRAMESTATED.WIDTH.length === 0 ? (BOUNDS.RIGHT - BOUNDS.LEFT)
+      : (FRAMESTATED.WIDTH[0].UNIT === 'px' ? FRAMESTATED.WIDTH[0].VALUE : FRAMESTATED.WIDTH[0].VALUE * VPW / 100);
+    var FH = FRAMESTATED.HEIGHT.length === 0 ? (BOUNDS.BOTTOM - BOUNDS.TOP)
+      : (FRAMESTATED.HEIGHT[0].UNIT === 'px' ? FRAMESTATED.HEIGHT[0].VALUE : FRAMESTATED.HEIGHT[0].VALUE * VPH / 100);
     BOUNDS = { LEFT: BOUNDS.LEFT, TOP: BOUNDS.TOP, RIGHT: BOUNDS.LEFT + Math.round(FW), BOTTOM: BOUNDS.TOP + Math.round(FH) };
   }
+  RULES.ROWY = asciirowoffsets(READ.BANDS, FACTS, FRAME, BOUNDS);
   var TOKENS = [];
   var MISSING = [];
   var DUPLICATES = [];
@@ -429,8 +774,11 @@ function asciiplan(TEXT, IDS, GIVENBOUNDS, GIVENRULES, VIEWPORT) {
     var CELL = { TOP: TOKEN.ROW, BOTTOM: TOKEN.ROW, LEFT: TOKEN.COL, RIGHT: TOKEN.ENDCOL - 1 };
     var LABELRECT = asciirectof(CELL, FRAME, BOUNDS, RULES);
     var CONTAINERRECT = (REGION === null || REGION.CLOSED !== true)
-      ? null : asciirectof(REGION, FRAME, BOUNDS, RULES);
-    var CONTAINED = CONTAINERRECT !== null;
+      ? { ABSENT: true } : asciirectof(REGION, FRAME, BOUNDS, RULES);
+    var CONTAINED = CONTAINERRECT.ABSENT !== true;
+    if (CONTAINED === false && TOKEN.BRACKETED === true) {
+      DIAG.ADD('BOX_UNCLOSED', 'the name is written but no walls close a box around it', TOKEN.ROW, TOKEN.COL, String(ID));
+    }
     if (RULES.requireclosed === true && CONTAINED === false) {
       MISSING.push({ ID: String(ID), REASON: 'unclosed' });
       return;
@@ -446,12 +794,12 @@ function asciiplan(TEXT, IDS, GIVENBOUNDS, GIVENRULES, VIEWPORT) {
         ? { TOP: REGION.TOP, BOTTOM: REGION.BOTTOM, LEFT: REGION.LEFT, RIGHT: REGION.RIGHT }
         : { TOP: CELL.TOP, BOTTOM: CELL.BOTTOM, LEFT: CELL.LEFT, RIGHT: CELL.RIGHT });
 
-    var STATED = (CHAIN.length === 0) ? { WIDTH: null, HEIGHT: null } : asciimeasuresfor(OWNED, OBJECTBOX);
-    var PARENTBOX = (CHAIN.length > 1) ? CHAIN[1] : null;
-    var PARENTRECT = (PARENTBOX === null) ? null : asciirectof(PARENTBOX, FRAME, BOUNDS, RULES);
-    var BASEW = (PARENTRECT !== null) ? PARENTRECT.WIDTH : (BOUNDS.RIGHT - BOUNDS.LEFT);
-    var BASEH = (PARENTRECT !== null) ? PARENTRECT.HEIGHT : (BOUNDS.BOTTOM - BOUNDS.TOP);
-    var CHOSEN = (RULES.rectify === 'container' && CONTAINERRECT !== null) ? CONTAINERRECT : LABELRECT;
+    var STATED = (CHAIN.length === 0) ? { WIDTH: [], HEIGHT: [] } : asciimeasuresfor(OWNED, OBJECTBOX);
+    var PARENTBOXES = (CHAIN.length > 1) ? [CHAIN[1]] : [];
+    var PARENTRECT = (PARENTBOXES.length > 0) ? asciirectof(PARENTBOXES[0], FRAME, BOUNDS, RULES) : { ABSENT: true };
+    var BASEW = (PARENTRECT.ABSENT !== true) ? PARENTRECT.WIDTH : (BOUNDS.RIGHT - BOUNDS.LEFT);
+    var BASEH = (PARENTRECT.ABSENT !== true) ? PARENTRECT.HEIGHT : (BOUNDS.BOTTOM - BOUNDS.TOP);
+    var CHOSEN = (RULES.rectify === 'container' && CONTAINED) ? CONTAINERRECT : LABELRECT;
     CHOSEN = asciiapplymeasure(CHOSEN, STATED.WIDTH, BASEW, BASEH);
     CHOSEN = asciiapplymeasure(CHOSEN, STATED.HEIGHT, BASEW, BASEH);
     TOKENS.push({
@@ -459,7 +807,7 @@ function asciiplan(TEXT, IDS, GIVENBOUNDS, GIVENRULES, VIEWPORT) {
       TEXT: TOKEN.TEXT,
       BRACKETED: TOKEN.BRACKETED,
       CELL: CELL,
-      CONTAINER: (REGION === null || REGION.CLOSED !== true) ? null : REGION.INDEX,
+      CONTAINER: CONTAINED ? REGION.INDEX : -1,
       CONTAINED: CONTAINED,
       DEPTH: (CHAIN.length === 0) ? 0 : CHAIN.length - 1,
       CHAIN: CHAIN,
@@ -493,10 +841,10 @@ function asciiplan(TEXT, IDS, GIVENBOUNDS, GIVENRULES, VIEWPORT) {
   });
   var CONTAINERS = BOXORDER.map(function (BOXKEY) { return BOXES[BOXKEY]; });
   TOKENS.forEach(function (TOKEN) {
-    if (TOKEN.CHAIN.length === 0) { TOKEN.CONTAINER = null; return; }
+    if (TOKEN.CHAIN.length === 0) { TOKEN.CONTAINER = -1; return; }
     var INNER = TOKEN.CHAIN[0];
     var INNERKEY = INNER.TOP + ':' + INNER.LEFT + ':' + INNER.BOTTOM + ':' + INNER.RIGHT;
-    TOKEN.CONTAINER = (BOXES[INNERKEY] === undefined) ? null : BOXES[INNERKEY].INDEX;
+    TOKEN.CONTAINER = (BOXES[INNERKEY] === undefined) ? -1 : BOXES[INNERKEY].INDEX;
   });
   var EMPTYBOXES = REGIONS.filter(function (REGION) { return REGION.CLOSED === true; })
     .filter(function (REGION) {
@@ -522,12 +870,25 @@ function asciiplan(TEXT, IDS, GIVENBOUNDS, GIVENRULES, VIEWPORT) {
       CONTAINER: (REGIONINDEX === undefined) ? null : REGIONINDEX
     };
   });
+  REGIONS.forEach(function (REGION) {
+    if (REGION.CLOSED === true && REGION.LABELS.length > 1) {
+      DIAG.ADD('LABEL_OVERLOAD', 'one box carries ' + REGION.LABELS.length + ' names (' + REGION.LABELS.join(', ') + '); a box is one object, give each name its own walls', REGION.TOP, REGION.LEFT, REGION.LABELS[0]);
+    }
+  });
+  DUPLICATES.forEach(function (DUP) {
+    DIAG.ADD('LABEL_AMBIGUOUS', 'the name ' + DUP.ID + ' is drawn ' + DUP.COUNT + ' times; a name must sit in exactly one box', 0, 0, DUP.ID);
+  });
+  DIAG.THROWIFANY();
   return {
     FRAME: FRAME,
     MEASURES: MEASURES,
     FRAMESTATED: FRAMESTATED,
     FRAMEMEASURE: FRAMESTATED,
     OWNED: OWNED,
+    BANDS: READ.BANDS,
+    THEORY: { CANDIDATES: CANDIDATES.length, SCORE: THEORY.SCORE, METHOD: THEORY.METHOD,
+      READINGS: CANDIDATES.filter(function (C) { return THEORY.CHOSEN.indexOf(C) !== -1; })
+        .map(function (C) { return C.M.AXIS + ':' + C.M.ROW + ':' + C.M.COL + '=' + C.READING; }) },
     GRIDWIDTH: GRID.WIDTH,
     GRIDHEIGHT: GRID.HEIGHT,
     BOUNDS: BOUNDS,
@@ -595,9 +956,9 @@ function asciiorders(PLACED, PLAN, ROOTID, VIEWPORT) {
     return ACC.concat([ORDER]);
   }, []);
 
-  var STATED = (PLAN && PLAN.FRAMEMEASURE) ? PLAN.FRAMEMEASURE : null;
-  if (ROOTID !== null && ROOTID !== undefined && STATED !== null &&
-      (STATED.WIDTH !== null || STATED.HEIGHT !== null)) {
+  var STATED = (PLAN && PLAN.FRAMEMEASURE) ? PLAN.FRAMEMEASURE : { WIDTH: [], HEIGHT: [] };
+  if (ROOTID !== null && ROOTID !== undefined &&
+      (STATED.WIDTH.length > 0 || STATED.HEIGHT.length > 0)) {
 
     var B = PLAN.BOUNDS;
     ORDERS.unshift({
@@ -663,98 +1024,24 @@ function asciimeasures(GRID) {
   return OUT;
 }
 
-function ascimeasurefor(MEASURES, BOX) {
-  var W = null;
-  var H = null;
-  if (BOX === null) return { WIDTH: null, HEIGHT: null };
-  MEASURES.forEach(function (M) {
-    var ONTOP = M.ROW === BOX.TOP || M.ROW === BOX.BOTTOM ||
-      M.ROW === BOX.TOP - 1 || M.ROW === BOX.BOTTOM + 1;
-    var INX = M.COL >= BOX.LEFT - 1 && M.END <= BOX.RIGHT + 2;
-    if (M.AXIS === 'width' && ONTOP && INX && W === null) W = M;
-    var ONSIDE = M.COL === BOX.LEFT || M.COL === BOX.RIGHT ||
-      M.COL === BOX.LEFT - 1 || M.COL === BOX.RIGHT + 1;
-    var INY = M.ROW >= BOX.TOP - 1 && M.ROW <= BOX.BOTTOM + 1;
-    if (M.AXIS === 'height' && INY && H === null &&
-        (ONSIDE || (M.ROW === BOX.TOP - 1 || M.ROW === BOX.BOTTOM + 1))) H = M;
-  });
-  return { WIDTH: W, HEIGHT: H };
-}
-
-function asciimeasureowners(MEASURES, REGIONS, FRAME) {
-  var OWNED = [];
-  MEASURES.forEach(function (M) {
-    var BEST = null;
-    var BESTSPAN = Infinity;
-
-    var SHARED = [];
-    REGIONS.forEach(function (REGION) {
-      if (REGION.CLOSED !== true) return;
-      var span = M.AXIS === 'width' ? REGION.RIGHT - REGION.LEFT + 1 : REGION.BOTTOM - REGION.TOP + 1;
-
-      var owns = M.AXIS === 'width'
-        ? (M.ROW === REGION.TOP || M.ROW === REGION.TOP - 1)
-        : (M.COL === REGION.LEFT || M.COL === REGION.LEFT - 1);
-
-      var onwall = M.AXIS === 'height' && (M.ROW === REGION.TOP || M.ROW === REGION.TOP - 1)
-        && relisframebox(REGION, FRAME) === false;
-      if (onwall) owns = true;
-      var onaxis = M.AXIS === 'width'
-        ? (M.COL >= REGION.LEFT - 1 && M.END <= REGION.RIGHT + 2)
-        : (onwall ? true : (M.ROW >= REGION.TOP - 1 && M.ROW <= REGION.BOTTOM + 2));
-      if (!onaxis) return;
-      if (onwall) {
-        SHARED.push({ KIND: 'box', OWNS: true, TOP: REGION.TOP, BOTTOM: REGION.BOTTOM, LEFT: REGION.LEFT, RIGHT: REGION.RIGHT });
-        return;
-      }
-      if (owns === false && (BEST !== null && (BEST.OWNS === true || span >= BESTSPAN))) return;
-      if (owns === true && BEST !== null && BEST.OWNS === true && span >= BESTSPAN) return;
-      BEST = { KIND: 'box', OWNS: owns, TOP: REGION.TOP, BOTTOM: REGION.BOTTOM, LEFT: REGION.LEFT, RIGHT: REGION.RIGHT };
-      BESTSPAN = span;
-    });
-    var onframe = M.AXIS === 'width'
-      ? (M.ROW === FRAME.TOP || M.ROW === FRAME.BOTTOM) && M.COL >= FRAME.LEFT && M.END <= FRAME.RIGHT + 1
-      : ((M.COL === FRAME.LEFT || M.COL === FRAME.RIGHT) && M.ROW >= FRAME.TOP && M.ROW <= FRAME.BOTTOM)
-        || (M.ROW === FRAME.TOP || M.ROW === FRAME.BOTTOM) && M.COL > FRAME.LEFT && M.END <= FRAME.RIGHT;
-    var frameowner = null;
-    if (onframe) frameowner = { KIND: 'frame', OWNS: true, TOP: FRAME.TOP, BOTTOM: FRAME.BOTTOM, LEFT: FRAME.LEFT, RIGHT: FRAME.RIGHT };
-    if (BEST === null && frameowner !== null) BEST = frameowner;
-    SHARED.forEach(function (BOX) { OWNED.push({ MEASURE: M, OWNER: BOX }); });
-    if (SHARED.length > 0 && frameowner !== null) OWNED.push({ MEASURE: M, OWNER: frameowner });
-    if (SHARED.length === 0) OWNED.push({ MEASURE: M, OWNER: BEST });
-  });
-  return OWNED;
-}
-
 function asciimeasuresfor(OWNED, BOX) {
-  var W = null;
-  var H = null;
-  if (BOX === null) return { WIDTH: null, HEIGHT: null };
+  var W = [];
+  var H = [];
+  if (BOX === null) return { WIDTH: W, HEIGHT: H };
   OWNED.forEach(function (ENTRY) {
     var M = ENTRY.MEASURE;
     var O = ENTRY.OWNER;
-    if (O === null) return;
     if (O.TOP !== BOX.TOP || O.BOTTOM !== BOX.BOTTOM || O.LEFT !== BOX.LEFT || O.RIGHT !== BOX.RIGHT) return;
-    if (M.AXIS === 'width' && W === null) W = M;
-    if (M.AXIS === 'height' && H === null) H = M;
+    if (M.AXIS === 'width') W.push(M);
+    if (M.AXIS === 'height') H.push(M);
   });
   return { WIDTH: W, HEIGHT: H };
 }
 
-function asciiframeworkmeasures(OWNED, FRAME) {
-  var W = null;
-  var H = null;
-  OWNED.forEach(function (ENTRY) {
-    var O = ENTRY.OWNER;
-    if (O === null || O.KIND !== 'frame') return;
-    if (ENTRY.MEASURE.AXIS === 'width' && W === null) W = ENTRY.MEASURE;
-    if (ENTRY.MEASURE.AXIS === 'height' && H === null) H = ENTRY.MEASURE;
-  });
-  return { WIDTH: W, HEIGHT: H };
-}
-
-function asciiapplymeasure(RECT, MEASURE, BASEW, BASEH) {
-  if (RECT === null || MEASURE === null) return RECT;
+function asciiapplymeasure(RECT, READINGS, BASEW, BASEH) {
+  if (asciitype('list', READINGS) === false) throw asciifail('INTERFACE_SHAPE', 'applymeasure expects a readings list');
+  if (READINGS.length === 0) return RECT;
+  var MEASURE = READINGS[0];
   var PX = MEASURE.UNIT === 'px' ? Math.round(MEASURE.VALUE)
     : Math.round(MEASURE.VALUE * (MEASURE.AXIS === 'width' ? BASEW : BASEH) / 100);
   if (!(PX > 0)) return RECT;
