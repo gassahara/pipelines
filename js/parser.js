@@ -532,15 +532,18 @@ function scanstring(source, start, quote) {
 
 function scantemplate(source, start) {
   function scanexpr(j, depth) {
-    if (j >= source.length) return { depth: depth, end: j };
-    var cc = source.charAt(j);
-    if (cc === '{') return scanexpr(j + 1, depth + 1);
-    if (cc === '}') {
-      var d = depth - 1;
-      if (d === 0) return { depth: 0, end: j };
-      return scanexpr(j + 1, d);
+    while (j < source.length) {
+      var cc = source.charAt(j);
+      if (cc === '{') { j = j + 1; depth = depth + 1; continue; }
+      if (cc === '}') {
+        depth = depth - 1;
+        if (depth === 0) return { depth: 0, end: j };
+        j = j + 1;
+        continue;
+      }
+      j = j + 1;
     }
-    return scanexpr(j + 1, depth);
+    return { depth: depth, end: j };
   }
 
   function loop(i, value, expressions) {
@@ -620,7 +623,7 @@ function tokenize(source) {
   }
 
   function skipidentifier(i) {
-    if (i < source.length && isidentifierpart(source.charAt(i))) return skipidentifier(i + 1);
+    while (i < source.length && isidentifierpart(source.charAt(i))) i = i + 1;
     return i;
   }
 
@@ -845,20 +848,21 @@ function isarrowfunctionstart(state) {
 
   if (tokens[idx].type === 'punctuator' && tokens[idx].value === '(') {
     function scanparen(i, depth) {
-      if (i >= tokens.length) return false;
-      var t = tokens[i];
-      if (t.type === 'punctuator') {
-        if (t.value === '(') return scanparen(i + 1, depth + 1);
-        if (t.value === ')') {
-          var d = depth - 1;
-          if (d === 0) {
-            return tokens[i + 1] && tokens[i + 1].type === 'punctuator' && tokens[i + 1].value === '=>';
+      while (i < tokens.length) {
+        var t = tokens[i];
+        if (t.type === 'punctuator') {
+          if (t.value === '(') { i = i + 1; depth = depth + 1; continue; }
+          if (t.value === ')') {
+            depth = depth - 1;
+            if (depth === 0) return tokens[i + 1] && tokens[i + 1].type === 'punctuator' && tokens[i + 1].value === '=>';
+            i = i + 1;
+            continue;
           }
-          return scanparen(i + 1, d);
         }
+        if (t.type === 'eof') return false;
+        i = i + 1;
       }
-      if (t.type === 'eof') return false;
-      return scanparen(i + 1, depth);
+      return false;
     }
     return scanparen(idx, 0);
   }
@@ -877,18 +881,21 @@ function isasyncarrowstart(state) {
   }
   if (nxt.type === 'punctuator' && nxt.value === '(') {
     function scanparen(i, depth) {
-      if (i >= tokens.length) return false;
-      var t = tokens[i];
-      if (t.type === 'punctuator') {
-        if (t.value === '(') return scanparen(i + 1, depth + 1);
-        if (t.value === ')') {
-          var d = depth - 1;
-          if (d === 0) return tokens[i + 1] && tokens[i + 1].type === 'punctuator' && tokens[i + 1].value === '=>';
-          return scanparen(i + 1, d);
+      while (i < tokens.length) {
+        var t = tokens[i];
+        if (t.type === 'punctuator') {
+          if (t.value === '(') { i = i + 1; depth = depth + 1; continue; }
+          if (t.value === ')') {
+            depth = depth - 1;
+            if (depth === 0) return tokens[i + 1] && tokens[i + 1].type === 'punctuator' && tokens[i + 1].value === '=>';
+            i = i + 1;
+            continue;
+          }
         }
+        if (t.type === 'eof') return false;
+        i = i + 1;
       }
-      if (t.type === 'eof') return false;
-      return scanparen(i + 1, depth);
+      return false;
     }
     return scanparen(idx + 1, 0);
   }
@@ -1655,25 +1662,18 @@ function creatednaserializerconstants() {
 
 function containsidentifier(src, target) {
   var len = src.length;
-
-  function skipident(i) {
-    if (i < len && isidentifierpart(src[i])) return skipident(i + 1);
-    return i;
-  }
-
-  function scan(i) {
-    if (i >= len) return false;
+  var i = 0;
+  while (i < len) {
     if (isidentifierstart(src[i])) {
       var start = i;
-      var end = skipident(i + 1);
-      var word = src.slice(start, end);
-      if (word === target) return true;
-      return scan(end);
+      i = i + 1;
+      while (i < len && isidentifierpart(src[i])) i = i + 1;
+      if (src.slice(start, i) === target) return true;
+      continue;
     }
-    return scan(i + 1);
+    i = i + 1;
   }
-
-  return scan(0);
+  return false;
 }
 
 function stripcomments(src) {
