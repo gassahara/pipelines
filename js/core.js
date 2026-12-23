@@ -3177,7 +3177,7 @@ lpsystem.value = function (MODEL, BASIS, COST) {
   return total;
 };
 
-function lpsolve(P) {
+function lpsimplexsolve(P) {
   if (!P || !Array.isArray(P.variables) || P.variables.length === 0) {
     return { feasible: false, reason: 'no-variables', values: {}, score: 0, violated: [] };
   }
@@ -3360,4 +3360,193 @@ function ltsolve(T) {
     violated: SOLVED.violated,
     steps: SOLVED.steps
   };
+}
+
+function lpterms(TARGET, EXTRA) {
+  var NEXT = copymap(TARGET);
+  Object.keys(EXTRA || {}).forEach(function (KEY) { NEXT[KEY] = EXTRA[KEY]; });
+  return NEXT;
+}
+
+function lpsystemrows(P) {
+  var TAB = lptableau(P);
+  var names = TAB.names;
+  var columns = names.slice();
+  TAB.rows.forEach(function (R) {
+    if (R.sense === '<=') columns.push('slack:' + R.name);
+    if (R.sense === '>=') columns.push('surplus:' + R.name);
+  });
+  var index = {};
+  columns.forEach(function (NAME, POSITION) { index[NAME] = POSITION; });
+  var rows = TAB.rows.map(function (R) {
+    var cells = columns.map(function () { return 0; });
+    names.forEach(function (NAME) { cells[index[NAME]] = R.coefficients[NAME] || 0; });
+    var rhs = R.rhs;
+    if (R.sense === '<=') cells[index['slack:' + R.name]] = 1;
+    if (R.sense === '>=') cells[index['surplus:' + R.name]] = -1;
+    if (rhs < 0) {
+      cells = cells.map(function (C) { return -C; });
+      rhs = -rhs;
+    }
+    var norm = 0;
+    cells.forEach(function (C) { norm = norm + C * C; });
+    return { name: R.name, cells: cells, rhs: rhs, norm: norm, hard: R.hard };
+  });
+  return { names: names, columns: columns, index: index, rows: rows, goal: TAB.objective };
+}
+
+function lpfromvector(P, SYSTEM, X) {
+  var values = {};
+  var score = 0;
+  P.variables.forEach(function (V) {
+    var part = X[SYSTEM.index[V.NAME]] || 0;
+    values[V.NAME] = V.low + part;
+    score = score + (P.goal[V.NAME] || 0) * part;
+  });
+  var violated = [];
+  P.rules.forEach(function (R) {
+    var total = 0;
+    P.variables.forEach(function (V) { total = total + (R.terms[V.NAME] || 0) * values[V.NAME]; });
+    var holds = R.sense === '<=' ? total <= R.rhs + 1e-4 : (R.sense === '>=' ? total >= R.rhs - 1e-4 : Math.abs(total - R.rhs) <= 1e-4);
+    if (!holds) violated.push({ name: R.NAME, points: R.points, hard: R.hard, left: total, right: R.rhs, sense: R.sense });
+  });
+  return { feasible: violated.filter(function (V) { return V.hard === true; }).length === 0, values: values, score: score, violated: violated };
+}
+
+function lpprojection(SYSTEM, ITERATIONS, RELAX) {
+  var width = SYSTEM.columns.length;
+  var X = [];
+  var i = 0;
+  while (i < width) { X.push(0); i = i + 1; }
+  var order = SYSTEM.rows.map(function (R, INDEX) { return INDEX; });
+  var omega = (typeof RELAX === 'number' && RELAX > 0 && RELAX <= 2) ? RELAX : 1.8;
+  var rounds = 0;
+  var last = Infinity;
+  var stalled = 0;
+  while (rounds < ITERATIONS) {
+    var k = 0;
+    while (k < order.length) {
+      var ROW = SYSTEM.rows[order[k]];
+      if (ROW.norm > 1e-12) {
+        var total = 0;
+        var c = 0;
+        while (c < width) { total = total + ROW.cells[c] * X[c]; c = c + 1; }
+        var error = ROW.rhs - total;
+        if (Math.abs(error) > 1e-6) {
+          var scale = omega * error / ROW.norm;
+          c = 0;
+          while (c < width) {
+            X[c] = X[c] + scale * ROW.cells[c];
+            if (X[c] < 0) X[c] = 0;
+            c = c + 1;
+          }
+        }
+      }
+      k = k + 1;
+    }
+    var residual = 0;
+    var r = 0;
+    while (r < SYSTEM.rows.length) {
+      var ROW2 = SYSTEM.rows[r];
+      if (ROW2.hard !== true) { r = r + 1; continue; }
+      var sum = 0;
+      var c3 = 0;
+      while (c3 < width) { sum = sum + ROW2.cells[c3] * X[c3]; c3 = c3 + 1; }
+      var gap = Math.abs(ROW2.rhs - sum);
+      if (gap > residual) residual = gap;
+      r = r + 1;
+    }
+    if (residual < 1e-4) return { values: X, residual: residual, rounds: rounds, converged: true };
+    if (Math.abs(last - residual) < 1e-9) stalled = stalled + 1;
+    else stalled = 0;
+    last = residual;
+    if (stalled > 240) return { values: X, residual: residual, rounds: rounds, converged: false };
+    order = order.slice(1).concat([order[0]]);
+    rounds = rounds + 1;
+  }
+  return { values: X, residual: last, rounds: rounds, converged: false };
+}
+
+function lpbounds(P) {
+  var low = 0;
+  var high = 0;
+  Object.keys(P.goal).forEach(function (NAME) {
+    var coefficient = P.goal[NAME] || 0;
+    if (coefficient === 0) return;
+    var room = 1;
+    P.variables.forEach(function (V) { if (V.NAME === NAME && isFinite(V.high)) room = V.high - V.low; });
+    low = low + Math.min(0, coefficient * room);
+    high = high + Math.max(0, coefficient * room);
+  });
+  return { low: low, high: high === 0 ? 1 : high };
+}
+
+function lpsolvekaczmarz(P, OPTIONS) {
+  var GIVEN = OPTIONS || {};
+  var ITERATIONS = GIVEN.iterations || 20000;
+  var RANGE = lpbounds(P);
+  var best = null;
+  var step = 0;
+  var rounds = GIVEN.bisections || 30;
+  while (step < rounds && RANGE.high - RANGE.low > 1e-2) {
+    var target = (RANGE.low + RANGE.high) / 2;
+    var SYSTEM = lpsystemrows(lprule(P, { name: 'objective', terms: P.goal, sense: '>=', rhs: target, points: 0, hard: true }));
+    var RUN = lpprojection(SYSTEM, ITERATIONS, GIVEN.relax);
+    var RESOLVED = lpfromvector(P, SYSTEM, RUN.values);
+    if (RUN.converged && RESOLVED.feasible && RESOLVED.violated.length === 0 && RESOLVED.score >= target - 1e-2) {
+      best = RESOLVED;
+      RANGE.low = target;
+    } else {
+      RANGE.high = target;
+    }
+    step = step + 1;
+  }
+  if (best === null) {
+    var BASE = lpsystemrows(P);
+    var FALLBACK = lpprojection(BASE, ITERATIONS, GIVEN.relax);
+    var LESSER = lpfromvector(P, BASE, FALLBACK.values);
+    return lpterms(LESSER, { method: 'kaczmarz', converged: FALLBACK.converged, residual: FALLBACK.residual, cuts: step, besteffort: true });
+  }
+  return lpterms(best, { method: 'kaczmarz', converged: true, cuts: step });
+}
+
+function lpsignature(P) {
+  var variables = P.variables.map(function (V) { return V.NAME + ':' + V.low + ':' + V.high; }).sort();
+  var rules = P.rules.map(function (R) {
+    var terms = Object.keys(R.terms).sort().map(function (K) { return K + '*' + R.terms[K]; }).join('+');
+    return R.sense + '|' + terms + '|' + R.rhs + '|' + R.points + '|' + (R.hard ? 'h' : 's');
+  }).sort();
+  var goal = Object.keys(P.goal).sort().map(function (K) { return K + '*' + P.goal[K]; }).join('+');
+  return variables.join(';') + '#' + rules.join(';') + '#' + goal;
+}
+
+var lpmemocache = { current: Object.freeze({}) };
+
+function lpmemorize(KEY, VALUE) {
+  var NEXT = copymap(lpmemocache.current);
+  NEXT[KEY] = Object.freeze(VALUE);
+  lpmemocache.current = Object.freeze(NEXT);
+  return VALUE;
+}
+
+function lpmemofetch(KEY) {
+  var CURRENT = lpmemocache.current;
+  return Object.prototype.hasOwnProperty.call(CURRENT, KEY) ? CURRENT[KEY] : null;
+}
+
+function lpmemoclear() {
+  lpmemocache.current = Object.freeze({});
+  return { cleared: true };
+}
+
+function lpsolve(P, METHOD) {
+  if (!P || !Array.isArray(P.variables) || P.variables.length === 0) {
+    return { feasible: false, reason: 'no-variables', values: {}, score: 0, violated: [] };
+  }
+  var SIGNATURE = lpsignature(P) + '#' + (METHOD || 'simplex');
+  var CACHED = lpmemofetch(SIGNATURE);
+  if (CACHED !== null) return lpterms(CACHED, { cached: true });
+  var ANSWER = METHOD === 'kaczmarz' ? lpsolvekaczmarz(P, {}) : lpsimplexsolve(P);
+  lpmemorize(SIGNATURE, ANSWER);
+  return ANSWER;
 }
