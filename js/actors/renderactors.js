@@ -1602,7 +1602,8 @@ function SUOPTIMIZEHARMONY(root, themestyles, options, sc) {
     var els = Array.prototype.slice.call(root.getElementsByTagName('*'));
     var core = colorcoreof(sc);
     var harmony = (sc && sc.color && sc.color.harmony) || (typeof colorharmony !== 'undefined' ? colorharmony : null);
-    if (!core || !harmony) return 0;
+    var contrast = (sc && sc.color && sc.color.contrast) || (typeof colorcontrast !== 'undefined' ? colorcontrast : null);
+    if (!core || !harmony || !contrast) return 0;
     els.forEach(function(EL) {
         if (EL.textContent.trim() && EL.style.color) {
             var bg = SUGETEFFECTIVEBACKGROUND(EL, sc);
@@ -1610,8 +1611,15 @@ function SUOPTIMIZEHARMONY(root, themestyles, options, sc) {
             var fg = SUGETRGBHEX(EL.style.color, sc);
             var bghex = SUGETRGBHEX(bg, sc);
             if (SUHARMONYSCORE(fg, bghex, sc) < 0.5) {
+                var FONTPX = parseFloat(EL.style.fontSize) || (typeof getComputedStyle === 'function' ? parseFloat(getComputedStyle(EL).fontSize) : 0) || wcagfacts().TEXTMINPX;
+                var BOLD = (parseInt(EL.style.fontWeight, 10) || (typeof getComputedStyle === 'function' ? parseInt(getComputedStyle(EL).fontWeight, 10) : 0) || 400) >= 700;
+                var FLOOR = wcagcontrastfloor('text', FONTPX, BOLD);
                 var pal = harmony.getharmoniouspalette(bghex, 3, { scheme: 'analogous' }, harmony, core);
-                if (pal.length) { EL.style.color = pal[0]; count++; }
+                var keep = null;
+                pal.forEach(function (cand) {
+                    if (keep === null && contrast.contrastratio(cand, bghex, core) >= FLOOR) keep = cand;
+                });
+                if (keep !== null) { EL.style.color = keep; count++; }
             }
         }
     });
