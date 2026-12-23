@@ -762,6 +762,52 @@ function asciiapplymeasure(RECT, MEASURE, BASEW, BASEH) {
   return OUT;
 }
 
+function asciiname(ID) {
+  return (ID === undefined || ID === null) ? '' : String(ID);
+}
+
+function ascikey(ID, CONTEXT) {
+  var out = asciiname(ID) + '(';
+  var keys = Object.keys(CONTEXT || {}).sort();
+  var i = 0;
+  while (i < keys.length) {
+    if (i > 0) { out = out + ','; }
+    out = out + keys[i] + '(' + asciiname(CONTEXT[keys[i]]) + ')';
+    i = i + 1;
+  }
+  return out + ')';
+}
+
+function asciidrawcells(PLACED) {
+  return (Array.isArray(PLACED) ? PLACED : []).reduce(function (ACC, OBJECT) {
+    if (!OBJECT || OBJECT.PLACED !== true) return ACC;
+    return ACC.concat([{
+      ID: asciiname(OBJECT.ID), X: OBJECT.X, Y: OBJECT.Y,
+      WIDTH: OBJECT.WIDTH, HEIGHT: OBJECT.HEIGHT, Z: OBJECT.Z,
+      DEPTH: OBJECT.DEPTH === undefined ? 0 : OBJECT.DEPTH
+    }]);
+  }, []);
+}
+
+var ASCIISTOREPREFIX = 'ascii:';
+
+function asciistorekey(ID, CONTEXT) {
+  return ASCIISTOREPREFIX + ascikey(ID, CONTEXT);
+}
+
+function asciistoresend(TYPE, PAYLOAD) {
+  if (typeof sendandawait !== 'function') return Promise.resolve(null);
+  return sendandawait('DBACTOR', TYPE, PAYLOAD, mailboxresolve('mailboxwaittimeout'), 'DBRESULT')
+    .then(function (RESPONSE) { return RESPONSE || null; })
+    .catch(function () { return null; });
+}
+
+function asciistore(ID, PARENTID, CONTEXT, RECORD) {
+  return asciistoresend('STORE', { KEY: asciistorekey(ID, CONTEXT), VALUE: RECORD }).then(function (STORED) {
+    return { STORED: STORED !== null, KEY: asciistorekey(ID, CONTEXT), PARENTID: PARENTID };
+  });
+}
+
 function asciicropreport(PLACED, OBJECTS) {
   var FLOORS = {};
   (Array.isArray(OBJECTS) ? OBJECTS : []).forEach(function (OBJECT) {

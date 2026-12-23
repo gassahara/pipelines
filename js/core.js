@@ -2940,3 +2940,424 @@ var validate = function(value, schemaname) {
     ? { tag: 'failure', message: 'VALIDATION FAILED FOR SCHEMA "' + schemaname + '": ' + errors.join('; ') }
     : { tag: 'success' };
 };
+
+
+var theoryfnregistry = { current: Object.freeze({}) };
+
+function copymap(SOURCE) {
+  var NEXT = {};
+  if (!SOURCE) return NEXT;
+  Object.keys(SOURCE).forEach(function (KEY) { NEXT[KEY] = SOURCE[KEY]; });
+  return NEXT;
+}
+
+function theoryfn(NAME, FN, UNIT) {
+  if (typeof NAME !== 'string' || NAME.length === 0) throw new Error('[theoryfn] NAME must be a non-empty string');
+  if (typeof FN !== 'function') throw new Error('[theoryfn] ' + NAME + ' must be a function');
+  var CURRENT = theoryfnregistry.current;
+  if (Object.prototype.hasOwnProperty.call(CURRENT, NAME)) throw new Error('[theoryfn] duplicate theory function: ' + NAME);
+  var NEXT = copymap(CURRENT);
+  NEXT[NAME] = Object.freeze({ NAME: NAME, FN: FN, UNIT: UNIT || 'points' });
+  theoryfnregistry.current = Object.freeze(NEXT);
+  return NEXT[NAME];
+}
+
+function theoryfns() { return Object.freeze(Object.keys(theoryfnregistry.current)); }
+
+function theorycall(NAME, SUBJECT, PARAMS) {
+  var CURRENT = theoryfnregistry.current;
+  if (!Object.prototype.hasOwnProperty.call(CURRENT, NAME)) return 0;
+  var VALUE = CURRENT[NAME].FN(SUBJECT, PARAMS || {});
+  return (typeof VALUE === 'number' && isFinite(VALUE)) ? VALUE : 0;
+}
+
+function lpproblem(NAME) {
+  return Object.freeze({ NAME: NAME || 'problem', variables: Object.freeze([]), rules: Object.freeze([]), goal: Object.freeze({}) });
+}
+
+function lpvariable(P, NAME, LOW, HIGH) {
+  var lo = (typeof LOW === 'number' && isFinite(LOW)) ? LOW : 0;
+  var hi = (typeof HIGH === 'number' && isFinite(HIGH) && HIGH >= lo) ? HIGH : 1;
+  return Object.freeze({
+    NAME: P.NAME,
+    variables: Object.freeze(P.variables.concat([Object.freeze({ NAME: NAME, low: lo, high: hi })])),
+    rules: P.rules,
+    goal: P.goal
+  });
+}
+
+function lprule(P, SPEC) {
+  var GIVEN = SPEC || {};
+  return Object.freeze({
+    NAME: P.NAME,
+    variables: P.variables,
+    rules: Object.freeze(P.rules.concat([Object.freeze({
+      NAME: GIVEN.name || ('rule' + P.rules.length),
+      points: (typeof GIVEN.points === 'number' && isFinite(GIVEN.points)) ? GIVEN.points : 1,
+      hard: GIVEN.hard === true,
+      sense: GIVEN.sense || '<=',
+      rhs: (typeof GIVEN.rhs === 'number' && isFinite(GIVEN.rhs)) ? GIVEN.rhs : 0,
+      terms: Object.freeze(copymap(GIVEN.terms))
+    })])),
+    goal: P.goal
+  });
+}
+
+function lpgoal(P, TERMS) {
+  return Object.freeze({
+    NAME: P.NAME,
+    variables: P.variables,
+    rules: P.rules,
+    goal: Object.freeze(copymap(TERMS))
+  });
+}
+
+function lptableau(P) {
+  var names = P.variables.map(function (V) { return V.NAME; });
+  var offset = {};
+  P.variables.forEach(function (V) { offset[V.NAME] = V.low; });
+  var rows = [];
+  P.rules.forEach(function (R) {
+    var rhs = R.rhs;
+    var coefficients = {};
+    names.forEach(function (NAME) {
+      var coefficient = R.terms[NAME] || 0;
+      coefficients[NAME] = coefficient;
+      rhs = rhs - coefficient * offset[NAME];
+    });
+    rows.push({ name: R.NAME, hard: R.hard, sense: R.sense, coefficients: coefficients, rhs: rhs });
+  });
+  names.forEach(function (NAME, INDEX) {
+    var V = P.variables[INDEX];
+    if (isFinite(V.high)) {
+      var capped = {};
+      capped[NAME] = 1;
+      rows.push({ name: 'bound:' + NAME, hard: true, sense: '<=', coefficients: capped, rhs: V.high - V.low });
+    }
+  });
+  var objective = {};
+  names.forEach(function (NAME) { objective[NAME] = P.goal[NAME] || 0; });
+  return { names: names, rows: rows, objective: objective };
+}
+
+function lpcolumns(TAB) {
+  var columns = TAB.names.slice();
+  TAB.rows.forEach(function (R) {
+    if (R.sense === '<=') columns.push('slack:' + R.name);
+    else if (R.sense === '>=') { columns.push('surplus:' + R.name); columns.push('artificial:' + R.name); }
+    else columns.push('artificial:' + R.name);
+  });
+  return columns;
+}
+
+function lpmatrix(TAB, COLUMNS) {
+  var index = {};
+  COLUMNS.forEach(function (NAME, POSITION) { index[NAME] = POSITION; });
+  var width = COLUMNS.length;
+  var rows = TAB.rows.map(function (R) {
+    var cells = [];
+    var c = 0;
+    while (c < width) { cells.push(0); c = c + 1; }
+    TAB.names.forEach(function (NAME) {
+      var coefficient = R.coefficients[NAME] || 0;
+      cells[index[NAME]] = coefficient;
+    });
+    var rhs = R.rhs;
+    var flip = rhs < 0;
+    if (flip) {
+      c = 0;
+      while (c < width) { cells[c] = -cells[c]; c = c + 1; }
+      rhs = -rhs;
+    }
+    if (R.sense === '<=') cells[index['slack:' + R.name]] = flip ? -1 : 1;
+    if (R.sense === '>=') {
+      cells[index['surplus:' + R.name]] = flip ? 1 : -1;
+      cells[index['artificial:' + R.name]] = 1;
+    }
+    if (R.sense === '=') cells[index['artificial:' + R.name]] = 1;
+    var needsartificial = R.sense !== '<=' || flip === true;
+    return { cells: cells, rhs: rhs, name: R.name, needsartificial: needsartificial };
+  });
+  var basis = rows.map(function (R, POSITION) {
+    if (R.needsartificial) return index['artificial:' + R.name];
+    return index['slack:' + R.name];
+  });
+  return { index: index, width: width, rows: rows, basis: basis };
+}
+
+lpsystem = {};
+
+lpsystem.cost = function (SYSTEM, GOAL, PHASE) {
+  var cost = [];
+  var c = 0;
+  while (c < SYSTEM.width) { cost.push(0); c = c + 1; }
+  if (PHASE === 1) {
+    Object.keys(SYSTEM.index).forEach(function (NAME) {
+      if (NAME.indexOf('artificial:') === 0) cost[SYSTEM.index[NAME]] = -1;
+    });
+    return cost;
+  }
+  Object.keys(GOAL).forEach(function (NAME) {
+    if (SYSTEM.index[NAME] !== undefined) cost[SYSTEM.index[NAME]] = GOAL[NAME];
+  });
+  return cost;
+};
+
+lpsystem.reduced = function (MODEL, COST, BASIS) {
+  var reduced = COST.slice();
+  var row = 0;
+  while (row < MODEL.rows.length) {
+    var price = reduced[BASIS[row]];
+    if (price !== 0) {
+      var q = 0;
+      while (q < reduced.length) { reduced[q] = reduced[q] - price * MODEL.rows[row].cells[q]; q = q + 1; }
+    }
+    row = row + 1;
+  }
+  return reduced;
+};
+
+lpsystem.pivot = function (MODEL, BASIS, ROW, COLUMN) {
+  var divisor = MODEL.rows[ROW].cells[COLUMN];
+  var q = 0;
+  while (q < MODEL.width) { MODEL.rows[ROW].cells[q] = MODEL.rows[ROW].cells[q] / divisor; q = q + 1; }
+  MODEL.rows[ROW].rhs = MODEL.rows[ROW].rhs / divisor;
+  var other = 0;
+  while (other < MODEL.rows.length) {
+    if (other !== ROW) {
+      var factor = MODEL.rows[other].cells[COLUMN];
+      if (factor !== 0) {
+        var p = 0;
+        while (p < MODEL.width) { MODEL.rows[other].cells[p] = MODEL.rows[other].cells[p] - factor * MODEL.rows[ROW].cells[p]; p = p + 1; }
+        MODEL.rows[other].rhs = MODEL.rows[other].rhs - factor * MODEL.rows[ROW].rhs;
+      }
+    }
+    other = other + 1;
+  }
+  BASIS[ROW] = COLUMN;
+  return MODEL;
+};
+
+lpsystem.run = function (MODEL, BASIS, COST, LIMIT) {
+  var step = 0;
+  while (step < LIMIT) {
+    var reduced = lpsystem.reduced(MODEL, COST, BASIS);
+    var entering = -1;
+    var c = 0;
+    while (c < MODEL.width) {
+      if (reduced[c] > 1e-9) { entering = c; break; }
+      c = c + 1;
+    }
+    if (entering < 0) return { basis: BASIS, steps: step, unbounded: false };
+    var best = Infinity;
+    var leaving = -1;
+    var row = 0;
+    while (row < MODEL.rows.length) {
+      var coefficient = MODEL.rows[row].cells[entering];
+      if (coefficient > 1e-9) {
+        var ratio = MODEL.rows[row].rhs / coefficient;
+        if (ratio < best - 1e-12) { best = ratio; leaving = row; }
+      }
+      row = row + 1;
+    }
+    if (leaving < 0) return { basis: BASIS, steps: step, unbounded: true };
+    lpsystem.pivot(MODEL, BASIS, leaving, entering);
+    step = step + 1;
+  }
+  return { basis: BASIS, steps: step, unbounded: false };
+};
+
+lpsystem.value = function (MODEL, BASIS, COST) {
+  var total = 0;
+  var row = 0;
+  while (row < MODEL.rows.length) {
+    total = total + COST[BASIS[row]] * MODEL.rows[row].rhs;
+    row = row + 1;
+  }
+  return total;
+};
+
+function lpsolve(P) {
+  if (!P || !Array.isArray(P.variables) || P.variables.length === 0) {
+    return { feasible: false, reason: 'no-variables', values: {}, score: 0, violated: [] };
+  }
+  var TAB = lptableau(P);
+  var COLUMNS = lpcolumns(TAB);
+  var MODEL = lpmatrix(TAB, COLUMNS);
+  var BASIS = MODEL.basis.slice();
+  var anyartificial = BASIS.some(function (COLUMN) { return COLUMNS[COLUMN].indexOf('artificial:') === 0; });
+  if (anyartificial) {
+    var PHASE1COST = lpsystem.cost(MODEL, {}, 1);
+    var FIRST = lpsystem.run(MODEL, BASIS, PHASE1COST, 4096);
+    BASIS = FIRST.basis;
+    var left = 0;
+    var i = 0;
+    while (i < BASIS.length) {
+      if (COLUMNS[BASIS[i]].indexOf('artificial:') === 0) left = left + MODEL.rows[i].rhs;
+      i = i + 1;
+    }
+    if (left > 1e-7) return { feasible: false, reason: 'infeasible', values: {}, score: 0, violated: [] };
+    var k = 0;
+    while (k < BASIS.length) {
+      if (COLUMNS[BASIS[k]].indexOf('artificial:') === 0) {
+        var candidate = -1;
+        var c = 0;
+        while (c < MODEL.width) {
+          if (COLUMNS[c].indexOf('artificial:') !== 0 && Math.abs(MODEL.rows[k].cells[c]) > 1e-9) { candidate = c; break; }
+          c = c + 1;
+        }
+        if (candidate >= 0) lpsystem.pivot(MODEL, BASIS, k, candidate);
+      }
+      k = k + 1;
+    }
+  }
+  var PHASE2COST = lpsystem.cost(MODEL, TAB.objective, 2);
+  var SECOND = lpsystem.run(MODEL, BASIS, PHASE2COST, 4096);
+  if (SECOND.unbounded) return { feasible: false, reason: 'unbounded', values: {}, score: 0, violated: [] };
+  var shifted = {};
+  TAB.names.forEach(function (NAME) { shifted[NAME] = 0; });
+  var row = 0;
+  while (row < SECOND.basis.length) {
+    var name = COLUMNS[SECOND.basis[row]];
+    if (shifted[name] !== undefined) shifted[name] = MODEL.rows[row].rhs;
+    row = row + 1;
+  }
+  var values = {};
+  var score = 0;
+  P.variables.forEach(function (V) {
+    values[V.NAME] = V.low + (shifted[V.NAME] || 0);
+    score = score + (P.goal[V.NAME] || 0) * (shifted[V.NAME] || 0);
+  });
+  var violated = [];
+  P.rules.forEach(function (R) {
+    var total = 0;
+    P.variables.forEach(function (V) { total = total + (R.terms[V.NAME] || 0) * values[V.NAME]; });
+    var holds = R.sense === '<=' ? total <= R.rhs + 1e-6 : (R.sense === '>=' ? total >= R.rhs - 1e-6 : Math.abs(total - R.rhs) <= 1e-6);
+    if (!holds) violated.push({ name: R.NAME, points: R.points, hard: R.hard, left: total, right: R.rhs, sense: R.sense });
+  });
+  return {
+    feasible: violated.filter(function (V) { return V.hard === true; }).length === 0,
+    values: values,
+    score: score,
+    violated: violated,
+    steps: SECOND.steps,
+    method: 'tableau-simplex'
+  };
+}
+
+function ltableau(NAME) {
+  return Object.freeze({
+    NAME: NAME || 'theory',
+    objects: Object.freeze([]),
+    candidates: Object.freeze([]),
+    clauses: Object.freeze([])
+  });
+}
+
+function ltobject(T, ID, SUBJECT) {
+  return Object.freeze({
+    NAME: T.NAME,
+    objects: Object.freeze(T.objects.concat([Object.freeze({ ID: ID, SUBJECT: SUBJECT })])),
+    candidates: T.candidates,
+    clauses: T.clauses
+  });
+}
+
+function ltcandidate(T, OWNER, NAME, EVIDENCE) {
+  return Object.freeze({
+    NAME: T.NAME,
+    objects: T.objects,
+    candidates: Object.freeze(T.candidates.concat([Object.freeze({
+      OWNER: OWNER, NAME: NAME, EVIDENCE: Object.freeze(copymap(EVIDENCE))
+    })])),
+    clauses: T.clauses
+  });
+}
+
+function ltclause(T, SPEC) {
+  var GIVEN = SPEC || {};
+  return Object.freeze({
+    NAME: T.NAME,
+    objects: T.objects,
+    candidates: T.candidates,
+    clauses: Object.freeze(T.clauses.concat([Object.freeze({
+      NAME: GIVEN.name || ('clause' + T.clauses.length),
+      OWNER: GIVEN.owner || null,
+      KIND: GIVEN.kind === 'prefer' ? 'prefer' : 'filter',
+      POINTS: (typeof GIVEN.points === 'number' && isFinite(GIVEN.points)) ? GIVEN.points : 1,
+      ARGUMENT: typeof GIVEN.argument === 'function' ? GIVEN.argument : function () { return true; }
+    })]))
+  });
+}
+
+function ltall(T, OWNER, ARGUMENT) {
+  return ltclause(T, { name: 'all:' + OWNER, owner: OWNER, kind: 'filter', argument: ARGUMENT });
+}
+
+function ltprefer(T, OWNER, NAME, POINTS, ARGUMENT) {
+  return ltclause(T, { name: NAME + ':' + OWNER, owner: OWNER, kind: 'prefer', points: POINTS, argument: ARGUMENT });
+}
+
+function ltdegree(CANDIDATE, CLAUSE, SUBJECT) {
+  if (CANDIDATE.EVIDENCE[CLAUSE.NAME] !== undefined) return CANDIDATE.EVIDENCE[CLAUSE.NAME];
+  var VALUE = CANDIDATE.EVIDENCE[CLAUSE.NAME.replace(/^[a-z]+:/, '')];
+  if (VALUE !== undefined) return VALUE;
+  var TRUTH = CLAUSE.ARGUMENT(CANDIDATE, SUBJECT);
+  return (typeof TRUTH === 'number' && isFinite(TRUTH)) ? TRUTH : (TRUTH ? 1 : 0);
+}
+
+function ltnumber(T) {
+  var P = lpproblem(T.NAME);
+  T.candidates.forEach(function (CANDIDATE) {
+    P = lpvariable(P, CANDIDATE.OWNER + '/' + CANDIDATE.NAME, 0, 1);
+  });
+  var byowner = {};
+  T.candidates.forEach(function (CANDIDATE) {
+    if (!byowner[CANDIDATE.OWNER]) byowner[CANDIDATE.OWNER] = [];
+    byowner[CANDIDATE.OWNER].push(CANDIDATE);
+  });
+  Object.keys(byowner).forEach(function (OWNER) {
+    var terms = {};
+    byowner[OWNER].forEach(function (CANDIDATE) { terms[CANDIDATE.OWNER + '/' + CANDIDATE.NAME] = 1; });
+    P = lprule(P, { name: 'choose:' + OWNER, terms: terms, sense: '=', rhs: 1, points: 0, hard: true });
+  });
+  var subjects = {};
+  T.objects.forEach(function (OBJECT) { subjects[OBJECT.ID] = OBJECT.SUBJECT; });
+  var weights = {};
+  T.clauses.forEach(function (CLAUSE) {
+    var scope = CLAUSE.OWNER === null ? T.candidates : T.candidates.filter(function (C) { return C.OWNER === CLAUSE.OWNER; });
+    scope.forEach(function (CANDIDATE) {
+      var DEGREE = ltdegree(CANDIDATE, CLAUSE, subjects[CANDIDATE.OWNER]);
+      var KEY = CANDIDATE.OWNER + '/' + CANDIDATE.NAME;
+      if (CLAUSE.KIND === 'filter') {
+        var terms = {};
+        terms[KEY] = 1;
+        if (DEGREE < 1) {
+          P = lprule(P, { name: CLAUSE.NAME + '/' + KEY, terms: terms, sense: '<=', rhs: Math.max(0, DEGREE), points: 0, hard: true });
+        }
+        return;
+      }
+      weights[KEY] = (weights[KEY] || 0) + CLAUSE.POINTS * DEGREE;
+    });
+  });
+  return { problem: lpgoal(P, weights), weights: Object.freeze(copymap(weights)), degrees: Object.freeze({}) };
+}
+
+function ltsolve(T) {
+  var NUMBERED = ltnumber(T);
+  var SOLVED = lpsolve(NUMBERED.problem);
+  var picks = {};
+  Object.keys(SOLVED.values).forEach(function (KEY) {
+    if (SOLVED.values[KEY] > 0.5) picks[KEY.split('/')[0]] = KEY.split('/')[1];
+  });
+  return {
+    feasible: SOLVED.feasible,
+    reason: SOLVED.reason,
+    picks: picks,
+    values: SOLVED.values,
+    score: SOLVED.score,
+    weights: NUMBERED.weights,
+    violated: SOLVED.violated,
+    steps: SOLVED.steps
+  };
+}

@@ -8274,7 +8274,7 @@ function ASCIILAID(RELATIONS, LAYERS) {
   return OUT;
 }
 
-function ASCIIBIND(PLAN, OBJECTS, RELATIONS, CENSUS, DRAWN, CROPPED) {
+function ASCIIBIND(PLAN, OBJECTS, RELATIONS, CENSUS, DRAWN, CROPPED, STORED) {
   var TERMINATION = 'EMPTY';
   if (PLAN.PLACED > 0) {
     TERMINATION = (PLAN.PLACED === PLAN.WANTED && PLAN.MISSING.length === 0 && PLAN.DUPLICATES.length === 0)
@@ -8300,6 +8300,7 @@ function ASCIIBIND(PLAN, OBJECTS, RELATIONS, CENSUS, DRAWN, CROPPED) {
     asciicontainers: PLAN.CONTAINERS,
     asciirelations: RELATIONS,
     asciimeasured: (CENSUS && CENSUS.MEASURED === true),
+    asciistored: (STORED === undefined || STORED === null) ? null : STORED,
     asciidrawn: (DRAWN === undefined || DRAWN === null) ? null : DRAWN
   };
 }
@@ -8343,35 +8344,367 @@ function compileasciilayoutblock(MERGED, ID, SIG, INHERITEDPROPERTIES) {
       var cropped = asciicropreport(placed, objects);
       var relations = relrelate(plan, givenrelrules);
       var layered = ASCIILAID(relations, ASCIILAYERS(objects));
+      var statectx = OPTIONVALUE(PROPS.context === undefined ? {} : PROPS.context, env, SIG);
+      var storeid = (subject.FORM === 'element') ? String(subject.SUBJECT) : ID;
+      var ctxrec = (CENSUS && CENSUS.CONTEXT && CENSUS.CONTEXT[0] && CENSUS.CONTEXT[0].RECORD) ? CENSUS.CONTEXT[0].RECORD : null;
+      var storeparent = (ctxrec && ctxrec.ID) ? String(ctxrec.ID) : null;
       var wantdraw = OPTIONVALUE(PROPS.draw === undefined ? false : PROPS.draw, env, SIG) === true;
-      if (!wantdraw) {
-        return wrapblockresult(ASCIIBIND(plan, placed, layered, CENSUS, null, cropped), SIG);
-      }
-
-      if (!measured) {
-        return wrapblockresult(ASCIIBIND(plan, placed, layered, CENSUS, { COUNT: 0, ORDERS: [], SKIPPED: 'unmeasured' }, cropped), SIG);
-      }
-
       var rootid = (subject.FORM === 'element') ? String(subject.SUBJECT) : null;
-      var orders = asciiorders(placed, plan, rootid, (CENSUS && CENSUS.VIEWPORT) || null);
-      if (orders.length === 0) {
-        return wrapblockresult(ASCIIBIND(plan, placed, layered, CENSUS, { COUNT: 0, ORDERS: [] }, cropped), SIG);
-      }
-      return ASCIISEND('DRAW', { OBJECTS: orders, ROOT: rootid === null ? 'body' : rootid })
-        .then(function (REPLY) {
-          return wrapblockresult(ASCIIBIND(plan, placed, layered, CENSUS, {
-            COUNT: (REPLY && typeof REPLY.COUNT === 'number') ? REPLY.COUNT : orders.length,
-            ORDERS: orders
-          }, cropped), SIG);
-        });
+      var stored = asciistore(storeid, storeparent, statectx, {
+        ID: storeid,
+        PARENTID: storeparent,
+        CONTEXT: statectx,
+        SHEET: design,
+        CELLS: asciidrawcells(placed),
+        FRAME: framebounds || null,
+        VIEWPORT: (CENSUS && CENSUS.VIEWPORT) || null,
+        CROPPED: cropped,
+        DRAWN: wantdraw
+      });
+      return stored.then(function (SAVED) {
+        if (!wantdraw) {
+          return wrapblockresult(ASCIIBIND(plan, placed, layered, CENSUS, null, cropped, SAVED), SIG);
+        }
+        if (!measured) {
+          return wrapblockresult(ASCIIBIND(plan, placed, layered, CENSUS, { COUNT: 0, ORDERS: [], SKIPPED: 'unmeasured' }, cropped, SAVED), SIG);
+        }
+        var orders = asciiorders(placed, plan, rootid, (CENSUS && CENSUS.VIEWPORT) || null);
+        if (orders.length === 0) {
+          return wrapblockresult(ASCIIBIND(plan, placed, layered, CENSUS, { COUNT: 0, ORDERS: [] }, cropped, SAVED), SIG);
+        }
+        return ASCIISEND('DRAW', { OBJECTS: orders, ROOT: rootid === null ? 'body' : rootid })
+          .then(function (REPLY) {
+            return wrapblockresult(ASCIIBIND(plan, placed, layered, CENSUS, {
+              COUNT: (REPLY && typeof REPLY.COUNT === 'number') ? REPLY.COUNT : orders.length,
+              ORDERS: orders
+            }, cropped, SAVED), SIG);
+          });
+      });
     });
   };
   return innerfn;
 }
 
-objectblock('asciilayout', ['objects','id','design','bounds','cells','relations','draw'], { objects: 'array', id: 'string', design: 'object' }, compileasciilayoutblock);
+objectblock('asciilayout', ['objects','id','design','bounds','cells','relations','draw','context'], { objects: 'array', id: 'string', design: 'object' }, compileasciilayoutblock);
+
+function asciistoreload() {
+  return asciistoresend('LIST', { PREFIX: ASCIISTOREPREFIX }).then(function (REPLY) {
+    var keys = (REPLY && Array.isArray(REPLY.RESULT)) ? REPLY.RESULT : [];
+    return Promise.all(keys.map(function (K) {
+      return asciistoresend('RESTORE', { KEY: K }).then(function (R) {
+        var VALUE = (R && R.RESULT !== undefined) ? R.RESULT : null;
+        return (VALUE && VALUE.ID !== undefined && VALUE.ID !== null) ? VALUE : null;
+      });
+    })).then(function (records) {
+      return records.filter(function (REC) { return REC !== null; });
+    });
+  });
+}
+
+function asciistreeroot(RECORDS, ROOTID) {
+  var byid = {};
+  RECORDS.forEach(function (REC) {
+    var key = asciiname(REC.ID);
+    if (!byid[key]) byid[key] = REC;
+  });
+  var order = Object.keys(byid);
+  var i = 0;
+  while (i < order.length) {
+    var node = byid[order[i]];
+    node.CHILDREN = [];
+    i = i + 1;
+  }
+  var roots = [];
+  i = 0;
+  while (i < order.length) {
+    var cand = byid[order[i]];
+    var parent = cand.PARENTID ? byid[asciiname(cand.PARENTID)] : null;
+    if (parent !== null && parent !== cand) parent.CHILDREN.push(cand);
+    else roots.push(cand);
+    i = i + 1;
+  }
+  var j = 0;
+  while (j < roots.length) {
+    if (asciiname(roots[j].ID) === String(ROOTID)) return roots[j];
+    j = j + 1;
+  }
+  var k = 0;
+  while (k < order.length) {
+    if (asciiname(order[k]) === String(ROOTID)) return byid[order[k]];
+    k = k + 1;
+  }
+  return null;
+}
+
+function relayoutplan(RECORDS, ROOTID, CENSUSOF) {
+  var root = asciistreeroot(RECORDS, ROOTID);
+  if (root === null) return Promise.resolve({ NODES: [], ORDERS: [], ROOT: ROOTID, MISSING: 'no-stored-layout' });
+  var nodes = [];
+  function visit(NODE, DEPTH) {
+    nodes.push({ NODE: NODE, DEPTH: DEPTH });
+    var kids = Array.isArray(NODE.CHILDREN) ? NODE.CHILDREN : [];
+    var i = 0;
+    while (i < kids.length) { visit(kids[i], DEPTH + 1); i = i + 1; }
+    return null;
+  }
+  visit(root, 0);
+  function step(i, acc) {
+    if (i >= nodes.length) {
+      var kept = acc.reduce(function (SUM, E) { return SUM + (E.CANDIDATE === 'sheet' ? 2 : (E.CANDIDATE === 'scaled' ? 1 : 0)); }, 0);
+      return { NODES: acc, ORDERS: acc.reduce(function (OUT, E) { return OUT.concat(E.ORDERS); }, []), ROOT: ROOTID, RESPECTED: kept };
+    }
+    var entry = nodes[i];
+    return CENSUSOF(entry.NODE.ID).then(function (BOX) {
+      var FRAME = (BOX && BOX.WIDTH > 0 && BOX.HEIGHT > 0)
+        ? { left: 0, top: 0, right: Math.round(BOX.WIDTH), bottom: Math.round(BOX.HEIGHT) }
+        : (entry.NODE.FRAME || null);
+      var orders = [];
+      var candidate = 'skipped';
+      if (FRAME !== null && typeof entry.NODE.SHEET === 'string' && entry.NODE.SHEET.length > 0) {
+        try {
+          var plan = asciiplan(entry.NODE.SHEET, (entry.NODE.CELLS || []).map(function (c) { return c.ID; }), FRAME, { rectify: 'container' }, BOX && BOX.VIEWPORT ? BOX.VIEWPORT : null);
+          orders = asciiorders(asciiplace((entry.NODE.CELLS || []).map(function (c) { return { ID: c.ID, Z: c.Z }; }), plan), plan, entry.NODE.ID, null);
+          candidate = plan.TOKENS.length >= (entry.NODE.CELLS || []).length ? 'sheet' : 'scaled';
+        } catch (E) {
+          var oldcells = entry.NODE.CELLS || [];
+          if (entry.NODE.FRAME && entry.NODE.FRAME.right > 0) {
+            var SX = (FRAME.right - FRAME.left) / (entry.NODE.FRAME.right - entry.NODE.FRAME.left);
+            var SY = (FRAME.bottom - FRAME.top) / (entry.NODE.FRAME.bottom - entry.NODE.FRAME.top);
+            orders = oldcells.map(function (c) {
+              return { ID: c.ID, PARENT: entry.NODE.ID, X: Math.round(FRAME.left + (c.X - entry.NODE.FRAME.left) * SX),
+                Y: Math.round(FRAME.top + (c.Y - entry.NODE.FRAME.top) * SY),
+                WIDTH: Math.round(c.WIDTH * SX), HEIGHT: Math.round(c.HEIGHT * SY), Z: c.Z || 0 };
+            });
+            candidate = 'scaled';
+          }
+        }
+      }
+      return step(i + 1, acc.concat([{ ID: entry.NODE.ID, DEPTH: entry.NODE.DEPTH, CANDIDATE: candidate, FRAME: FRAME, ORDERS: orders }]));
+    });
+  }
+  return step(0, []);
+}
+
+function relayoutchoice(RECORD, MEASURED, FITTED, CROPSFIT, CROPSOWN) {
+  var T = ltableau('relayout:' + asciiname(RECORD.ID));
+  T = ltobject(T, asciiname(RECORD.ID), {
+    measured: { WIDTH: MEASURED.BOX ? MEASURED.BOX.WIDTH : 0, HEIGHT: MEASURED.BOX ? MEASURED.BOX.HEIGHT : 0 },
+    cropsfit: CROPSFIT,
+    cropsown: CROPSOWN
+  });
+  ['fitted', 'own'].forEach(function (MODE) {
+    T = ltcandidate(T, asciiname(RECORD.ID), MODE, {
+      honoursparent: MODE === 'fitted' ? 1 : 0,
+      honoursself: 1,
+      nocrop: MODE === 'fitted' ? (CROPSFIT === 0 ? 1 : 0) : (CROPSOWN === 0 ? 1 : 0)
+    });
+  });
+  T = ltall(T, asciiname(RECORD.ID), function (CANDIDATE, SUBJECT) {
+    if (CANDIDATE.NAME !== 'fitted') return true;
+    return SUBJECT.measured.WIDTH > 0 && SUBJECT.measured.HEIGHT > 0;
+  });
+  T = ltprefer(T, asciiname(RECORD.ID), 'honours-parent', 4, function (CANDIDATE) { return CANDIDATE.NAME === 'fitted' ? 1 : 0; });
+  T = ltprefer(T, asciiname(RECORD.ID), 'honours-self', 2, function () { return 1; });
+  T = ltprefer(T, asciiname(RECORD.ID), 'nocrop', 3, function (CANDIDATE, SUBJECT) {
+    var crops = CANDIDATE.NAME === 'fitted' ? SUBJECT.cropsfit : SUBJECT.cropsown;
+    return crops === 0 ? 1 : 0;
+  });
+  var SOLVED = ltsolve(T);
+  return SOLVED.picks[asciiname(RECORD.ID)] || 'own';
+}
+
+function relayoutreconcile(RECORD, ASSIGNED, CENSUSOF, DEPTH, OUT, STATS) {
+  var assignedbox = (ASSIGNED && ASSIGNED.WIDTH > 0 && ASSIGNED.HEIGHT > 0) ? ASSIGNED : null;
+  return relayoutentryat(RECORD, assignedbox, CENSUSOF).then(function (ENTRY) {
+    ENTRY.DEPTH = DEPTH;
+    var chosen = { ENTRY: ENTRY, ORDERS: ENTRY.ORDERS, MODE: assignedbox === null ? 'measured' : 'fitted' };
+    if (assignedbox !== null) {
+      var ownentry = relayoutentry(RECORD, ENTRY.BOX);
+      var fitcrop = asciicropreport(ownentry.PLACED, (RECORD.CELLS || []).map(function (C) {
+        return { ID: asciiname(C.ID), SCROLLHEIGHT: C.HEIGHT, HEIGHT: C.HEIGHT };
+      }));
+      var fittedcrop = asciicropreport(ENTRY.PLACED, (RECORD.CELLS || []).map(function (C) {
+        return { ID: asciiname(C.ID), SCROLLHEIGHT: C.HEIGHT, HEIGHT: C.HEIGHT };
+      }));
+      STATS.LAYOUTS = STATS.LAYOUTS + 1;
+      var decision = relayoutchoice(RECORD, ENTRY, ownentry, fittedcrop.length, fitcrop.length);
+      if (decision === 'own') {
+        chosen = { ENTRY: ownentry, ORDERS: ownentry.ORDERS, MODE: 'own' };
+        STATS.OVERRULED = STATS.OVERRULED + 1;
+      } else {
+        chosen = { ENTRY: ENTRY, ORDERS: ENTRY.ORDERS, MODE: 'fitted' };
+        STATS.HONOURED = STATS.HONOURED + 1;
+      }
+      STATS.CROPS = STATS.CROPS + (chosen.MODE === 'own' ? fitcrop.length : fittedcrop.length);
+    } else {
+      STATS.LAYOUTS = STATS.LAYOUTS + 1;
+      STATS.CROPS = STATS.CROPS + asciicropreport(ENTRY.PLACED, (RECORD.CELLS || []).map(function (C) {
+        return { ID: asciiname(C.ID), SCROLLHEIGHT: C.HEIGHT, HEIGHT: C.HEIGHT };
+      })).length;
+    }
+    OUT.push(chosen);
+    var slots = {};
+    (chosen.ORDERS || []).forEach(function (ORDER) {
+      slots[asciiname(ORDER.ID)] = { WIDTH: ORDER.WIDTH, HEIGHT: ORDER.HEIGHT, X: ORDER.X, Y: ORDER.Y };
+    });
+    var kids = Array.isArray(RECORD.CHILDREN) ? RECORD.CHILDREN : [];
+    var i = 0;
+    function walk(ACC) {
+      if (i >= kids.length) return Promise.resolve(ACC);
+      var kid = kids[i];
+      i = i + 1;
+      return relayoutreconcile(kid, slots[asciiname(kid.ID)] || null, CENSUSOF, DEPTH + 1, ACC, STATS).then(function () {
+        return walk(ACC);
+      });
+    }
+    return walk(OUT).then(function () { return OUT; });
+  });
+}
+
+function relayoutstream(RECORDS, ROOTID, CENSUSOF) {
+  var root = asciistreeroot(RECORDS, ROOTID);
+  if (root === null) {
+    return Promise.resolve({ NODES: [], ORDERS: [], ROOT: ROOTID, STATS: { layouts: 0, honoured: 0, overruled: 0, crops: 0 }, MISSING: 'no-stored-layout' });
+  }
+  var OUT = [];
+  var STATS = { layouts: 0, honoured: 0, overruled: 0, crops: 0 };
+  return relayoutreconcile(root, null, CENSUSOF, 0, OUT, STATS).then(function (NODES) {
+    var stream = [];
+    NODES.forEach(function (CHOSEN) {
+      (CHOSEN.ORDERS || []).forEach(function (ORDER) { stream.push(ORDER); });
+    });
+    return {
+      NODES: NODES.map(function (CHOSEN) {
+        return { ID: asciiname(CHOSEN.ENTRY.RECORD.ID), DEPTH: CHOSEN.ENTRY.DEPTH, MODE: CHOSEN.MODE, CELLS: (CHOSEN.ORDERS || []).length };
+      }),
+      ORDERS: stream,
+      ROOT: ROOTID,
+      STATS: STATS
+    };
+  });
+}
+
+function compilerelayoutblock(MERGED, ID, SIG, INHERITEDPROPERTIES) {
+  if (INHERITEDPROPERTIES === undefined) INHERITEDPROPERTIES = {};
+  var PROPS = (MERGED && MERGED.command && MERGED.command.properties) ? MERGED.command.properties : {};
+  var innerfn = function (env) {
+    var target = OPTIONVALUE(PROPS.id === undefined ? 'approot' : PROPS.id, env, SIG);
+    var rootid = (target && typeof target === 'object' && target.id) ? String(target.id) : String(target || 'approot');
+    var censusof = function (OID) {
+      return ASCIICENSUSOF({ FORM: 'element', SUBJECT: OID, ERROR: null }).then(function (CENSUS) {
+        var rec = (CENSUS && CENSUS.CONTENT) ? CENSUS.CONTENT : null;
+        return rec ? { WIDTH: Number(rec.CLIENTWIDTH || rec.WIDTH || 0), HEIGHT: Number(rec.CLIENTHEIGHT || rec.HEIGHT || 0), VIEWPORT: (CENSUS && CENSUS.VIEWPORT) || null } : { WIDTH: 0, HEIGHT: 0, VIEWPORT: null };
+      }).catch(function () { return { WIDTH: 0, HEIGHT: 0, VIEWPORT: null }; });
+    };
+    var wantsreset = OPTIONVALUE(PROPS.reset === undefined ? false : PROPS.reset, env, SIG) === true;
+    var start = wantsreset === true ? asciistoreclear().then(function () { return []; }) : asciistoreload();
+    return start.then(function (records) {
+      return relayoutstream(records, rootid, censusof);
+    }).then(function (PLANNED) {
+      if (PLANNED.ORDERS.length === 0) {
+        return wrapblockresult({ relayoutroot: PLANNED.ROOT, relayouthistory: PLANNED.NODES, relayoutorders: [], relayoutreport: { stats: PLANNED.STATS, nodes: PLANNED.NODES.length, missing: PLANNED.MISSING || null } }, SIG);
+      }
+      return ASCIISEND('DRAW', { OBJECTS: PLANNED.ORDERS, ROOT: 'body' }).then(function (REPLY) {
+        return wrapblockresult({
+          relayoutroot: PLANNED.ROOT,
+          relayouthistory: PLANNED.NODES,
+          relayoutorders: PLANNED.ORDERS,
+          relayoutreport: {
+            stats: PLANNED.STATS,
+            nodes: PLANNED.NODES.length,
+            orders: PLANNED.ORDERS.length,
+            drawn: (REPLY && typeof REPLY.COUNT === 'number') ? REPLY.COUNT : PLANNED.ORDERS.length
+          }
+        }, SIG);
+      });
+    });
+  };
+  return innerfn;
+}
+
+function asciistoreclear() {
+  return asciistoresend('LIST', { PREFIX: ASCIISTOREPREFIX }).then(function (REPLY) {
+    var keys = (REPLY && Array.isArray(REPLY.RESULT)) ? REPLY.RESULT : [];
+    return Promise.all(keys.map(function (K) { return asciistoresend('DELETE', { KEY: K }); })).then(function () {
+      return { REMOVED: keys.length };
+    });
+  });
+}
+
+objectblock('relayout', ['id','viewport','reset'], { id: 'string' }, compilerelayoutblock);
 
 var OPTIMIZERBLOCK = { current: Object.freeze({}) };
+
+function relayoutmeasure(CENSUSOF, ID) {
+  return CENSUSOF(ID).then(function (BOX) {
+    return BOX || { WIDTH: 0, HEIGHT: 0, VIEWPORT: null };
+  });
+}
+
+function relayoutentry(RECORD, BOX) {
+  var ids = (Array.isArray(RECORD.CELLS) ? RECORD.CELLS : []).map(function (C) { return asciiname(C.ID); });
+  var frame = (BOX.WIDTH > 0 && BOX.HEIGHT > 0)
+    ? { left: 0, top: 0, right: Math.round(BOX.WIDTH), bottom: Math.round(BOX.HEIGHT) }
+    : (RECORD.FRAME || null);
+  if (frame === null || ids.length === 0 || typeof RECORD.SHEET !== 'string' || RECORD.SHEET.length === 0) {
+    return { RECORD: RECORD, IDS: ids, BOX: BOX, PLAN: null, PLACED: [], ORDERS: [] };
+  }
+  var plan = null;
+  var placed = null;
+  try {
+    plan = asciiplan(RECORD.SHEET, ids, frame, { rectify: 'container' }, BOX.VIEWPORT || null);
+    placed = asciiplace(RECORD.CELLS.map(function (C) { return { ID: asciiname(C.ID), Z: C.Z, WIDTH: C.WIDTH, HEIGHT: C.HEIGHT }; }), plan);
+  } catch (E) {
+    return { RECORD: RECORD, IDS: ids, BOX: BOX, PLAN: null, PLACED: [], ORDERS: [], ERROR: E.message || String(E) };
+  }
+  return {
+    RECORD: RECORD, IDS: ids, BOX: BOX, PLAN: plan, PLACED: placed,
+    ORDERS: asciiorders(placed, plan, asciiname(RECORD.ID), BOX.VIEWPORT || null)
+  };
+}
+
+function relayoutframeof(ENTRY, ASSIGNED) {
+  if (ASSIGNED === null || ASSIGNED === undefined) return ENTRY.BOX;
+  return { WIDTH: Math.round(ASSIGNED.WIDTH), HEIGHT: Math.round(ASSIGNED.HEIGHT), VIEWPORT: ENTRY.BOX.VIEWPORT || null };
+}
+
+function relayoutentryat(RECORD, ASSIGNED, CENSUSOF) {
+  if (ASSIGNED !== null && ASSIGNED !== undefined && ASSIGNED.WIDTH > 0 && ASSIGNED.HEIGHT > 0) {
+    return Promise.resolve(optimizerapply('relayoutfit', RECORD, { width: ASSIGNED.WIDTH, height: ASSIGNED.HEIGHT, viewport: null }, null));
+  }
+  return relayoutmeasure(CENSUSOF, RECORD.ID).then(function (BOX) { return relayoutentry(RECORD, BOX); });
+}
+
+function relayouttranslate(ROOT, CENSUSOF, ASSIGNED, DEPTH) {
+  var record = ROOT;
+  return relayoutentryat(record, ASSIGNED, CENSUSOF).then(function (ENTRY) {
+    ENTRY.DEPTH = DEPTH;
+    var kids = Array.isArray(record.CHILDREN) ? record.CHILDREN : [];
+    var assigned = {};
+    (ENTRY.ORDERS || []).forEach(function (ORDER) {
+      assigned[asciiname(ORDER.ID)] = { WIDTH: ORDER.WIDTH, HEIGHT: ORDER.HEIGHT, X: ORDER.X, Y: ORDER.Y };
+    });
+    var i = 0;
+    var walk = Promise.resolve([]);
+    function next(ACC) {
+      if (i >= kids.length) return Promise.resolve(ACC);
+      var kid = kids[i];
+      i = i + 1;
+      return relayouttranslate(kid, CENSUSOF, assigned[asciiname(kid.ID)] || null, DEPTH + 1).then(function (DEEPER) {
+        return next(ACC.concat(DEEPER));
+      });
+    }
+    return walk.then(function () { return next([ENTRY]); });
+  });
+}
+
+function relayoutfit(ENTRY, WIDTH, HEIGHT) {
+  if (ENTRY.PLAN === null || WIDTH <= 0 || HEIGHT <= 0) return [];
+  var ids = ENTRY.IDS;
+  var plan = asciiplan(ENTRY.RECORD.SHEET, ids, { left: 0, top: 0, right: Math.round(WIDTH), bottom: Math.round(HEIGHT) }, { rectify: 'container' }, ENTRY.BOX.VIEWPORT || null);
+  var placed = asciiplace((ENTRY.RECORD.CELLS || []).map(function (C) { return { ID: asciiname(C.ID), Z: C.Z, WIDTH: C.WIDTH, HEIGHT: C.HEIGHT }; }), plan);
+  return { PLAN: plan, ORDERS: asciiorders(placed, plan, asciiname(ENTRY.RECORD.ID), ENTRY.BOX.VIEWPORT || null) };
+}
 
 function optimizertype(NAME, SPEC) {
   if (typeof NAME !== 'string' || NAME.length === 0) throw new Error('[optimizertype] NAME must be a non-empty string');
@@ -8595,6 +8928,15 @@ optimizertype('layoutrectify', {
   apply: function (SUBJECT, args, sc) {
     var NORMALISED = args.normalised || {};
     return layoutpassonce(SUBJECT, NORMALISED);
+  }
+});
+
+optimizertype('relayoutfit', {
+  domain: 'layout', actor: 'LAYOUTACTOR', commands: { apply: 'relayout' },
+  params: blockparams('object', ['width', 'height', 'viewport'], { width: 'number', height: 'number', viewport: 'object' }),
+  apply: function (RECORD, args) {
+    var entry = relayoutentry(RECORD, { WIDTH: args.width, HEIGHT: args.height, VIEWPORT: args.viewport || null });
+    return Object.assign({}, entry, { FITTO: { WIDTH: args.width, HEIGHT: args.height } });
   }
 });
 
