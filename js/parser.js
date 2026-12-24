@@ -3894,6 +3894,36 @@ function createpersistentelementwrapper(compiledelement, elementdef, stagepath, 
         });
         var mapped = mapoutputs(carriershape, demandkeys);
         Object.keys(mapped).forEach(function(k) { execenv[k] = mapped[k]; });
+        var WATCHSLICE = (typeof READWORLDMAP === 'function') ? (READWORLDMAP('WATCH.' + pipelinename) || {}) : {};
+        var WKEYS = Object.keys(WATCHSLICE);
+        var WI = 0;
+        while (WI < WKEYS.length) {
+          var WNAME = WKEYS[WI];
+          if (Object.prototype.hasOwnProperty.call(mapped, WNAME) && typeof exchange === 'function') {
+            var WXWANT = mapped[WNAME] === true;
+            var WXPATH = 'WATCH.' + pipelinename + '.' + WNAME;
+            (function(PATH, WANT, RETRY) {
+              var ASSERT = function() {
+                Promise.resolve(exchange('WORLDMAPACTOR', 'UPDATE', { UPDATES: [{ PATH: PATH, VALUE: WANT }] }, 2000, 'RESPONSE'))
+                  .then(function() {
+                    return exchange('WORLDMAPACTOR', 'GETWORLDMAP', {}, 2000, 'RESPONSE');
+                  })
+                  .then(function(CONFIRMED) {
+                    var CUR = undefined;
+                    try {
+                      var PNAME = PATH.split('.')[1];
+                      var VNAME = PATH.split('.')[2];
+                      CUR = (CONFIRMED && CONFIRMED.WATCH && CONFIRMED.WATCH[PNAME]) ? CONFIRMED.WATCH[PNAME][VNAME] : undefined;
+                    } catch (e) { CUR = undefined; }
+                    if (CUR !== WANT && RETRY > 0) { ASSERT(); return; }
+                  })
+                  .catch(function() { });
+              };
+              ASSERT();
+            })(WXPATH, WXWANT, 4);
+          }
+          WI = WI + 1;
+        }
         logdebug(blockcompilerstate, '[BLOCKCOMPILER]', 'element completed:', elementid, 'pipeline:', pipelinename);
         return result;
       })
@@ -5099,7 +5129,8 @@ function registereventstage(stage, pipelinename, stagepath, env, options) {
   } else if (CONTROL.variable !== undefined && CONTROL.variable !== null) {
     TRIGGER = Object.freeze({
       KIND: 'variable', VARIABLE: String(CONTROL.variable),
-      CONDITION: CONTROL.condition || null, DELAY: CONTROL.delay || null
+      INTERVAL: (typeof CONTROL.interval === 'number' && CONTROL.interval > 0) ? CONTROL.interval : null,
+      TIMEOUT: null
     });
   } else {
     var sourceid = CONTROL.sourceid;
@@ -5127,10 +5158,19 @@ function registereventstage(stage, pipelinename, stagepath, env, options) {
     OPTIONS: options || {}
   };
 
-  var MESSAGE = (TRIGGER.KIND === 'variable') ? 'REGISTERVARIABLEMONITOR' : 'REGISTEREVENTLISTENER';
+  var MESSAGE = (TRIGGER.KIND === 'variable') ? 'WATCHVARIABLE' : 'REGISTEREVENTLISTENER';
   if (TRIGGER.KIND === 'variable') {
+    if (typeof SENDINSTRUCTION === 'function') {
+      var SLOTFN = (function (PNAME, VNAME) {
+        return function (WORLD) {
+          var EXIST = (WORLD && WORLD.WATCH && WORLD.WATCH[PNAME]) ? WORLD.WATCH[PNAME][VNAME] : undefined;
+          if (EXIST !== undefined) return WORLD;
+          return (typeof SETINPATH === 'function') ? SETINPATH(WORLD, 'WATCH.' + PNAME + '.' + VNAME, false) : WORLD;
+        };
+      })(String(pipelinename), String(TRIGGER.VARIABLE));
+      SENDINSTRUCTION('WORLDMAPACTOR', 'UPDATEFN', { FN: SLOTFN }, GENERATETAG(), 'BLOCKCOMPILER');
+    }
     payload.VARIABLE = TRIGGER.VARIABLE;
-    payload.CONDITION = TRIGGER.CONDITION;
     payload.INTERVAL = TRIGGER.INTERVAL;
     payload.TIMEOUT = TRIGGER.TIMEOUT;
   }
@@ -7141,9 +7181,11 @@ function TRIGGERVALUECOMPILER(MERGED, ID, SIG, INHERITED) {
   if (typeof VARIABLE !== 'string' || VARIABLE.length === 0) {
     throw TRIGGERFAIL('value', 'variable must be a non-empty string');
   }
-  var CONDITION = MERGED.condition;
-  if (CONDITION !== undefined && typeof CONDITION !== 'function') {
-    throw TRIGGERFAIL('value', 'condition must be a function (value, env) => boolean');
+  if (!/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(VARIABLE)) {
+    throw TRIGGERFAIL('value', 'variable must be a plain identifier naming a watched boolean, got: ' + VARIABLE);
+  }
+  if (MERGED.condition !== undefined && MERGED.condition !== null) {
+    throw TRIGGERFAIL('value', 'a value trigger tests only the watched boolean; compute expressions in fn blocks that output it under the variable name');
   }
   if (typeof MERGED.interval !== 'number' || !isFinite(MERGED.interval) || MERGED.interval <= 0) {
     throw TRIGGERFAIL('value', 'interval is required and must be a finite number > 0');
@@ -7153,7 +7195,6 @@ function TRIGGERVALUECOMPILER(MERGED, ID, SIG, INHERITED) {
   }
   var SPEC = Object.freeze({
     KIND: 'variable', VARIABLE: VARIABLE,
-    CONDITION: CONDITION || null,
     INTERVAL: MERGED.interval,
     TIMEOUT: (MERGED.timeout === undefined) ? null : MERGED.timeout
   });
@@ -7166,7 +7207,7 @@ objectblock('triggerwindow', ['event'], { event: 'string' }, TRIGGERWINDOWCOMPIL
 objectblock('triggerlocation', [], {}, TRIGGERLOCATIONCOMPILER);
 objectblock('triggerviewport', ['minwidthdelta','minheightdelta'], { minwidthdelta: 'number', minheightdelta: 'number' }, TRIGGERVIEWPORTCOMPILER);
 objectblock('triggertime', ['delay','repeat'], { delay: 'number', repeat: 'boolean' }, TRIGGERTIMECOMPILER);
-objectblock('triggervalue', ['variable','condition','interval','timeout'], { variable: 'string', condition: 'function', interval: 'number', timeout: 'number' }, TRIGGERVALUECOMPILER);
+objectblock('triggervalue', ['variable','interval','timeout'], { variable: 'string', interval: 'number', timeout: 'number' }, TRIGGERVALUECOMPILER);
 
 function PATHLIKE(VALUE) {
   var ALLOWED = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-[]'\"";

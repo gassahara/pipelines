@@ -598,111 +598,138 @@ function EVENTHANDLER_UNREGISTERTRIGGER(ENV, ARGS) {
 REGISTERACTORMESSAGE('EVENTACTOR', REGISTEREVENTLISTENERTYPE, EVENTHANDLER_REGISTEREVENTLISTENER);
 REGISTERACTORMESSAGE('EVENTACTOR', UNREGISTERTRIGGERTYPE, EVENTHANDLER_UNREGISTERTRIGGER);
 
-var REGISTERVARIABLEMONITORTYPE = messagetype('REGISTERVARIABLEMONITOR', {
+var WATCHVARIABLETYPE = messagetype('WATCHVARIABLE', {
   PIPELINEID: stringtype(),
   STAGEID: stringtype(),
   STAGEPATH: optionaltype(arraytype()),
-  SOURCEID: optionaltype(stringtype()),
-  EVENT: optionaltype(stringtype()),
   TRIGGER: optionaltype(anytype()),
   CONTROL: optionaltype(anytype()),
-  ELEMENTS: optionaltype(arraytype()),
-  BRIEFCASE: optionaltype(objecttype()),
   OPTIONS: optionaltype(objecttype()),
   STAGE: optionaltype(anytype()),
   ENV: optionaltype(anytype()),
   VARIABLE: optionaltype(stringtype()),
-  CONDITION: optionaltype(anytype()),
   INTERVAL: optionaltype(anytype()),
-  TIMEOUT: optionaltype(anytype()),
-  READ: optionaltype(anytype())
+  TIMEOUT: optionaltype(anytype())
 });
 
-function VARIABLEVALUEOF(SNAPSHOT, VARIABLE) {
-  if (typeof compilepathaccessor === 'function') return compilepathaccessor(VARIABLE)(SNAPSHOT);
-  return SNAPSHOT ? SNAPSHOT[VARIABLE] : undefined;
+var VARIABLEWATCHES = {};
+
+function WXWATCHKEY(PIPELINEID, VARIABLE) {
+  return String(PIPELINEID) + '\u0001' + String(VARIABLE);
 }
 
-function VARIABLECONDITIONMET(CONDITION, VALUE, SNAPSHOT) {
-  if (typeof CONDITION === 'function') return CONDITION(VALUE, SNAPSHOT) === true;
-  if (CONDITION === null || CONDITION === undefined) return VALUE !== undefined && VALUE !== null && VALUE !== false;
-  if (typeof CONDITION === 'string') return String(VALUE) === CONDITION;
-  return VALUE === CONDITION;
+function WXFIREWATCHERS(W) {
+  var KEYS = Object.keys(W.WATCHERS);
+  var KI = 0;
+  while (KI < KEYS.length) {
+    var REC = W.WATCHERS[KEYS[KI]];
+    if (REC && REC.CANCELLED !== true) {
+      REC.FIRECOUNT = (REC.FIRECOUNT || 0) + 1;
+      TRIGGERFIRE(REC, { KIND: 'variable', TYPE: 'variable', VARIABLE: W.VARIABLE, TIMESTAMP: Date.now() });
+    }
+    KI = KI + 1;
+  }
 }
 
-function EVENTHANDLER_REGISTERVARIABLEMONITOR(ENV, ARGS) {
+function WXSWEEP(W) {
+  W.TIMER = null;
+  var NOWMS = Date.now();
+  var LIVE = {};
+  var ANYLIVE = false;
+  var IDS = Object.keys(W.WATCHERS);
+  var II = 0;
+  while (II < IDS.length) {
+    var CAND = W.WATCHERS[IDS[II]];
+    if (CAND && CAND.CANCELLED !== true && (CAND.EXPIRES === null || NOWMS < CAND.EXPIRES)) {
+      LIVE[IDS[II]] = CAND;
+      ANYLIVE = true;
+    }
+    II = II + 1;
+  }
+  W.WATCHERS = LIVE;
+  if (ANYLIVE !== true) {
+    if (VARIABLEWATCHES[W.KEY] === W) delete VARIABLEWATCHES[W.KEY];
+    return;
+  }
+  try {
+    var WORLD = EVENTWORLDSNAPSHOT.current;
+    var WATCH = (WORLD && WORLD.WATCH && typeof WORLD.WATCH === 'object' && WORLD.WATCH[W.PIPELINEID] && typeof WORLD.WATCH[W.PIPELINEID] === 'object') ? WORLD.WATCH[W.PIPELINEID] : null;
+    if (WATCH && WATCH[W.VARIABLE] === true) {
+      var SLOT = 'WATCH.' + W.PIPELINEID + '.' + W.VARIABLE;
+      if (typeof exchange === 'function') {
+        var WXCONSUME = function(RETRY) {
+          Promise.resolve(exchange('WORLDMAPACTOR', 'UPDATE', { UPDATES: [{ PATH: SLOT, VALUE: false }] }, 2000, 'RESPONSE'))
+            .then(function() {
+              return exchange('WORLDMAPACTOR', 'GETWORLDMAP', {}, 2000, 'RESPONSE');
+            })
+            .then(function(CONFIRMED) {
+              var WSLOT = CONFIRMED && CONFIRMED.WATCH ? CONFIRMED.WATCH[W.PIPELINEID] : null;
+              var CV = (WSLOT && typeof WSLOT === 'object') ? WSLOT[W.VARIABLE] : undefined;
+              if (CV === true && RETRY > 0) { WXCONSUME(RETRY - 1); return; }
+              if (CV !== true) WXFIREWATCHERS(W);
+            })
+            .catch(function() { });
+        };
+        WXCONSUME(4);
+      } else {
+        if (typeof SENDINSTRUCTION === 'function') {
+          SENDINSTRUCTION('WORLDMAPACTOR', 'UPDATE', { UPDATES: [{ PATH: SLOT, VALUE: false }] }, GENERATETAG(), 'EVENTACTOR');
+        }
+        WXFIREWATCHERS(W);
+      }
+    }
+  } catch (sweeperr) { }
+  if (VARIABLEWATCHES[W.KEY] === W && W.TIMER === null) {
+    W.TIMER = setTimeout(function() { WXSWEEP(W); }, W.INTERVAL);
+  }
+}
+
+function EVENTHANDLER_WATCHVARIABLE(ENV, ARGS) {
   var NEXTENV = ENSUREEVENTSLICE(ENV);
-  var EVENTSLICE = NEXTENV.events;
-  if (!EVENTSLICE.TRIGGERS) EVENTSLICE.TRIGGERS = CREATETRIGGERREGISTRY();
-  if (!EVENTSLICE.MONITORS) EVENTSLICE.MONITORS = {};
   var TRIGGER = (ARGS.TRIGGER && typeof ARGS.TRIGGER === 'object') ? ARGS.TRIGGER : {};
   var VARIABLE = (typeof ARGS.VARIABLE === 'string' && ARGS.VARIABLE.length > 0)
     ? ARGS.VARIABLE
-    : ((typeof TRIGGER.VARIABLE === 'string' && TRIGGER.VARIABLE.length > 0) ? TRIGGER.VARIABLE : (ARGS.SOURCEID || ''));
-  var CONDITION = (ARGS.CONDITION !== undefined && ARGS.CONDITION !== null) ? ARGS.CONDITION : (TRIGGER.CONDITION || null);
+    : ((typeof TRIGGER.VARIABLE === 'string' && TRIGGER.VARIABLE.length > 0) ? TRIGGER.VARIABLE : '');
   var INTERVAL = (typeof ARGS.INTERVAL === 'number' && ARGS.INTERVAL > 0)
     ? ARGS.INTERVAL
     : ((typeof TRIGGER.INTERVAL === 'number' && TRIGGER.INTERVAL > 0) ? TRIGGER.INTERVAL : null);
   var TIMEOUT = (typeof ARGS.TIMEOUT === 'number' && ARGS.TIMEOUT > 0)
     ? ARGS.TIMEOUT
     : ((typeof TRIGGER.TIMEOUT === 'number' && TRIGGER.TIMEOUT > 0) ? TRIGGER.TIMEOUT : null);
-  var READ = (typeof ARGS.READ === 'function') ? ARGS.READ : null;
-  if (!VARIABLE) return { ENV: NEXTENV, RESPONSE: { error: '[registervariablemonitor] variable name required' } };
-  if (INTERVAL === null) return { ENV: NEXTENV, RESPONSE: { error: '[registervariablemonitor] interval is required' } };
+  var PIPELINEID = (typeof ARGS.PIPELINEID === 'string' && ARGS.PIPELINEID.length > 0) ? ARGS.PIPELINEID : '';
+  if (!VARIABLE) return { ENV: NEXTENV, RESPONSE: { error: '[watchvariable] variable name required' } };
+  if (INTERVAL === null) return { ENV: NEXTENV, RESPONSE: { error: '[watchvariable] interval is required' } };
+  if (!PIPELINEID) return { ENV: NEXTENV, RESPONSE: { error: '[watchvariable] pipeline id required' } };
 
   OBSERVEWORLDMAPONCE();
   var KEY = TRIGGERKEY(ARGS.PIPELINEID, ARGS.STAGEID, ARGS.CONTROL && ARGS.CONTROL.trigger && ARGS.CONTROL.trigger.id ? ARGS.CONTROL.trigger.id : ARGS.STAGEID);
-  var PREVIOUS = GETTRIGGERMAP(EVENTSLICE.TRIGGERS)[KEY] || null;
-  if (PREVIOUS && typeof PREVIOUS.CANCEL === 'function') PREVIOUS.CANCEL();
-  var RECORD = {
-    KEY: KEY, PIPELINEID: ARGS.PIPELINEID, STAGEID: ARGS.STAGEID, STAGEPATH: ARGS.STAGEPATH || [],
-    KIND: 'variable', VARIABLE: VARIABLE, EVENT: 'variable', SOURCEID: VARIABLE, DOMEVENT: null,
-    STAGE: (ARGS.STAGE && typeof ARGS.STAGE === 'object') ? ARGS.STAGE : {},
-    OPTIONS: ARGS.OPTIONS || {}, FIRECOUNT: 0, FIRED: false, LASTVALUE: null,
-    INTERVAL: INTERVAL, TIMEOUT: TIMEOUT, TIMER: null, CANCELLED: false,
-    EXPIRES: (TIMEOUT === null) ? null : (Date.now() + TIMEOUT)
-  };
-  RECORD.CANCEL = function() {
-    RECORD.CANCELLED = true;
-    if (RECORD.TIMER !== null) { clearTimeout(RECORD.TIMER); RECORD.TIMER = null; }
-    if (typeof UNREGISTERTRIGGER === 'function') UNREGISTERTRIGGER(EVENTSLICE.TRIGGERS, KEY);
-  };
+  var WKEY = WXWATCHKEY(PIPELINEID, VARIABLE);
+  var W = VARIABLEWATCHES[WKEY];
+  if (!W) {
+    W = { KEY: WKEY, PIPELINEID: PIPELINEID, VARIABLE: VARIABLE, INTERVAL: INTERVAL, TIMER: null, WATCHERS: {} };
+    VARIABLEWATCHES[WKEY] = W;
+  } else {
+    if (INTERVAL < W.INTERVAL) W.INTERVAL = INTERVAL;
+    var OLDA = W.WATCHERS[KEY];
+    if (OLDA) OLDA.CANCELLED = true;
+  }
 
-  var TICK = function() {
-    RECORD.TIMER = null;
-    if (RECORD.CANCELLED) return;
-    if (RECORD.EXPIRES !== null && Date.now() >= RECORD.EXPIRES) {
-      RECORD.CANCEL();
-      return;
-    }
-    try {
-      var PENV = (READ !== null) ? READ() : PIPELINEENVOF(RECORD.PIPELINEID);
-      var VALUE = VARIABLEVALUEOF(PENV, VARIABLE);
-      var MET = false;
-      try { MET = VARIABLECONDITIONMET(CONDITION, VALUE, PENV); } catch (e) { MET = false; }
-      if (MET && (!RECORD.FIRED || RECORD.LASTVALUE !== VALUE)) {
-        RECORD.FIRED = true;
-        RECORD.LASTVALUE = VALUE;
-        RECORD.FIRECOUNT += 1;
-        TRIGGERFIRE(RECORD, { KIND: 'variable', TYPE: 'variable', VARIABLE: VARIABLE, VALUE: VALUE, TIMESTAMP: Date.now() });
-      } else if (!MET) {
-        RECORD.FIRED = false;
-        RECORD.LASTVALUE = null;
-      }
-    } catch (tickerr) {
-      RECORD.FIRED = false;
-      RECORD.LASTVALUE = null;
-    }
-    if (!RECORD.CANCELLED && RECORD.TIMER === null) RECORD.TIMER = setTimeout(TICK, RECORD.INTERVAL);
+  var RECORD = {
+    KEY: KEY, PIPELINEID: PIPELINEID, STAGEID: ARGS.STAGEID, STAGEPATH: ARGS.STAGEPATH || [],
+    KIND: 'variable', VARIABLE: VARIABLE, EVENT: 'variable', SOURCEID: VARIABLE,
+    STAGE: (ARGS.STAGE && typeof ARGS.STAGE === 'object') ? ARGS.STAGE : {},
+    OPTIONS: ARGS.OPTIONS || {}, FIRECOUNT: 0,
+    EXPIRES: (TIMEOUT === null) ? null : (Date.now() + TIMEOUT), CANCELLED: false
   };
-  REGISTERTRIGGER(EVENTSLICE.TRIGGERS, KEY, RECORD);
-  if (!EVENTSLICE.MONITORS[VARIABLE]) EVENTSLICE.MONITORS[VARIABLE] = [];
-  EVENTSLICE.MONITORS[VARIABLE].push(KEY);
-  RECORD.TIMER = setTimeout(TICK, RECORD.INTERVAL);
-  return { ENV: NEXTENV, RESPONSE: { REGISTERED: true, KIND: 'variable', VARIABLE: VARIABLE, KEY: KEY } };
+  RECORD.CANCEL = function() { RECORD.CANCELLED = true; };
+  W.WATCHERS[KEY] = RECORD;
+  if (W.TIMER === null) {
+    W.TIMER = setTimeout(function() { WXSWEEP(W); }, W.INTERVAL);
+  }
+  return { ENV: NEXTENV, RESPONSE: { WATCHED: true, KIND: 'variable', VARIABLE: VARIABLE, KEY: KEY } };
 }
 
-REGISTERACTORMESSAGE('EVENTACTOR', REGISTERVARIABLEMONITORTYPE, EVENTHANDLER_REGISTERVARIABLEMONITOR);
+REGISTERACTORMESSAGE('EVENTACTOR', WATCHVARIABLETYPE, EVENTHANDLER_WATCHVARIABLE);
 
 var EVENTBEHAVIOR = makebehaviour('EVENTACTOR');
 REGISTERDISPATCH('EVENTACTOR', EVENTBEHAVIOR);
