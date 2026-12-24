@@ -657,8 +657,9 @@ function WXSWEEP(W) {
     if (WATCH && WATCH[W.VARIABLE] === true) {
       var SLOT = 'WATCH.' + W.PIPELINEID + '.' + W.VARIABLE;
       if (typeof exchange === 'function') {
+        var ENVSLOT = 'PIPELINES.' + W.PIPELINEID + '.' + W.VARIABLE;
         var WXCONSUME = function(RETRY) {
-          Promise.resolve(exchange('WORLDMAPACTOR', 'UPDATE', { UPDATES: [{ PATH: SLOT, VALUE: false }] }, 2000, 'RESPONSE'))
+          Promise.resolve(exchange('WORLDMAPACTOR', 'UPDATE', { UPDATES: [{ PATH: SLOT, VALUE: false }, { PATH: ENVSLOT, VALUE: false }] }, 2000, 'RESPONSE'))
             .then(function() {
               return exchange('WORLDMAPACTOR', 'GETWORLDMAP', {}, 2000, 'RESPONSE');
             })
@@ -673,7 +674,7 @@ function WXSWEEP(W) {
         WXCONSUME(4);
       } else {
         if (typeof SENDINSTRUCTION === 'function') {
-          SENDINSTRUCTION('WORLDMAPACTOR', 'UPDATE', { UPDATES: [{ PATH: SLOT, VALUE: false }] }, GENERATETAG(), 'EVENTACTOR');
+          SENDINSTRUCTION('WORLDMAPACTOR', 'UPDATE', { UPDATES: [{ PATH: SLOT, VALUE: false }, { PATH: 'PIPELINES.' + W.PIPELINEID + '.' + W.VARIABLE, VALUE: false }] }, GENERATETAG(), 'EVENTACTOR');
         }
         WXFIREWATCHERS(W);
       }

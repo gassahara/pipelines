@@ -3894,14 +3894,15 @@ function createpersistentelementwrapper(compiledelement, elementdef, stagepath, 
         });
         var mapped = mapoutputs(carriershape, demandkeys);
         Object.keys(mapped).forEach(function(k) { execenv[k] = mapped[k]; });
-        var WATCHSLICE = (typeof READWORLDMAP === 'function') ? (READWORLDMAP('WATCH.' + pipelinename) || {}) : {};
-        var WKEYS = Object.keys(WATCHSLICE);
+        var MONSTACK = MONITOREDREGISTRY[pipelinename] || {};
+        var MKEYS = Object.keys(mapped);
         var WI = 0;
-        while (WI < WKEYS.length) {
-          var WNAME = WKEYS[WI];
-          if (Object.prototype.hasOwnProperty.call(mapped, WNAME) && typeof exchange === 'function') {
+        while (WI < MKEYS.length) {
+          var WNAME = MKEYS[WI];
+          if (MONSTACK[WNAME] === true && typeof exchange === 'function') {
             var WXWANT = mapped[WNAME] === true;
             var WXPATH = 'WATCH.' + pipelinename + '.' + WNAME;
+            execenv[WNAME] = false;
             (function(PATH, WANT, RETRY) {
               var ASSERT = function() {
                 Promise.resolve(exchange('WORLDMAPACTOR', 'UPDATE', { UPDATES: [{ PATH: PATH, VALUE: WANT }] }, 2000, 'RESPONSE'))
@@ -5107,6 +5108,13 @@ function stageruntype(stage) {
   return 'sync';
 }
 
+var MONITOREDREGISTRY = {};
+
+function registermonitoredvariable(pipelinename, variable) {
+  if (!MONITOREDREGISTRY[pipelinename]) MONITOREDREGISTRY[pipelinename] = {};
+  MONITOREDREGISTRY[pipelinename][variable] = true;
+}
+
 function registereventstage(stage, pipelinename, stagepath, env, options) {
   var CONTROL = stage.control || {};
   var TRIGGER = null;
@@ -5160,6 +5168,7 @@ function registereventstage(stage, pipelinename, stagepath, env, options) {
 
   var MESSAGE = (TRIGGER.KIND === 'variable') ? 'WATCHVARIABLE' : 'REGISTEREVENTLISTENER';
   if (TRIGGER.KIND === 'variable') {
+    registermonitoredvariable(String(pipelinename), String(TRIGGER.VARIABLE));
     if (typeof SENDINSTRUCTION === 'function') {
       var SLOTFN = (function (PNAME, VNAME) {
         return function (WORLD) {
