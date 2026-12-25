@@ -26,7 +26,8 @@ the source of truth — so `provides` exists to feed `checkexistence` and `check
 
 Since the single-foundation-module consolidation, the first manifest row is `core.js` alone: it absorbs
 what `support.js` used to carry (worldmap, dispatch, triggers, GC, batch, ccc, response types, verbosity
-and logging, colours/stylizer, apiconfig, legibility tables, frameworkblock, yjrule tables,
+and logging, colours/stylizer, apiconfig, legibility tables, frameworkblock registry (empty since the canonical
+removal),
 writer-transformers, DOM references and the schema `validate` gate). `support.js` is **not** a manifest
 row and is not loaded. The actor-consumer table lives in `ACTORREGISTRYBLOCK.CONSUMERS` and is read only
 through `GETACTORCONSUMER`. Documentation tables must read the row count and each row's names from

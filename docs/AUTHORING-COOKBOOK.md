@@ -118,7 +118,11 @@ var compose = makeblock('composeLabel', 'fn', function (inputs) {
 - **Inputs must be defined before the block runs,** else `[BLOCK_INPUT_UNDEFINED]` is thrown unless you set `allowundefinedinputs: true` (`assertdefinedinputs`, `js/factory/fnblock.js`).
 - **`strictinputs: true` checks `properties.inputs.<key>`, not `inputs.<key>`.** `[FRAMEWORK internal]` `analyzeinputusage` (`js/parser.js:2023`, message at `:2129`) scans for `properties.inputs.<name>` reads; enabling `strictinputs: true` while reading the first parameter `inputs.first` triggers `[FN_INPUT_UNUSED]`.
 - **Type vocabulary** (enforced at Seam B): `'string'`, `'number'`, `'boolean'`, `'object'` (non-null, non-array), `'array'`, `'any'`, and any of these with a trailing `?`.
-- **Framework signature primitives:** `yjnodekind`, `yjtagof`, `yjattrsof`, `yjtextof`, `yjsubnodes` (`js/core.js:2140-2164`, registered through `registerframeworkblock`/`frameworkblockfn` `:2107` and advertised by the `core.js` manifest row) are registered with `fn: null` — they are pure helper functions and type signatures, not standalone runnable blocks.
+- **Framework block registry:** `registerframeworkblock`/`frameworkblockfn`/`frameworkblockids` (`js/core.js`) are
+  the gate by which a framework function becomes a name a block body may use; their validation refuses anything not
+  pure, not typed, or carrying deps. Since the `tx`/canonical removal the registry is **empty** — no primitive is
+  blessed, and a body reaches no framework helper except through a block output. `escapehtml` stays
+  framework-internal and must not be re-registered (`docs/DECISIONS.md` §21–§22).
 
 **How FRAMEWORK projects your return value (`[FRAMEWORK internal]`):**
 - **Seam A (block inside a stage, `createpersistentelementwrapper`, `js/parser.js:3801`):** keeps only declared keys that are present on the returned object (`carriershape[k] !== undefined`), wraps a single declared output if absent on an object carrier (`wrapblockresult`), and calls `mapoutputs(carriershape, demandkeys)` *without* `outputtypes` — so undeclared keys are dropped and type specs are not checked at Seam A.

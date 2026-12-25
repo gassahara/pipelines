@@ -15,7 +15,7 @@ order-check `requires`; it does not confer ownership, and it is not complete in 
 
 | row | file | what lives there |
 |---|---|---|
-| 1 | `js/core.js` | message types and the closed envelope parser, the CCC/eval stack, dispatch and the actor registry read path, worldmap reads, api constants, colour/contrast core, the writer transformer machinery (`wtparsehtml`, `wtserializenode`, `applywritertransformers`), dom refs (`createdomref`, `getrawelement`), `escapehtml` as a framework-internal string function, the `yj*` canonical-node readers, `registerframeworkblock` |
+| 1 | `js/core.js` | message types and the closed envelope parser, the CCC/eval stack, dispatch and the actor registry read path, worldmap reads, api constants, colour/contrast core, the writer transformer machinery (`wtparsehtml`, `wtserializenode`, `applywritertransformers`), dom refs (`createdomref`, `getrawelement`), `escapehtml` as a framework-internal string function, the `registerframeworkblock` registry (empty since the canonical removal, §3) |
 | 2 | `js/parser.js` | the scanner and JS-subset parser, `makeblock`/`makestage`/`pipeline`/`append*`/`run`/`compile`, `compileblock`, **every block compiler**, the type grammar (`blockparams`, `MATCHESTYPES`), the purity analyzer and its builtin whitelist, mailbox config, contracts, theories, triggers, the layout/ascii/legibility/animation block languages |
 | 3 | `js/actors/mailactor.js` | the mailbox, payload validation, `REGISTERACTORMESSAGE`, `SENDINSTRUCTION`, `ACTORTYPEBOUND` |
 | 4 | `js/actors/runtimeactors.js` | the worldmap actor, execution actor, debug actor, runtime/registry actors |
@@ -60,9 +60,12 @@ useful as *subjects*; the paths are not. The code was consolidated in `92543df` 
   block type and its compiler, the `CANONICAL` message type and `RENDERHANDLER_CANONICAL` with its `yjcanonical*`
   converters, and `docs/DEV-TRANSDUCERS.md` are deleted. Markdown-to-value conversion is not a framework concern,
   and it was being confused with the writer path. Writers produce markup; the render actor normalises it
-  (`docs/BLOCK-CONTRACTS.md` §WRITER MODES).
+  (`docs/BLOCK-CONTRACTS.md` §WRITER MODES). The family's leftover plumbing went the same day: the `yj*`
+  canonical-node readers, the `yjrule*` table validators and the `rule.validate` registration are out of
+  `js/core.js`; the framework-block registry mechanism remains with an empty registry.
 * **Removed at the same time — `escapehtml` as a *blessed name*.** The function still exists in `js/core.js` and is
-  used internally (debug overlay, `markdowntohtml`, the writer proof), but it is not a registered framework block
+  used internally by the debug overlay (`markdowntohtml` went with the `tx` family, and the writer proof builds a
+  node and sets `textContent` rather than escaping), but it is not a registered framework block
   and consumer bodies must not name it: markup hygiene is enforced by the render actor at its write seam.
 * **Removed 2026-12-25 — the container and animation surface.** The block kinds `panel`, `pane`, `modalpanel`,
   `modalform`, `paneanimation`, `modalanimation`, `animationupdate`; their messages `PANELBUILD`, `PANEBUILD`,

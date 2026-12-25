@@ -191,6 +191,12 @@ seams that own its work, and its presence invited the confusion this record keep
 part of the writer path. **Alternative** — keep it as the `md` converter. **Cost** — markdown conversion is no longer
 a framework feature; an application that needs it converts before it authors, and every `canonical` mention in an
 older document is now dead. Neither astro nor kitchen authored a `canonical` block, so no frontend moved.
+**Follow-up (2026-12-25):** the family's plumbing — the `yj*` canonical-node readers, the `yjrule*` table validators
+and the `rule.validate` registration — survived that cut in `js/core.js` and has now been deleted too. The
+`registerframeworkblock`/`frameworkblockfn`/`frameworkblockids` registry **mechanism** remains (F23's rule that
+`escapehtml` is *not* a registered block presupposes the gate), with an empty registry: no framework function is
+blessed as a name a body may reach. `frameworkblockids()` is now empty; the fn purity whitelist tolerates it
+(`analyzefnblock`, `js/parser.js`).
 
 ## 22. No document is an authority over `js/`
 
