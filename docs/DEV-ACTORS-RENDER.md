@@ -30,7 +30,7 @@ The command surface is 73 distinct types. The host's `types` array (`js/bootload
 distinct: `GETLAYOUT` appears twice, at `:255` and `:269`. Those 73 are exactly the 73
 `REGISTERACTORMESSAGE('RENDERACTOR', …)` calls the members make — queries 11, animation 2, setters 13, layout 14, theme
 11, legibility 1, io 13, canonical 1, relayout 1, containers 6. Seventy-one are defined by the members as `messagetype(…)`;
-two are borrowed — `PINGTYPE` from `js/actors/mailactor.js:4` and `RECOVERTYPE` from `js/actors/debugactor.js:15`, both
+two are borrowed — `PINGTYPE` from `js/actors/mailactor.js:284` and `RECOVERTYPE` from `js/actors/debugactor.js:15`, both
 loaded earlier (`js/bootloader.js:116`, `:132`) and both registered here by the io member
 (`js/actors/renderactorhandlerio.js:273`, `:300`).
 
@@ -279,6 +279,35 @@ graphic, resets poses and restarts the clock (`:384-407`), restarting a stopped 
 sets the completion line, stops the loop, marks the surface complete and, for a modal, removes the host after `DWELL`
 (`:409-413`, `:346-353`).
 
+**Graphic runs — the composed kind (`js/actors/renderactorhandlers.js:1327-1920`)**
+
+A composed animation owns no host, panel, pane, status or text node, so it gets no `ANIMATIONSURFACE`. The
+third message type, `GRAPHICANIMATE` (`:1325`), carries `{ACTION, ANIMATIONID, MOTION?, INTERVAL?, TIMEOUT?,
+DWELL?, RESTART?}` and is answered by `GRAPHICDISPATCH` (`:1812`) over `GRAPHICRUNS` (`:1686`), a map keyed by the
+object id:
+
+- `GRAPHICRUNBUILD` (`:1699`) requires the object to be **in the document** — insertion happens first, which is
+  what makes `autostart` mean "insertion runs it" — and numbers the graphic's children with
+  `ANIMATIONMOTIONIDS` (`:1369`), the same `<id>-motion-N` convention as surfaces, returned as `MOTIONIDS`.
+- `GRAPHICLOOP` (`:1791`) ticks on the run's own interval (never below the 16 ms cadence), and ends by itself:
+  `complete` when a non-looping timeline reaches its duration, `timeout` when `TIMEOUT` elapses, `detached` when
+  `document.getElementById(id)` fails, `ended` when the block's `condition` stops holding. Then `dwell` holds the
+  last pose and `GRAPHICRETIRE` (`:1742`) marks the run gone.
+- `GRAPHICPOSE` (`:1785`) prefers the surface engine (`ANIMATIONFRAME`) and falls back to `GRAPHICNATIVE`
+  (`:1759`) for the three kinds whose compiled ast carries no states — `pulse` writes OPACITY, `colour` writes FILL
+  across `colors`, `frames` reuses `ANIMATIONFRAMESWRITE` over `svgs`. Nothing else in the render side reads
+  `ast.native`: `ANIMATIONFRAME` returns at once on empty states (`:1593`), so the pane and modal paths still
+  animate nothing for those kinds.
+- `GRAPHICSTART` (`:1906`) and `GRAPHICUPDATE` (`:1913`) are the in-actor entry points — the first is called by
+  `RENDERHANDLER_ELEMENTINSERT` (`js/actors/composition.js:582`) after appending, the second backs the
+  `<name>update` callable. An `UPDATE` carrying `MOTION.svg` is refused: a graphic run does not rewrite its
+  graphic, it retargets its timeline.
+- `GRAPHICDETACHTYPE` (`:1327`) → `RENDERHANDLER_GRAPHICDETACH` (`:1900`) ends the run for an id that left the
+  document, and `GRAPICHOLD` (`:1818`) also ends any *other* run whose motion drives that id — moving a node out
+  from under a timeline is ending that timeline. `GRAPHICANNOUNCE` (`js/actors/composition.js:575`) sends it when
+  an insertion replaces a node by id; a run whose object is removed some other way still stops on its next tick,
+  reporting `detached`, because the loop looks the node up before every pose.
+
 The loop is timeout-driven: `ANIMATIONLOOP` advances one frame and reschedules after `MOTIONDEFAULTS.CADENCE` (`:319-323`); `ANIMATIONFRAME` computes elapsed clock time, finds the bracketing states, interpolates each route with `ANIMATIONEASE` and writes the pose (`:270-317`). The reply is `{ PHASE, ANIMATIONID, HOSTID, PANEID, STATUSID, GRAPHICID, BACKDROPID, TEXTID, MOTIONKIND, MOTIONROOT, FRAME }` (`:358-371`).
 
 **Contract**
@@ -525,7 +554,9 @@ The recorded choice is that a pass cannot nest: `RELAYOUTSTATE.INPASS` spans the
 
 **Workings**
 
-The host registers the owner and binds the relayout member to its lifecycle, and that is all it does directly: `makebehaviour('RENDERACTOR')` (`:112`), `REGISTERDISPATCH('RENDERACTOR', RENDERBEHAVIOR)` (`:114`), then `REGISTERACTORAFTERHOOK('RENDERACTOR', RENDERRELAYOUTAFTER)` (`:116`) and `RENDERRELAYOUTWATCH()` (`:117`). Both names are defined in `actors/renderactorrelayout.js` (`:560`, `:579`), which is concatenated before the host (`js/bootloader.js:229` versus `:238`), so the calls are resolved by load order rather than by hoisting.
+The host registers the owner and binds the relayout member to its lifecycle, and that is all it does directly: `makebehaviour('RENDERACTOR')` (`:112`), `REGISTERDISPATCH('RENDERACTOR', RENDERBEHAVIOR)` (`:114`), then `REGISTERACTORAFTERHOOK('RENDERACTOR', RENDERRELAYOUTAFTER)` (`:116`) and `RENDERRELAYOUTWATCH()` (`:117`). Both names are defined in the same file as the host, `js/actors/renderactor.js` (`RENDERRELAYOUTAFTER` `:543`,
+`RENDERRELAYOUTWATCH` `:562`); the separate relayout member older documents name was folded into it, so the calls
+resolve normally rather than by load order.
 
 The owner's surface is the 74-entry `types` array at the manifest (`js/bootloader.js:251-270`), mirrored in the script as `RENDERACTORNAMES` (`:29-106`) — 75 entries, 74 distinct, `GETLAYOUT` twice at `:49` and `:103`, because the names object also carries the three response types `DOMRESULT`, `EVENTLISTENERREGISTERED`, `SCRIPTLOADED` (`:94-96`).
 

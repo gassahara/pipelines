@@ -39,23 +39,23 @@ it; it also contains a `copykeys` that returns nothing, so loading it in a Node 
 
 | path cited in older docs | real home of its symbols |
 |---|---|
-| `js/factory/blockcompiler.js` | `js/parser.js` — `compileblock` `:4022`, `makecompilerconstants` `:3977`, `blockcompilertools` `:6754` |
-| `js/factory/blockcompilersblocks.js` | `js/parser.js` — `createblockcompilers` `:6029`, the domquery compiler `:6308`+, `writer`/`fn`/`io` compilers, `optimizertype` `:8877` |
-| `js/factory/blockcompilers.js` | `js/parser.js` — `buildpayload` `:5606`, `buildresponse` `:5617`, `unwrap` `:5644`, `wrapblockresult` `:5656`, `makecaptureerror` `:5673`, `compilehttpblock` `:5801`, `wrapcompiledfn` `:4980` |
-| `js/factory/blockcompilers*.js` (triggers, animation, ascii, layout, legibility) | `js/parser.js` — triggers `:7214-7219`, animation `:7863-7869`, `compilelegibilityauditblock` `:7999`, `compilelayoutrectifyblock` `:8111`, `compileasciilayoutblock` `:8476`, `compilerelayoutblock` `:8755` |
-| `js/factory/pipelinecompilers.js` | `js/parser.js` — `makestage` `:3429`, `makeblock` `:3571`, `pipeline` `:3611`, `appendstage` `:3670`, `appendblock` `:3728`, `run` `:5506`, `compile` `:5521` |
-| `js/factory/pipelineorchestration.js` | `js/parser.js` — `tagfn` `:4995`, `runrecovery` `:5226`, `runstage` `:5327`, `runloop` `:5370`, `orchestratestage` `:5384`, `registereventstage` `:5118` |
-| `js/factory/fnblock.js` | `js/parser.js` — `MATCHESTYPES` `:1876`, `DESCRIBEOBSERVED` `:1887`, `mapoutputs` `:1894`, `analyzefnblock` `:2045`, `createblockanalyzers` `:2148`, `compilefnblock` `:2166` |
+| `js/factory/blockcompiler.js` | `js/parser.js` — `compileblock` `:4008`, `makecompilerconstants` `:3963`, `blockcompilertools` `:6781` |
+| `js/factory/blockcompilersblocks.js` | `js/parser.js` — `createblockcompilers` `:6027`, the domquery compiler `:6308`+, `writer`/`fn`/`io` compilers, `optimizertype` `:8904` |
+| `js/factory/blockcompilers.js` | `js/parser.js` — `buildpayload` `:5592`, `buildresponse` `:5603`, `unwrap` `:5630`, `wrapblockresult` `:5642`, `makecaptureerror` `:5659`, `compilehttpblock` `:5787`, `wrapcompiledfn` `:4966` |
+| `js/factory/blockcompilers*.js` (triggers, animation, ascii, layout, legibility) | `js/parser.js` — triggers `:7214-7219`, animation `:7863-7869`, `compilelegibilityauditblock` `:8026`, `compilelayoutrectifyblock` `:8138`, `compileasciilayoutblock` `:8503`, `compilerelayoutblock` `:8782` |
+| `js/factory/pipelinecompilers.js` | `js/parser.js` — `makestage` `:3415`, `makeblock` `:3557`, `pipeline` `:3597`, `appendstage` `:3656`, `appendblock` `:3714`, `run` `:5492`, `compile` `:5507` |
+| `js/factory/pipelineorchestration.js` | `js/parser.js` — `tagfn` `:4981`, `runrecovery` `:5212`, `runstage` `:5313`, `runloop` `:5356`, `orchestratestage` `:5370`, `registereventstage` `:5104` |
+| `js/factory/fnblock.js` | `js/parser.js` — `MATCHESTYPES` `:1862`, `DESCRIBEOBSERVED` `:1873`, `mapoutputs` `:1880`, `analyzefnblock` `:2031`, `createblockanalyzers` `:2134`, `compilefnblock` `:2152` |
 | `js/factory/pipelinediagnostics.js` | `js/parser.js` — `emitinitializationroster` `:324` |
-| `js/factory/blockcompilerstheory.js` | `js/parser.js` — `buildtheoriesdebug` `:6784` (`buildtheoriesdebug_full` `:6000`), `countnodes` `:6945`, `removenodefromast` `:6911` |
+| `js/factory/blockcompilerstheory.js` | `js/parser.js` — `buildtheoriesdebug` `:6811` (`buildtheoriesdebug_full` `:5986`), `countnodes` `:6972`, `removenodefromast` `:6938` |
 | `js/factory/theory.js` | `js/parser.js` — `isvalidtheoryfunction` `:94`, `failtheorycontract` `:131` |
 | `js/factory/contract.js` | `js/parser.js` — `makecontract` `:49` |
 | `js/factory/mailboxconfig.js` | `js/parser.js` — `mailboxresolve` `:38`, `bootloadermailboxconfig` `:45` |
 | `js/typesystem.js` | `js/parser.js` — the type grammar is `blockparams`/`COREBLOCKPARAMS` plus `MATCHESTYPES`; there is no separate validator file |
-| `js/evalstack.js` | `js/core.js` — `applyccc` `:637`, `callwithstack` `:666` |
-| `js/messagetypes.js` | `js/core.js` — `messagetype` `:250`, `REGISTERMESSAGETYPE` `:356` |
+| `js/evalstack.js` | `js/core.js` — `applyccc` `:640`, `callwithstack` `:669` |
+| `js/messagetypes.js` | `js/core.js` — `messagetype` `:253`, `REGISTERMESSAGETYPE` `:359` |
 | `js/messageregistry.js` | `js/actors/mailactor.js` — the actor/type registry (`REGISTERACTORMESSAGE` `:452`) |
-| `js/utils.js` | `js/core.js` — `createapiconstants` `:1860`, `READWORLDMAP` `:828` |
+| `js/utils.js` | `js/core.js` — `createapiconstants` `:1863`, `READWORLDMAP` `:831` |
 | `js/actors/renderactorprimitives.js` | `js/actors/renderactors.js` — `domquerycmd` `:1`, `DOMQUERYCOMMANDS` `:5-47`, derived `DOMQUERYMESSAGEFIELDS`/`DOMQUERYBLOCKPROPS` |
 | `js/factory/domqueryconstants.js` | same — the getter/setter/message split is a field of each `DOMQUERYCOMMANDS` row |
 | `js/actors/renderactorevents.js` | `js/actors/renderactors.js` — `TRIGGERFIRE` `:299`, window/location/viewport listeners `:353-371`, element dispatch `:412-431`, watch firing `:601-710` |
@@ -63,11 +63,15 @@ it; it also contains a `copykeys` that returns nothing, so loading it in a Node 
 | `js/factory/panelheuristics.js` | `js/factory/design.js` — `PANELORDER` `:5`, `PANELBASES`, band hysteresis `:83-113`, `PANELDECIDE` |
 | `js/factory/reflectiveobject.js` | `js/factory/design.js` — `REFLECTIVECAPS` `:481`, `REFLECTIVEHAS` `:489`, `REFLECTIVESEND` `:547`, converge loop `:639-762` |
 | `js/factory/motionvocabulary.js`, `js/factory/motionlanguage.js` | `js/factory/design.js` — `MOTIONDESUGAR` `:1171` and the motion spec builders |
-| `js/factory/colorutils.js`, `js/factory/stylizerutilities.js` | `js/core.js` — `colorcontrast` `:1499` and the styler core; reached through `getstylizercore()` (`renderactorhandlers.js:732`) |
+| `js/factory/colorutils.js`, `js/factory/stylizerutilities.js` | `js/core.js` — `colorcontrast` `:1502` and the styler core; reached through `getstylizercore()` (`renderactorhandlers.js:732`) |
 | `js/factory/layoutdirectives.js` | `js/actors/layoutengine.js` — `LAYOUTRULEDEFAULTS` `:199` and the rule normalisation the layout blocks read |
 | `js/factory/legibilityprofile.js` | `js/actors/renderactors.js` (`SU*` legibility helpers) and `js/actors/layoutengine.js` (`LEGIBILITYAUDITTYPE` `:595`) |
-| `js/factory/writertransformers.js` | `js/core.js` — `wtparsehtml` `:2424`, `wtserializenode` `:2500`, `getwritertransformerset` `:2735`, `applywritertransformers` `:2812` |
-| `js/nodes/txtransformset.js` | `js/parser.js` — the canonical converter vocabulary (`iscanonicalmember` `:2553`, `txconvert` `:3298`) |
+| `js/factory/writertransformers.js` | `js/core.js` — `wtparsehtml` `:2430`, `wtserializenode` `:2506`, `getwritertransformerset` `:2741`, `applywritertransformers` `:2818` |
+| `js/factory/tokenscanner.js` | `js/core.js` — `trampoline` `:1`, `iswhitespace` `:16`, `ishexdigit` `:21`, `rangemap` `:25`, `escapehtml` `:56` |
+| animation *surfaces* (what older docs call `renderactorhandleranimation.js`) | `js/actors/renderactorhandlers.js` — `MODALANIMATETYPE` `:1299`, `PANEANIMATETYPE` `:1312`, `ANIMATIONSURFACEBUILD` `:1406`, `ANIMATIONFRAME` `:1605`, `ANIMATIONDISPATCH` `:1941` |
+| (no older document names it) `js/actors/composition.js` | the composition kinds: `COMPELEMENTCOMPILER` `:351`, `RENDERHANDLER_ELEMENTBUILD` `:552`, `GRAPHICANNOUNCE` `:575`, `RENDERHANDLER_ELEMENTINSERT` `:582`, `COMPILERINSERTELEMENT` `:870` |
+| (no older document names it) graphic runs | `js/actors/renderactorhandlers.js` — `GRAPHICDETACHTYPE` `:1327`, `GRAPHICANIMATETYPE` `:1331`, `ANIMATIONMOTIONIDS` `:1375`, `GRAPHICRUNS` `:1692`, `GRAPHICLOOP` `:1797`, `GRAPHICDISPATCH` `:1828`, `RENDERHANDLER_GRAPHICDETACH` `:1900` |
+| `js/nodes/txtransformset.js` | `js/parser.js` — the canonical converter vocabulary (`iscanonicalmember` `:2539`, `txconvert` `:3284`) |
 
 ## 2b — The ten actors, and the files older documents wrongly name for them
 
@@ -79,7 +83,7 @@ to `SENDINSTRUCTION` / `REGISTERACTORMESSAGE`, and counting those registrations 
 
 | actor | registrations | where the handlers live |
 |---|---|---|
-| `RENDERACTOR` | 37 | `js/actors/renderactorhandlers.js` (draw/write point, getters, setters), `js/actors/renderactor.js` (queue, relayout hooks), `js/actors/drawing.js` (panel, pane, modal, animation surfaces) |
+| `RENDERACTOR` | 43 | `js/actors/renderactorhandlers.js` (draw/write point, getters, setters, animation surfaces and graphic runs), `js/actors/renderactor.js` (queue, relayout hooks), `js/actors/drawing.js` (panel, pane, modal), `js/actors/composition.js` (element build, insertion, board and modal build) |
 | `HYPERVISORACTOR` | 21 | `js/actors/drawing.js:1543+` (`HYPERVISORBEHAVIOR*` from `:1440`) |
 | `STYLERACTOR` | 18 | `js/actors/renderactorhandlers.js:715-725` + the generic `OPTIMIZERCOMMANDHANDLER` (`js/parser.js:8948`) |
 | `EXECUTIONACTOR` | 16 | `js/actors/runtimeactors.js` |
@@ -105,7 +109,7 @@ intended design, not the framework:
 * `BLOCKVOCABULARY`, `blockvocabulary()`, `blockvocabularynames()`, `factory/blockvocabulary.js` — no such
   table exists. The vocabulary a block type accepts is its `blockparams` order/types in `js/parser.js`
   (`objectblock`/`bothblock`/`optimizerblock` calls), and the DOM command vocabulary is `DOMQUERYCOMMANDS`.
-* `validateblocktype` — parameter validation is `validateblockparams` (`js/parser.js:1617`) against
+* `validateblocktype` — parameter validation is `validateblockparams` (`js/parser.js:1603`) against
   `blockparams('object'|'both', order, types)`.
 * `VALIDATEDOMQUERYCOMMAND` — the command check is inline in the domquery compiler (`js/parser.js:6308`+).
 * `appinitmailboxconfig` — the mailbox entry points are `bootloadermailboxconfig` (`js/parser.js:45`) and the
@@ -118,7 +122,7 @@ intended design, not the framework:
 * Files named by documents that this checkout does not have and never had at this path:
   `js/frameworkblocks.js` (the `yj*` signature helpers are `js/core.js:2114-2138`), `js/context.js`,
   `js/nodes/txnode.js`, `js/nodes/txtransformset.js` (`js/nodes/` is empty; the canonical converter vocabulary is
-  in `js/parser.js`, `iscanonicalmember` `:2553`, `txconvert` `:3298`), `js/actors/actorcore.js`.
+  in `js/parser.js`, `iscanonicalmember` `:2539`, `txconvert` `:3284`), `js/actors/actorcore.js`.
 * `ANALYSIS.md`, `ANALYSIS_documentation-system-r2.md`, `ANALYSIS_stage-triggers` (cited by `DEV-STAGES.md`,
   `DEV-ACTORS-CORE.md`, `DEV-DECLARATION.md`) — analysis documents that were committed and later removed; they are
   **not in this checkout**. Their row counts, "frozen cycles" and decision numbers cannot be checked, so treat any
@@ -127,7 +131,7 @@ intended design, not the framework:
 
 ## 4 — The block-type roster, as registered
 
-Two sources, merged at compile time (`makecompilerconstants`, `js/parser.js:3977-3996`):
+Two sources, merged at compile time (`makecompilerconstants`, `js/parser.js:3963-3982`):
 
 1. **Base types** — `createblockcompilerconstants()` (`js/parser.js:6767`): `fn`, `api`, `fetch`, `writer`,
    `io`, `domquery`, `crypto`, `canonical`, `wait`, `executionquery`, `loader`, `captureerror`, `theory`,

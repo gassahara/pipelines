@@ -209,8 +209,13 @@ parseInt parseFloat isNaN isFinite encodeURIComponent decodeURIComponent` — pl
 (`:2115-2117`), declared inputs and deps. Anything else in a body is reported as an undeclared free identifier,
 and the scan also rejects `document.` access inside `fn`/`writer` bodies and the words `this` / `arguments`
 (`:2154`, `:1720`). Notably absent from the whitelist: `localStorage`, `sessionStorage`, `crypto`, `btoa`,
-`TextEncoder`, `navigator`, `Intl`, `escapehtml`. Those belong in `io` blocks (not purity-scanned, one host
+`TextEncoder`, `navigator`, `Intl`. Those belong in `io` blocks (not purity-scanned, one host
 operation each) or in `domquery` commands, never in an `fn` body.
+
+`escapehtml` **is** available, because escaping is not a host operation: it is a registered framework block
+(`js/core.js:2146`), so a `writer` body that composes markup escapes through the framework's own name instead of
+writing a helper of its own. It stringifies a number and returns `''` only for `null`, `undefined` and booleans
+(`js/core.js:56`). `docs/BLOCK-CONTRACTS.md` §FRAMEWORK BLOCKS lists everything registered.
 
 Because the scan is textual, **a body may not contain the substring `document.` or `.style` even in a comment or
 a string** — and a rule table whose rows use a `style` key must be built without reading `row.style` inside an

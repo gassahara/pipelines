@@ -63,7 +63,7 @@ Both came from using the API rather than reading it:
 | block kinds `panel`, `pane`, `modalpanel`, `modalform` | `objectblock` registrations, `js/parser.js:7494-7497` |
 | messages `PANELBUILD`, `PANEBUILD`, `MODALPANEL`, `MODALFORM`, `PANELEDIT`, `PANELMEASURE` | `js/actors/drawing.js:530-1269` |
 | registries `PANELPLACEMENTS`, `PANELROOTS`, `PANELSURFACES`, `MODALRECORDS`, id suffixes `-panel -pane -host -form -close -status -field-N` | `js/actors/drawing.js:40`, `:117-119` |
-| the single catch-all verb route to `PANELEDIT` | `OBJSENDER`, `js/parser.js:7330-7342` |
+| the single catch-all verb route to `PANELEDIT` | `OBJSENDER`, `js/parser.js:7357-7369` |
 
 `OBJSENDER` is the root of the conflations this design removes: it sends every verb of every kind to one
 handler, which is why `open` and `close` never reached the code that implements them. Each kind gets its own
@@ -108,60 +108,77 @@ its own declaration.
 Every one builds **one detached object** and reports it. Nothing touches the DOM, so nothing can fail and
 nothing reports a status.
 
+| | |
+|---|---|
+| envelope | `{id, html, element, kind, shape}` — the id the object answers to, the markup the actor was given, the built detached node (a dom ref), what kind of element it is, and `shape: 'element'` |
+| published as | `<name>` the envelope, `<name>id` the id, `<name>html` the markup. Those three are the outputs of every element block, and an author declares them |
+| identical to | a `writer` with `detached: true`, which publishes the same envelope with `kind: 'writer'` and `shape: 'written'` (`docs/BLOCK-CONTRACTS.md` §WRITER MODES) |
+
 | block | arguments | outputs |
 |---|---|---|
-| `makecard` | `id?`, `x?`, `y?`, `overlap?`, `width?`, `height?`, `label?` | `<name>` the built object, `<name>id` |
+| `makecard` | `id?`, `x?`, `y?`, `overlap?`, `width?`, `height?`, `label?` | `<name>`, `<name>id`, `<name>html` |
 | `makebutton` | `id?`, `text`, `kind?`, `disabled?`, `group?` | `<name>` the built object, `<name>id`, `<name>html` |
-| `maketext` | `id?`, `text` | `<name>`, `<name>id` → a paragraph |
-| `maketitle` | `id?`, `level` (1, 2 or 3), `text` | `<name>`, `<name>id` → h1/h2/h3 |
+| `maketext` | `id?`, `text` | `<name>`, `<name>id`, `<name>html` → a paragraph |
+| `maketitle` | `id?`, `level` (1, 2 or 3), `text` | `<name>`, `<name>id`, `<name>html` → h1/h2/h3 |
 | `makeinput` | `id?`, `type` (text, password, number, date, time, datetime-local), `name?`, `value?`, `inputmode?`, `step?`, `required?`, `autocomplete?` | `<name>` the built object, `<name>id`, `<name>html` |
 | `makelabel` | `id?`, `text` | `<name>` the built object, `<name>id`, `<name>html` |
 | `makeselect` | `id?`, `name?`, `options` (array of string or `{value, label}`), `value?` | `<name>` the built object, `<name>id`, `<name>html` |
-| `makeanimation` | `id?`, `graphic` (svg markup), `motion`, `condition` `{fn, inputs}`, `interval?` 150, `timeout?`, `dwell?` 240, `span?`, `autostart` 1 | `<name>`, `<name>id`, `<name>start` (callable), `<name>update` (callable), `<name>motionids` |
+| `makeanimation` | `id?`, `graphic` (exactly one svg element), `motion`, `condition?` `{fn, inputs}`, `interval?` 16, `timeout?`, `dwell?` 240, `autostart` true | `<name>`, `<name>id`, `<name>html`, `<name>motionids`, `<name>start` (callable), `<name>update` (callable) |
 
 ### Animations
 
-An animation is an element block like the others: it builds a detached object, it is inserted into a card, board
-or modal by `insertelement`, and **it owns no surface**. That removes the part of today's behaviour that clashes
-with composition — `ANIMATIONSURFACE` minting `<id>-host`, `<id>-panel`, `<id>-pane`, `<id>-graphic`,
-`<id>-text`, `<id>-status` and **deleting an existing host before rebuilding**
-(`js/actors/renderactorhandlers.js:1343-1357`). Attaching twice is a refusal naming the holder, so an animation
-run can never destroy elements somebody else composed.
+`makeanimation` is checked for coherence **as an element**: it is built by the same compiler as the other kinds
+(`COMPELEMENTCOMPILER`, `js/actors/composition.js:351`), with the same envelope, and it is attached the same way.
+Two things are specific to it.
 
-* **Callables.** Its outputs carry `start` and `update`, presence checked against the declared outputs exactly as
-  `startname` is today (`js/parser.js:7585`), the runtime writing the functions into env (`:7811-7816`). A consumer
-  renames them through an `fn` block like any other output. `update` takes the fields `animationupdate` patches
-  today — `status`, `completion`, `motion`, `interval`, `timeout`, `dwell` (`js/parser.js:7838-7849`) — so that block
-  kind disappears and the live-patch path keeps its caller: the handler's `ACTION: 'UPDATE'` branch
-  (`js/actors/renderactorhandlers.js:1654-1677`) stays, reached through the object instead of through a second block.
-  There is no `stop`: a run ends when its motion finishes without a loop, when `timeout` elapses, when `condition`
-  stops holding, or when the container it was inserted into goes away.
-* **`autostart` stays, default true, and it means insertion runs it.** Attaching an animation object starts the loop
-  unless the object says otherwise. Consequence for `insertelement`: its status must report not only the attachments
-  made but which children began running, so a chain can tell a silent attach from a live animation.
-* **Motion targets only its own graphic.** Children of the graphic keep their framework-minted numbering, but the
-  ids are reported in `<name>motionids` instead of being guessed from a pattern, so `motion.origin` refers to an
-  id that came out of a block (`renderactorhandlers.js:1318-1326`).
-* **`condition: {fn, inputs}` stays.** The predicate is a literal function inside the block's own arguments, in the
-  same category as the `validate` a `captureerror` block is given (`js/parser.js:5673+`): it builds nothing,
-  attaches nothing and hands nothing out, so it is not a factory. It may not be passed in as an input, stored in a
-  module variable, or shared between blocks.
-* **Unchanged.** Kinds `roll, spin, translate, dash, pulse, fade, colour, frames`; poses
-  `ROTATE|TRANSLATE|OPACITY|DASH|FILL|FRAMES`; `interpolate` with easing; clocks `elapsed|time|date`; cadence 16 ms
-  and dwell 240 (`design.js:903-943`). The actor ticks its own loop; a pipeline stage never drives frames.
+* **The graphic is the object.** `graphic` must be exactly one element (`RENDERHANDLER_ELEMENTBUILD` refuses a
+  fragment or an empty string), so the built node is the svg itself: `<svg id="skyglyph">`, not a wrapper around
+  it. The ids the graphic can be moved by are the object id plus the ids the actor numbers into it
+  (`ANIMATIONMOTIONIDS`, `js/actors/renderactorhandlers.js:1375`), and they come out as `<name>motionids`.
+* **Motion is compiled, not interpreted.** `motion` goes through the framework grammar
+  (`ANIMATIONMOTION` → `ANIMATIONCOMPILEMOTION`, `js/factory/design.js:1641`), so a composed animation accepts
+  exactly the timelines an animation block accepted: a desugared `kind`, or explicit `states` with `pose` and
+  `interpolate`. `motion.origin` defaults to the object id, so `{kind: 'spin'}` turns the graphic. The result is
+  an ast: it is validated at compile (`COMPMOTION`, `:19`) — a kind the grammar does not know, an `interval`
+  below the 16 ms cadence, a `colour` without two `colors`, a `frames` without two `svgs` are refusals — and it
+  is **confined**: a pose command that targets an id outside the graphic is refused by `COMPCHECKTARGETS` (`:203`)
+  naming the ids the graphic does offer.
+
+The run lives in the render actor, keyed by the object id (`GRAPHICRUNS`, `js/actors/renderactorhandlers.js:1692`):
+
+| | |
+|---|---|
+| start | `autostart` (default true) means **insertion runs it**: `RENDERHANDLER_ELEMENTINSERT` starts the run after appending the node and reports the id in `started`. `<name>start()` starts it again, and returns `{animationid, phase, ticks, motionids}` |
+| gate | `condition: {fn, inputs}` is a literal function in the block's own arguments (`ANIMATIONCONDITION`, `js/parser.js:7577`), polled on the block's interval (`COMPGATE`, `js/actors/composition.js:112`): while it holds the run continues, when it stops holding the actor retires the run and the phase reads `ended`. A start against a false condition reports `phase: 'gated'` and sends nothing |
+| update | `<name>update({motion?, interval?, timeout?, dwell?, restart?})` patches the live run. `status` and `completion` are refused by name: a composed animation owns no surface, so it has no line to write into |
+| end | a non-looping timeline reaching its duration (`complete`), `timeout` (`timeout`), the gate failing (`ended`), or the node leaving the document (`detached`) — then `dwell` holds the last pose and the run retires |
+| detach | an object taken out of the document ends its run **and** every run whose motion drives it (`GRAPHICDETACHTYPE` → `GRAPICHOLD`, `js/actors/renderactorhandlers.js:1327`, `:1818`). `insertelement` announces the replacement it performs (`GRAPHICANNOUNCE`, `js/actors/composition.js:575`); a node removed by other means is caught by the loop on its next tick, with the same end state and no timer left behind |
+| no stop | there is no stop callable. A consumer that wants motion to end removes the object or stops meeting the condition |
+
+Native kinds (`pulse`, `colour`, `frames`) compile to an ast with no states (`ASTNATIVEMOTION`,
+`js/factory/design.js:1627`); nothing in the pose engine reads that marker, so a graphic run drives them itself
+(`GRAPHICNATIVE`, `js/actors/renderactorhandlers.js:1765`) — opacity for `pulse`, `FILL` across `colors`, and the
+frame writer for `svgs`. The pane and modal surfaces still ignore the marker, which is one more reason those
+kinds are being retired rather than reused.
 
 Rules that follow from the law:
 
 * **Ids are always returned.** `id` is an optional argument. When it is given, it is honoured; when it is absent,
-  the framework mints `blockid + kind suffix` (`COMPID`, `js/actors/composition.js:57`). Either way the id lands in
+  the framework mints `blockid + kind suffix` (`COMPID`, `js/actors/composition.js:273`). Either way the id lands in
   the outputs, next to the object and the html: `<name>`, `<name>id`, `<name>html`. `OBJECT.id` exists as a
   convenience, and relying on it instead of an output is the omission this design forbids.
 * **The object is a built node, not a recipe.** `element` holds the detached node the actor built from `html`
   (`ELEMENTBUILD` → `RENDERHANDLER_ELEMENTBUILD`), with the id stamped by the actor. An element block and a
   detached writer therefore publish the *same* envelope, differing only in `kind`.
-* **Escaping is the framework's, never a body's.** Text and attribute values are escaped in `COMPMARKUP`
-  (`COMTESCAPE`), on the way to the build message. No consumer body concatenates a value into markup, so no
-  consumer body needs an escape helper.
+* **Escaping.** An element block never concatenates a value into markup: the framework projects the declared
+  arguments and escapes them in `COMPMARKUP`/`COMTESCAPE` (`js/actors/composition.js`), on the way to the build
+  message. A `writer` body *does* author markup, so it escapes through the framework's own registered name
+  `escapehtml` (`js/core.js:56`, registered at `:2143`): it is in the analyzer whitelist because it is a
+  registered framework block, it maps `& < > ' "` and stringifies a number rather than returning `''`. Writing a
+  second `escape` inside a body is the body-local helper the law forbids.
+* **Arguments name chain values.** `target`, `elements`, `for`, `text`, `options` and the rest must be a literal
+  or the name of a block output (`COMPNAMESVALUE`): a literal object where a container is expected is refused at
+  compile, because an object the pipeline did not produce cannot carry a built node.
 * **Types.** Every element block declares its own property types, so `level: 4`, `overlap: 'yes'`,
   `options: {a: 1}` or a missing `text` is refused at compile, before any message is sent.
 * **No factory, no closure.** A block may not hand out a configured builder. If a value is needed by two
@@ -172,10 +189,10 @@ Rules that follow from the law:
 | | |
 |---|---|
 | arguments | `target` — a **container object** from the chain (`kind ∈ card, board, modal`), `elements` — an **array of insertable objects** (`kind ∈ card, text, title, button, label, input, select, animation, writer`) |
-| type checks | the compiler refuses a target whose `kind` is not a container and an array entry whose `kind` is not insertable, naming the index and the kind it got; the actor refuses an entry that is not a built object, so **ids are never passed in place of objects** |
-| outputs | one carrier object, named by the block's single declared output (or `objectname`): `{applied, targetid, inserted, refused, started}` — `inserted` in the order given, `refused` naming index, id and reason, `started` the children whose animation began because of this insertion |
+| type checks | **the block compiler, and only the block compiler** (`COMPILERINSERTELEMENT`, `js/actors/composition.js:870`): it refuses a target that is not a container, an entry that is a bare id or a non-object, an entry whose `shape` is unknown, an entry whose `kind` is not insertable, an entry with no id, an entry that was never built, and an animation entry without a coherent timeline — each naming the index, the id and the kind it got. A render-actor handler answers for the document and never judges a type |
+| outputs | one carrier object, named by the block's single declared output (or `objectname`): `{applied, targetid, inserted, replaced, refused, started}` — `inserted` in the order given, `replaced` the ids whose previous node was taken out, `refused` the entries the document could not resolve (index, id, reason), `started` the children whose animation began because of this insertion |
 | effect | one message from the block compiler to the render actor; the actor attaches and returns what it did |
-| refusal | an absent target, a non-object target, an array entry that is not a built object, or an element already attached → a structured refusal naming the index and the reason, never a silent partial attach |
+| refusal | from the compiler: anything about the arguments (kind, shape, id, built-ness, timeline). From the actor: the mount point or an object's node is not in the document. A second insertion of the same id is not a refusal but a replacement, so re-rendering a datum never duplicates it |
 
 Containment is uniform: a board into a board, cards into a board, cards into a modal, an element into a card.
 The only difference is what kind the target object is, and the target validates it the same way.
@@ -211,6 +228,12 @@ block in this document requires one.
   `insertelement` with an empty array reports `applied: 0` and no refusal.
 * `x`, `y`, `width` and `height` are optional on all three. Omitted, the object fits its content and its container;
   supplied, they are honoured exactly (numbers become `px`, strings are used as given). Absence is never an error.
+* **Where the numbers are decided.** `COMPGEOATTRS` (`js/actors/composition.js`) turns the declaration into a
+  style map in the compiler and the build handler applies it — a board becomes `position: relative` so it is the
+  containing block its cards are placed against, and a card carrying `x`/`y` becomes `position: absolute` at that
+  offset. Observed on `docs/example/compose/`: a board declared `420×320` measures `420px × 320px`, a card
+  declared `x: 24, y: 24, width: 340` measures `absolute` at `24px/24px`, `340px` wide and `330.8px` tall because
+  no height was declared. `overlap` is not a style: it rides on the envelope for the arrangement passes to read.
 
 ## 6 — Migration of what exists
 
@@ -236,26 +259,34 @@ block in this document requires one.
    unused value that the pipeline drops. Attachment state is read from the document, not from a shadow map.
 4. Resolved: there is no `card` container kind. A card is an object built by `makecard` and attached by
    `insertelement`, which is what makes card-in-card and card-in-modal the same operation.
-5. Whether an `update` on a run that has already ended restarts it or refuses. Today the update path restarts
-   whenever the phase is `stopped` or `complete` (`js/actors/renderactorhandlers.js:1676`), and with no `stop`
-   callable nothing marks a phase `stopped` — so the rule needs stating rather than inheriting.
-6. Whether an animation inserted into a modal that is not open starts anyway. Its loop would tick unseen at 16 ms
-   per surface, so either insertion defers until the surface opens, or `autostart` is simply honoured and the
-   cadence is accepted as cheap.
-7. Whether `origin` may name a target outside the animation's own graphic. The motion grammar carries a per-command
-   `target` field (`design.js:951-958`), and the graphic-only decision means such a target must be refused at
-   compile, which is a rule to write down and test, not to leave implicit.
+5. Answered: `update` restarts a run whose phase is not `run`. The graphic path applies it
+   (`GRAPHICDISPATCH`, `js/actors/renderactorhandlers.js:1828`), and because nothing marks a run `stopped`, the phases a restart can
+   meet are `complete`, `timeout`, `ended`, `detached` and `retired` — all of them restart, because the author
+   asked for a patch and an ended run has nothing left to preserve. A run whose object is gone does not restart:
+   the phase comes back `absent`.
+6. Answered by measurement: `autostart` is honoured, and a run in a hidden modal ticks at its own interval and
+   stops the moment its object leaves the document. Nothing defers, because deferring needs a surface to ask, and
+   a composed animation has none — the object either has a place in the document or it is not attached yet.
+7. Answered in code: no. `COMPCHECKTARGETS` (`js/actors/composition.js:203`) compares every pose target against
+   the object id and `<name>motionids` and refuses the rest, naming the ids the graphic does offer. Proven on
+   `docs/example/compose/`: a motion aimed at `card-title` comes back `composition-motion-target`.
 
-I will not answer these in code. They need your reading before phase 2 starts.
+Item 1 and 2 remain open: they are design judgements about geometry, not about the contract above.
 
 ## 8 — Verification plan for phase 2
 
 1. `docs/example/` gains one composed card and one modal driven through `open`/`close` from the report, run in
    Chromium with zero page errors and zero contract faults.
-2. The example gains one `makeanimation` inserted into a card: `autostart` begins the run at insertion and
-   `insertelement` reports it in `started`; poses advance on the actor's own cadence without a pipeline stage
-   ticking them; `update` changes the graphic or the text of a live run; and removing the card ends the motion
-   without leaving a timer running.
+2. Done, and observed in Chromium on `docs/example/compose/` (0 page errors):
+   * four animations — a `spin` (desugared, origin defaulted to the object id, `autostart` true), a states-based
+     opacity fade (`autostart` false), a native `pulse`, and a gated one whose condition is false;
+   * `started: ['skyglyph','pulseglyph']` — insertion began the two unguarded runs and skipped the gated one;
+   * poses advanced without a stage ticking them: `rotate(204deg) → rotate(325.8deg)` across 600 ms, tick counts
+     climbing `45 → 71`, pulse opacity `0.96 → 0.92`;
+   * the explicit `<name>start()` reported `{phase:'run',ticks:1}`, `<name>update({interval:40})` reported the new
+     interval, and the non-looping run reached `complete` then `retired` after its dwell;
+   * eleven compiler refusals reported their kinds — `composition-shape`, `composition-kind`, `composition-build`,
+     `composition-motion`, `composition-argument`, `composition-motion-target` — and the card stayed intact.
 3. The structure and purity gate learns the new kinds: every output consumed is declared by a block, no callable
    is invented outside a block, no element id is reconstructed by string, no `animationupdate` block is authored,
    and no `aria-*` or `display` is written by an application onto a modal surface.

@@ -62,7 +62,7 @@ Order matters: bootloader script, then the descriptor script. From `docs/example
 
 ## 3 BOOT CONTRACT
 
-`bootapplication` **is** `boot`: `js/bootloader.js:1554` defines `function boot(config, ondone)` and `:1602`
+`bootapplication` **is** `boot`: `js/bootloader.js:1520` defines `function boot(config, ondone)` and `:1602`
 aliases it (`var bootapplication = boot;`). One call per page: a second call returns the first promise (`:1555`).
 
 Result object, and the phases that can fail:
@@ -80,7 +80,7 @@ concatenation of load failures, existence failures, vocabulary/worldmap failures
 named three functions that do not exist — see `docs/FILEMAP.md` §3.
 
 Mailbox defaults are applied on the first manifest row, then the legacy global, then `options.mailboxconfig`,
-once each (`bootpipeline`, `js/bootloader.js:1285+`; fields resolved by `mailboxresolve`,
+once each (`bootpipeline`, `js/bootloader.js:1495+`; fields resolved by `mailboxresolve`,
 `js/parser.js:38`):
 
 ```
@@ -148,7 +148,7 @@ that inspects the composed structure instead of the DOM.
 
 `makestage(id, control)`; `appendblock(stage, block)`; `appendstage(pipeline, options, stage)`
 (`js/parser.js:3429`, `:3728`, `:3670`). Stage kinds the orchestrator dispatches on
-(`orchestratestage`, `js/parser.js:5384`): plain, `BOOT`, `EVENT`, `LOOP`, `RECOVERY`, plus `async: true`.
+(`orchestratestage`, `js/parser.js:5370`): plain, `BOOT`, `EVENT`, `LOOP`, `RECOVERY`, plus `async: true`.
 
 An `EVENT` stage carries `trigger: makeblock(id, 'trigger<kind>', null, spec)`. **Declaring the trigger is what
 registers it**: a `triggervalue` stage registers its variable as monitored at
@@ -180,7 +180,7 @@ makeblock('cuecard', 'fn', function () { return { lookboolean: true }; },
 ## 6 TRIGGER PAYLOADS
 
 The payload is copied verbatim into the fired stage's env as `triggerevent`
-(`HYPERVISORBEHAVIOREVENTTRIGGERED`, `js/actors/drawing.js:1494-1499`) and its keys are **uppercase**, built at
+(`HYPERVISORBEHAVIOREVENTTRIGGERED`, `js/actors/drawing.js:1488-1493`) and its keys are **uppercase**, built at
 `js/actors/renderactors.js`:
 
 | trigger | payload | line |
@@ -225,17 +225,21 @@ application that needs them polls or uses a `domquery` getter, and the gap is do
 `makeblock(id, type, behaviour, attrs)` (`js/parser.js:3571`). `attrs` carries `inputs` (array of names),
 `outputs` (object name → type spec), plus per-type keys below. Type specs are
 `string | number | object | array` with a trailing `?` when the value may be null
-(`MATCHESTYPES`, `js/parser.js:1876`) — `boolean` and `function` are not spec words in authored code.
+(`MATCHESTYPES`, `js/parser.js:1862`) — `boolean` and `function` are not spec words in authored code.
 
 | type | behaviour | must return | notes |
 |---|---|---|---|
 | `fn` | `(inputs, deps, properties)` | object carrier | one output may be the object itself; `analyzefnblock` (`:2045`) enforces purity |
 | `io` | `(inputs, env)` | bare value or object | one impure host operation, not purity-scanned; a bare reply fills the single output |
-| `writer` | `(inputs, deps, properties)` | `{id, html}` | mounted by default: target = `result.id` or `targetlabel` or `env.approot` (`:6148-6151`). With `detached: true` it produces a **detached object** under `objectname` + `<name>id`, which a container attaches (`docs/BLOCK-CONTRACTS.md` §WRITER MODES) |
+| `writer` | `(inputs, deps, properties)` | `{id, html}` | mounted by default: target = `result.id` or `targetlabel` or `env.approot` (`:6148-6151`). With `detached: true` it publishes the same envelope an element block does — `<name>` = `{id, html, element, kind, shape}` plus `<name>id` and `<name>html` — and a container attaches it (`docs/BLOCK-CONTRACTS.md` §WRITER MODES) |
 | `domquery` | none (null) | command's reply | `command: {COMMAND: '<DOMQUERYCOMMANDS key>', properties: {...}}`, see docs/DOMQUERY-COMMANDS.md |
 | `styler` | none | style report | `dom` (id or ids), `rules`, `axes` — names resolved from declared inputs (`bothblock('styler', …)`, `:8386`; sends `APPLYSTYLE` to `STYLERACTOR`) |
 | `styleoptimize` / `layoutoptimize` | none | goal report | `goals` from `STYLEOPTIMIZEGOALS` / `LAYOUTOPTIMIZEGOALS` (`:8335-8336`, `:8388-8389`) |
-| `panel` `pane` `modalpanel` `modalform` | none | bound object + ids | `objectname` must be a declared output; docs/OBJECTS.md |
+| `maketext` `maketitle` `makebutton` `makelabel` `makeinput` `makeselect` `makecard` | none | built object | `id?` plus the element's own arguments; outputs `<name>`, `<name>id`, `<name>html` — all checks in the compiler, escaping included (`docs/COMPOSITION.md` §3) |
+| `makeanimation` | none | built object + controls | `graphic` (exactly one element), `motion` in the framework grammar, `condition?`, `interval?` ≥16, `timeout?`, `dwell?`, `autostart`; outputs `<name>`, `<name>id`, `<name>html`, `<name>motionids`, `<name>start`, `<name>update` (§3, Animations) |
+| `insertelement` | none | `{applied, targetid, inserted, replaced, refused, started}` | `target` names a container object, `elements` names an array of objects — objects travel as values, never as ids (§4) |
+| `board` `modal` | none | container object + parts | `modal` requires `open`; both answer `<name>`, `<name>id`, `<name>element`, `<name>host`, `<name>parts`, and a modal also `<name>open`, `<name>close`, `<name>shown`, `<name>isshown` (§2) |
+| `panel` `pane` `modalpanel` `modalform` | none | bound object + ids | being retired for new work in favour of `board`/`modal` + `insertelement`; `objectname` must be a declared output, docs/OBJECTS.md |
 | `api` / `fetch` | none | mapped response | `route method mapping payload timeout router`; wrap in `captureerror` |
 | `captureerror` | wraps a block | `{ ok, value, error }` shape per policy | `makecaptureerror(wrapped, policy)` (`:5673`) |
 | `canonical` | none | `{tree, passes, closed, bound}` | converter vocabulary in `js/parser.js:2553`+ |
@@ -252,7 +256,7 @@ Two behaviours worth knowing because they surprise people:
 
 ## 8 WHAT THE COMPILER REFUSES
 
-`analyzefnblock` (`js/parser.js:2045`) whitelists `console window document globalThis Math JSON Object Array
+`analyzefnblock` (`js/parser.js:2031`) whitelists `console window document globalThis Math JSON Object Array
 String Number Boolean Promise Date RegExp Error parseInt parseFloat isNaN isFinite encodeURIComponent
 decodeURIComponent` (`:2112`) plus registered framework ids and declared inputs/deps; anything else in an `fn`
 or `writer` body is `[FN_PURITY_VIOLATION] … undeclared free identifiers`. The DOM rule is in the analyzer
@@ -264,7 +268,7 @@ shared at `:2161-2162`), and `validaterevivablefunctionblock` refuses `this` (`[
 they belong in `io` blocks or `domquery` commands.
 
 An `fn` that returns a non-object trips `[CCC:TYPEVIOLATION] return value failed type check`
-(`applyccc`/`callwithstack`, `js/core.js:637`, `:666`), because the compiler arms a result rule on `fn:<id>`
+(`applyccc`/`callwithstack`, `js/core.js:669`, `:666`), because the compiler arms a result rule on `fn:<id>`
 requiring a non-null non-array object. A block whose carrier lacks a declared key reports
 `missing required output "<key>" from block result` or `[RESPONSE-SHAPE-VIOLATION]` (`mapoutputs`,
 `js/parser.js:1894`).

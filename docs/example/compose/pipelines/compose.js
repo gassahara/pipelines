@@ -11,7 +11,7 @@ function composeprogram(options) {
 
     var build = makestage('build', { command: 'BOOT' });
     build = appendblock(build, makeblock('mainboard', 'board', null, {
-        command: { properties: { objectname: 'board1', id: 'workbench', parent: 'approot' } },
+        command: { properties: { objectname: 'board1', id: 'workbench', parent: 'approot', width: 420, height: 320 } },
         inputs: [],
         outputs: {
             board1: 'object', board1id: 'string', board1element: 'string',
@@ -137,12 +137,156 @@ function composeprogram(options) {
         inputs: [],
         outputs: { chartobject: 'object', chartobjectid: 'string' }
     }));
+    build = appendblock(build, makeblock('loadglyph', 'makeanimation', null, {
+        command: {
+            properties: {
+                objectname: 'glyph', id: 'skyglyph',
+                graphic: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor">'
+                    + '<circle cx="12" cy="12" r="9" stroke-width="2" stroke-dasharray="14 42"></circle></svg>',
+                motion: { kind: 'spin', duration: 1800, loop: true }, interval: 16
+            }
+        },
+        inputs: [],
+        outputs: {
+            glyph: 'object', glyphid: 'string', glyphhtml: 'string',
+            glyphstart: 'callable', glyphupdate: 'callable', glyphmotionids: 'array'
+        }
+    }));
+    build = appendblock(build, makeblock('orbitglyph', 'makeanimation', null, {
+        command: {
+            properties: {
+                objectname: 'orbit', id: 'orbitglyph',
+                graphic: '<svg viewBox="0 0 40 40" width="40" height="40"><circle id="orbit-dot" cx="20" cy="6" r="3" '
+                    + 'fill="currentColor"></circle><circle cx="20" cy="20" r="14" fill="none" stroke="currentColor"></circle></svg>',
+                motion: {
+                    duration: 1200, loop: false, states: [
+                        { at: 0, pose: [{ command: 'OPACITY', target: 'orbit-dot', value: 0 }] },
+                        { at: 1200, pose: [{ command: 'OPACITY', target: 'orbit-dot', value: 1 }], interpolate: 'all' }
+                    ]
+                },
+                autostart: false, dwell: 120
+            }
+        },
+        inputs: [],
+        outputs: {
+            orbit: 'object', orbitid: 'string', orbithtml: 'string',
+            orbitstart: 'callable', orbitupdate: 'callable', orbitmotionids: 'array'
+        }
+    }));
+    build = appendblock(build, makeblock('gatedglyph', 'makeanimation', null, {
+        command: {
+            properties: {
+                objectname: 'gated', id: 'gatedglyph',
+                graphic: '<svg viewBox="0 0 20 20" width="20" height="20"><rect x="4" y="4" width="12" height="12"></rect></svg>',
+                motion: { kind: 'pulse', duration: 900, loop: true },
+                condition: { inputs: [], fn: function () { return false; } }
+            }
+        },
+        inputs: [],
+        outputs: {
+            gated: 'object', gatedid: 'string', gatedhtml: 'string',
+            gatedstart: 'callable', gatedupdate: 'callable', gatedmotionids: 'array'
+        }
+    }));
+    build = appendblock(build, makeblock('pulseglyph', 'makeanimation', null, {
+        command: {
+            properties: {
+                objectname: 'pulse', id: 'pulseglyph',
+                graphic: '<svg viewBox="0 0 20 20" width="20" height="20"><rect x="4" y="4" width="12" height="12" '
+                    + 'fill="currentColor"></rect></svg>',
+                motion: { kind: 'pulse', duration: 900, loop: true }
+            }
+        },
+        inputs: [],
+        outputs: {
+            pulse: 'object', pulseid: 'string', pulsehtml: 'string',
+            pulsestart: 'callable', pulseupdate: 'callable', pulsemotionids: 'array'
+        }
+    }));
+    build = appendblock(build, makeblock('hostile', 'fn', function (inputs) {
+        return { hostile: '<i>dust</i> & "salt" <script>no</script>' };
+    }, { inputs: [], outputs: { hostile: 'string' } }));
+    build = appendblock(build, makeblock('wescape', 'writer', function (inputs) {
+        return {
+            id: 'escapetest',
+            html: '<p aria-label="escaped">' + escapehtml(inputs.hostile) + '</p>'
+        };
+    }, {
+        objectname: 'escapeobject',
+        detached: true,
+        inputs: ['hostile'],
+        outputs: { escapeobject: 'object', escapeobjectid: 'string', escapeobjecthtml: 'string' }
+    }));
+    build = appendblock(build, makeblock('esclist', 'fn', function (inputs) {
+        return { esclist: [inputs.escapeobject] };
+    }, { inputs: ['escapeobject'], outputs: { esclist: 'array' } }));
+    build = appendblock(build, makeblock('escapeinsert', 'insertelement', null, {
+        command: { properties: { objectname: 'escapeattach', target: 'card1', elements: 'esclist' } },
+        inputs: ['card1', 'esclist'], outputs: { escapeattach: 'object' }
+    }));
     build = appendblock(build, makeblock('chartlist', 'fn', function (inputs) {
-        return { chartlist: [inputs.chartobject] };
-    }, { inputs: ['chartobject'], outputs: { chartlist: 'array' } }));
+        return { chartlist: [inputs.chartobject, inputs.glyph, inputs.orbit, inputs.gated, inputs.pulse] };
+    }, {
+        inputs: ['chartobject', 'glyph', 'orbit', 'gated', 'pulse'], outputs: { chartlist: 'array' }
+    }));
     build = appendblock(build, makeblock('attachchart', 'insertelement', null, {
         command: { properties: { target: 'card1', elements: 'chartlist' } },
         inputs: ['card1', 'chartlist'], outputs: { chartattach: 'object' }
+    }));
+    build = appendblock(build, makeblock('bareids', 'fn', function (inputs) {
+        return { bareids: ['placecard'] };
+    }, { inputs: [], outputs: { bareids: 'array' } }));
+    build = appendblock(build, makeblock('modalinlist', 'fn', function (inputs) {
+        return { modalinlist: [inputs.modal1] };
+    }, { inputs: ['modal1'], outputs: { modalinlist: 'array' } }));
+    build = appendblock(build, makeblock('mixedcard', 'fn', function (inputs) {
+        return { mixedcard: [inputs.card1] };
+    }, { inputs: ['card1'], outputs: { mixedcard: 'array' } }));
+    build = appendblock(build, makeblock('unbuiltlist', 'fn', function (inputs) {
+        return { unbuilt: [{ id: 'never-built', kind: 'text', shape: 'element' }] };
+    }, { inputs: [], outputs: { unbuilt: 'array' } }));
+    build = appendblock(build, makeblock('unshapedlist', 'fn', function (inputs) {
+        return { unshaped: [{ id: 'no-shape', kind: 'card' }] };
+    }, { inputs: [], outputs: { unshaped: 'array' } }));
+    build = appendblock(build, makeblock('deadlist', 'fn', function (inputs) {
+        return { deadanim: [{ id: 'motionless', kind: 'animation', shape: 'element',
+            element: inputs.pulse.element, motion: null }] };
+    }, { inputs: ['pulse'], outputs: { deadanim: 'array' } }));
+    build = appendblock(build, makeblock('idlist', 'fn', function (inputs) {
+        return { idlist: ['placecard'] };
+    }, { inputs: [], outputs: { idlist: 'array' } }));
+    build = appendblock(build, makeblock('modalaselement', 'fn', function (inputs) {
+        return { modalaselement: [inputs.modal1] };
+    }, { inputs: ['modal1'], outputs: { modalaselement: 'array' } }));
+    build = appendblock(build, makecaptureerror(makeblock('badtarget', 'insertelement', null, {
+        command: { properties: { target: 'chartobject', elements: 'cardcontents' } },
+        inputs: ['chartobject', 'cardcontents'], outputs: { badtargetout: 'object' },
+        allowundefinedinputs: true, validate: function () { return true; }
+    }), function () { return 'continue'; }));
+    build = appendblock(build, makecaptureerror(makeblock('badentry', 'insertelement', null, {
+        command: { properties: { target: 'card1', elements: 'idlist' } },
+        inputs: ['card1', 'idlist'], outputs: { badentryout: 'object' },
+        allowundefinedinputs: true, validate: function () { return true; }
+    }), function () { return 'continue'; }));
+    build = appendblock(build, makecaptureerror(makeblock('badkind', 'insertelement', null, {
+        command: { properties: { target: 'card1', elements: 'modalaselement' } },
+        inputs: ['card1', 'modalaselement'], outputs: { badkindout: 'object' },
+        allowundefinedinputs: true, validate: function () { return true; }
+    }), function () { return 'continue'; }));
+    build = appendblock(build, makeblock('refusals', 'fn', function (inputs) {
+        var keep = function (value) {
+            var d = value && typeof value === 'object' ? value : {};
+            return { KIND: String(d.KIND || ''), DETAIL: String(d.DETAIL || '') };
+        };
+        return {
+            refusals: {
+                target: keep(inputs.badtargetrefusal), entry: keep(inputs.badentryrefusal),
+                kind: keep(inputs.badkindrefusal)
+            }
+        };
+    }, {
+        inputs: ['badtargetrefusal', 'badentryrefusal', 'badkindrefusal'],
+        outputs: { refusals: 'object' }, allowundefinedinputs: true
     }));
     p = appendstage(p, null, build);
 
@@ -151,6 +295,25 @@ function composeprogram(options) {
         inputs.modal1open();
         return 1;
     }, { inputs: ['modal1open'], outputs: { revealed: 'number' }, allowundefinedinputs: true }));
+    reveal = appendblock(reveal, makeblock('startorbit', 'io', function (inputs) {
+        return inputs.orbitstart();
+    }, { inputs: ['orbitstart'], outputs: { orbitrun: 'object' }, allowundefinedinputs: true }));
+    reveal = appendblock(reveal, makeblock('speedglyph', 'io', function (inputs) {
+        return inputs.glyphupdate({ interval: 40 });
+    }, { inputs: ['glyphupdate'], outputs: { glyphspeed: 'object' }, allowundefinedinputs: true }));
+    reveal = appendblock(reveal, makeblock('gatedstart', 'io', function (inputs) {
+        return inputs.gatedstart();
+    }, { inputs: ['gatedstart'], outputs: { gatedrun: 'object' }, allowundefinedinputs: true }));
+    reveal = appendblock(reveal, makecaptureerror(makeblock('patchline', 'io', function (inputs) {
+        return inputs.orbitupdate({ status: { html: 'no line to write' } });
+    }, {
+        inputs: ['orbitupdate'], outputs: { patchlineout: 'object' },
+        allowundefinedinputs: true, validate: function () { return true; }
+    }), function () { return 'continue'; }));
+    reveal = appendblock(reveal, makeblock('patchreport', 'fn', function (inputs) {
+        var d = inputs.patchlinerefusal && typeof inputs.patchlinerefusal === 'object' ? inputs.patchlinerefusal : {};
+        return { patches: { KIND: String(d.KIND || ''), DETAIL: String(d.DETAIL || '') } };
+    }, { inputs: ['patchlinerefusal'], outputs: { patches: 'object' }, allowundefinedinputs: true }));
     p = appendstage(p, null, reveal);
 
     var hide = makestage('hide', { command: 'BOOT' });
@@ -163,6 +326,111 @@ function composeprogram(options) {
         return 1;
     }, { inputs: ['modal1open'], outputs: { reopened: 'number' }, allowundefinedinputs: true }));
     p = appendstage(p, null, hide);
+
+    var refuse = makestage('refuse', { command: 'BOOT' });
+    refuse = appendblock(refuse, makecaptureerror(makeblock('boguskinds', 'makeanimation', null, {
+        command: { properties: { objectname: 'bogus', graphic: '<svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"></circle></svg>',
+            motion: { kind: 'orbit' } } },
+        inputs: [], outputs: { bogus: 'object', bogusid: 'string', bogushtml: 'string', bogusstart: 'callable', bogusupdate: 'callable', bogusmotionids: 'array' }
+    }), function () { return 'continue'; }));
+    refuse = appendblock(refuse, makecaptureerror(makeblock('nocolours', 'makeanimation', null, {
+        command: { properties: { objectname: 'nocol', graphic: '<svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"></circle></svg>',
+            motion: { kind: 'colour', duration: 600 } } },
+        inputs: [], outputs: { nocol: 'object', nocolid: 'string', nocolhtml: 'string', nocolstart: 'callable', nocolupdate: 'callable', nocolmotionids: 'array' }
+    }), function () { return 'continue'; }));
+    refuse = appendblock(refuse, makecaptureerror(makeblock('fastinterval', 'makeanimation', null, {
+        command: { properties: { objectname: 'fast', graphic: '<svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"></circle></svg>',
+            motion: { kind: 'spin' }, interval: 4 } },
+        inputs: [], outputs: { fast: 'object', fastid: 'string', fasthtml: 'string', faststart: 'callable', fastupdate: 'callable', fastmotionids: 'array' }
+    }), function () { return 'continue'; }));
+    refuse = appendblock(refuse, makecaptureerror(makeblock('identries', 'insertelement', null, {
+        command: { properties: { objectname: 'idrefused', target: 'card1', elements: 'bareids' } },
+        inputs: ['card1', 'bareids'], outputs: { idrefused: 'object' }
+    }), function () { return 'continue'; }));
+    refuse = appendblock(refuse, makecaptureerror(makeblock('modallinen', 'insertelement', null, {
+        command: { properties: { objectname: 'modalrefused', target: 'card1', elements: 'modalinlist' } },
+        inputs: ['card1', 'modalinlist'], outputs: { modalrefused: 'object' }
+    }), function () { return 'continue'; }));
+    refuse = appendblock(refuse, makecaptureerror(makeblock('writertarget', 'insertelement', null, {
+        command: { properties: { objectname: 'writerrefused', target: 'chartobject', elements: 'mixedcard' } },
+        inputs: ['chartobject', 'mixedcard'], outputs: { writerrefused: 'object' }
+    }), function () { return 'continue'; }));
+    refuse = appendblock(refuse, makecaptureerror(makeblock('unbuiltentry', 'insertelement', null, {
+        command: { properties: { objectname: 'unbuiltrefused', target: 'card1', elements: 'unbuilt' } },
+        inputs: ['card1', 'unbuilt'], outputs: { unbuiltrefused: 'object' }
+    }), function () { return 'continue'; }));
+    refuse = appendblock(refuse, makecaptureerror(makeblock('unshapedentry', 'insertelement', null, {
+        command: { properties: { objectname: 'unshapedrefused', target: 'card1', elements: 'unshaped' } },
+        inputs: ['card1', 'unshaped'], outputs: { unshapedrefused: 'object' }
+    }), function () { return 'continue'; }));
+    refuse = appendblock(refuse, makecaptureerror(makeblock('timelineless', 'insertelement', null, {
+        command: { properties: { objectname: 'deadrefused', target: 'card1', elements: 'deadanim' } },
+        inputs: ['card1', 'deadanim'], outputs: { deadrefused: 'object' }
+    }), function () { return 'continue'; }));
+    refuse = appendblock(refuse, makecaptureerror(makeblock('texttarget', 'insertelement', null, {
+        command: { properties: { objectname: 'textrefused', target: 'title1', elements: 'mixedcard' } },
+        inputs: ['title1', 'mixedcard'], outputs: { textrefused: 'object' }
+    }), function () { return 'continue'; }));
+    refuse = appendblock(refuse, makecaptureerror(makeblock('foreigner', 'makeanimation', null, {
+        command: { properties: { objectname: 'foreign',
+            graphic: '<svg viewBox="0 0 10 10"><circle id="own-dot" cx="5" cy="5" r="4"></circle></svg>',
+            motion: { duration: 600, loop: false, states: [
+                { at: 0, pose: [{ command: 'OPACITY', target: 'card-title', value: 1 }] },
+                { at: 600, pose: [{ command: 'OPACITY', target: 'card-title', value: 0 }] }] } } },
+        inputs: [],
+        outputs: { foreign: 'object', foreignid: 'string', foreignhtml: 'string', foreignstart: 'callable',
+            foreignupdate: 'callable', foreignmotionids: 'array' }
+    }), function () { return 'continue'; }));
+    refuse = appendblock(refuse, makeblock('refusalkinds', 'fn', function (inputs) {
+        var pick = function (value) {
+            var d = value && typeof value === 'object' ? value : {};
+            return { KIND: String(d.KIND || ''), DETAIL: String(d.DETAIL || '').slice(0, 96) };
+        };
+        return { refusals2: {
+                boguskind: pick(inputs.boguskindsrefusal),
+                colours: pick(inputs.nocoloursrefusal),
+                interval: pick(inputs.fastintervalrefusal),
+                bareids: pick(inputs.identriesrefusal),
+                modalentry: pick(inputs.modallinenrefusal),
+                writertarget: pick(inputs.writertargetrefusal),
+                unbuilt: pick(inputs.unbuiltentryrefusal),
+                unshaped: pick(inputs.unshapedentryrefusal),
+                timelineless: pick(inputs.timelinelessrefusal),
+                texttarget: pick(inputs.texttargetrefusal),
+                foreignid: pick(inputs.foreignerrefusal)
+            } };
+    }, { inputs: ['boguskindsrefusal', 'nocoloursrefusal', 'fastintervalrefusal', 'identriesrefusal', 'modallinenrefusal', 'writertargetrefusal', 'unbuiltentryrefusal', 'unshapedentryrefusal', 'timelinelessrefusal', 'texttargetrefusal', 'foreignerrefusal'], outputs: { refusals2: 'object' }, allowundefinedinputs: true }));
+    p = appendstage(p, null, refuse);
+
+    var again = makestage('again', { command: 'BOOT' });
+    again = appendblock(again, makeblock('reload', 'fn', function (inputs) {
+        return { reload: [inputs.glyph] };
+    }, { inputs: ['glyph'], outputs: { reload: 'array' } }));
+    again = appendblock(again, makeblock('reattach', 'insertelement', null, {
+        command: { properties: { objectname: 'reattachreport', target: 'card1', elements: 'reload' } },
+        inputs: ['card1', 'reload'], outputs: { reattachreport: 'object' }
+    }));
+    again = appendblock(again, makeblock('wchart2', 'writer', function (inputs) {
+        return {
+            id: 'skychart',
+            html: '<figure aria-label="wheel, rewritten"><svg viewBox="0 0 40 40" width="40" height="40" '
+                + 'fill="none" stroke="currentColor"><circle cx="20" cy="20" r="15"></circle></svg>'
+                + '<figcaption>the same id, a new node</figcaption></figure>'
+        };
+    }, {
+        objectname: 'chart2',
+        detached: true,
+        inputs: [],
+        outputs: { chart2: 'object', chart2id: 'string', chart2html: 'string' }
+    }));
+    again = appendblock(again, makeblock('chart2list', 'fn', function (inputs) {
+        return { chart2list: [inputs.chart2] };
+    }, { inputs: ['chart2'], outputs: { chart2list: 'array' } }));
+    again = appendblock(again, makeblock('chart2attach', 'insertelement', null, {
+        command: { properties: { objectname: 'chart2report', target: 'card1', elements: 'chart2list' } },
+        inputs: ['card1', 'chart2list'], outputs: { chart2report: 'object' }
+    }));
+    p = appendstage(p, null, again);
 
     if (opts.autorun === false || opts.compileonly === true) return p;
     return run(p, opts);

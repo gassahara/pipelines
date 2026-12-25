@@ -18,7 +18,7 @@ is truth and Part C is the rule.
 
 ## PART A — RUNTIME PARSER
 
-`MATCHESTYPES` (`js/parser.js:1876-1885`) is the entire grammar. A type spec is a string `name` with an optional
+`MATCHESTYPES` (`js/parser.js:1862-1871`) is the entire grammar. A type spec is a string `name` with an optional
 trailing `?`. Tests in source order:
 
 ```js
@@ -64,16 +64,16 @@ FAIL; absent key vs `object?` → PASS (`MATCHESTYPES(undefined, 'object?')`); `
 |---|---|---|---|
 | fn outputs carrier | CCC rule armed on label `fn:<id>` (`js/core.js:637`, `:666`) | every `fn` return | `[CCC:TYPEVIOLATION] return value failed type check` |
 | block outputs carrier | element seam (`js/parser.js:3878`) | after the element settles | `block "<id>" declared outputs [...] but returned <kind>`; only defined keys are copied |
-| fnencapsulation returns | `mapoutputs` (`js/parser.js:1894`) | every capsule call | RESPONSE-SHAPE-VIOLATION / missing output |
-| fn output types | none (`compilefnblock` `js/parser.js:2166`) | — | specs are declarative; shape comes from the carrier |
-| io outputs | none (`wrapblockresult` `js/parser.js:5656`) | — | declarative only |
+| fnencapsulation returns | `mapoutputs` (`js/parser.js:1880`) | every capsule call | RESPONSE-SHAPE-VIOLATION / missing output |
+| fn output types | none (`compilefnblock` `js/parser.js:2152`) | — | specs are declarative; shape comes from the carrier |
+| io outputs | none (`wrapblockresult` `js/parser.js:5642`) | — | declarative only |
 | writer outputs | result shape (`js/parser.js:6148`) | every write | `[WRITER] Block "<id>" returned invalid result`; then the write proof (`:6200-6208`) |
 | domquery outputs | reply mapping (`:6442`+) | every reply | `[RESPONSE-SHAPE-VIOLATION] DOMQUERY <cmd> …` (`:6470`) |
 | domquery message members | message type + `DOMQUERYCOMMANDS` members (`js/actors/renderactors.js:5-47`) | before the handler (`js/actors/mailactor.js:783`) | `[MAILACTOR] Message validation failed for <ACTOR>: …` |
 | animation outputs | presence of the `startname` key (`js/parser.js:7585`) | compile | `block "<id>" declares startname "<name>" but its outputs do not` |
-| object outputs | `OBJOUT` (`js/parser.js:7385-7433`) | runtime | engine/panel errors, docs/OBJECTS.md §4 |
+| object outputs | `OBJOUT` (`js/parser.js:7412-7460`) | runtime | engine/panel errors, docs/OBJECTS.md §4 |
 | asciilayout / layoutrectify / legibilityaudit / relayout | own compilers (`:8476`, `:8111`, `:7999`, `:8755`) | runtime | own refusal strings |
-| block parameters | `validateblockparams` (`js/parser.js:1617`) against `blockparams('object'|'both', order, types)` | compile | `[BLOCKPARAMS] …`, `[BLOCKDEF] …` |
+| block parameters | `validateblockparams` (`js/parser.js:1603`) against `blockparams('object'|'both', order, types)` | compile | `[BLOCKPARAMS] …`, `[BLOCKDEF] …` |
 
 `validateexplicitblockcontract` and `validateblocktype` do not exist (`docs/FILEMAP.md` §3).
 
@@ -108,7 +108,7 @@ FAIL; absent key vs `object?` → PASS (`MATCHESTYPES(undefined, 'object?')`); `
 | domquery | `:6308` | base table | command COMMAND properties | command key |
 | crypto / wait / executionquery / loader / captureerror / theory / assertion | `:6506`, `:6519`, `:6529`, `:6552`, `:6557`, `:6561`, `:6707` | base table | per compiler | per compiler |
 | panel | `OBJCOMPILER('PANELBUILD','panel')` `:7489` | `objectblock` `:7494` | objectname rect against relation stack parent viewport transformers | `objectname`, `panelid`, `panelement`, `panelobject`, `panellayout`, `panelsettle`, … (`OBJOUT` `:7385`) |
-| maketext / maketitle / makebutton / makelabel | `COMPELEMENTCOMPILER` (`js/actors/composition.js:135`) | `objectblock` `:477`+ | `id?`, `text`, plus `level` (1-3) for title, `for` for label | `<name>` the built object, `<name>id`, `<name>html` | typed at compile; build refused without an output name |
+| maketext / maketitle / makebutton / makelabel | `COMPELEMENTCOMPILER` (`js/actors/composition.js:351`) | `objectblock` `:477`+ | `id?`, `text`, plus `level` (1-3) for title, `for` for label | `<name>` the built object, `<name>id`, `<name>html` | typed at compile; build refused without an output name |
 | makeinput / makeselect / makecard | same | same | `type`/`options`/geometry as their own arguments | `<name>`, `<name>id`, `<name>html` | `type` and `options` validated (`composition.js:236`, `:257`) |
 | insertelement | `COMPILERINSERTELEMENT` (`composition.js:528`) | same | `target` (container object), `elements` (array of insertable objects) | `{applied, targetid, inserted, refused, started}` | kinds validated twice: compiler `composition.js:552`, `:571`; actor `:265` |
 | board | `COMPCONTAINER('board')` (`composition.js:437`) | same | `objectname`, `id?`, `parent?`, `label?`, geometry | `<name>`, `<name>id`, `<name>element`, `<name>host`, `<name>parts` | `objectname` must be declared and is bound once (`:449`) |
@@ -151,7 +151,7 @@ counting each trigger block), 2 files, 0 page errors. Read `pipelines/hello.js` 
 * `[RESPONSE-SHAPE-VIOLATION] output "<key>" expected <spec>, observed <observed>` — `js/parser.js:1918`.
 * `missing required output "<key>" from block result` — `js/parser.js:1913`.
 * `mapoutputs: rawresult must be an object` — `js/parser.js:1896`.
-* `[CCC:TYPEVIOLATION] return value failed type check` — `js/core.js:637` (`callwithstack` `:666`).
+* `[CCC:TYPEVIOLATION] return value failed type check` — `js/core.js:637` (`callwithstack` `:669`).
 * `block "<id>" declared outputs [<keys>] but returned <kind>` — `js/parser.js:3878`.
 * `[fnencapsulation] function "<name>" expects <n> arguments (<names>), received <m>` — the capsule callable,
   `js/parser.js:6062-6063` (produced by `compilefnencapsulationblock`, `:6070`).

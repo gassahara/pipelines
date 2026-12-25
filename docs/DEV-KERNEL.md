@@ -333,8 +333,10 @@ and no hardcoded URL (`:83-90`). It returns a frozen object every call — no ca
 The api debug switch is domain-neutral: `apidebugenabled` (`:18-30`) reads `window.__FRAMEWORK_DEBUG__`,
 `window.__FRAMEWORK_DEBUG_CALLSITES__` and `window.__FRAMEWORK_DEBUG_ENDPOINTS__`; no KIS-prefixed key is read.
 
-*html.* `escapehtml(str)` (`:101-111`) returns `''` for a non-string and otherwise maps `& < > ' "` to
-`&amp; &lt; &gt; &#39; &quot;` per character (`:103-110`). `markdowntohtml(md)` (`:146-173`) escapes first
+*html.* `escapehtml(value)` (now `js/core.js:56`) maps `& < > ' "` to `&amp; &lt; &gt; &#39; &quot;` per
+character, through `escaperun` (`js/core.js:63`). A number is stringified (so `escapehtml(42)` is `'42'`), and
+`null`, `undefined` and booleans give `''` — it has nothing to escape. It is registered as a framework block
+(`js/core.js:2143`), which is what lets a `writer` body name it instead of writing its own helper. `markdowntohtml(md)` (`:146-173`) escapes first
 (`:148`) — so markup in the input can never become tags — then splits on newlines, maps each line through
 `parseline` and `formatinlinetext` (`:150-152`), groups lines into blank-line-separated blocks (`:153-161`), and
 emits a heading block verbatim, a `<ul>` when the first line is an `<li>`, else a `<p>` with `<br>` joins
@@ -377,7 +379,8 @@ js/utils.js:237   [createnodefromtemplate] Document object not available; provid
 with no schema, or with no `validate` global present, the value is returned unchecked. `js/utils.js:237` fires when
 neither an explicit `doc` nor an ambient `document` exists or the ambient one lacks `createElement` (`:236`).
 
-Every other failure path is a return, not a throw: `escapehtml` gives `''` (`:102`), `markdowntohtml` and
+Every other failure path is a return, not a throw: `escapehtml` gives `''` for `null`/`undefined`/booleans
+(`js/core.js:57`), `markdowntohtml` and
 `formataitext` give `''` for falsy input (`:147`, `:176`), `resolvepath` gives `source` (`:186`) or `null` (`:190`),
 `getproperty`/`getfunction` give `nothing()` (`:213`, `:220`), `createnodefromtemplate` gives `nothing()` for a falsy
 template (`:233`), `deepmerge` gives `source` (`:2-3`). Postcondition for the two maybe-returning readers: a value
@@ -387,7 +390,8 @@ that carries `tag` `'JUST'`/`'NOTHING'` only when `just`/`nothing` are absent �
 **Arguments**
 
 The choice is **total functions with a stated fallback, and exactly two throws — both for programmer errors that no
-fallback can express.** `escapehtml` cannot invent a string for a number, so it returns `''` (`:102`);
+fallback can express.** `escapehtml` has no escape to invent for `null`, so it returns `''` (`js/core.js:57`)
+while a number is rendered by `String` — a datum reaching markup as text is not a programmer error;
 `resolvepath` cannot invent a value at a missing key, so it returns `null` (`:190`); `createnodefromtemplate` cannot
 invent a node for a missing `document`, so it throws (`:237`). The alternative refused is throwing throughout:
 `getprop` would then have to decide whether a missing path is an error, and the two callers that read optional
@@ -604,11 +608,13 @@ Every `throw` in this file, quoted with its line — twenty-five of them, and no
 The prefix `:` denotes the line in `js/factory/writertransformers.js`. `removewritertransformer` is the one mutator
 that refuses to throw on a missing name: it returns the set unchanged (`:507`).
 
-Two free names the file depends on, neither declared here: `trampoline`, via `wttrampoline` (`:16-18`) — defined at
-`js/factory/tokenscanner.js:11-19` and used by every scanner loop in the file, which is what makes
-`wtparsehtml`'s recursion depth-insensitive; and `hasobj`, used by `wthasown` (`:24-26`) — defined at
-`js/factory/layoutdirectives.js:16`. `wtisws` (`:82-84`) delegates to `iswhitespace` (`js/factory/tokenscanner.js:40`).
-All three load earlier in the manifest than this row (`js/bootloader.js:6` and `:86` against `:102`).
+Two free names the file depends on, neither declared here: `trampoline`, via `wttrampoline` (`:16-18`), used by
+every scanner loop in the file, which is what makes `wtparsehtml`'s recursion depth-insensitive; and `hasobj`, used
+by `wthasown` (`:24-26`). `wtisws` (`:82-84`) delegates to `iswhitespace`. Both names are now defined **once**, in
+`js/core.js` (`trampoline` `:1`, `iswhitespace` `:20`): until 2026-12-25 `js/parser.js` carried its own copies of
+both — a second `trampoline` with a different body (`while`, not `trampolinestep`) and a byte-identical
+`iswhitespace` — and because `parser.js` loads after `core.js`, the copy that ran was the one the file that only
+*uses* them happened to define. `trampolinestep` is gone with the duplicate.
 
 **Arguments**
 
