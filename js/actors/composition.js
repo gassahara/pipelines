@@ -201,10 +201,6 @@ function COMPCHECKTARGETS(MOTION, ALLOWED, BLOCKID, ANIMATIONID) {
 function COMPGEOATTRS(PLACE, FORKIND) {
   var STYLE = {};
   var P = PLACE || {};
-  var NUMBER = (typeof P.x === 'number' && isFinite(P.x)) || (typeof P.y === 'number' && isFinite(P.y));
-  if (NUMBER && FORKIND === 'card') STYLE.position = 'absolute';
-  if (typeof P.x === 'number' && isFinite(P.x)) STYLE.left = String(P.x) + 'px';
-  if (typeof P.y === 'number' && isFinite(P.y)) STYLE.top = String(P.y) + 'px';
   if (P.width !== null && P.width !== undefined) {
     STYLE.width = (typeof P.width === 'number') ? String(P.width) + 'px' : String(P.width);
   }
@@ -353,7 +349,7 @@ function COMPCONTAINERMARKUP(SPEC, OPENSTATE) {
     + ((SPEC.place.width !== null) ? 'width:' + COMPSIZEATTR(SPEC.place.width) + ';' : '')
     + ((SPEC.place.height !== null) ? 'height:' + COMPSIZEATTR(SPEC.place.height) + ';max-height:none;' : '');
   return '<div role="dialog" aria-modal="true" tabindex="-1"' + COMPCONTAINERATTRS(SPEC)
-    + ' style="position:fixed;inset:0;display:block;z-index:900;">'
+    + ' style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:900;">'
     + '<div aria-hidden="true" style="position:fixed;inset:0;background:rgba(0, 0, 0, 0.62);z-index:1;"></div>'
     + '<div style="' + CONTENTSTYLE + '"></div>'
     + '<button type="button" aria-label="Close" style="position:absolute;top:8px;right:8px;z-index:3;">×</button>'
@@ -638,6 +634,37 @@ function GRAPHICANNOUNCE(ID, RAWFN) {
     mailboxresolve('mailboxwaittimeout'), 'DOMRESULT');
 }
 
+function COMPCONTEXT(TARGET) {
+  var POSITIONED = '';
+  if (typeof getComputedStyle === 'function') {
+    try { POSITIONED = getComputedStyle(TARGET).position; } catch (IGNORED) { }
+  }
+  if (POSITIONED !== 'static' && POSITIONED !== '') return;
+  if (TARGET.style) TARGET.style.position = 'relative';
+}
+
+function COMPPLACEONINSERT(NODE, PLACE, KIND) {
+  var P = (PLACE && typeof PLACE === 'object') ? PLACE : {};
+  var X = (typeof P.x === 'number' && isFinite(P.x));
+  var Y = (typeof P.y === 'number' && isFinite(P.y));
+  if (X || Y) {
+    if (NODE.style.position !== 'fixed') NODE.style.position = 'absolute';
+    if (X) NODE.style.left = String(P.x) + 'px';
+    if (Y) NODE.style.top = String(P.y) + 'px';
+    NODE.style.marginLeft = '';
+    NODE.style.marginRight = '';
+    return;
+  }
+  if (KIND === 'modal') return;
+  NODE.style.marginLeft = 'auto';
+  NODE.style.marginRight = 'auto';
+  if (!NODE.style.width) NODE.style.width = 'fit-content';
+  if (NODE.style.display === '' && (KIND === 'button' || KIND === 'input' || KIND === 'select'
+      || KIND === 'label' || KIND === 'animation')) {
+    NODE.style.display = 'block';
+  }
+}
+
 function RENDERHANDLER_ELEMENTINSERT(ENV, ARGS) {
   var RAWFN = (typeof getrawelement === 'function') ? getrawelement : null;
   var TARGET = COMPRETURN(ARGS.TARGET, RAWFN);
@@ -650,6 +677,7 @@ function RENDERHANDLER_ELEMENTINSERT(ENV, ARGS) {
     var BOX = MODALPARTS(TARGET).content;
     if (BOX) TARGET = BOX;
   }
+  COMPCONTEXT(TARGET);
   var INSERTED = [];
   var REPLACED = [];
   var STARTED = [];
@@ -670,6 +698,7 @@ function RENDERHANDLER_ELEMENTINSERT(ENV, ARGS) {
     }
     if (NODE.parentNode) NODE.parentNode.removeChild(NODE);
     TARGET.appendChild(NODE);
+    COMPPLACEONINSERT(NODE, ENTRY.PLACE, String(ENTRY.KIND || ''));
     INSERTED.push(ID);
     if (ENTRY.RUN && typeof GRAPHICSTART === 'function') {
       var BEGAN = GRAPHICSTART(ID, ENTRY.RUN);
@@ -701,7 +730,7 @@ function COMPHIDE(MODALID, HIDE) {
   var HOST = document.getElementById(ID);
   var SHOWN = false;
   if (HOST) {
-    HOST.style.display = HIDE ? 'none' : 'block';
+    HOST.style.display = HIDE ? 'none' : 'flex';
     HOST.setAttribute('aria-hidden', HIDE ? 'true' : 'false');
     var PARTS = MODALPARTS(HOST);
     if (PARTS.backdrop) PARTS.backdrop.style.display = HIDE ? 'none' : 'block';
@@ -860,7 +889,12 @@ function COMPILERINSERTELEMENT(MERGED, ID, SIG) {
       }
       return ACC.concat([{
         ID: String(ENTRY.id), KIND: String(ENTRY.kind), SHAPE: String(ENTRY.shape),
-        ELEMENT: ENTRY.element, RUN: RUN, OPEN: (ENTRY.kind === 'modal') ? ENTRY.open !== false : null
+        ELEMENT: ENTRY.element, RUN: RUN, OPEN: (ENTRY.kind === 'modal') ? ENTRY.open !== false : null,
+        PLACE: (ENTRY.place && typeof ENTRY.place === 'object') ? {
+          x: ENTRY.place.x, y: ENTRY.place.y,
+          width: ENTRY.place.width, height: ENTRY.place.height,
+          overlap: ENTRY.place.overlap
+        } : null
       }]);
     }, []);
     if (typeof ACTORTYPEBOUND === 'function' && !ACTORTYPEBOUND('RENDERACTOR', 'ELEMENTINSERT')) {
