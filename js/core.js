@@ -2138,6 +2138,9 @@ function yjsubnodes(n) {
     return (yjnodekind(n) === 'element' && Array.isArray(n.children)) ? n.children : [];
 }
 
+/* Consumer bodies may name this: the analyzer whitelists frameworkblockids(), and text that enters
+   markup is escaped through the framework's own name rather than a body-local helper. */
+registerframeworkblock('escapehtml', { type: 'fn', inputs: { value: 'string' }, outputs: { escaped: 'string' }, purity: 'pure' });
 registerframeworkblock('yjnodekind', { type: 'fn', inputs: { n: 'node' }, outputs: { kind: 'string' }, purity: 'pure' });
 registerframeworkblock('yjtagof',    { type: 'fn', inputs: { n: 'node' }, outputs: { tag: 'string' }, purity: 'pure' });
 registerframeworkblock('yjattrsof',  { type: 'fn', inputs: { n: 'node' }, outputs: { attrs: 'object' }, purity: 'pure' });

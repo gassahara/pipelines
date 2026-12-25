@@ -90,7 +90,8 @@ var pipelinesmanifest = [
       'applywritertransformers', 'SETRENDERACTOR', 'GETRENDERACTOR', 'rawmap',
       'domrefidcounter', 'generatedomrefid', 'setrawelement', 'getrawelement', 'removerawelementref',
       'createdomref', 'removeref', 'isvaliddomref', 'typeschema', 'validatefields',
-      'validate'
+      'validate',
+      'escapehtml'
     ] },
   { src: 'parser.js',
     requires: [],
