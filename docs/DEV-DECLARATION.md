@@ -316,7 +316,7 @@ string, `values` and `table` (`:107-113`), then always rethrows (`:114`). It is 
 block's structured refusal (`js/factory/blockcompilersblocks.js:619`) and the element seam's diagnostics
 (`js/factory/pipelinecompilers.js:376-386`).
 
-**Contract.** The bag's key set is a contract in both directions: `fn`, `writer`, `canonical`, `theory` and
+**Contract.** The bag's key set is a contract in both directions: `fn`, `writer`, `theory` and
 `assertion` behaviours all read `properties.inputs` and `properties.deps`
 (`js/factory/blockcompilersblocks.js:41-43`, `:133-135`, `:446-447`, `:590`), and `fn` blocks receive the whole
 object as their third argument. The inherited half of the bag is whatever `constants.inheritedkeys` names —
@@ -360,8 +360,7 @@ bare return value reaches the element seam as a non-object carrier and is refuse
 | `fn` | `compilefnblock(merged, id, sig, inheritedproperties, options, runtime)` | `:17-28` | delegates, passing a `runtime` of six group names (`:18-26`) | does not — returns the behaviour's value (`js/factory/fnblock.js:618`) |
 | `api` | `compilehttpblock(..., false, options)` | `:30` | `wrapcompiledfn(innerfn, 'api', id)` (`:362`) | calls it (`js/factory/blockcompilers.js:358`) |
 | `fetch` | `compilehttpblock(..., true, options)` | `:31` | `wrapcompiledfn(innerfn, 'fetch', id)` (`:362`) | calls it (`js/factory/blockcompilers.js:358`) |
-| `writer` | inline | `:33-124` | DOM write with a sentinel proof | does not — writes the declared key itself (`:114`) |
-| `canonical` | inline | `:126-191` | `tx-tree@1` after a converged conversion | does not — `converged.tree` (`:186`) |
+| `writer` | inline | `:33-124` | DOM write whose proof text the actor wraps into a hidden span | does not — writes the declared key itself (`:114`) |
 | `io` | inline | `:193-208` | the behaviour's promise, projected | calls it (`:205`) |
 | `domquery` | inline | `:210-378` | a `RENDERACTOR` message round trip | calls it (`:371-374`) |
 | `crypto` | inline | `:380-393` | `RENDERACTOR` `CRYPTO` | calls it (`:390`) |
@@ -396,14 +395,7 @@ projected (`:371-374`), with `palettegenerate` unwrapping `r.PALETTE` first (`:3
 | `:45` | `[WRITER] Block "<id>" returned invalid result` |
 | `:48` | `[WRITER] missing targetlabel/approot` |
 | `:89-90` | `[WRITER] HTML action failed for "<target>": <ERROR>` |
-| `:101-102` | `[WRITER-WRITE-PROOF-FAILED] writer "<id>" reported success but the sentinel was not found in #<target>` |
-| `:131` | `[CANONICAL] Block "<id>" failed validation` |
-| `:137` | `[CANONICAL] Block "<id>" returned no values array` |
-| `:149` | `[CANONICAL] unrepresentable member: <member>` |
-| `:154-155` | `[CANONICAL] conversion failed: <message> at <path>` |
-| `:162-163` | `[CANONICAL] the reply is not a tx-tree@1 at <path>: <reason>` |
-| `:173-174` | `[CANONICAL] the conversion refused the document: <reason>` |
-| `:180-181` | `[CANONICAL] the conversion did not converge within <bound> passes` |
+| `:101-102` | `[WRITER-WRITE-PROOF-FAILED] writer "<id>" reported success but the proof text was not found in #<target>` |
 | `:198` | `io block "<id>" must declare a behaviour` |
 | `:214` | `[DOMQUERY] requires COMMAND` |
 | `:302` | `[DOMQUERY] unknown COMMAND: <cmd>` |

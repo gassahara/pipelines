@@ -231,7 +231,7 @@ application that needs them polls or uses a `domquery` getter, and the gap is do
 |---|---|---|---|
 | `fn` | `(inputs, deps, properties)` | object carrier | one output may be the object itself; `analyzefnblock` (`:2045`) enforces purity |
 | `io` | `(inputs, env)` | bare value or object | one impure host operation, not purity-scanned; a bare reply fills the single output |
-| `writer` | `(inputs, deps, properties)` | `{id, html}` | mounted by default: target = `result.id` or `targetlabel` or `env.approot` (`:6148-6151`). With `detached: true` it publishes the same envelope an element block does — `<name>` = `{id, html, element, kind, shape}` plus `<name>id` and `<name>html` — and a container attaches it (`docs/BLOCK-CONTRACTS.md` §WRITER MODES) |
+| `writer` | `(inputs, deps, properties)` | `{id, html}` | mounted by default: target = `result.id` or `targetlabel` or `env.approot`. With `detached: true` it publishes the same envelope an element block does — `<name>` = `{id, html, element, kind, shape}` plus `<name>id` and `<name>html` — and a container attaches it. The body never escapes: the render actor normalises the markup at its write seam (`docs/BLOCK-CONTRACTS.md` §WRITER MODES) |
 | `domquery` | none (null) | command's reply | `command: {COMMAND: '<DOMQUERYCOMMANDS key>', properties: {...}}`, see docs/DOMQUERY-COMMANDS.md |
 | `styler` | none | style report | `dom` (id or ids), `rules`, `axes` — names resolved from declared inputs (`bothblock('styler', …)`, `:8386`; sends `APPLYSTYLE` to `STYLERACTOR`) |
 | `styleoptimize` / `layoutoptimize` | none | goal report | `goals` from `STYLEOPTIMIZEGOALS` / `LAYOUTOPTIMIZEGOALS` (`:8335-8336`, `:8388-8389`) |
@@ -242,7 +242,6 @@ application that needs them polls or uses a `domquery` getter, and the gap is do
 | `panel` `pane` `modalpanel` `modalform` | none | bound object + ids | being retired for new work in favour of `board`/`modal` + `insertelement`; `objectname` must be a declared output, docs/OBJECTS.md |
 | `api` / `fetch` | none | mapped response | `route method mapping payload timeout router`; wrap in `captureerror` |
 | `captureerror` | wraps a block | `{ ok, value, error }` shape per policy | `makecaptureerror(wrapped, policy)` (`:5673`) |
-| `canonical` | none | `{tree, passes, closed, bound}` | converter vocabulary in `js/parser.js:2553`+ |
 | `wait`, `loader`, `crypto`, `executionquery`, `theory`, `assertion`, `fnencapsulation` | per compiler | see docs/BLOCK-CONTRACTS.md | registered in `createblockcompilerconstants` (`:6767`) |
 
 Two behaviours worth knowing because they surprise people:

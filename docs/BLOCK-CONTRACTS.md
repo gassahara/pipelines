@@ -63,16 +63,16 @@ FAIL; absent key vs `object?` → PASS (`MATCHESTYPES(undefined, 'object?')`); `
 | declaration site | checker | when | failure |
 |---|---|---|---|
 | fn outputs carrier | CCC rule armed on label `fn:<id>` (`js/core.js:637`, `:666`) | every `fn` return | `[CCC:TYPEVIOLATION] return value failed type check` |
-| block outputs carrier | element seam (`js/parser.js:3878`) | after the element settles | `block "<id>" declared outputs [...] but returned <kind>`; only defined keys are copied |
+| block outputs carrier | the element seam in `js/parser.js` (`createpersistentelementwrapper`) | after the element settles | `block "<id>" declared outputs [...] but returned <kind>`; only defined keys are copied |
 | fnencapsulation returns | `mapoutputs` (`js/parser.js:1880`) | every capsule call | RESPONSE-SHAPE-VIOLATION / missing output |
 | fn output types | none (`compilefnblock` `js/parser.js:2152`) | — | specs are declarative; shape comes from the carrier |
-| io outputs | none (`wrapblockresult` `js/parser.js:5642`) | — | declarative only |
-| writer outputs | result shape (`js/parser.js:6148`) | every write | `[WRITER] Block "<id>" returned invalid result`; then the write proof (`:6200-6208`) |
-| domquery outputs | reply mapping (`:6442`+) | every reply | `[RESPONSE-SHAPE-VIOLATION] DOMQUERY <cmd> …` (`:6470`) |
-| domquery message members | message type + `DOMQUERYCOMMANDS` members (`js/actors/renderactors.js:5-47`) | before the handler (`js/actors/mailactor.js:783`) | `[MAILACTOR] Message validation failed for <ACTOR>: …` |
-| animation outputs | presence of the `startname` key (`js/parser.js:7585`) | compile | `block "<id>" declares startname "<name>" but its outputs do not` |
-| object outputs | `OBJOUT` (`js/parser.js:7412-7460`) | runtime | engine/panel errors, docs/OBJECTS.md §4 |
-| asciilayout / layoutrectify / legibilityaudit / relayout | own compilers (`:8476`, `:8111`, `:7999`, `:8755`) | runtime | own refusal strings |
+| io outputs | none (`wrapblockresult` in `js/parser.js`) | — | declarative only |
+| writer outputs | result shape (`compilers[blocktypes.writer]` in `js/parser.js`) | every write | `[WRITER] Block "<id>" returned invalid result`; then the write proof, whose text the render actor wraps (`docs/BLOCK-CONTRACTS.md` §WRITER MODES) |
+| domquery outputs | reply mapping in the domquery compiler (`createblockcompilers`, same file) | every reply | `[RESPONSE-SHAPE-VIOLATION] DOMQUERY <cmd> …` |
+| domquery message members | message type + `DOMQUERYCOMMANDS` members (`js/actors/renderactors.js`) | before the handler (`js/actors/mailactor.js`) | `[MAILACTOR] Message validation failed for <ACTOR>: …` |
+| animation outputs | presence of the `startname` key (`ANIMATIONPROPERTIES` in `js/parser.js`) | compile | `block "<id>" declares startname "<name>" but its outputs do not` |
+| object outputs | `OBJOUT` in `js/parser.js` | runtime | engine/panel errors, docs/OBJECTS.md §4 |
+| asciilayout / layoutrectify / legibilityaudit / relayout | own compilers in `js/parser.js` | runtime | own refusal strings |
 | block parameters | `validateblockparams` (`js/parser.js:1603`) against `blockparams('object'|'both', order, types)` | compile | `[BLOCKPARAMS] …`, `[BLOCKDEF] …` |
 
 `validateexplicitblockcontract` and `validateblocktype` do not exist (`docs/FILEMAP.md` §3).
@@ -102,17 +102,17 @@ FAIL; absent key vs `object?` → PASS (`MATCHESTYPES(undefined, 'object?')`); `
 | fn | `:6121` (`compilefnblock` `:2166`) | base table `:6767` | — | declared carrier keys |
 | fnencapsulation | `:6132` | base table | name inputs returns outputs deps | one capsule key |
 | api / fetch | `:6134`, `:6135` (`compilehttpblock` `:5801`) | base table | route method mapping payload timeout router | declared |
-| writer | `:6137` (params `:3964`, object name helper `:6029`) | base table | `behaviour inputs outputs deps transformers targetlabel replace` — and **`detached`** | mounted: `{id, html}` returned, not declared. detached: the produced object under `objectname` plus `<name>id` | result shape checked; write proof in both modes |
-| canonical | `:6227` | base table | converters | values |
+| writer | `compilers[blocktypes.writer]` (params in `COREBLOCKPARAMS`, object name helper `WRITEROBJECTNAME`) | base table | `behaviour inputs outputs deps transformers targetlabel replace` — and **`detached`** | mounted: `{id, html}` returned, not declared. detached: the produced object `{id, html, element, kind, shape}` under `objectname`, plus `<name>id` and `<name>html` | result shape checked; write proof on both arms, and markup hygiene at the actor seam |
 | io | `:6293` | base table | — | one bare or keyed many |
 | domquery | `:6308` | base table | command COMMAND properties | command key |
 | crypto / wait / executionquery / loader / captureerror / theory / assertion | `:6506`, `:6519`, `:6529`, `:6552`, `:6557`, `:6561`, `:6707` | base table | per compiler | per compiler |
 | panel | `OBJCOMPILER('PANELBUILD','panel')` `:7489` | `objectblock` `:7494` | objectname rect against relation stack parent viewport transformers | `objectname`, `panelid`, `panelement`, `panelobject`, `panellayout`, `panelsettle`, … (`OBJOUT` `:7385`) |
-| maketext / maketitle / makebutton / makelabel | `COMPELEMENTCOMPILER` (`js/actors/composition.js:351`) | `objectblock` `:477`+ | `id?`, `text`, plus `level` (1-3) for title, `for` for label | `<name>` the built object, `<name>id`, `<name>html` | typed at compile; build refused without an output name |
-| makeinput / makeselect / makecard | same | same | `type`/`options`/geometry as their own arguments | `<name>`, `<name>id`, `<name>html` | `type` and `options` validated (`composition.js:236`, `:257`) |
-| insertelement | `COMPILERINSERTELEMENT` (`composition.js:528`) | same | `target` (container object), `elements` (array of insertable objects) | `{applied, targetid, inserted, refused, started}` | kinds validated twice: compiler `composition.js:552`, `:571`; actor `:265` |
-| board | `COMPCONTAINER('board')` (`composition.js:437`) | same | `objectname`, `id?`, `parent?`, `label?`, geometry | `<name>`, `<name>id`, `<name>element`, `<name>host`, `<name>parts` | `objectname` must be declared and is bound once (`:449`) |
-| modal | `COMPCONTAINER('modal')` | same | `objectname`, `id?`, **`open` required**, `parent?`, `label?`, geometry | the board keys plus `<name>open`, `<name>close`, `<name>shown` callables and `<name>isshown` | `open` refused at compile when absent (`:441`) |
+| maketext / maketitle / makebutton / makelabel | `COMPELEMENTCOMPILER` (`js/actors/composition.js`) | `objectblock` calls in the same file | `id?`, `text`, plus `level` (1-3) for title, `for` for label | `<name>` = `{id, html, element, kind, shape, place, overlap}`, `<name>id`, `<name>html` | typed at compile; a build that is not exactly one element is refused by the actor and reported |
+| makeinput / makeselect / makecard | same | same | `type`/`options`/geometry as their own arguments | same envelope | `type` and `options` validated in the block's own check |
+| makeanimation | same, then `COMPMOTION` | same | `id?`, `graphic` (exactly one element), `motion`, `condition?`, `interval?` ≥16, `timeout?`, `dwell?`, `autostart` | the envelope plus `<name>motionids`, `<name>start`, `<name>update` | motion compiled by the framework grammar, targets confined by `COMPCHECKTARGETS`, run driven in the actor (`docs/COMPOSITION.md` §3) |
+| insertelement | `COMPILERINSERTELEMENT` (`js/actors/composition.js`) | same | `target` names a container object, `elements` names an array of objects | `{applied, targetid, inserted, replaced, refused, started}` | every check in the compiler (`COMPENTRYBROKEN`, `COMPMOTIONISCOHERENT`, `COMPNAMESVALUE`); the handler resolves and reports only |
+| board | `COMPCONTAINER('board')` (`js/actors/composition.js`) | same | `objectname`, `id?`, `parent?`, `label?`, geometry | `<name>`, `<name>id`, `<name>element`, `<name>host`, `<name>parts` | `objectname` must be declared and is bound once |
+| modal | `COMPCONTAINER('modal')` | same | `objectname`, `id?`, **`open` required**, `parent?`, `label?`, geometry | the board keys plus `<name>open`, `<name>close`, `<name>shown` callables and `<name>isshown` | `open` refused at compile when absent |
 | pane | `:7490` | `:7495` | objectname panel stack spec viewport transformers sibling expectfollowing paneid reserve | `paneid`, `panelement`, `paneobject`, `panecontext`, `panecontent`, `panelid`, `panelayout`, … |
 | modalpanel | `:7491` | `:7496` | objectname spec open closeon focus inert backdrop transformers viewport parent | `modalpanelid`, `modalpanelelement`, `modalpanelobject`, `modalpanellayout`, `modalpanelsettle`, `modalparts` |
 | modalform | `:7492` | `:7497` | objectname spec open closeon focus inert backdrop dimension bg background transformers viewport parent | `modalformid`, `modalformelement`, `modalformobject`, `modalformlayout`, `modalformsettle`, `modalparts`, `<name>formid` |

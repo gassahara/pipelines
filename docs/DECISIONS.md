@@ -1,4 +1,4 @@
-# DECISIONS — the nineteen choices that shape this system
+# DECISIONS — the twenty-two choices that shape this system
 
 One entry per decision that a reader cannot recover from the code alone: what was chosen, where it is written, what
 the alternative was, and what the choice costs. Every citation is a line in this tree. No entry is a summary of a
@@ -11,11 +11,12 @@ document; each names the line that decides it.
 > `js/factory/blockcompilers*.js`, `js/factory/fnblock.js`, `js/factory/pipeline*.js`, `js/typesystem.js`,
 > `js/evalstack.js`, `js/actors/renderactorprimitives.js`, `js/utils.js`. The code was consolidated into
 > `js/parser.js`, `js/core.js`, `js/factory/design.js`, `js/factory/ascii.js` and `js/actors/*`.
-> Use **`docs/FILEMAP.md`** §2 for the current home of any symbol cited below; §3 lists the names that were
-> never implemented. Actor names are cited as files in the DEV-ACTORS-* documents
-> (`js/actors/actorcore.js`, `executionactor.js`, `worldmapactor.js`, `renderactorhandlerio.js`, …): those
-> files do not exist either — the ten actors are mapped in **`docs/FILEMAP.md` §2b**. Symbol names in this
-> document are trustworthy, paths and line numbers are not.
+> Use **`docs/FILEMAP.md` §2** for the current home of any symbol cited below; **§3** lists what was removed (the
+> whole `tx`/`canonical` subsystem, §21 below) and the names that were never implemented. Actor names are cited as
+> files in the DEV-ACTORS-* documents (`js/actors/actorcore.js`, `executionactor.js`, `worldmapactor.js`,
+> `renderactorhandlerio.js`, …): those files do not exist either — the ten actors are mapped in
+> **`docs/FILEMAP.md` §5**. Symbol names in this document are trustworthy, **paths and line numbers are not, and no
+> document here is an authority over `js/`** (§22 below).
 ## 1. Outputs are projected twice, by two different operations
 
 An element's outputs are mapped onto the environment by `mapoutputs` at the seam (`js/factory/pipelinecompilers.js:403-410`)
@@ -139,11 +140,16 @@ measurement. **Cost** — a bounded re-run per settle, recorded in `reason`.
 that cannot be computed. **Cost** — a wrong colour is indistinguishable from a right one at the call site, so the
 approximate path is flagged (`approximate: true`) rather than silent.
 
-## 18. The writer's sentinel is what makes style writes observable
+## 18. The writer's proof is what makes a style write observable
 
-`js/factory/blockcompilersblocks.js:101-109` returns a fixed record from `writer` rather than the mutation it caused.
+The `writer` compiler returns a record about the write rather than the mutation it caused, and it proves the write
+happened: the compiler sends the proof *text* (`writerproof:<block id>`) as a value, the render actor wraps it into a
+hidden span when it renders, and the compiler then reads `#target`'s `textContent` back and fails with
+`[WRITER-WRITE-PROOF-FAILED]` when the text is absent. A detached writer receives the same proof inside the object the
+actor builds, so the evidence travels with the node it certifies.
 **Alternative** — return the element. **Cost** — a consumer that wants the element must query it, which is why
-`executionquery` exists in the same layer.
+`executionquery` exists in the same layer; and without the proof, "rendered into the wrong node" is
+indistinguishable from success.
 
 ## 19. Declarations are the documentation; a parser is the declaration's enforcement
 
@@ -157,3 +163,41 @@ written as data and read by both the validators and this documentation; the pars
 drift silently. **Alternative** — keep contracts in prose and let each sender build its union bag, which produced
 `undeclared fields: OPTIONS`. **Cost** — every new field, command or row must be declared in the table and in the
 documentation that cites it, or a testable defect exists.
+
+## 20. Markup hygiene belongs to the render actor, not to the body
+
+A `writer` body returns `{id, html}` with the datum interpolated as it stands. It does not escape, and it may not
+name an escape function: `escapehtml` is a framework-internal string helper (the debug overlay calls it) and is
+deliberately **not** a registered framework block, so the analyzer rejects it inside a body. Every markup string the
+actor renders passes `WRITEHYGIENE` (`js/actors/renderactorhandlers.js`) before it reaches the document: `script`,
+`style`, `iframe`, `object`, `embed`, `link`, `meta`, `base`, `form` and `title` elements are removed, every `on*`
+attribute is removed, and a `javascript:` or `data:text/html` value in a URL-bearing attribute is removed; the
+re-serialisation is what turns authored text back into text. It applies at all three write seams — mounted write,
+detached write, element build — so an author-supplied animation `graphic` is covered too.
+**Alternative** — bless an escape name and make every body call it. That was tried on 2026-12-25 and reverted: it put
+a framework responsibility into every consumer body, guaranteed one of them would forget it, and turned a string
+helper into a fake block. **Cost** — the actor parses and re-serialises every string it renders, and a body that
+genuinely wants raw markup cannot bypass the filter, by design.
+
+## 21. `tx` and the `canonical` block are removed (2026-12-25)
+
+The canonical-tree vocabulary — `TXBLOCKS`, `txregister` and the fourteen `tx.*` framework blocks, the tree grammar
+and converters, `txconvert`/`txtmergerules`, the `canonical` block type and its compiler, the `CANONICAL` message and
+`RENDERHANDLER_CANONICAL` with its `yjcanonical*` converters, and `docs/DEV-TRANSDUCERS.md` — is deleted: 2,440 lines,
+and the base block types go from fifteen to fourteen. Its job was turning markdown and JSON into a tree for
+rendering. Writers already author markup and the actor already normalises it (§20), so the subsystem sat between two
+seams that own its work, and its presence invited the confusion this record keeps logging: readers assumed `tx` was
+part of the writer path. **Alternative** — keep it as the `md` converter. **Cost** — markdown conversion is no longer
+a framework feature; an application that needs it converts before it authors, and every `canonical` mention in an
+older document is now dead. Neither astro nor kitchen authored a `canonical` block, so no frontend moved.
+
+## 22. No document is an authority over `js/`
+
+`docs/FILEMAP.md` used to publish `file:line` coordinates for the whole tree and ask other documents to trust it.
+Every one of those numbers went stale the moment code moved — the §21 deletion alone invalidated 155 citations — so a
+map that has to be re-derived by script after each edit is not an authority, it is a second source of truth that
+loses. FILEMAP now states which file owns which concern and how to check a claim (`grep -rn "function NAME" js/`,
+then the four boot gates) and says plainly that the code is the truth. Documents that carry historical coordinates
+(`DEV-KERNEL.md`, `DEV-ACTORS-RENDER.md`, `DEV-DECLARATION.md`, `AUTHORING-COOKBOOK.md`, this one) keep them, because
+their prose quotes them, and each opens by declaring them hints rather than locations. **Alternative** — regenerate
+the numbers on every commit. **Cost** — the generator becomes the authority in practice, and it was already wrong.

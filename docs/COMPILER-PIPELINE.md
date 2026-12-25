@@ -29,7 +29,7 @@ with `wrapcompiledfn(compiled, kind, id)`. Trigger compilers set `.sync = true` 
 `createblockanalyzers` aliases the fn analyzer to `writer` and `fnencapsulation`; `buildblockproperties`
 deep fn/writer purity gate remains fn/writer. Base blocktypes include `fnencapsulation`; typesystem
 `validateblocktype` accepts it and `validateexplicitblockcontract` covers fn/writer/fnencapsulation.
-Compiler table entries are `compilefnblock` raw, writer/canonical/io/domquery/crypto/wait/
+Compiler table entries are `compilefnblock` raw, writer/io/domquery/crypto/wait/
 executionquery/captureerror/theory/assertion raw, API/loader raw, and the container/animation/layout/
 ascii/legibility/trigger extensions. Container compiler sets `raw.kind = KIND`; animation sets
 `innerfn.kind = 'animation'`.
@@ -66,7 +66,7 @@ block calls `inputs.adder.call(2,3)` and awaits `{sum:5}` (arity errors named ab
 
 Block types registered by extensions: panel, pane, modalpanel, modalform,
 paneanimation, modalanimation, animationupdate, asciilayout, layoutrectify, legibilityaudit,
-fnencapsulation. Core types: fn, io, writer, canonical, domquery, api, fetch, wait, loader,
+fnencapsulation. Core types: fn, io, writer, domquery, api, fetch, wait, loader,
 crypto, captureerror, theory, assertion. A domquery block selects a key of DOMQUERYCOMMANDS;
 listing a block type as COMMAND fails with
 `[DOMQUERY] block "<id>" unknown COMMAND: <cmd>`. Property keys outside the command's

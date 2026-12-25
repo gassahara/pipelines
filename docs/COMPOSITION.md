@@ -128,15 +128,15 @@ nothing reports a status.
 ### Animations
 
 `makeanimation` is checked for coherence **as an element**: it is built by the same compiler as the other kinds
-(`COMPELEMENTCOMPILER`, `js/actors/composition.js:351`), with the same envelope, and it is attached the same way.
+(`COMPELEMENTCOMPILER`, `js/actors/composition.js`), with the same envelope, and it is attached the same way.
 Two things are specific to it.
 
 * **The graphic is the object.** `graphic` must be exactly one element (`RENDERHANDLER_ELEMENTBUILD` refuses a
   fragment or an empty string), so the built node is the svg itself: `<svg id="skyglyph">`, not a wrapper around
   it. The ids the graphic can be moved by are the object id plus the ids the actor numbers into it
-  (`ANIMATIONMOTIONIDS`, `js/actors/renderactorhandlers.js:1375`), and they come out as `<name>motionids`.
+  (`ANIMATIONMOTIONIDS`, `js/actors/renderactorhandlers.js`), and they come out as `<name>motionids`.
 * **Motion is compiled, not interpreted.** `motion` goes through the framework grammar
-  (`ANIMATIONMOTION` → `ANIMATIONCOMPILEMOTION`, `js/factory/design.js:1641`), so a composed animation accepts
+  (`ANIMATIONMOTION` → `ANIMATIONCOMPILEMOTION`, `js/factory/design.js`), so a composed animation accepts
   exactly the timelines an animation block accepted: a desugared `kind`, or explicit `states` with `pose` and
   `interpolate`. `motion.origin` defaults to the object id, so `{kind: 'spin'}` turns the graphic. The result is
   an ast: it is validated at compile (`COMPMOTION`, `:19`) — a kind the grammar does not know, an `interval`
@@ -144,27 +144,27 @@ Two things are specific to it.
   is **confined**: a pose command that targets an id outside the graphic is refused by `COMPCHECKTARGETS` (`:203`)
   naming the ids the graphic does offer.
 
-The run lives in the render actor, keyed by the object id (`GRAPHICRUNS`, `js/actors/renderactorhandlers.js:1692`):
+The run lives in the render actor, keyed by the object id (`GRAPHICRUNS`, `js/actors/renderactorhandlers.js`):
 
 | | |
 |---|---|
 | start | `autostart` (default true) means **insertion runs it**: `RENDERHANDLER_ELEMENTINSERT` starts the run after appending the node and reports the id in `started`. `<name>start()` starts it again, and returns `{animationid, phase, ticks, motionids}` |
-| gate | `condition: {fn, inputs}` is a literal function in the block's own arguments (`ANIMATIONCONDITION`, `js/parser.js:7577`), polled on the block's interval (`COMPGATE`, `js/actors/composition.js:112`): while it holds the run continues, when it stops holding the actor retires the run and the phase reads `ended`. A start against a false condition reports `phase: 'gated'` and sends nothing |
+| gate | `condition: {fn, inputs}` is a literal function in the block's own arguments (`ANIMATIONCONDITION`, `js/parser.js`), polled on the block's interval (`COMPGATE`, `js/actors/composition.js`): while it holds the run continues, when it stops holding the actor retires the run and the phase reads `ended`. A start against a false condition reports `phase: 'gated'` and sends nothing |
 | update | `<name>update({motion?, interval?, timeout?, dwell?, restart?})` patches the live run. `status` and `completion` are refused by name: a composed animation owns no surface, so it has no line to write into |
 | end | a non-looping timeline reaching its duration (`complete`), `timeout` (`timeout`), the gate failing (`ended`), or the node leaving the document (`detached`) — then `dwell` holds the last pose and the run retires |
-| detach | an object taken out of the document ends its run **and** every run whose motion drives it (`GRAPHICDETACHTYPE` → `GRAPICHOLD`, `js/actors/renderactorhandlers.js:1327`, `:1818`). `insertelement` announces the replacement it performs (`GRAPHICANNOUNCE`, `js/actors/composition.js:575`); a node removed by other means is caught by the loop on its next tick, with the same end state and no timer left behind |
+| detach | an object taken out of the document ends its run **and** every run whose motion drives it (`GRAPHICDETACHTYPE` → `GRAPICHOLD`, `js/actors/renderactorhandlers.js`). `insertelement` announces the replacement it performs (`GRAPHICANNOUNCE`, `js/actors/composition.js`); a node removed by other means is caught by the loop on its next tick, with the same end state and no timer left behind |
 | no stop | there is no stop callable. A consumer that wants motion to end removes the object or stops meeting the condition |
 
 Native kinds (`pulse`, `colour`, `frames`) compile to an ast with no states (`ASTNATIVEMOTION`,
-`js/factory/design.js:1627`); nothing in the pose engine reads that marker, so a graphic run drives them itself
-(`GRAPHICNATIVE`, `js/actors/renderactorhandlers.js:1765`) — opacity for `pulse`, `FILL` across `colors`, and the
+`js/factory/design.js`); nothing in the pose engine reads that marker, so a graphic run drives them itself
+(`GRAPHICNATIVE`, `js/actors/renderactorhandlers.js`) — opacity for `pulse`, `FILL` across `colors`, and the
 frame writer for `svgs`. The pane and modal surfaces still ignore the marker, which is one more reason those
 kinds are being retired rather than reused.
 
 Rules that follow from the law:
 
 * **Ids are always returned.** `id` is an optional argument. When it is given, it is honoured; when it is absent,
-  the framework mints `blockid + kind suffix` (`COMPID`, `js/actors/composition.js:273`). Either way the id lands in
+  the framework mints `blockid + kind suffix` (`COMPID`, `js/actors/composition.js`). Either way the id lands in
   the outputs, next to the object and the html: `<name>`, `<name>id`, `<name>html`. `OBJECT.id` exists as a
   convenience, and relying on it instead of an output is the omission this design forbids.
 * **The object is a built node, not a recipe.** `element` holds the detached node the actor built from `html`
@@ -192,7 +192,7 @@ Rules that follow from the law:
 | | |
 |---|---|
 | arguments | `target` — a **container object** from the chain (`kind ∈ card, board, modal`), `elements` — an **array of insertable objects** (`kind ∈ card, text, title, button, label, input, select, animation, writer`) |
-| type checks | **the block compiler, and only the block compiler** (`COMPILERINSERTELEMENT`, `js/actors/composition.js:870`): it refuses a target that is not a container, an entry that is a bare id or a non-object, an entry whose `shape` is unknown, an entry whose `kind` is not insertable, an entry with no id, an entry that was never built, and an animation entry without a coherent timeline — each naming the index, the id and the kind it got. A render-actor handler answers for the document and never judges a type |
+| type checks | **the block compiler, and only the block compiler** (`COMPILERINSERTELEMENT` and its helpers `COMPISINSERTABLE`, `COMPENTRYBROKEN`, `COMPMOTIONISCOHERENT` in `js/actors/composition.js`): it refuses a target that is not a container, an entry that is a bare id or a non-object, an entry whose `shape` is unknown, an entry whose `kind` is not insertable, an entry with no id, an entry that was never built, and an animation entry without a coherent timeline — each naming the index, the id and the kind it got. A render-actor handler answers for the document and never judges a type |
 | outputs | one carrier object, named by the block's single declared output (or `objectname`): `{applied, targetid, inserted, replaced, refused, started}` — `inserted` in the order given, `replaced` the ids whose previous node was taken out, `refused` the entries the document could not resolve (index, id, reason), `started` the children whose animation began because of this insertion |
 | effect | one message from the block compiler to the render actor; the actor attaches and returns what it did |
 | refusal | from the compiler: anything about the arguments (kind, shape, id, built-ness, timeline). From the actor: the mount point or an object's node is not in the document. A second insertion of the same id is not a refusal but a replacement, so re-rendering a datum never duplicates it |
@@ -263,14 +263,14 @@ block in this document requires one.
 4. Resolved: there is no `card` container kind. A card is an object built by `makecard` and attached by
    `insertelement`, which is what makes card-in-card and card-in-modal the same operation.
 5. Answered: `update` restarts a run whose phase is not `run`. The graphic path applies it
-   (`GRAPHICDISPATCH`, `js/actors/renderactorhandlers.js:1828`), and because nothing marks a run `stopped`, the phases a restart can
+   (`GRAPHICDISPATCH`, `js/actors/renderactorhandlers.js`), and because nothing marks a run `stopped`, the phases a restart can
    meet are `complete`, `timeout`, `ended`, `detached` and `retired` — all of them restart, because the author
    asked for a patch and an ended run has nothing left to preserve. A run whose object is gone does not restart:
    the phase comes back `absent`.
 6. Answered by measurement: `autostart` is honoured, and a run in a hidden modal ticks at its own interval and
    stops the moment its object leaves the document. Nothing defers, because deferring needs a surface to ask, and
    a composed animation has none — the object either has a place in the document or it is not attached yet.
-7. Answered in code: no. `COMPCHECKTARGETS` (`js/actors/composition.js:203`) compares every pose target against
+7. Answered in code: no. `COMPCHECKTARGETS` (`js/actors/composition.js`) compares every pose target against
    the object id and `<name>motionids` and refuses the rest, naming the ids the graphic does offer. Proven on
    `docs/example/compose/`: a motion aimed at `card-title` comes back `composition-motion-target`.
 

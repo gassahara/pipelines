@@ -17,7 +17,7 @@ allowundefinedinputs, targetlabel, replace, command, ...). Property keys are low
 
 ## Invocation arms
 
-- fn / writer / canonical: behaviour (inputs, deps, properties); fn returns an object carrier
+- fn / writer: behaviour (inputs, deps, properties); fn returns an object carrier
   (keyed {key: value} for primitives; a single object output may be the object, wrapped by
   `wrapblockresult`, `js/parser.js:5656`); writer returns {id, html}.
 - io: behaviour `(inputs, env)`; one impure host operation; single output returns bare value.
@@ -31,7 +31,7 @@ allowundefinedinputs, targetlabel, replace, command, ...). Property keys are low
 
 Block types, as registered (union of `createblockcompilerconstants`, `js/parser.js:6767`, and the
 `blockinterface`/`objectblock`/`bothblock`/`optimizerblock` calls — full list with lines in `docs/FILEMAP.md` §4):
-fn, io, writer, canonical, domquery, api, fetch, wait, loader, crypto, executionquery, captureerror, theory,
+fn, io, writer, domquery, api, fetch, wait, loader, crypto, executionquery, captureerror, theory,
 assertion, fnencapsulation, triggerelement, triggerwindow, triggerlocation, triggerviewport, triggertime,
 triggervalue, panel, pane, modalpanel, modalform, paneanimation, modalanimation, animationupdate,
 legibilityaudit, layoutrectify, styler, layout, styleoptimize, layoutoptimize, writerapply, asciilayout, relayout.

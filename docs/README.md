@@ -31,7 +31,6 @@ no consumer application's ids, files, colours or business rules belong in it.
 | DEV-BOOTSTRAP.md | framework developer | bootpipeline, manifest rows, front modules, trigger path | corrected 2026-12-25 |
 | DEV-COMMUNICATION.md | framework developer | message and response types | owed audit |
 | DEV-KERNEL.md | framework developer | kernel and primitives | owed audit |
-| DEV-TRANSDUCERS.md | framework developer | canonical converters | owed audit |
 | DEV-DOMAINS.md | framework developer | domain vocabularies | owed audit |
 | DEV-ACTORS-CORE.md | framework developer | core actors | owed audit |
 | DEV-ACTORS-RENDER.md | framework developer | render/styler/layout/hypervisor actors | owed audit |

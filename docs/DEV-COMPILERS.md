@@ -27,7 +27,7 @@ Compilers are installed by `createblockcompilers(blocktypes, inheritedkeys)` (`j
   `result.id || targetlabel || env.approot` (`:6151`), write proof at `:6200-6208`. No manual wrap.
 - **io** `:6293`; raw innerfn calls `io(inputdata, env)` and wraps the reply with `wrapblockresult` (`:5656`). One
   CCC frame only (central), and **no purity analyzer** — which is why host reads belong here.
-- **canonical** `:6227` · **domquery** `:6308` · **crypto** `:6506` · **wait** `:6519` · **executionquery** `:6529`
+- **domquery** `:6308` · **crypto** `:6506` · **wait** `:6519` · **executionquery** `:6529`
   · **loader** `:6552` · **captureerror** `:6557` · **theory** `:6561` · **assertion** `:6707` ·
   **api** `:6134` and **fetch** `:6135`, both delegating to `compilehttpblock` (`:5801`).
 - **extensions** register through `blockinterface` (`:1587`) and its wrappers: containers via `OBJCOMPILER`

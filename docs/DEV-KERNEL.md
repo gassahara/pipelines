@@ -1,20 +1,28 @@
-# DEV-KERNEL — the eight kernel elements
+# DEV-KERNEL — the kernel elements
 
-This document covers 8 elements: `factory/mailboxconfig.js`, `factory/contract.js`, `verbosity.js`, `utils.js`,
-`debugformatter.js`, `factory/writertransformers.js`, `factory/closureconsolidator.js` and `functorial/maybe.js`
-— one `###` section each, in that order, and the coverage claim is the heading count: eight headings, eight rows.
+**This document is not an authority; `js/` is.** It was written against the pre-consolidation tree, where these
+elements were separate files. They are not any more. The symbols each section describes now live in **`js/core.js`**
+(the mailbox and message-type layer, api constants, the html/path/object primitives, the writer transformer
+machinery, verbosity and the debug core) and **`js/parser.js`** (contracts, theories, the closure consolidator and
+its maybe-style readers). `js/bootloader.js` is the only authority on what loads and in which order: read its
+`pipelinesmanifest` rows instead of any list below. The per-section `js/bootloader.js:NN` and `:NN` coordinates are
+historical and were never re-derived; verify a symbol with
 
-**Reading order vs manifest order.** The sections below are in the order a reader needs them (configure, declare,
-log, format, transform, fold, wrap), which is not manifest order. The manifest position of each row is:
-
-```
-factory/mailboxconfig.js     js/bootloader.js:2      utils.js                       js/bootloader.js:97
-factory/contract.js          js/bootloader.js:5      debugformatter.js              js/bootloader.js:96
-verbosity.js                 js/bootloader.js:31     factory/writertransformers.js  js/bootloader.js:102
-functorial/maybe.js          js/bootloader.js:35     factory/closureconsolidator.js js/bootloader.js:49
+```sh
+grep -rn "function NAME" js/ | grep -v '^js/support.js'
 ```
 
-**One global scope, no modules.** Every element here is a plain `<script>` body: `js/bootloader.js:574-585` builds a
+and treat a miss as removed code, not as a broken grep. The sections below are kept because they document
+*behaviour and reasoning* that still holds — which fallback a function chooses, why a literal is refused, what an
+element's contract is — and where the behaviour itself has been deleted (for instance `markdowntohtml` and
+`createnodefromtemplate`, see §utils.js) the section says so.
+
+The eight elements, as they were named: `factory/mailboxconfig.js`, `factory/contract.js`, `verbosity.js`,
+`utils.js`, `debugformatter.js`, `factory/writertransformers.js`, `factory/closureconsolidator.js` and
+`functorial/maybe.js`. One `###` section each, in reading order: configure, declare, log, format, transform, fold,
+wrap.
+
+**One global scope, no modules.** Every element here is a plain `<script>` body: `js/bootloader.js` builds a
 `script` element per manifest entry and appends it, so each top-level `var` and `function` becomes a name on
 `window`. That is why free identifiers in these files (`trampoline`, `hasobj`, `iswhitespace`, `just`, `nothing`,
 `validate`) resolve at all — they are other rows of the manifest, already loaded, and every such use is guarded by a
@@ -296,32 +304,50 @@ to separate. The cost is that every log call must thread a state, which is exact
 
 ---
 
-### utils.js
+### utils.js — now `js/core.js`
 
-**Surface**
+> **Read this section as history.** `js/utils.js` no longer exists: its symbols live in `js/core.js`
+> (`docs/FILEMAP.md` §2), and the `:NN` coordinates below are the old file's lines. To find any of them today,
+> search `js/core.js`.
 
-Eleven advertised names (`js/bootloader.js:97-101`), grouped by subject rather than listed flat:
+> **Most of this section is gone.** Reading `js/core.js` today: `escapehtml`, `resolvepath`, `deepmerge`,
+> `rangemap`, `ishexdigit`, `iswhitespace`, `copykeys`, `trampoline`, `createapiconstants` and `apidebugenabled`
+> exist. **`markdowntohtml`, `formataitext`, `parseline`, `formatinlinetext`, `getprop`, `getproperty`,
+> `getfunction`, `setproperty`, `createnodefromtemplate`, `transduce` and `TRANSDUCEKINDS` do not exist anywhere in
+> `js/` that loads** — they survive only in the dead `js/support.js`, which no manifest row loads. Everything below
+> that describes those names is a record of the pre-consolidation file, not of this framework. Verify with
+> `grep -rn "function NAME" js/`.
 
-| group | name | defined at |
+**Surface** — the eleven names this file once advertised, checked against what loads today:
+
+| group | name | status |
 |---|---|---|
-| api constants | `createapiconstants` | `js/utils.js:79` |
-| html | `escapehtml` | `js/utils.js:101` |
-| html | `markdowntohtml` | `js/utils.js:146` |
-| html | `formataitext` | `js/utils.js:175` |
-| path/property | `resolvepath` | `js/utils.js:185` |
-| path/property | `getprop` | `js/utils.js:196` |
-| path/property | `getproperty` | `js/utils.js:209` |
-| path/property | `getfunction` | `js/utils.js:216` |
-| path/property | `setproperty` | `js/utils.js:223` |
-| DOM | `createnodefromtemplate` | `js/utils.js:232` |
-| object | `deepmerge` | `js/utils.js:1` |
+| api constants | `createapiconstants` | in `js/core.js` |
+| html | `escapehtml` | in `js/core.js`; framework-internal (markup hygiene is the render actor's, `docs/BLOCK-CONTRACTS.md` §WRITER MODES) |
+| html | `markdowntohtml` | **gone** — only in the unloaded `js/support.js` |
+| html | `formataitext` | **gone** — same |
+| path/property | `resolvepath` | in `js/core.js` |
+| path/property | `getprop` | **gone** |
+| path/property | `getproperty` | **gone** |
+| path/property | `getfunction` | **gone** |
+| path/property | `setproperty` | **gone** |
+| DOM | `createnodefromtemplate` | **gone** |
+| object | `deepmerge` | in `js/core.js` |
 
-Six further globals are **not** advertised and do not belong to any of the five groups: `apidebugenabled` (`:18`),
-`TRANSDUCEKINDS` (`:36`), `transduce` (`:43`), `apidebugdisplayplan` (`:60`) — the canonical-to-markup transducer
-table and the two debug-plan readers — plus the two html helpers `formatinlinetext` (`:113`) and `parseline`
-(`:129`), which are internal to `markdowntohtml`.
+Also live in this file and unadvertised: `apidebugenabled` (the api debug switch, reading
+`window.__FRAMEWORK_DEBUG__` and its two companion keys) and the writer-transformer core
+(`wtparsehtml`, `wtserializenode`, `makewritertransformerset`, `applywritertransformers`). The names
+`transduce`, `TRANSDUCEKINDS`, `apidebugdisplayplan`, `formatinlinetext` and `parseline` do not exist in any loaded
+file; a document citing them is describing the pre-consolidation tree.
 
 **Workings**
+
+*api.* `createapiconstants()` reads `window.__API_CONFIG__` when it is an object and publishes the api/router/base
+urls into a frozen block; a missing or malformed config yields empty strings rather than a throw, so a page can boot
+before its config lands and the `api` block refuses at call time with `AUTH_URL_ABSENT`.
+
+*html.* `escapehtml(str)` returns `''` for a non-string and otherwise maps `& < > ' "` to `&amp; &lt; &gt; &#39;
+&quot;` per character. It is internal: the debug overlay uses it, and nothing a consumer writes may name it.
 
 *api constants.* `createapiconstants()` (`:79-99`) reads `window.__API_CONFIG__` if it is an object (`:80-82`) and
 returns a frozen `{ AUTHURL, ROUTERURL, APIBASE }` (`:91-95`). Each value comes from `pick` (`:83-87`): the
@@ -334,70 +360,63 @@ The api debug switch is domain-neutral: `apidebugenabled` (`:18-30`) reads `wind
 `window.__FRAMEWORK_DEBUG_CALLSITES__` and `window.__FRAMEWORK_DEBUG_ENDPOINTS__`; no KIS-prefixed key is read.
 
 *html.* `escapehtml(str)` (`js/core.js:56`) returns `''` for a non-string and otherwise maps `& < > ' "` to
-`&amp; &lt; &gt; &#39; &quot;` per character (`:58-64`). It is a framework-internal function — the debug overlay
-(`:1815+`), `markdowntohtml` and the writer proof path call it. It is **not** a registered framework block and no
-consumer body names it: markup hygiene lives at the render actor's write seam (`docs/BLOCK-CONTRACTS.md` §WRITER
-MODES), so a body neither escapes nor defines an escape helper. `markdowntohtml(md)` (`:146-173`) escapes first
-(`:148`) — so markup in the input can never become tags — then splits on newlines, maps each line through
-`parseline` and `formatinlinetext` (`:150-152`), groups lines into blank-line-separated blocks (`:153-161`), and
-emits a heading block verbatim, a `<ul>` when the first line is an `<li>`, else a `<p>` with `<br>` joins
-(`:163-172`). `parseline` (`:129-144`) recognises `### `, `## `, `# ` as `<h4>`, `<h3>`, `<h2>` and `- `/`* `/`+ ` as
-`<li>`, returning the trimmed line otherwise — note the deliberate one-step offset: `###` becomes `h4`.
-`formatinlinetext` (`:113-127`) rewrites `***`, `**`, `*` pairs into `strong`/`em` nesting by splitting on the
-delimiter and requiring at least three parts (`:115-122`). `formataitext(text)` (`:175-183`) is the flat variant:
-escape, split on blank lines only, wrap each in `<p>` with `<br>` joins, no headings and no lists.
+`&amp; &lt; &gt; &#39; &quot;` per character. It is framework-internal: the debug overlay and the writer-proof path
+call it. **No consumer body names it** — markup hygiene lives at the render actor's write seam
+(`docs/BLOCK-CONTRACTS.md` §WRITER MODES), so a body neither escapes nor invents an escape helper. There is no
+`markdowntohtml`, `formataitext`, `parseline` or `formatinlinetext` in any loaded file: markdown-to-markup is not a
+framework function.
 
-*path/property.* `resolvepath(path, source)` (`:185-194`) returns `source` unchanged when `path` is not a non-empty
-string (`:186`), splits on `.` (`:187`) and walks with an inner recursive `walk` (`:188-193`), returning `null` the
-moment the cursor is not an object (`:190`). The recursion is plain, not trampolined. `getprop(path, source,
-schemaname)` (`:196-207`) resolves, then — only when a `schemaname` is truthy (`:199`) — validates: it calls the
-global `validate(value, schemaname)` if that function exists, otherwise substitutes a stub that always succeeds
-(`:200-201`), and throws on a `failure` tag (`:202-204`). `getproperty(obj, prop)` (`:209-214`) returns `just(value)`
-for an own-or-inherited property that is not a function (`:210-211`) and `nothing()` otherwise (`:213`);
-`getfunction(obj, prop)` (`:216-221`) is the same test inverted (`:217`). `setproperty(obj, prop, value)`
-(`:223-230`) copies every key into a new object and then assigns (`:224-229`) — copy-on-write, no mutation.
+*path.* `resolvepath(path, source)` (`:44`) returns `source` unchanged when `path` is not a truthy string (`:45`),
+splits on `.` (`:46`) and walks with an inner recursive `walk` (`:47-52`), returning `null` the moment the cursor is
+not an object (`:49`). It is plain recursion, not trampolined — depth is bounded by the dotted path a block author
+writes. There is no `getprop`, `getproperty`, `getfunction` or `setproperty`, and therefore no
+`[typesystem] Property … failed validation` throw: property validation is `validateblockparams`/`MATCHESTYPES` in
+`js/parser.js` (`docs/DEV-LANGUAGE.md`), and maybe-style property readers do not exist in this framework.
 
-*DOM.* `createnodefromtemplate(templateobj, doc)` (`:232-257`) reads `templateobj.html`, `tagname` (default `'div'`)
-and `attributes` (`:240-242`), creates the element with the supplied or ambient `document` (`:235`, `:244`), sets
-`className` for the `class` key and `setAttribute` for everything else (`:246-253`), assigns `innerHTML` only when
-`html` is truthy (`:255`) and returns the node in a maybe (`:256`).
+*DOM.* There is no `createnodefromtemplate`. Markup becomes DOM in exactly one place — the render actor
+(`RENDERHANDLER_HTML`, `RENDERHANDLER_WRITERDETACH`, `RENDERHANDLER_ELEMENTBUILD` in
+`js/actors/renderactorhandlers.js`), which normalises the string first. That is the invariant F3 protects: blocks
+emit messages, only actors touch the DOM.
 
-*object.* `deepmerge(target, source)` (`:1-14`) returns `source` outright if either side is not a non-array object
-(`:2-3`), seeds the result with a copy of `target` (`:4-7`), then for each source key recurses when the value is a
-non-array object **and** the key already exists in `target` (`:9-10`), otherwise takes the source value (`:11`).
-Arrays therefore replace rather than merge, and the `k in target` test at `:9` walks the prototype chain.
+*object.* `deepmerge(target, source)` (`:29`) returns `source` outright when either side is not a non-array object
+(`:30-31`), seeds the result with a copy of `target`'s own keys (`:32-35`), then for each source key recurses when
+the value is a non-array object **and** `k in target` (`:37-39`), otherwise takes the source value (`:40`). Arrays
+replace rather than merge, `k in target` walks the prototype chain, and neither argument is mutated.
+`copykeys(src, dst)` (`:11`) is the flat primitive it is built from — and the reason a second `copykeys` living in
+the unloaded `js/support.js` would corrupt the merge: that copy returns nothing.
+
+*scanner primitives.* `trampoline(fn)` (`:1`) returns a wrapper that applies `fn` and then drains the returned chain
+with `while (typeof result === 'function') result = result()` (`:4-6`) — iterative, so `wtparsehtml`'s scan and the
+JS-subset parser do not grow the stack. `iswhitespace` (`:16`) covers space, tab, newline, CR, vertical tab,
+form feed and BOM; `ishexdigit` (`:21`); `rangemap(count, fn)` (`:25`) builds an index list without a loop variable
+leaking.
 
 **Contract**
 
-Two throws, both quoted:
-
-```
-js/utils.js:203   [typesystem] Property "<path>" failed validation: <message>
-js/utils.js:237   [createnodefromtemplate] Document object not available; provide a valid DOM document.
-```
+The two throws this section used to quote (`[typesystem] Property …`, `[createnodefromtemplate] Document object not
+available`) belong to functions that no longer exist, so neither literal appears in `js/` any more. The throws that
+do exist in the kernel are the validation messages in `registerframeworkblock` (`js/core.js`, quoted below) and
+`[createdomref] invalid element` (`:2877`) when a value that is not a DOM node is handed to the ref maker.
 
 `js/utils.js:203` fires only when `getprop` was given a `schemaname` **and** the resolved value failed (`:202`);
 with no schema, or with no `validate` global present, the value is returned unchecked. `js/utils.js:237` fires when
 neither an explicit `doc` nor an ambient `document` exists or the ambient one lacks `createElement` (`:236`).
 
-Every other failure path is a return, not a throw: `escapehtml` gives `''` (`:57`), `markdowntohtml` and
-`formataitext` give `''` for falsy input (`:147`, `:176`), `resolvepath` gives `source` (`:186`) or `null` (`:190`),
-`getproperty`/`getfunction` give `nothing()` (`:213`, `:220`), `createnodefromtemplate` gives `nothing()` for a falsy
-template (`:233`), `deepmerge` gives `source` (`:2-3`). Postcondition for the two maybe-returning readers: a value
-that carries `tag` `'JUST'`/`'NOTHING'` only when `just`/`nothing` are absent — otherwise the lowercase tags of
-`js/functorial/maybe.js` (see §8).
+Every other failure path is a return, not a throw: `escapehtml` gives `''` for a non-string, `resolvepath` gives
+`source` when the path is empty and `null` when the walk falls off an object, `deepmerge` gives `source` when either
+side is not a plain object. There are no maybe-typed readers in the kernel — `just`, `nothing` and
+`js/functorial/maybe.js` are not in this checkout — so nothing here tags a value `'JUST'`/`'NOTHING'`.
 
 **Arguments**
 
-The choice is **total functions with a stated fallback, and exactly two throws — both for programmer errors that no
-fallback can express.** `escapehtml` has no escape to invent for `null`, so it returns `''` (`js/core.js:57`)
-while a number is rendered by `String` — a datum reaching markup as text is not a programmer error;
-`resolvepath` cannot invent a value at a missing key, so it returns `null` (`:190`); `createnodefromtemplate` cannot
-invent a node for a missing `document`, so it throws (`:237`). The alternative refused is throwing throughout:
-`getprop` would then have to decide whether a missing path is an error, and the two callers that read optional
-fields would each need their own guard — instead `resolvepath` returns `null` and `getprop` only escalates when a
-schema was named (`:199-204`). The same choice is visible in the maybe-returning readers: they *cannot* throw,
-because their whole purpose is to make absence a value (`:213`, `:220`).
+The choice is **total functions with a stated fallback, and throws only where no fallback can express the error.**
+`escapehtml` has nothing to escape for `null`, so it returns `''`; `resolvepath` cannot invent a value at a missing
+key, so it returns `null`; `deepmerge` cannot merge a scalar into an object, so it yields the source. The removed
+`getprop`/`createnodefromtemplate` escalated those cases to throws instead, and that behaviour is gone: the framework
+today refuses where the offender can be named — block parameter validation in `js/parser.js`
+(`validateblockparams`), the write seam in `js/actors/renderactorhandlers.js`, and the mailbox when a message
+carries an undeclared key. The alternative refused remains throwing throughout a primitive, which would turn every
+optional read inside a compiler into a try/catch.
 
 ---
 

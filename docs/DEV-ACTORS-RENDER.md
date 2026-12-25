@@ -1,18 +1,23 @@
 # The render actor
 
-Every DOM effect in the tree passes through one owner, `RENDERACTOR`. That owner is not one script loaded from one file:
-fourteen manifest rows are concatenated into `actors/renderactor.js`, one row stands beside it, and the sixteen together
-are the actor.
+Every DOM effect in the tree passes through one owner, `RENDERACTOR`. In this checkout that owner is **three files**:
+`js/actors/renderactor.js` (the host, its façade, the relayout hooks), `js/actors/renderactorhandlers.js` (the draw
+write point, getters, setters, styles, panel/pane/modal surfaces, animation surfaces, graphic runs, and the writer
+write seam), and `js/actors/composition.js` (element build, typed insertion, board and modal build).
+`js/actors/drawing.js` and `js/actors/layoutengine.js` register render-layer commands as well. Do not trust a count
+written here: `grep -rn "REGISTERACTORMESSAGE('RENDERACTOR'" js/` and count the lines.
 
-Fourteen rows name `source: 'actors/renderactor.js'` — `js/bootloader.js:152`, `:157`, `:160`, `:163`, `:173`, `:180`,
-`:191`, `:194`, `:203`, `:206`, `:224`, `:227`, `:230`, `:345` — and are concatenated into the host script in that order,
-before it runs. The host row (`:238`) carries no `source:` key: it is the file they are concatenated into.
-`actors/actors/drawing.js` (`:437`) carries no `source:` key either, but it is not a second host; it is a
-render-layer row in its own right, registering six command types on `RENDERACTOR` (`:996`, `:997`, `:998`, `:896`, `:899`,
-`:633`) from a script loaded after the host. Sixteen rows, sixteen sections, in manifest order: primitives (`:151`),
-events (`:156`), style (`:159`), corrections (`:162`), queries (`:172`), animation (`:179`), setters (`:190`), layout
-(`:193`), theme (`:202`), legibility (`:205`), io (`:223`), canonical (`:226`), relayout (`:229`), the host (`:238`),
-panelmeasure (`:344`), containers (`:437`).
+The sections below are organised by the **member names** older documents used (`renderactorprimitives`,
+`renderactorevents`, `renderactorstyle`, and the rest). Those files no longer exist — the code was consolidated, see
+`docs/FILEMAP.md` §2 — and the bare `:NN` coordinates inside each section are the *historical* line numbers from that
+pre-consolidation layout. They survive because the surrounding prose quotes them. Treat one as a hint at a symbol
+name, never as a location: find where a symbol actually is by reading `js/`, e.g. `grep -rn "function NAME" js/`.
+The code is the truth; this document is not.
+
+In the order the work happens, the sections are: primitives, DOM events, style, corrections, queries, animation
+surfaces, graphic runs (composed motion), setters, layout, theme, legibility, io, relayout, the host, panel
+measurement, containers, composition. There is **no canonical section**: the `CANONICAL` message, its handler and the
+whole `tx` converter vocabulary were removed on 2026-12-25 (`docs/FILEMAP.md` §3).
 
 
 > **Path note (2026-12-25).** This document cites a source layout this checkout does not have:
@@ -26,13 +31,23 @@ panelmeasure (`:344`), containers (`:437`).
 > document are trustworthy, paths and line numbers are not.
 ## Conventions, stated once
 
-The command surface is 73 distinct types. The host's `types` array (`js/bootloader.js:251-270`) holds 74 entries and 73
-distinct: `GETLAYOUT` appears twice, at `:255` and `:269`. Those 73 are exactly the 73
-`REGISTERACTORMESSAGE('RENDERACTOR', …)` calls the members make — queries 11, animation 2, setters 13, layout 14, theme
-11, legibility 1, io 13, canonical 1, relayout 1, containers 6. Seventy-one are defined by the members as `messagetype(…)`;
-two are borrowed — `PINGTYPE` from `js/actors/mailactor.js:284` and `RECOVERTYPE` from `js/actors/debugactor.js:15`, both
-loaded earlier (`js/bootloader.js:116`, `:132`) and both registered here by the io member
-(`js/actors/renderactorhandlerio.js:273`, `:300`).
+The command surface is whatever `REGISTERACTORMESSAGE('RENDERACTOR', …)` calls exist, and the way to know it is to
+count them in the code, not to read a number here:
+
+```sh
+grep -rn "REGISTERACTORMESSAGE('RENDERACTOR'" js/            # every registration
+grep -rn "REGISTERACTORMESSAGE('RENDERACTOR'" js/ | wc -l    # how many
+```
+
+What the count is made of, by owner file: the handlers in `js/actors/renderactorhandlers.js` (queries, setters,
+styles, draw, panel/pane/modal surfaces, animation surfaces, graphic runs, io, theme, canonical was one of them and
+is gone), the composition kinds in `js/actors/composition.js` (element build, element insert, board build, modal
+build), and the panel/pane/modal/hypervisor registrations in `js/actors/drawing.js`. Two types are borrowed rather
+than declared locally: `PINGTYPE` (defined in `js/actors/mailactor.js`) and `RECOVERTYPE` (defined with the debug
+actor in `js/actors/runtimeactors.js`), both registered onto `RENDERACTOR` by the io handlers. The host's
+`types` array in `js/bootloader.js` lists the types the mailbox may carry; where it duplicates an entry
+(`GETLAYOUT` historically appeared twice) the registry simply re-binds the same pair, so a duplicate in the array is
+a documentation smell, not a runtime fault.
 
 The `RENDERHANDLER_*` convention. A handler is a global function named `RENDERHANDLER_` plus the type it serves, attached
 as the third argument of `REGISTERACTORMESSAGE`:
@@ -81,7 +96,8 @@ declared relation (`behind`, `front-of`), not as a literal `z-index`.
 fields), `BLOCKPROPS` (accepted block property names), `IDEXEMPT` (bool) and `REQUIREDPROPS` (setter-required
 property names). `DOMQUERYMESSAGEFIELDS[c] = MEMBERS(c)` and `DOMQUERYBLOCKPROPERTIES[c] = BLOCKPROPS(c)` are built
 from the table by `DOMQUERYTABLEFROMCOMMANDS`; the registry view exposes `getters`, `setters`, `messages`,
-`idexempt`, `setterreqs`. `canonical` is not in the table (it is a block type with its own compiler). The derived
+`idexempt`, `setterreqs`. The removed `canonical` block type was never in this table either (it had its own compiler
+and message, both deleted — see `docs/FILEMAP.md` §3). The derived
 registry is four lists and two maps: `getters`, `setters`, `messages`, `idexempt` and `setterreqs`. Nine further functions are defined here and advertised nowhere, and they are what the rest of the actor runs on: `ENSURERENDERSLICE` (`:98`, the `render` env slice with `HTML`, `VIEWPORT`, `ACTORREGISTRY`, `GC`, the two trigger flags and `SCRIPTTAGS`), `WITHELEMENT` (`:112`), `WITHELEMENTRETRY` (`:125`), `WAITFORDOMREADY` (`:150`), `REINJECTSCRIPTTAGS` (`:161`), `SUDETECTVIEWPORTWIDTH` (`:176`), `SUDETECTFONTSIZE` (`:190`, falling back to `16`), `SUDETECTVIEWPORTHEIGHT` (`:212`).
 
 **Workings**
@@ -490,31 +506,6 @@ Replies: `true` (`:78`); a byte array (`:84`); `{ VALUE }` or `{ SUCCESS: true }
 **Arguments**
 
 The recorded choice is that property access stops at functions: `RENDERHANDLER_PROPERTY` reads the member, refuses anything that is not a function and calls it with the supplied arguments (`:132-134`). Reading any member and returning it is refused, because that would make the actor a general-purpose getter over live DOM objects — the capability the queries section withdraws. The second refusal is at `:251-256`: re-registering an event listener rewrites its metadata and resets its counts instead of adding a second record, so registration states a fact rather than appending to a list.
-
-### actors/renderactorhandlercanonical.js
-
-`js/bootloader.js:226-228` · `source: actors/renderactor.js` · provides 4 · one command type.
-
-**Surface**
-
-`RENDERHANDLER_CANONICAL` `:135` · `yjcanonicalmember` `:107` · `yjcanonicalfrommd` `:45` · `yjcanonicaljsonnode` `:6`.
-
-**Workings**
-
-One type, one handler: `CANONICAL` → `RENDERHANDLER_CANONICAL` (`:135`), registered `:161`. The payload is `VALUES` (an `arraytype()`) plus optional `FORMAT` (`:1-4`); the handler accepts `VALUES` or a single `VALUE` (`:137-138`), then for each value takes the declared format or detects one with `txdetect` (`:145-147`), converts it with `yjcanonicalmember` (`:148`) and concatenates the nodes (`:150`). It wraps them in a `div` (`:153`) and validates the assembled tree with `iscanonicalmember(tree, 'tx-tree@1')` (`:154`) before returning it (`:158`).
-
-`yjcanonicalmember` is the format switch (`:107-133`): `'canonical'` validates the value as a `tx-tree@1` member (`:109-111`), `'json'` parses and converts (`:113-121`), `'html'` parses with `wtparsehtml` (`:122-128`), `'md'` converts with `yjcanonicalfrommd` (`:129-131`). Both converters are hand-written: `yjcanonicaljsonnode` maps arrays to `ul`/`li`, objects to `dl`/`dt`/`dd` and strings through `txclassifyvalue` (`:6-29`); `yjcanonicalfrommd` recognises headings, bullet lists, block quotes, fenced code and paragraphs (`:45-105`) using three local predicates (`:31`, `:39`).
-
-**Contract**
-
-- Precondition: at least one value. Message `{ convertererror: { message: 'no-values', path: '/values' } }` (`:140`).
-- Postcondition: `{ RESPONSE: tree }` (`:158`) or `{ RESPONSE: <refusal> }`; the refusal shape is uniform — `convertererror` with a `message` and a `path` (`:110`, `:118`, `:125`, `:140`, `:156`), or `unrepresentable` carrying the offending format (`:132`).
-- Messages quoted: `'not-member'` (`:110`), `'json-parse'` (`:118`), `'html-parse'` (`:125`), `'canonical-validation'` (`:156`), and the path constant `'/values'` (`:118`, `:125`, `:140`).
-- Quoted literals: `'CANONICAL'` (`:1`), `'canonical'` (`:108`), `'json'` (`:113`), `'html'` (`:122`), `'md'` (`:129`), `'tx-tree@1'` (`:109`, `:154`).
-
-**Arguments**
-
-The recorded choice is that validation happens twice — once per member and once on the assembled tree (`:109`, `:154`) — so no converter can smuggle a malformed node into a valid document; trusting the per-member check and returning the concatenation is refused. The second refusal is `:132`: an unrecognised format is `unrepresentable`, naming the format, rather than being passed through as text.
 
 ### actors/renderactorrelayout.js
 

@@ -275,8 +275,6 @@ All remaining consumer-facing block types (`js/factory/blockcompiler.js`, `js/fa
 - **`captureerror`** (`makecaptureerror(wrappedBlock, policyFn)`, `js/factory/blockcompilers.js`):
   - Wraps a block with a policy receiving `{ ERROR, DIAGNOSTIC, ENV, ATTEMPT, TARGETID }` and returning `'retry'`, `'continue'`, or anything else to abort.
   - Every failed attempt writes `msg.DIAGNOSTIC` into the pipeline env as `<blockid>refusal` before the policy decides — a triggervalue monitor watching that name can show a failure region (remember to clear it, or an identical later failure will not re-fire). A `'continue'` resolves the block with an empty result, so the stage's later blocks run with the wrapped block's outputs undefined — guard their inputs. **Only a failure that happens while the block runs is reachable this way**: a block that will not *compile* (a bad argument type, an output the author forgot to declare) aborts the stage, and no policy sees it. Authoring errors belong to the compile gate, value errors to `captureerror`. The diagnostic can be circular (a debug trace may reference the env): compare a flat signature of its fields, never a serialization of the whole object.
-- **`canonical`** (`js/factory/blockcompilersblocks.js`):
-  - Behaviour returns `{ values: [...], format?, rules? }`. `[FRAMEWORK internal]` Converts via `RENDERACTOR` `CANONICAL`, converges via `txconvert` (<= 8 passes), and asserts `tx.assertnormal`.
 - **`assertion`** (`js/factory/blockcompilersblocks.js` + `makecontract` in `js/factory/contract.js`):
   - `makeblock(id, 'assertion', null, { assertions: makecontract([{ desc, input, test, fields }]), mode?, outputs: { assert_ok: 'boolean', assert_table: 'array' } })`. Supported `fields`: `'receivedtype'`, `'isnull'`, `'isundef'`, `'isarray'`, `'length'`, `'value'`, `'path'`. Fails with `[CONTRACT_FAIL:<desc>]` unless `mode: 'data'`.
 - **`modalanimation` / `paneanimation` / `animationupdate`** (`js/factory/blockcompilersanimation.js`):
@@ -529,7 +527,7 @@ Common fields: `KIND`, `TYPE`, `TIMESTAMP`.
 - **`properties`** — every other key of the block except `fn` and `behaviour`, merged over framework-inherited keys, plus `inputs`, `outputs`, and resolved `deps`.
 
 Invocation signatures by block type:
-- **`fn`, `writer`, `canonical`:** `fn(inputs, deps, properties)`
+- **`fn`, `writer`:** `fn(inputs, deps, properties)`
 - **`io`:** `io(inputs, e)` (no `deps` or `properties` arguments)
 - **`captureerror`:** `behaviour(env)`
 - **`theory`, `assertion`:** command interpreter / contract table (no user `behaviour`)

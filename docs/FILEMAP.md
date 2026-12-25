@@ -1,163 +1,123 @@
-# FILEMAP — where the documented symbols actually live
+# FILEMAP — the real tree, and how to check anything a document claims
 
-Added 2026-12-25 because most of `docs/` cites a source layout this checkout does not have. Every older
-revision of these documents names files such as `js/factory/blockcompilersblocks.js`, `js/typesystem.js`,
-`js/evalstack.js` or `js/actors/renderactorprimitives.js`. **Those files do not exist here.** The code was
-consolidated: `js/factory/` now holds two real files plus an empty `definitions/`, and the compiler, the
-type grammar and the orchestrator are all inside `js/parser.js`.
+**The code is the truth.** No document in `docs/` is an authority over `js/`. This file used to carry
+`file:line` coordinates for thousands of symbols; every such number went stale the moment the code moved, which is
+exactly the failure this project keeps hitting. So this document now states only what is stable — **which file owns
+what** — and the procedure for verifying a claim. If any document, including this one, disagrees with `js/`, the
+document is wrong: fix the document.
 
-Read this file before trusting any `file:line` in `docs/`. Symbol names are stable; paths and line numbers
-were not.
+## 1 — The real tree (the manifest is the load order, not an ownership claim)
 
-## 1 — The real tree (the manifest is the authority)
+`js/bootloader.js` declares `pipelinesmanifest` with **twelve rows**, and nothing else is loaded. `provides` lists
+what `checkexistence` expects to find on the global object after a row loads, and what `checkrequirements` uses to
+order-check `requires`; it does not confer ownership, and it is not complete in either direction (see
+`docs/DEV-ACTORS-RENDER.md`'s note on the render rows).
 
-`js/bootloader.js` declares the load order in `pipelinesmanifest` (`:1`). It has **twelve rows**, and nothing else
-is loaded:
-
-| # | row (`js/bootloader.js`) | what it owns |
+| row | file | what lives there |
 |---|---|---|
-| 1 | `core.js` (`:2`) | message types, CCC/eval stack, colour core, writer transformers, worldmap read, api constants |
-| 2 | `parser.js` (`:95`) | scanner, `makeblock`/`makestage`/`pipeline`/`append*`/`run`, `compileblock`, **every block compiler**, the type grammar, mailbox config, contracts, optimizers, triggers |
-| 3 | `actors/mailactor.js` (`:585`) | the mailbox, payload validation (`:783`, unknown type `:797`), `REGISTERACTORMESSAGE` (`:452`), `SENDINSTRUCTION` (`:744`) |
-| 4 | `actors/runtimeactors.js` (`:617`) | worldmap actor, `STARTWORLDMAPACTOR` (`:155`), runtime/registry actors |
-| 5 | `actors/renderactors.js` (`:653`) | `DOMQUERYCOMMANDS` (`:5-47`), the render queue, trigger firing + watches (`:299-710`), `SU*` style/legibility helpers |
-| 6 | `actors/renderactorhandlers.js` (`:716`) | the `DRAW` write point (`DRAWENSURE` `:290`, `DRAWWRITE` `:310`, `DRAWWALK` `:369`), getter/setter handlers, optimizer handler registrations (`:715-725`) |
-| 7 | `actors/layoutengine.js` (`:779`) | layout passes, `LAYOUTRULEDEFAULTS` (`:199`), legibility audit message (`:595`) |
-| 8 | `actors/renderactor.js` (`:855`) | the generic re-fit ladder (`RELAYOUTTRIGGERTYPES` `:4`, `RELAYOUTPASS` `:423`, `RENDERRELAYOUTAFTER` `:543`) |
-| 9 | `factory/design.js` (`:899`) | panel arrangement engine (`PANELORDER` `:5`), reflective objects (`REFLECTIVECAPS` `:481`), motion desugaring (`MOTIF`/`MOTIONDESUGAR` `:1171`) |
-| 10 | `factory/ascii.js` (`:1007`) | the ASCII grid/relation language (pure: `asciigrid`, `asciiplan`, `asciiplace`, `relrules`) |
-| 11 | `actors/drawing.js` (`:1094`) | panel/pane/modal handlers, `DRAWOBJECTS` (`:173`), `PANELPLACEALL`, and the **hypervisor actor** (`REGISTERACTORMESSAGE('HYPERVISORACTOR', …)` from `:1543`) |
-| 12 | `actors/composition.js` | the composition kinds: `maketext`, `maketitle`, `makebutton`, `makelabel`, `makeinput`, `makeselect`, `makecard`, `insertelement`, `board`, `modal` — contracts and observed verification in **`docs/COMPOSITION.md`** |
+| 1 | `js/core.js` | message types and the closed envelope parser, the CCC/eval stack, dispatch and the actor registry read path, worldmap reads, api constants, colour/contrast core, the writer transformer machinery (`wtparsehtml`, `wtserializenode`, `applywritertransformers`), dom refs (`createdomref`, `getrawelement`), `escapehtml` as a framework-internal string function, the `yj*` canonical-node readers, `registerframeworkblock` |
+| 2 | `js/parser.js` | the scanner and JS-subset parser, `makeblock`/`makestage`/`pipeline`/`append*`/`run`/`compile`, `compileblock`, **every block compiler**, the type grammar (`blockparams`, `MATCHESTYPES`), the purity analyzer and its builtin whitelist, mailbox config, contracts, theories, triggers, the layout/ascii/legibility/animation block languages |
+| 3 | `js/actors/mailactor.js` | the mailbox, payload validation, `REGISTERACTORMESSAGE`, `SENDINSTRUCTION`, `ACTORTYPEBOUND` |
+| 4 | `js/actors/runtimeactors.js` | the worldmap actor, execution actor, debug actor, runtime/registry actors |
+| 5 | `js/actors/renderactors.js` | `DOMQUERYCOMMANDS` (41 commands), the render queue, trigger firing and watches, the `SU*` style/legibility helpers |
+| 6 | `js/actors/renderactorhandlers.js` | the `DRAW` write point, getter/setter/style/attr handlers, the optimizer command handler, panel/pane/modal surface builders, animation *surfaces*, **graphic runs** (composed motion), and the writer write seam: `WRITEHYGIENE`, `WRITEPROOF`, `WRITERENDERSOURCE` |
+| 7 | `js/actors/layoutengine.js` | layout passes and rules, the relayout message and scheduling |
+| 8 | `js/actors/renderactor.js` | the render actor host, its façade, and the relayout after-hook/watch |
+| 9 | `js/factory/design.js` | panel arrangement heuristics, reflective objects, the motion grammar (`MOTIONKINDS`, `MOTIONDESUGAR`, `ANIMATIONCOMPILEMOTION`) |
+| 10 | `js/factory/ascii.js` | the ASCII grid/relation language and its store, pure, no load-time dependencies |
+| 11 | `js/actors/drawing.js` | panel/pane/modal builders, `DRAWOBJECTS`, and the hypervisor actor |
+| 12 | `js/actors/composition.js` | the composition kinds — `maketext`, `maketitle`, `makebutton`, `makelabel`, `makeinput`, `makeselect`, `makecard`, `makeanimation`, `board`, `modal`, `insertelement` — all type checking for them, and their render-actor handlers. Contract and verification: **`docs/COMPOSITION.md`** |
 
-`js/support.js` exists on disk but is **not a manifest row**: `core.js` absorbed it. Do not cite it, do not load
-it; it also contains a `copykeys` that returns nothing, so loading it in a Node harness breaks the tx layer.
-`js/blocks/`, `js/constants/`, `js/nodes/`, `js/renderers/`, `js/fundamental/`, `js/functorial/` and
-`js/factory/definitions/` are empty directories in this checkout — they are the planned split, described in
-`docs/FRAMEWORK-PASS.md` §2 S3, not a present layout.
+`js/support.js` exists on disk and is **not** a manifest row: `core.js` absorbed it. Do not cite it, do not load it;
+it carries a `copykeys` that returns nothing, so loading it in a harness corrupts anything that relies on key
+copying. `js/blocks/`, `js/constants/`, `js/nodes/`, `js/renderers/`, `js/fundamental/`, `js/functorial/` and
+`js/factory/definitions/` are empty directories — a planned split described in `docs/FRAMEWORK-PASS.md`, not a
+present layout.
 
-## 2 — Historical path → current home
+## 2 — Historical path → the file that holds those symbols now
 
-| path cited in older docs | real home of its symbols |
+Older documents (`DEV-*`, `AUTHORING-COOKBOOK.md`) name files that this checkout does not have. The names are
+useful as *subjects*; the paths are not. The code was consolidated in `92543df` and the merge was recorded in
+`docs/FRAMEWORK-PASS.md`.
+
+| cited path | real home |
 |---|---|
-| `js/factory/blockcompiler.js` | `js/parser.js` — `compileblock` `:4008`, `makecompilerconstants` `:3963`, `blockcompilertools` `:6781` |
-| `js/factory/blockcompilersblocks.js` | `js/parser.js` — `createblockcompilers` `:6027`, the domquery compiler `:6308`+, `writer`/`fn`/`io` compilers, `optimizertype` `:8904` |
-| `js/factory/blockcompilers.js` | `js/parser.js` — `buildpayload` `:5592`, `buildresponse` `:5603`, `unwrap` `:5630`, `wrapblockresult` `:5642`, `makecaptureerror` `:5659`, `compilehttpblock` `:5787`, `wrapcompiledfn` `:4966` |
-| `js/factory/blockcompilers*.js` (triggers, animation, ascii, layout, legibility) | `js/parser.js` — triggers `:7214-7219`, animation `:7863-7869`, `compilelegibilityauditblock` `:8026`, `compilelayoutrectifyblock` `:8138`, `compileasciilayoutblock` `:8503`, `compilerelayoutblock` `:8782` |
-| `js/factory/pipelinecompilers.js` | `js/parser.js` — `makestage` `:3415`, `makeblock` `:3557`, `pipeline` `:3597`, `appendstage` `:3656`, `appendblock` `:3714`, `run` `:5492`, `compile` `:5507` |
-| `js/factory/pipelineorchestration.js` | `js/parser.js` — `tagfn` `:4981`, `runrecovery` `:5212`, `runstage` `:5313`, `runloop` `:5356`, `orchestratestage` `:5370`, `registereventstage` `:5104` |
-| `js/factory/fnblock.js` | `js/parser.js` — `MATCHESTYPES` `:1862`, `DESCRIBEOBSERVED` `:1873`, `mapoutputs` `:1880`, `analyzefnblock` `:2031`, `createblockanalyzers` `:2134`, `compilefnblock` `:2152` |
-| `js/factory/pipelinediagnostics.js` | `js/parser.js` — `emitinitializationroster` `:324` |
-| `js/factory/blockcompilerstheory.js` | `js/parser.js` — `buildtheoriesdebug` `:6811` (`buildtheoriesdebug_full` `:5986`), `countnodes` `:6972`, `removenodefromast` `:6938` |
-| `js/factory/theory.js` | `js/parser.js` — `isvalidtheoryfunction` `:94`, `failtheorycontract` `:131` |
-| `js/factory/contract.js` | `js/parser.js` — `makecontract` `:49` |
-| `js/factory/mailboxconfig.js` | `js/parser.js` — `mailboxresolve` `:38`, `bootloadermailboxconfig` `:45` |
-| `js/typesystem.js` | `js/parser.js` — the type grammar is `blockparams`/`COREBLOCKPARAMS` plus `MATCHESTYPES`; there is no separate validator file |
-| `js/evalstack.js` | `js/core.js` — `applyccc` `:640`, `callwithstack` `:669` |
-| `js/messagetypes.js` | `js/core.js` — `messagetype` `:253`, `REGISTERMESSAGETYPE` `:359` |
-| `js/messageregistry.js` | `js/actors/mailactor.js` — the actor/type registry (`REGISTERACTORMESSAGE` `:452`) |
-| `js/utils.js` | `js/core.js` — `createapiconstants` `:1863`, `READWORLDMAP` `:831` |
-| `js/actors/renderactorprimitives.js` | `js/actors/renderactors.js` — `domquerycmd` `:1`, `DOMQUERYCOMMANDS` `:5-47`, derived `DOMQUERYMESSAGEFIELDS`/`DOMQUERYBLOCKPROPS` |
-| `js/factory/domqueryconstants.js` | same — the getter/setter/message split is a field of each `DOMQUERYCOMMANDS` row |
-| `js/actors/renderactorevents.js` | `js/actors/renderactors.js` — `TRIGGERFIRE` `:299`, window/location/viewport listeners `:353-371`, element dispatch `:412-431`, watch firing `:601-710` |
-| `js/actors/hypervisoractor.js` | `js/actors/drawing.js` — `HYPERVISORBEHAVIOR*` from `:1440`, registrations from `:1543` |
-| `js/factory/panelheuristics.js` | `js/factory/design.js` — `PANELORDER` `:5`, `PANELBASES`, band hysteresis `:83-113`, `PANELDECIDE` |
-| `js/factory/reflectiveobject.js` | `js/factory/design.js` — `REFLECTIVECAPS` `:481`, `REFLECTIVEHAS` `:489`, `REFLECTIVESEND` `:547`, converge loop `:639-762` |
-| `js/factory/motionvocabulary.js`, `js/factory/motionlanguage.js` | `js/factory/design.js` — `MOTIONDESUGAR` `:1171` and the motion spec builders |
-| `js/factory/colorutils.js`, `js/factory/stylizerutilities.js` | `js/core.js` — `colorcontrast` `:1502` and the styler core; reached through `getstylizercore()` (`renderactorhandlers.js:732`) |
-| `js/factory/layoutdirectives.js` | `js/actors/layoutengine.js` — `LAYOUTRULEDEFAULTS` `:199` and the rule normalisation the layout blocks read |
-| `js/factory/legibilityprofile.js` | `js/actors/renderactors.js` (`SU*` legibility helpers) and `js/actors/layoutengine.js` (`LEGIBILITYAUDITTYPE` `:595`) |
-| `js/factory/writertransformers.js` | `js/core.js` — `wtparsehtml` `:2430`, `wtserializenode` `:2506`, `getwritertransformerset` `:2741`, `applywritertransformers` `:2818` |
-| `js/factory/tokenscanner.js` | `js/core.js` — `trampoline` `:1`, `iswhitespace` `:16`, `ishexdigit` `:21`, `rangemap` `:25`, `escapehtml` `:56` |
-| animation *surfaces* (what older docs call `renderactorhandleranimation.js`) | `js/actors/renderactorhandlers.js` — `MODALANIMATETYPE` `:1299`, `PANEANIMATETYPE` `:1312`, `ANIMATIONSURFACEBUILD` `:1406`, `ANIMATIONFRAME` `:1605`, `ANIMATIONDISPATCH` `:1941` |
-| (no older document names it) `js/actors/composition.js` | the composition kinds: `COMPELEMENTCOMPILER` `:351`, `RENDERHANDLER_ELEMENTBUILD` `:552`, `GRAPHICANNOUNCE` `:575`, `RENDERHANDLER_ELEMENTINSERT` `:582`, `COMPILERINSERTELEMENT` `:870` |
-| (no older document names it) graphic runs | `js/actors/renderactorhandlers.js` — `GRAPHICDETACHTYPE` `:1327`, `GRAPHICANIMATETYPE` `:1331`, `ANIMATIONMOTIONIDS` `:1375`, `GRAPHICRUNS` `:1692`, `GRAPHICLOOP` `:1797`, `GRAPHICDISPATCH` `:1828`, `RENDERHANDLER_GRAPHICDETACH` `:1900` |
-| `js/nodes/txtransformset.js` | `js/parser.js` — the canonical converter vocabulary (`iscanonicalmember` `:2539`, `txconvert` `:3284`) |
+| `js/factory/blockcompiler.js`, `js/factory/blockcompilers.js`, `js/factory/blockcompilersblocks.js`, `js/factory/blockcompilerstheory.js`, `js/factory/fnblock.js`, `js/factory/pipelinecompilers.js`, `js/factory/pipelineorchestration.js`, `js/factory/pipelinediagnostics.js`, `js/factory/contract.js`, `js/factory/theory.js`, `js/factory/mailboxconfig.js`, `js/typesystem.js`, `js/evalstack.js` (partly) | `js/parser.js` |
+| `js/utils.js`, `js/messagetypes.js`, `js/factory/writertransformers.js`, `js/factory/colorutils.js`, `js/factory/stylizerutilities.js`, `js/factory/tokenscanner.js` | `js/core.js` |
+| `js/messageregistry.js`, `js/actors/actorcore.js` | `js/actors/mailactor.js` and `js/core.js` |
+| `js/actors/renderactorprimitives.js`, `js/factory/domqueryconstants.js`, `js/actors/renderactorevents.js` | `js/actors/renderactors.js` |
+| `js/actors/renderactorhandler*.js`, `js/actors/renderactorlegibility.js`, `js/actors/renderactorrelayout.js`, `js/actors/renderactorstyle.js`, `js/actors/renderactorcorrections.js`, `js/actors/renderactorhandler*.js` (animation surfaces) | `js/actors/renderactorhandlers.js` (relayout also in `js/actors/renderactor.js`, legibility in `js/actors/layoutengine.js`) |
+| `js/actors/executionactor.js`, `js/actors/apiactor.js`, `js/actors/debugactor.js`, `js/actors/worldmapactor.js` | `js/actors/runtimeactors.js` |
+| `js/actors/hypervisoractor.js` | `js/actors/drawing.js` |
+| `js/factory/panelheuristics.js`, `js/factory/reflectiveobject.js`, `js/factory/motionvocabulary.js`, `js/factory/motionlanguage.js` | `js/factory/design.js` |
+| `js/factory/layoutdirectives.js`, `js/factory/legibilityprofile.js` | `js/actors/layoutengine.js` |
+| `js/nodes/txnode.js`, `js/nodes/txtransformset.js` | **nothing**: the `tx`/`canonical` converter subsystem was removed on 2026-12-25 (§3) |
 
-## 2b — The ten actors, and the files older documents wrongly name for them
+## 3 — What is gone, and what never existed
 
-`DEV-ACTORS-CORE.md`, `DEV-ACTORS-RENDER.md` and `DEV-COMMUNICATION.md` speak of `js/actors/actorcore.js`,
-`executionactor.js`, `apiactor.js`, `debugactor.js`, `worldmapactor.js`, `hypervisoractor.js`,
-`renderactorhandlersetters.js`, `renderactorhandlerqueries.js`, `renderactorhandlerio.js`,
-`renderactorhandlerlayout.js`, `renderactorrelayout.js`. **None of these files exists.** Actors are names passed
-to `SENDINSTRUCTION` / `REGISTERACTORMESSAGE`, and counting those registrations across `js/` gives exactly ten:
-
-| actor | registrations | where the handlers live |
-|---|---|---|
-| `RENDERACTOR` | 43 | `js/actors/renderactorhandlers.js` (draw/write point, getters, setters, animation surfaces and graphic runs), `js/actors/renderactor.js` (queue, relayout hooks), `js/actors/drawing.js` (panel, pane, modal), `js/actors/composition.js` (element build, insertion, board and modal build) |
-| `HYPERVISORACTOR` | 21 | `js/actors/drawing.js:1543+` (`HYPERVISORBEHAVIOR*` from `:1440`) |
-| `STYLERACTOR` | 18 | `js/actors/renderactorhandlers.js:715-725` + the generic `OPTIMIZERCOMMANDHANDLER` (`js/parser.js:8948`) |
-| `EXECUTIONACTOR` | 16 | `js/actors/runtimeactors.js` |
-| `LAYOUTACTOR` | 11 | `js/actors/layoutengine.js`, `js/actors/renderactor.js:597` (`RELAYOUT`) |
-| `DEBUGACTOR` | 7 | `js/actors/runtimeactors.js` |
-| `WORLDMAPACTOR` | 6 | `js/actors/runtimeactors.js` (`STARTWORLDMAPACTOR` `:155`) |
-| `EVENTACTOR` | 3 | `js/actors/renderactors.js` (trigger registration, watches, `TRIGGERFIRE` `:299`) |
-| `BROADCAST` | 2 | `js/actors/mailactor.js:649`, `:659` (publish-only rows, handler `null`) |
-| `APIACTOR` | 2 | `js/actors/runtimeactors.js` (`AUTH_URL_ABSENT` etc. at `:312-330`) |
-
-`DBACTOR` is the persistence face of the mailbox (`js/actors/mailactor.js:33`, `:114-181`; reached by
-`sendandawait('DBACTOR', …)` for the ASCII store, `js/factory/ascii.js:1030`), not a separate file.
-`js/actors/actorcore.js` names nothing at all: that plumbing lives in `js/core.js`.
-
-## 3 — Names that do not exist at all (doc inventions)
-
-Verified absent from every file in `js/` on 2026-12-25. A document that cites one of these is describing an
-intended design, not the framework:
-
-* `checkregistration`, `checkmanifesttypes`, `checkstateregistration` — boot runs **four** gates:
-  `checkexistence`, `checkvocabulary`, `checkworldmapstate`, `checkrequirements` (`js/bootloader.js`,
-  `aggregate()`).
-* `BLOCKVOCABULARY`, `blockvocabulary()`, `blockvocabularynames()`, `factory/blockvocabulary.js` — no such
-  table exists. The vocabulary a block type accepts is its `blockparams` order/types in `js/parser.js`
-  (`objectblock`/`bothblock`/`optimizerblock` calls), and the DOM command vocabulary is `DOMQUERYCOMMANDS`.
-* `validateblocktype` — parameter validation is `validateblockparams` (`js/parser.js:1603`) against
-  `blockparams('object'|'both', order, types)`.
-* `VALIDATEDOMQUERYCOMMAND` — the command check is inline in the domquery compiler (`js/parser.js:6308`+).
-* `appinitmailboxconfig` — the mailbox entry points are `bootloadermailboxconfig` (`js/parser.js:45`) and the
-  `mailboxconfig` descriptor key (`js/bootloader.js`, `normalizeconfig`).
-* `registerblockcompilerextension`, `blockcompilersanimation/ascii/layout/legibility.js` — extension is
-  `blockinterface(TYPE, SPEC)` (`js/parser.js:1587`) and its wrappers `objectblock` (`:7481` region),
-  `bothblock`, `optimizerblock` (`:8298`); the interfaces are merged into the constant table at `:3994`.
-* `PARSELEGIBILITYPROFILE`, `LEGIBILITYROWTYPE`, `PARSEMOTIONVALUE`, `MOTIONTYPES`, `consolidateclosures`,
-  `TRIGGERS` (as a global table), `parsedirectives`, `validateexplicitblockcontract` — no such symbols.
-* Files named by documents that this checkout does not have and never had at this path:
-  `js/frameworkblocks.js` (the `yj*` signature helpers are `js/core.js:2114-2138`), `js/context.js`,
-  `js/nodes/txnode.js`, `js/nodes/txtransformset.js` (`js/nodes/` is empty; the canonical converter vocabulary is
-  in `js/parser.js`, `iscanonicalmember` `:2539`, `txconvert` `:3284`), `js/actors/actorcore.js`.
-* `ANALYSIS.md`, `ANALYSIS_documentation-system-r2.md`, `ANALYSIS_stage-triggers` (cited by `DEV-STAGES.md`,
-  `DEV-ACTORS-CORE.md`, `DEV-DECLARATION.md`) — analysis documents that were committed and later removed; they are
-  **not in this checkout**. Their row counts, "frozen cycles" and decision numbers cannot be checked, so treat any
-  claim resting on them as unverified. The counts that can be checked today: 11 manifest rows, 15 base block
-  types, 41 domquery commands, 10 actors (§2b).
+* **Removed 2026-12-25 — `tx` and `canonical`.** The canonical-tree vocabulary (`TXBLOCKS`, `txregister`, the
+  `tx.*` framework blocks, `txconvert`, `txclassifyvalue`, `iscanonicalmember`, `tx-tree@1`), the `canonical`
+  block type and its compiler, the `CANONICAL` message type and `RENDERHANDLER_CANONICAL` with its `yjcanonical*`
+  converters, and `docs/DEV-TRANSDUCERS.md` are deleted. Markdown-to-value conversion is not a framework concern,
+  and it was being confused with the writer path. Writers produce markup; the render actor normalises it
+  (`docs/BLOCK-CONTRACTS.md` §WRITER MODES).
+* **Removed at the same time — `escapehtml` as a *blessed name*.** The function still exists in `js/core.js` and is
+  used internally (debug overlay, `markdowntohtml`, the writer proof), but it is not a registered framework block
+  and consumer bodies must not name it: markup hygiene is enforced by the render actor at its write seam.
+* **Never existed at those paths**: `js/frameworkblocks.js`, `js/context.js`, `js/actors/actorcore.js` (the plumbing
+  is in `js/core.js`), `js/nodes/*`.
+* **Symbols documents invented**: `checkregistration`, `checkmanifesttypes`, `checkstateregistration` — boot runs
+  four gates (`checkexistence`, `checkvocabulary`, `checkworldmapstate`, `checkrequirements`, in `aggregate()`);
+  `BLOCKVOCABULARY`/`blockvocabulary()`/`blockvocabularynames()` — the vocabulary a block type accepts is its
+  `blockparams` order and types in `js/parser.js`; `validateblocktype` — the check is `validateblockparams`;
+  `VALIDATEDOMQUERYCOMMAND` — the command test is inline in the domquery compiler; `appinitmailboxconfig` — the
+  entry points are `bootloadermailboxconfig` and the `mailboxconfig` descriptor key;
+  `registerblockcompilerextension` — extension is `blockinterface` and its wrappers; `PARSELEGIBILITYPROFILE`,
+  `LEGIBILITYROWTYPE`, `PARSEMOTIONVALUE`, `MOTIONTYPES`, `consolidateclosures`, `TRIGGERS` as a global table,
+  `parsedirectives`, `validateexplicitblockcontract` — no such symbols.
+* **Analysis documents that are not in this checkout**: `ANALYSIS.md`, `ANALYSIS_documentation-system-r2.md`,
+  `ANALYSIS_stage-triggers`. Anything resting on their row counts or "frozen cycles" is unverified.
 
 ## 4 — The block-type roster, as registered
 
-Two sources, merged at compile time (`makecompilerconstants`, `js/parser.js:3963-3982`):
+Two sources, merged at compile time by `makecompilerconstants` (`js/parser.js`):
 
-1. **Base types** — `createblockcompilerconstants()` (`js/parser.js:6767`): `fn`, `api`, `fetch`, `writer`,
-   `io`, `domquery`, `crypto`, `canonical`, `wait`, `executionquery`, `loader`, `captureerror`, `theory`,
-   `assertion`, `fnencapsulation`. Their compilers come from `createblockcompilers` (`:6029`).
-2. **Registered types** — each `blockinterface`/`objectblock`/`bothblock` call adds one:
-   triggers `:7214-7219` (`triggerelement`, `triggerwindow`, `triggerlocation`, `triggerviewport`,
-   `triggertime`, `triggervalue`), containers `:7494-7497` (`panel`, `pane`, `modalpanel`, `modalform`),
-   animation `:7867-7869`, `legibilityaudit` `:8016`, `layoutrectify` `:8136`, `asciilayout` `:8556`,
-   `relayout` `:8802`, `styler` `:8386`, `layout` `:8387`, `styleoptimize`/`layoutoptimize` `:8388-8389`,
-   `writerapply` `:8393`.
+1. **Base types** — `createblockcompilerconstants()` in `js/parser.js`: `fn`, `api`, `fetch`, `writer`, `io`,
+   `domquery`, `crypto`, `wait`, `executionquery`, `loader`, `captureerror`, `theory`, `assertion`,
+   `fnencapsulation` — **fourteen**. Their compilers come from `createblockcompilers` in the same file.
+2. **Registered types** — every `blockinterface`/`objectblock`/`bothblock`/`optimizerblock` call adds one: the six
+   triggers (`triggerelement`, `triggerwindow`, `triggerlocation`, `triggerviewport`, `triggertime`,
+   `triggervalue`), the four legacy containers (`panel`, `pane`, `modalpanel`, `modalform`), the three legacy
+   animation kinds (`paneanimation`, `modalanimation`, `animationupdate`), `legibilityaudit`, `layoutrectify`,
+   `asciilayout`, `relayout`, `styler`, `layout`, `styleoptimize`, `layoutoptimize`, `writerapply`, and the eleven
+   composition kinds in `js/actors/composition.js` (`docs/COMPOSITION.md`).
 
-`docs/BLOCK-DISCIPLINE.md` and `docs/PIPELINE-AUTHORING.md` describe a shorter list; the two lists above are
-what the compiler admits. A block type is **never** a `domquery` command key (`docs/DOMQUERY-COMMANDS.md`), and
-`asciilayout` is spelled with the *i* — `ascilayout` is refused as an unknown block type.
+`docs/BLOCK-DISCIPLINE.md` and `docs/PIPELINE-AUTHORING.md` list a shorter set; both are describing intent, not the
+registry. A block type is **never** a `domquery` command key (`docs/DOMQUERY-COMMANDS.md`), and the layout block is
+`asciilayout` — with the *i*: `ascilayout` is refused as an unknown type.
 
-## 5 — How to check a citation before repeating it
+## 5 — The actors
+
+Actors are names passed to `SENDINSTRUCTION`/`REGISTERACTORMESSAGE`, not files. Counting the registrations across
+`js/` gives exactly ten: `RENDERACTOR` (the largest: getters, setters, styles, draw, panels, animation surfaces,
+graphic runs, composition build/insert/board/modal), `HYPERVISORACTOR`, `STYLERACTOR`, `EXECUTIONACTOR`,
+`LAYOUTACTOR`, `DEBUGACTOR`, `WORLDMAPACTOR`, `EVENTACTOR`, `BROADCAST`, `APIACTOR`. `DBACTOR` is the persistence
+face of the mailbox, reached by `sendandawait('DBACTOR', …)` — not a separate file. Per-actor handler homes are in
+§1 above.
+
+## 6 — How to check a claim before repeating it
+
+Open the file and read it. Concretely, in this repository:
 
 ```sh
-grep -rn "function NAME" js/ | grep -v "^js/support.js"      # definition
-grep -rn "NAME" js/ --include=*.js | head                     # call sites (manifest rows also list names)
-sed -n '1560,1600p' js/bootloader.js                          # boot surface
+grep -rn "function NAME" js/ | grep -v '^js/support.js'   # where it is defined
+grep -rn "NAME" js/ --include='*.js'                      # where it is used (manifest rows only advertise)
+node -e "…load the rows in manifest order, then typeof NAME…"  # that it exists at runtime
 ```
 
-`js/bootloader.js` mentions almost every symbol because each manifest row lists `requires`/`provides`: a hit
-there proves the name is advertised, **not** where it is defined. Exclude it when looking for a definition.
+`js/bootloader.js` mentions almost every symbol because each row lists `requires`/`provides`: a hit there proves a
+name is **advertised**, not where it is defined — exclude it when looking for a definition. Then run the boot gates
+(`checkexistence`, `checkvocabulary`, `checkworldmapstate`, `checkrequirements`) against a real page: a number, a
+name or a contract that the loader rejects is not a fact worth documenting.
 
-When a document contradicts the source, the source wins and the document is corrected in place — do not add a
-second document that restates the same contract. `docs/OBJECTS.md` is the example of that: it replaced two
-wrong inferences with the read-from-source version.
+If you are about to write a `file:line` into a document — don't. Write the file, the symbol and the behaviour.

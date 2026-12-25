@@ -35,7 +35,7 @@ Two facts here matter for everything below:
 2. **Inline behaviour is legal; `fn:` is not.** `strictrefonly` throws `[compileblock] P5 violation`
    only for the legacy inline `fn:` property (3922-3928). `makeblock(id, type, behaviour, attrs)`
    (3494) takes a behaviour function directly, and docs/BLOCK-DISCIPLINE.md documents the arms
-   (`fn`/`writer`/`canonical` → `(inputs, deps, properties)`; `io` → `(inputs, env)`).
+   (`fn`/`writer` → `(inputs, deps, properties)`; `io` → `(inputs, env)`).
 
 Requirement F9 (no factories / no dep-function bypass) follows from (1)+(2): work belongs in a block
 body, and *reuse* belongs in the ref registry — not in module-global functions handed through `deps:`.
@@ -43,7 +43,7 @@ body, and *reuse* belongs in the ref registry — not in module-global functions
 ## 1 What is available to emit (read from source and docs)
 
 - **Block types** (docs/BLOCK-DISCIPLINE.md, confirmed against registrations in parser.js): `fn`, `io`,
-  `writer`, `canonical`, `domquery`, `api`, `fetch`, `wait`, `loader`, `crypto`, `captureerror`,
+  `writer`, `domquery`, `api`, `fetch`, `wait`, `loader`, `crypto`, `captureerror`,
   `theory`, `assertion`, `fnencapsulation`, `panel`, `pane`, `modalpanel`, `modalform`, `paneanimation`,
   `modalanimation`, `animationupdate`, `asciilayout`, `layoutrectify`, `legibilityaudit`.
   - **Doc error to fix:** the docs spell it `ascilayout`; the registered name is **`asciilayout`**
