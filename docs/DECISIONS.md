@@ -172,8 +172,9 @@ deliberately **not** a registered framework block, so the analyzer rejects it in
 actor renders passes `WRITEHYGIENE` (`js/actors/renderactorhandlers.js`) before it reaches the document: `script`,
 `style`, `iframe`, `object`, `embed`, `link`, `meta`, `base`, `form` and `title` elements are removed, every `on*`
 attribute is removed, and a `javascript:` or `data:text/html` value in a URL-bearing attribute is removed; the
-re-serialisation is what turns authored text back into text. It applies at all three write seams — mounted write,
-detached write, element build — so an author-supplied animation `graphic` is covered too.
+re-serialisation is what turns authored text back into text. It applies at all three write seams — the `HTML`
+write, the `WRITERDETACH` write, the `ELEMENTBUILD` construction — so an author-supplied animation `graphic` is
+covered too.
 **Alternative** — bless an escape name and make every body call it. That was tried on 2026-12-25 and reverted: it put
 a framework responsibility into every consumer body, guaranteed one of them would forget it, and turned a string
 helper into a fake block. **Cost** — the actor parses and re-serialises every string it renders, and a body that
