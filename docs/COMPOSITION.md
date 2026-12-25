@@ -110,13 +110,13 @@ nothing reports a status.
 
 | block | arguments | outputs |
 |---|---|---|
-| `makecard` | `id?`, `x`, `y`, `overlap`, `width?`, `height?`, `label?` | `<name>` the built object, `<name>id` |
-| `makebutton` | `id?`, `text`, `kind?`, `disabled?`, `group?` | `<name>`, `<name>id` |
+| `makecard` | `id?`, `x?`, `y?`, `overlap?`, `width?`, `height?`, `label?` | `<name>` the built object, `<name>id` |
+| `makebutton` | `id?`, `text`, `kind?`, `disabled?`, `group?` | `<name>` the built object, `<name>id`, `<name>html` |
 | `maketext` | `id?`, `text` | `<name>`, `<name>id` → a paragraph |
 | `maketitle` | `id?`, `level` (1, 2 or 3), `text` | `<name>`, `<name>id` → h1/h2/h3 |
-| `makeinput` | `id?`, `type` (text, password, number, date, time, datetime-local), `name?`, `value?`, `inputmode?`, `step?`, `required?`, `autocomplete?` | `<name>`, `<name>id` |
-| `makelabel` | `id?`, `text` | `<name>`, `<name>id` |
-| `makeselect` | `id?`, `name?`, `options` (array of string or `{value, label}`), `value?` | `<name>`, `<name>id` |
+| `makeinput` | `id?`, `type` (text, password, number, date, time, datetime-local), `name?`, `value?`, `inputmode?`, `step?`, `required?`, `autocomplete?` | `<name>` the built object, `<name>id`, `<name>html` |
+| `makelabel` | `id?`, `text` | `<name>` the built object, `<name>id`, `<name>html` |
+| `makeselect` | `id?`, `name?`, `options` (array of string or `{value, label}`), `value?` | `<name>` the built object, `<name>id`, `<name>html` |
 | `makeanimation` | `id?`, `graphic` (svg markup), `motion`, `condition` `{fn, inputs}`, `interval?` 150, `timeout?`, `dwell?` 240, `span?`, `autostart` 1 | `<name>`, `<name>id`, `<name>start` (callable), `<name>update` (callable), `<name>motionids` |
 
 ### Animations
@@ -152,9 +152,16 @@ run can never destroy elements somebody else composed.
 
 Rules that follow from the law:
 
-* **Ids.** `id` is an optional argument; when absent the framework mints one from the block id. Either way the id
-  is in the outputs. `OBJECT.id` exists and is convenient, and relying on it *instead* of an output is the
-  omission this design forbids: values travel through declared outputs.
+* **Ids are always returned.** `id` is an optional argument. When it is given, it is honoured; when it is absent,
+  the framework mints `blockid + kind suffix` (`COMPID`, `js/actors/composition.js:57`). Either way the id lands in
+  the outputs, next to the object and the html: `<name>`, `<name>id`, `<name>html`. `OBJECT.id` exists as a
+  convenience, and relying on it instead of an output is the omission this design forbids.
+* **The object is a built node, not a recipe.** `element` holds the detached node the actor built from `html`
+  (`ELEMENTBUILD` → `RENDERHANDLER_ELEMENTBUILD`), with the id stamped by the actor. An element block and a
+  detached writer therefore publish the *same* envelope, differing only in `kind`.
+* **Escaping is the framework's, never a body's.** Text and attribute values are escaped in `COMPMARKUP`
+  (`COMTESCAPE`), on the way to the build message. No consumer body concatenates a value into markup, so no
+  consumer body needs an escape helper.
 * **Types.** Every element block declares its own property types, so `level: 4`, `overlap: 'yes'`,
   `options: {a: 1}` or a missing `text` is refused at compile, before any message is sent.
 * **No factory, no closure.** A block may not hand out a configured builder. If a value is needed by two
@@ -164,8 +171,9 @@ Rules that follow from the law:
 
 | | |
 |---|---|
-| arguments | `target` (a bound object from the chain), `elements` (**array** of built objects **or detached writer objects** from the chain) |
-| outputs | one carrier object, named by the block's single declared output (or by `objectname` when several are declared): `{applied, targetid, inserted, refused, started}` — `inserted` in the order given, `started` the children whose animation began because of this insertion |
+| arguments | `target` — a **container object** from the chain (`kind ∈ card, board, modal`), `elements` — an **array of insertable objects** (`kind ∈ card, text, title, button, label, input, select, animation, writer`) |
+| type checks | the compiler refuses a target whose `kind` is not a container and an array entry whose `kind` is not insertable, naming the index and the kind it got; the actor refuses an entry that is not a built object, so **ids are never passed in place of objects** |
+| outputs | one carrier object, named by the block's single declared output (or `objectname`): `{applied, targetid, inserted, refused, started}` — `inserted` in the order given, `refused` naming index, id and reason, `started` the children whose animation began because of this insertion |
 | effect | one message from the block compiler to the render actor; the actor attaches and returns what it did |
 | refusal | an absent target, a non-object target, an array entry that is not a built object, or an element already attached → a structured refusal naming the index and the reason, never a silent partial attach |
 
@@ -176,9 +184,11 @@ A nested board is **one placeable unit** to its parent: the parent arranges the 
 arranges its own contents. Two boards never arrange the same children, and an element belongs to exactly one
 container — re-inserting an attached object is a refusal naming the holder, not a move.
 
-**Written objects are insertable too.** A `writer` block with `detached: true` produces the same kind of
-value: `{id, element, kind: 'writer'}`. Attaching one replaces any object already in the document under that
-id, so re-rendering a datum is one write and one attach, never a duplicate.
+**Written objects are insertable too.** A `writer` block with `detached: true` publishes
+`{id, html, element, kind: 'writer'}` — the identical envelope. Attaching any object replaces what the document
+already holds under that id, so re-rendering a datum is one write and one attach, never a duplicate. The target
+may still be detached when children are inserted into it: the actor resolves the object, not a lookup by id, so
+a card can be filled before it is mounted.
 
 **Order.** Insertion order is creation order is DOM order. The block compiler orchestrates with the render
 actor: the first element in the array becomes the first child. There is no index argument and no sibling
@@ -221,9 +231,9 @@ block in this document requires one.
    centring and sizing are not yet expressed, because the content is authored rather than generated, so the surface
    cannot measure a height before insertion.
 2. Whether `overlap` is a single 0/1 flag or takes the richer form the layout rules already carry.
-3. Resolved in the implementation: detached objects live in `DETACHEDELEMENTS` and move to `ATTACHEDIDS` on
-   attachment, so an object can be attached once. An object that is built and never inserted stays detached; the
-   rule for releasing one (an explicit release block, or a sweep when its producing stage's run ends) is still open.
+3. Closed by removing the problem: there is no object store. `insertelement` receives the objects themselves,
+   so nothing is parked under an id waiting to be found, and a built-but-never-inserted object is simply an
+   unused value that the pipeline drops. Attachment state is read from the document, not from a shadow map.
 4. Resolved: there is no `card` container kind. A card is an object built by `makecard` and attached by
    `insertelement`, which is what makes card-in-card and card-in-modal the same operation.
 5. Whether an `update` on a run that has already ended restarts it or refuses. Today the update path restarts

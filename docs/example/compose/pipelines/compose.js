@@ -59,13 +59,17 @@ function composeprogram(options) {
         command: { properties: { objectname: 'gobutton', id: 'go-button', text: 'place' } },
         inputs: [], outputs: { gobutton: 'object', gobuttonid: 'string' }
     }));
+    build = appendblock(build, makeblock('anonbutton', 'makebutton', null, {
+        command: { properties: { objectname: 'anonbtn', text: 'no id was given' } },
+        inputs: [], outputs: { anonbtn: 'object', anonbtnid: 'string', anonbtnhtml: 'string' }
+    }));
     build = appendblock(build, makeblock('cardcontents', 'fn', function (inputs) {
         return {
             cardcontents: [inputs.title1, inputs.note1, inputs.fieldlabel,
-                inputs.latinput, inputs.systemselect, inputs.gobutton]
+                inputs.latinput, inputs.systemselect, inputs.gobutton, inputs.anonbtn]
         };
     }, {
-        inputs: ['title1', 'note1', 'fieldlabel', 'latinput', 'systemselect', 'gobutton'],
+        inputs: ['title1', 'note1', 'fieldlabel', 'latinput', 'systemselect', 'gobutton', 'anonbtn'],
         outputs: { cardcontents: 'array' }
     }));
     build = appendblock(build, makeblock('fillcard', 'insertelement', null, {
