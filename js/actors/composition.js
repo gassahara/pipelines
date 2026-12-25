@@ -838,12 +838,12 @@ function COMPILERINSERTELEMENT(MERGED, ID, SIG) {
         + ': only card, board and modal objects take children', 'composition-kind',
         { BLOCKID: ID, KIND: String(TARGET.kind), EXPECTED: COMPCONTAINERS.join(', ') });
     }
-    var MOUNT = TARGET.element || TARGET.parts && TARGET.parts.content || TARGET.id;
-    if (MOUNT === undefined || MOUNT === null || MOUNT === '') {
+    var RECIPIENT = TARGET.element || TARGET.parts && TARGET.parts.content || TARGET.id;
+    if (RECIPIENT === undefined || RECIPIENT === null || RECIPIENT === '') {
       throw COMPOSITIONERROR('block "' + String(ID) + '" target ("' + String(TARGET.id)
         + '") carries no element', 'composition-build', { BLOCKID: ID, ID: String(TARGET.id) });
     }
-    var TARGETID = (typeof MOUNT === 'string') ? MOUNT : String(TARGET.id || '');
+    var TARGETID = (typeof RECIPIENT === 'string') ? RECIPIENT : String(TARGET.id || '');
     var GIVEN = COMPOSITIONOPTION(PROPS.elements, env, SIG);
     if (!Array.isArray(GIVEN)) {
       throw COMPOSITIONERROR('block "' + String(ID) + '" elements resolved to '
@@ -867,7 +867,7 @@ function COMPILERINSERTELEMENT(MERGED, ID, SIG) {
       throw COMPOSITIONERROR('message type not registered: ELEMENTINSERT', 'composition-message', null);
     }
     return sendandawait('RENDERACTOR', 'ELEMENTINSERT', {
-      TARGET: MOUNT, TARGETID: TARGETID, TARGETKIND: String(TARGET.kind), ELEMENTS: ELEMENTS
+      TARGET: RECIPIENT, TARGETID: TARGETID, TARGETKIND: String(TARGET.kind), ELEMENTS: ELEMENTS
     },
       mailboxresolve('mailboxwaittimeout'), 'DOMRESULT').then(function (REPLY) {
         if (REPLY && REPLY.ERROR !== undefined) {
