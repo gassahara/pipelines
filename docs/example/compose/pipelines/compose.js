@@ -10,13 +10,29 @@ function composeprogram(options) {
     var p = pipeline('compose', 'compose', { baseenv: baseenv });
 
     var build = makestage('build', { command: 'BOOT' });
+    build = appendblock(build, makeblock('adoptroot', 'domquery', null, {
+        command: { COMMAND: 'boardof', properties: { id: 'approot', label: 'composition frame' } },
+        inputs: [], outputs: { rootboard: 'object' }
+    }));
+    build = appendblock(build, makeblock('pageregistered', 'fn', function (inputs) {
+        return { pageregistered: inputs.rootboard.kind === 'board' && inputs.rootboard.shape === 'container' };
+    }, { inputs: ['rootboard'], outputs: { pageregistered: 'boolean' } }));
+    build = appendblock(build, makeblock('pageelement', 'domquery', null, {
+        command: { COMMAND: 'getelement', properties: { id: 'approot' } },
+        inputs: [], outputs: { pageroot: 'object' }
+    }));
     build = appendblock(build, makeblock('mainboard', 'board', null, {
-        command: { properties: { objectname: 'board1', id: 'workbench', parent: 'approot', width: 420, height: 320 } },
+        command: { properties: { objectname: 'board1', id: 'workbench', label: 'workbench', width: 420, height: 320 } },
         inputs: [],
-        outputs: {
-            board1: 'object', board1id: 'string', board1element: 'string',
-            board1host: 'string', board1parts: 'object'
-        }
+        outputs: { board1: 'object', board1id: 'string', board1html: 'string' }
+    }));
+    build = appendblock(build, makeblock('boardgroup', 'fn', function (inputs) {
+        return { boardgroup: [inputs.board1] };
+    }, { inputs: ['board1'], outputs: { boardgroup: 'array' } }));
+    build = appendblock(build, makeblock('insertboard', 'insertelement', null, {
+        command: { properties: { objectname: 'pageinsert', target: 'pageroot', elements: 'boardgroup' } },
+        inputs: ['pageroot', 'boardgroup'],
+        outputs: { pageinsert: 'object' }
     }));
     build = appendblock(build, makeblock('firstcard', 'makecard', null, {
         command: { properties: { objectname: 'card1', id: 'placecard', x: 24, y: 24, width: 340, overlap: 0 } },
@@ -81,8 +97,8 @@ function composeprogram(options) {
         command: { properties: { objectname: 'modal1', id: 'panel1', open: false, label: 'panel' } },
         inputs: [],
         outputs: {
-            modal1: 'object', modal1id: 'string', modal1element: 'string', modal1host: 'string',
-            modal1parts: 'object', modal1open: 'callable', modal1close: 'callable'
+            modal1: 'object', modal1id: 'string', modal1html: 'string',
+            modal1open: 'callable', modal1close: 'callable', modal1shown: 'callable', modal1isshown: 'boolean'
         }
     }));
     build = appendblock(build, makeblock('modalhead', 'maketitle', null, {
@@ -93,9 +109,17 @@ function composeprogram(options) {
         return { modalcontents: [inputs.modaltitle] };
     }, { inputs: ['modaltitle'], outputs: { modalcontents: 'array' } }));
     build = appendblock(build, makeblock('fillmodal', 'insertelement', null, {
-        command: { properties: { target: 'modal1', elements: 'modalcontents' } },
+        command: { properties: { objectname: 'modalinsert', target: 'modal1', elements: 'modalcontents' } },
         inputs: ['modal1', 'modalcontents'],
         outputs: { modalinsert: 'object' }
+    }));
+    build = appendblock(build, makeblock('modalgroup', 'fn', function (inputs) {
+        return { modalgroup: [inputs.modal1] };
+    }, { inputs: ['modal1'], outputs: { modalgroup: 'array' } }));
+    build = appendblock(build, makeblock('insertmodal', 'insertelement', null, {
+        command: { properties: { objectname: 'modalinsertion', target: 'board1', elements: 'modalgroup' } },
+        inputs: ['board1', 'modalgroup'],
+        outputs: { modalinsertion: 'object' }
     }));
     build = appendblock(build, makecaptureerror(makeblock('retryinsert', 'insertelement', null, {
         command: { properties: { target: 'card1', elements: 'cardcontents' } },
@@ -129,7 +153,7 @@ function composeprogram(options) {
             id: 'skychart',
             html: '<figure aria-label="wheel"><svg viewBox="0 0 40 40" width="40" height="40" fill="none" '
                 + 'stroke="currentColor"><circle cx="20" cy="20" r="17"></circle><path d="M20 3v34"></path>'
-                + '</svg><figcaption>written, not mounted</figcaption></figure>'
+                + '</svg><figcaption>written, not placed</figcaption></figure>'
         };
     }, {
         objectname: 'chartobject',
@@ -239,9 +263,13 @@ function composeprogram(options) {
     build = appendblock(build, makeblock('bareids', 'fn', function (inputs) {
         return { bareids: ['placecard'] };
     }, { inputs: [], outputs: { bareids: 'array' } }));
+    build = appendblock(build, makeblock('rawnode', 'domquery', null, {
+        command: { COMMAND: 'getelement', properties: { id: 'panel-title' } },
+        inputs: [], outputs: { rawnode: 'object' }
+    }));
     build = appendblock(build, makeblock('modalinlist', 'fn', function (inputs) {
-        return { modalinlist: [inputs.modal1] };
-    }, { inputs: ['modal1'], outputs: { modalinlist: 'array' } }));
+        return { modalinlist: [inputs.rawnode] };
+    }, { inputs: ['rawnode'], outputs: { modalinlist: 'array' } }));
     build = appendblock(build, makeblock('mixedcard', 'fn', function (inputs) {
         return { mixedcard: [inputs.card1] };
     }, { inputs: ['card1'], outputs: { mixedcard: 'array' } }));
@@ -255,42 +283,6 @@ function composeprogram(options) {
         return { deadanim: [{ id: 'motionless', kind: 'animation', shape: 'element',
             element: inputs.pulse.element, motion: null }] };
     }, { inputs: ['pulse'], outputs: { deadanim: 'array' } }));
-    build = appendblock(build, makeblock('idlist', 'fn', function (inputs) {
-        return { idlist: ['placecard'] };
-    }, { inputs: [], outputs: { idlist: 'array' } }));
-    build = appendblock(build, makeblock('modalaselement', 'fn', function (inputs) {
-        return { modalaselement: [inputs.modal1] };
-    }, { inputs: ['modal1'], outputs: { modalaselement: 'array' } }));
-    build = appendblock(build, makecaptureerror(makeblock('badtarget', 'insertelement', null, {
-        command: { properties: { target: 'chartobject', elements: 'cardcontents' } },
-        inputs: ['chartobject', 'cardcontents'], outputs: { badtargetout: 'object' },
-        allowundefinedinputs: true, validate: function () { return true; }
-    }), function () { return 'continue'; }));
-    build = appendblock(build, makecaptureerror(makeblock('badentry', 'insertelement', null, {
-        command: { properties: { target: 'card1', elements: 'idlist' } },
-        inputs: ['card1', 'idlist'], outputs: { badentryout: 'object' },
-        allowundefinedinputs: true, validate: function () { return true; }
-    }), function () { return 'continue'; }));
-    build = appendblock(build, makecaptureerror(makeblock('badkind', 'insertelement', null, {
-        command: { properties: { target: 'card1', elements: 'modalaselement' } },
-        inputs: ['card1', 'modalaselement'], outputs: { badkindout: 'object' },
-        allowundefinedinputs: true, validate: function () { return true; }
-    }), function () { return 'continue'; }));
-    build = appendblock(build, makeblock('refusals', 'fn', function (inputs) {
-        var keep = function (value) {
-            var d = value && typeof value === 'object' ? value : {};
-            return { KIND: String(d.KIND || ''), DETAIL: String(d.DETAIL || '') };
-        };
-        return {
-            refusals: {
-                target: keep(inputs.badtargetrefusal), entry: keep(inputs.badentryrefusal),
-                kind: keep(inputs.badkindrefusal)
-            }
-        };
-    }, {
-        inputs: ['badtargetrefusal', 'badentryrefusal', 'badkindrefusal'],
-        outputs: { refusals: 'object' }, allowundefinedinputs: true
-    }));
     p = appendstage(p, null, build);
 
     var reveal = makestage('reveal', { command: 'BOOT' });
@@ -350,9 +342,9 @@ function composeprogram(options) {
         command: { properties: { objectname: 'idrefused', target: 'card1', elements: 'bareids' } },
         inputs: ['card1', 'bareids'], outputs: { idrefused: 'object' }
     }), function () { return 'continue'; }));
-    refuse = appendblock(refuse, makecaptureerror(makeblock('modallinen', 'insertelement', null, {
-        command: { properties: { objectname: 'modalrefused', target: 'card1', elements: 'modalinlist' } },
-        inputs: ['card1', 'modalinlist'], outputs: { modalrefused: 'object' }
+    refuse = appendblock(refuse, makecaptureerror(makeblock('rawentrycase', 'insertelement', null, {
+        command: { properties: { objectname: 'rawentryout', target: 'card1', elements: 'modalinlist' } },
+        inputs: ['card1', 'modalinlist'], outputs: { rawentryout: 'object' }
     }), function () { return 'continue'; }));
     refuse = appendblock(refuse, makecaptureerror(makeblock('writertarget', 'insertelement', null, {
         command: { properties: { objectname: 'writerrefused', target: 'chartobject', elements: 'mixedcard' } },
@@ -384,6 +376,13 @@ function composeprogram(options) {
         outputs: { foreign: 'object', foreignid: 'string', foreignhtml: 'string', foreignstart: 'callable',
             foreignupdate: 'callable', foreignmotionids: 'array' }
     }), function () { return 'continue'; }));
+    refuse = appendblock(refuse, makeblock('rawnodelist', 'fn', function (inputs) {
+        return { rawnodelist: [inputs.rawnode] };
+    }, { inputs: ['rawnode'], outputs: { rawnodelist: 'array' } }));
+    refuse = appendblock(refuse, makecaptureerror(makeblock('rootaselement', 'insertelement', null, {
+        command: { properties: { objectname: 'rootaselementout', target: 'board1', elements: 'rawnodelist' } },
+        inputs: ['board1', 'rawnodelist'], outputs: { rootaselementout: 'object' }
+    }), function () { return 'continue'; }));
     refuse = appendblock(refuse, makeblock('refusalkinds', 'fn', function (inputs) {
         var pick = function (value) {
             var d = value && typeof value === 'object' ? value : {};
@@ -394,7 +393,7 @@ function composeprogram(options) {
                 colours: pick(inputs.nocoloursrefusal),
                 interval: pick(inputs.fastintervalrefusal),
                 bareids: pick(inputs.identriesrefusal),
-                modalentry: pick(inputs.modallinenrefusal),
+                rawentry: pick(inputs.rawentrycaserefusal),
                 writertarget: pick(inputs.writertargetrefusal),
                 unbuilt: pick(inputs.unbuiltentryrefusal),
                 unshaped: pick(inputs.unshapedentryrefusal),
@@ -402,7 +401,7 @@ function composeprogram(options) {
                 texttarget: pick(inputs.texttargetrefusal),
                 foreignid: pick(inputs.foreignerrefusal)
             } };
-    }, { inputs: ['boguskindsrefusal', 'nocoloursrefusal', 'fastintervalrefusal', 'identriesrefusal', 'modallinenrefusal', 'writertargetrefusal', 'unbuiltentryrefusal', 'unshapedentryrefusal', 'timelinelessrefusal', 'texttargetrefusal', 'foreignerrefusal'], outputs: { refusals2: 'object' }, allowundefinedinputs: true }));
+    }, { inputs: ['boguskindsrefusal', 'nocoloursrefusal', 'fastintervalrefusal', 'identriesrefusal', 'rawentrycaserefusal', 'writertargetrefusal', 'unbuiltentryrefusal', 'unshapedentryrefusal', 'timelinelessrefusal', 'texttargetrefusal', 'foreignerrefusal'], outputs: { refusals2: 'object' }, allowundefinedinputs: true }));
     p = appendstage(p, null, refuse);
 
     var again = makestage('again', { command: 'BOOT' });

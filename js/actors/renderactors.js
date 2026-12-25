@@ -43,6 +43,7 @@ var DOMQUERYCOMMANDS = Object.freeze({
   verifybuttonvisibility: domquerycmd('verifybuttonvisibility', 'getter', 'VERIFYBUTTONVISIBILITY', ['ID'], ['id'], false, []),
   verifyharmony: domquerycmd('verifyharmony', 'getter', 'VERIFYHARMONY', ['ID','OPTIONS'], ['id','options'], false, []),
   checkfocusvisibility: domquerycmd('checkfocusvisibility', 'getter', 'CHECKFOCUSVISIBILITY', ['ID'], ['id'], false, []),
+  boardof: domquerycmd('boardof', 'getter', 'BOARDOF', ['ID', 'LABEL'], ['id', 'label'], false, ['id']),
   relayout: domquerycmd('relayout', 'message', 'RELAYOUT', ['ID','OPTIONS','VIEWPORT'], ['id','options','viewport'], false, [])
 });
 function DOMQUERYTABLEFROMCOMMANDS(FIELD) {

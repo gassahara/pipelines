@@ -35,14 +35,14 @@ fn, io, writer, domquery, api, fetch, wait, loader, crypto, executionquery, capt
 assertion, fnencapsulation, triggerelement, triggerwindow, triggerlocation, triggerviewport, triggertime,
 triggervalue, panel, pane, modalpanel, modalform, paneanimation, modalanimation, animationupdate,
 legibilityaudit, layoutrectify, styler, layout, styleoptimize, layoutoptimize, writerapply, asciilayout, relayout.
-DOMQUERYCOMMANDS keys, all 41 (`js/actors/renderactors.js:5-47`): gethtml, getvalue, getstyle, getposition,
+DOMQUERYCOMMANDS keys, all 42 (`js/actors/renderactors.js`): gethtml, getvalue, getstyle, getposition,
 getlayout, sethtml, setposition, setstyle, setvalue, setlayout, toggleclass, property, getviewport,
 getscreen, matchmedia, getelements, getelement, checkoverflow, checkspacing, checkoverlap,
 checkscrollability, checkcontrolledoverlay, correctoverflow, correctspacing, correctoverlap,
 correctscrollability, correctcontrolledoverlay, rewritestyleattrs, consolidatestyles,
 panelayout, palettegenerate, optimizecontrast, optimizeharmony, optimizetextvisibility,
 optimizebuttonvisibility, verifycontrast, verifytextvisibility, verifybuttonvisibility,
-verifyharmony, checkfocusvisibility, relayout.
+verifyharmony, checkfocusvisibility, boardof, relayout.
 
 Note the two name collisions: `relayout` is both a command (element re-fit, `js/actors/renderactor.js:584-597`)
 and a block type (ASCII sheet replay, `js/parser.js:8802`); `asciilayout` is a block type and has no command of

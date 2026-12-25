@@ -102,7 +102,7 @@ FAIL; absent key vs `object?` → PASS (`MATCHESTYPES(undefined, 'object?')`); `
 | fn | `:6121` (`compilefnblock` `:2166`) | base table `:6767` | — | declared carrier keys |
 | fnencapsulation | `:6132` | base table | name inputs returns outputs deps | one capsule key |
 | api / fetch | `:6134`, `:6135` (`compilehttpblock` `:5801`) | base table | route method mapping payload timeout router | declared |
-| writer | `compilers[blocktypes.writer]` (params in `COREBLOCKPARAMS`, object name helper `WRITEROBJECTNAME`) | base table | `behaviour inputs outputs deps transformers targetlabel replace` — and **`detached`** | mounted: `{id, html}` returned, not declared. detached: the produced object `{id, html, element, kind, shape}` under `objectname`, plus `<name>id` and `<name>html` | result shape checked; write proof on both arms, and markup hygiene at the actor seam |
+| writer | `compilers[blocktypes.writer]` (params in `COREBLOCKPARAMS`, object name helper `WRITEROBJECTNAME`) | base table | `behaviour inputs outputs deps transformers targetlabel replace` — and **`detached`** | in place: `{id, html}` returned, not declared. detached: the produced object `{id, html, element, kind, shape}` under `objectname`, plus `<name>id` and `<name>html` | result shape checked; write proof on both arms, and markup hygiene at the actor seam |
 | io | `:6293` | base table | — | one bare or keyed many |
 | domquery | `:6308` | base table | command COMMAND properties | command key |
 | crypto / wait / executionquery / loader / captureerror / theory / assertion | `:6506`, `:6519`, `:6529`, `:6552`, `:6557`, `:6561`, `:6707` | base table | per compiler | per compiler |
@@ -173,7 +173,7 @@ counting each trigger block), 2 files, 0 page errors. Read `pipelines/hello.js` 
 
 `writer` has two arms, chosen by the `detached` attribute (`js/parser.js:3950`, compiler `:6135`).
 
-* **mounted (default)** — the result needs a place to go: `target = result.id || targetlabel || env.approot`
+* **in place (default)** — the result needs an element to write into: `target = result.id || targetlabel || env.approot`
   (`:6173`), the actor requires that element (`WITHELEMENTRETRY`), normalises and transforms the markup
   (`RENDERHANDLER_HTML`, `js/actors/renderactorhandlers.js:580`), inserts it, and the compiler then proves the
   write by looking for the proof text inside the target (`:6221-6238`).

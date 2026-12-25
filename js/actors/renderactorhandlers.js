@@ -141,9 +141,51 @@ REGISTERACTORMESSAGE('RENDERACTOR', MATCHMEDIATYPE,
 REGISTERACTORMESSAGE('RENDERACTOR', GETBODYHTMLTYPE,
   RENDERHANDLER_GETBODYHTML);
 
+var BOARDRECORDS = {};
+
+function BOARDOFOBJECT(EL, LABEL, REFFN) {
+  if (LABEL !== undefined && LABEL !== null && String(LABEL).length > 0) {
+    EL.setAttribute('aria-label', String(LABEL));
+  }
+  if (!EL.getAttribute('role')) EL.setAttribute('role', 'group');
+  var ID = String(EL.id || '');
+  BOARDRECORDS[ID] = true;
+  return {
+    id: ID, kind: 'board', shape: 'container', element: REFFN(EL),
+    html: String(EL.outerHTML || ''), adopted: true
+  };
+}
+
+var BOARDOFTYPE = messagetype('BOARDOF', {
+  ID: stringtype(),
+  LABEL: optionaltype(stringtype())
+});
+
+function RENDERHANDLER_BOARDOF(ENV, ARGS) {
+  var EL = requireelement(ARGS.ID, function() { return null; });
+  if (!EL) return FAILEDELEMENT(ARGS.ID);
+  var REG = ENV.RENDER && ENV.RENDER.ACTORREGISTRY;
+  var REFFN = (typeof createdomref === 'function')
+    ? function (E) { return createdomref(E, REG); }
+    : function (E) { return E; };
+  return { RESPONSE: BOARDOFOBJECT(EL, ARGS.LABEL, REFFN) };
+}
+
+REGISTERACTORMESSAGE('RENDERACTOR', BOARDOFTYPE, RENDERHANDLER_BOARDOF);
+
 function RENDERHANDLER_GETELEMENT(ENV, ARGS) {
   var EL = requireelement(ARGS.ID, function() { return null; });
   if (!EL) return FAILEDELEMENT(ARGS.ID);
+  var REG = ENV.RENDER && ENV.RENDER.ACTORREGISTRY;
+  if (BOARDRECORDS[String(EL.id || '')] === true) {
+    var REFFN = (typeof createdomref === 'function')
+      ? function (E) { return createdomref(E, REG); }
+      : function (E) { return E; };
+    return { RESPONSE: {
+      id: String(EL.id || ''), kind: 'board', shape: 'container', element: REFFN(EL),
+      html: String(EL.outerHTML || ''), adopted: false
+    } };
+  }
   return { RESPONSE: EL };
 }
 

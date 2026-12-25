@@ -19,7 +19,7 @@ order-check `requires`; it does not confer ownership, and it is not complete in 
 | 2 | `js/parser.js` | the scanner and JS-subset parser, `makeblock`/`makestage`/`pipeline`/`append*`/`run`/`compile`, `compileblock`, **every block compiler**, the type grammar (`blockparams`, `MATCHESTYPES`), the purity analyzer and its builtin whitelist, mailbox config, contracts, theories, triggers, the layout/ascii/legibility/animation block languages |
 | 3 | `js/actors/mailactor.js` | the mailbox, payload validation, `REGISTERACTORMESSAGE`, `SENDINSTRUCTION`, `ACTORTYPEBOUND` |
 | 4 | `js/actors/runtimeactors.js` | the worldmap actor, execution actor, debug actor, runtime/registry actors |
-| 5 | `js/actors/renderactors.js` | `DOMQUERYCOMMANDS` (41 commands), the render queue, trigger firing and watches, the `SU*` style/legibility helpers |
+| 5 | `js/actors/renderactors.js` | `DOMQUERYCOMMANDS` (42 commands), the render queue, trigger firing and watches, the `SU*` style/legibility helpers |
 | 6 | `js/actors/renderactorhandlers.js` | the `DRAW` write point, getter/setter/style/attr handlers, the optimizer command handler, panel/pane/modal surface builders, animation *surfaces*, **graphic runs** (composed motion), and the writer write seam: `WRITEHYGIENE`, `WRITEPROOF`, `WRITERENDERSOURCE` |
 | 7 | `js/actors/layoutengine.js` | layout passes and rules, the relayout message and scheduling |
 | 8 | `js/actors/renderactor.js` | the render actor host, its façade, and the relayout after-hook/watch |

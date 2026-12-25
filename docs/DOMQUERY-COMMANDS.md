@@ -32,7 +32,7 @@ the message member type (arrays where required); outputs map receives the handle
 the whole reply under its key, many outputs expect a keyed reply object (wrapblockresult,
 js/parser.js:5656).
 
-## COMMAND TABLE (41 commands, the whole of `DOMQUERYCOMMANDS`)
+## COMMAND TABLE (42 commands, the whole of `DOMQUERYCOMMANDS`)
 
 | command | kind | msgtype | idexempt | blockprops | required | members | notes |
 |---|---|---|---|---|---|---|---|
@@ -76,7 +76,8 @@ js/parser.js:5656).
 | verifybuttonvisibility | getter | VERIFYBUTTONVISIBILITY | false | id | none | ID | - |
 | verifyharmony | getter | VERIFYHARMONY | false | id options | none | ID OPTIONS | - |
 | checkfocusvisibility | getter | CHECKFOCUSVISIBILITY | false | id | none | ID | - |
-| relayout | message | RELAYOUT | false | id options viewport | none | ID OPTIONS VIEWPORT | generic element re-fit (`RENDERHANDLER_RELAYOUT`, js/actors/renderactor.js:584-597). **Not** the `relayout` block type: `objectblock('relayout', ['id','viewport','reset'], …)` (js/parser.js:8802) replays stored ASCII sheets |
+| boardof | getter | BOARDOF | false | id label | none | ID LABEL | turns an existing element into a **board object**: stamps `role="group"` and the label, records the id, replies `{id, kind:'board', shape:'container', element, html, adopted}` (`RENDERHANDLER_BOARDOF`, `js/actors/renderactorhandlers.js`). This is how the page's own `#approot` enters a composition (`docs/COMPOSITION.md` §2). Afterwards `getelement` on that id replies with the board object instead of a bare node |
+| relayout | message | RELAYOUT | false | id options viewport | none | ID OPTIONS VIEWPORT | generic element re-fit (`RENDERHANDLER_RELAYOUT`, `js/actors/renderactor.js`). **Not** the `relayout` block type: `objectblock('relayout', ['id','viewport','reset'], …)` replays stored ASCII sheets |
 
 Member value types beyond REWRITESTYLEATTRS.RULES are specified by the message type schema
 (`per schema`); this document states names and fails observed so far.

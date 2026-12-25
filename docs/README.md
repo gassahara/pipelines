@@ -70,7 +70,7 @@ rows. Both halves are replaced by the table above, which was produced by listing
   registered by `blockinterface`/`objectblock`/`bothblock`/`optimizerblock` calls
   (`:7214-7219`, `:7494-7497`, `:7867-7869`, `:8016`, `:8136`, `:8386-8389`, `:8393`, `:8556`, `:8802`).
   The roster with lines is `docs/FILEMAP.md` §4.
-* **A block type is never a domquery command.** Commands are the 41 keys of `DOMQUERYCOMMANDS`
+* **A block type is never a domquery command.** Commands are the 42 keys of `DOMQUERYCOMMANDS`
   (`js/actors/renderactors.js:5-47`); the spelling is `asciilayout`.
 * **Cues.** A watched variable fires only on literal `true` (`js/parser.js:3902-3905`), and the monitor clears
   both worldmap slots before firing (`js/actors/renderactors.js:657-677`).

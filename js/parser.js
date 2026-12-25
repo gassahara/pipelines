@@ -4344,6 +4344,7 @@ function createblockcompilers(blocktypes, inheritedkeys) {
         QUERY: props.query,
         ARGUMENTS: props.arguments,
         NAME: props.name,
+        LABEL: props.label,
         TAGNAME: props.tagname,
         LIMIT: props.limit,
         OPTIONS: resolvedoptions,

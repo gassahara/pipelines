@@ -73,9 +73,31 @@ routing table entry.
 
 | block | arguments | outputs | notes |
 |---|---|---|---|
-| `board` | `objectname` (required, must be a declared output), `id?`, `parent?`, `viewport?`, `x?`, `y?`, `width?`, `height?` | the bound object, `<name>id`, `<name>element`, `<name>host`, `<name>parts` | the container of visible objects: **boards**, cards and writers |
-| `card` | `objectname`, `id?`, `x?`, `y?`, `overlap?`, `width?`, `height?`, `label?` | the bound object, `<name>id`, `<name>element` | a placeable object. `x`, `y` and `overlap` are properties **of this block**, not of insertion |
-| `modal` | `objectname`, `id?`, `open` (**required**), `parent?`, `viewport?`, `x?`, `y?`, `width?`, `height?` | the bound object, `<name>id`, `<name>element` (its content box), `<name>host`, `<name>parts`, and the callables `<name>open`, `<name>close`, `<name>shown` | a board that is modal |
+| `board` | `objectname` (required, must be a declared output), `id?`, `label?`, `x?`, `y?`, `width?`, `height?` | `<name>` = `{id, html, element, kind: 'board', shape: 'container', place, overlap}`, `<name>id`, `<name>html` | a container of visible objects. Built detached like every element block, put into another object by `insertelement` |
+| `makecard` | `id?`, `x?`, `y?`, `overlap?`, `width?`, `height?`, `label?` | the same envelope with `kind: 'card'` | a placeable object **and** a container. `x`, `y`, `overlap` are properties of this block, not of insertion |
+| `modal` | `objectname`, `id?`, `open` (**required**), `label?`, `width?`, `height?` | the board envelope with `kind: 'modal'`, plus `<name>open`, `<name>close`, `<name>shown` (callables) and `<name>isshown` | a board that is modal. Its root carries `role="dialog"`, `aria-modal`, a backdrop and a close control; which of its own parts receives children is the object's business, not the pipeline's |
+
+There is **no mount, no mount point and no `parent` argument.** A board, a modal and a card are objects produced by
+blocks; a block that wants one of them to hold children calls `insertelement`. Nothing places itself in the page, so
+nothing needs a place — and the only element involved before any insertion is the one the page already owns, which
+enters the chain as an object of its own:
+
+**The page root becomes a board with `domquery boardof`.** The host page supplies an element (`#approot` by
+convention). `boardof` takes its id and hands back the board object for it — `{id, kind: 'board',
+shape: 'container', element, html}` — stamping the group semantics on the element as it converts it:
+
+```js
+makeblock('adoptroot', 'domquery', null, {
+    command: { COMMAND: 'boardof', properties: { id: 'approot', label: 'composition frame' } },
+    inputs: [], outputs: { rootboard: 'object' }
+})
+```
+
+After that conversion, `getelement` on the same id returns **the board object**, not a bare node: the element has
+become a board, so the chain carries a value rather than a name. This is the only way an element the composition did
+not build enters the pipeline, and it enters as a block's output. Observed on `docs/example/compose/`:
+`rootboard.kind === 'board'`, `#approot` gained `role="group"` and its label, and inserting the first board reported
+`targetid: "approot"`, `inserted: ["workbench"]`.
 
 **Emptiness is valid.** A board, a card or a modal content box with no children is a correct object: it renders
 nothing until something is inserted, and `insertelement` with an empty array reports `applied: 0` rather than a
@@ -195,7 +217,7 @@ Rules that follow from the law:
 | type checks | **the block compiler, and only the block compiler** (`COMPILERINSERTELEMENT` and its helpers `COMPISINSERTABLE`, `COMPENTRYBROKEN`, `COMPMOTIONISCOHERENT` in `js/actors/composition.js`): it refuses a target that is not a container, an entry that is a bare id or a non-object, an entry whose `shape` is unknown, an entry whose `kind` is not insertable, an entry with no id, an entry that was never built, and an animation entry without a coherent timeline — each naming the index, the id and the kind it got. A render-actor handler answers for the document and never judges a type |
 | outputs | one carrier object, named by the block's single declared output (or `objectname`): `{applied, targetid, inserted, replaced, refused, started}` — `inserted` in the order given, `replaced` the ids whose previous node was taken out, `refused` the entries the document could not resolve (index, id, reason), `started` the children whose animation began because of this insertion |
 | effect | one message from the block compiler to the render actor; the actor attaches and returns what it did |
-| refusal | from the compiler: anything about the arguments (kind, shape, id, built-ness, timeline). From the actor: the mount point or an object's node is not in the document. A second insertion of the same id is not a refusal but a replacement, so re-rendering a datum never duplicates it |
+| refusal | from the compiler: anything about the arguments (kind, shape, id, built-ness, timeline). From the actor: the target object's node, or an entry's node, is not in the document. A second insertion of the same id is not a refusal but a replacement, so re-rendering a datum never duplicates it |
 
 Containment is uniform: a board into a board, cards into a board, cards into a modal, an element into a card.
 The only difference is what kind the target object is, and the target validates it the same way.
@@ -208,7 +230,7 @@ container — re-inserting an attached object is a refusal naming the holder, no
 `{id, html, element, kind: 'writer'}` — the identical envelope. Attaching any object replaces what the document
 already holds under that id, so re-rendering a datum is one write and one attach, never a duplicate. The target
 may still be detached when children are inserted into it: the actor resolves the object, not a lookup by id, so
-a card can be filled before it is mounted.
+a card can be filled before it holds anything in the document.
 
 **Order.** Insertion order is creation order is DOM order. The block compiler orchestrates with the render
 actor: the first element in the array becomes the first child. There is no index argument and no sibling

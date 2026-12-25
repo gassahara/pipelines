@@ -49,7 +49,8 @@ how many front modules an application splits into belong to the application.
 ### What the consumer provides and invokes
 
 - **Host Page (`index.html`, `[Consumer]`):**
-  - Provides a mount element (conventionally `#approot`).
+  - Provides the element that becomes the page's root board (`#approot` by convention) — see
+    `docs/COMPOSITION.md` §2 for `domquery boardof`.
   - Loads `<framework-base>/js/bootloader.js` and calls `bootapplication(config, ondone)` (`js/bootloader.js:1554`,
     aliased `:1602`). Nothing else is required of the page: no separate bootstrap file, no
     `window.pipelinesbase` assignment (that global only re-points the framework base, `:1276-1280`).
