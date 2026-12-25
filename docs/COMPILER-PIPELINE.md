@@ -64,10 +64,12 @@ block calls `inputs.adder.call(2,3)` and awaits `{sum:5}` (arity errors named ab
 
 ## BLOCK TYPE VERSUS DOMQUERY COMMAND
 
-Block types registered by extensions: panel, pane, modalpanel, modalform,
-paneanimation, modalanimation, animationupdate, asciilayout, layoutrectify, legibilityaudit,
+Block types registered by extensions: board, modal, makecard, maketext, maketitle, makebutton, makelabel,
+makeinput, makeselect, makeanimation, insertelement, relayout, asciilayout, layoutrectify, legibilityaudit,
 fnencapsulation. Core types: fn, io, writer, domquery, api, fetch, wait, loader,
-crypto, captureerror, theory, assertion. A domquery block selects a key of DOMQUERYCOMMANDS;
+crypto, captureerror, theory, assertion. The legacy container and animation kinds (`panel`, `pane`,
+`modalpanel`, `modalform`, `paneanimation`, `modalanimation`, `animationupdate`) were retired 2026-12-25 and
+now refuse as `unknown block type`. A domquery block selects a key of DOMQUERYCOMMANDS;
 listing a block type as COMMAND fails with
 `[DOMQUERY] block "<id>" unknown COMMAND: <cmd>`. Property keys outside the command's
 BLOCKPROPS fail with `[DOMQUERY] block "<id>" command "<cmd>" rejects property "<prop>";
@@ -88,8 +90,10 @@ resultrule to label fn:<id> requiring a non-null non-array object (evalstack.js:
 [CCC:TYPEVIOLATION] fail evalstack.js:107), and pipelinecompilers.js:389-413 rejects a non-object
 result when outputs are declared (block "<id>" declared outputs [...] but returned <kind>),
 wraps a single missing output key under the whole object, and copies defined keys only.
-io compiler wraps bare returns with wrapblockresult. Animation outputs check startname by key
-presence only (blockcompilersanimation.js:88); container outputs follow OBJOUT keys;
+io compiler wraps bare returns with wrapblockresult. Composition kinds enforce their own output key set at
+compile: `COMPNAME` requires the object name to be a declared output and `COMPREQUIREDOUTPUTS` the derived keys
+(`html`, and per kind `start`/`update`/`motionids`, `open`/`close`/`shown`/`isshown`) — the replacement for the
+deleted `startname` presence-check and `OBJOUT` key sets;
 typesystem validateexplicitblockcontract checks only inputs/deps/outputs object shape.
 Exact failures: `[RESPONSE-SHAPE-VIOLATION] output "<key>" expected <spec>, observed
 <observed>` and `missing required output "<key>" from block result`. Full reference:

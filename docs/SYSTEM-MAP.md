@@ -33,9 +33,9 @@ never implemented — see `docs/FILEMAP.md` §3.
 | layer | files | owns |
 |---|---|---|
 | kernel | `js/core.js` | message types (`messagetype` `:250`), CCC/eval stack (`applyccc` `:637`, `callwithstack` `:666`), colour core (`colorcontrast` `:1499`, `hextorgb` `:1389`), writer transformers (`:2424`+), `READWORLDMAP` (`:828`), `createapiconstants` (`:1860`), styler constants incl. `safeprops` (`:1661`) |
-| language + compiler | `js/parser.js` | scanner, `makeblock` `:3571`, `makestage` `:3429`, `pipeline` `:3611`, `appendstage` `:3670`, `appendblock` `:3728`, `run` `:5506`, `compile` `:5521`, `compileblock` `:4022`, every block compiler, the type grammar (`MATCHESTYPES` `:1876`, `mapoutputs` `:1894`), the object binder (`OBJBIND` `:7455`), optimizers (`optimizertype` `:8877`), triggers (`:7075`+), mailbox config (`:38`), contracts (`:49`) |
-| declared vocabularies | `js/factory/design.js`, `js/factory/ascii.js` | panel arrangement + reflective objects + motion; the ASCII grid/relation language |
-| actors | `js/actors/*` | composition (`composition.js`: element objects, insertion, board, modal), mailactor (routing, validation), runtimeactors (worldmap, api), renderactors (DOMQUERYCOMMANDS, queues, triggers, `SU*` helpers), renderactorhandlers (draw write point, getters/setters, style optimizer registration), layoutengine (layout passes, `LAYOUTRULEDEFAULTS` `:199`), renderactor (re-fit ladder), drawing (panels/modals/animations/hypervisor) |
+| language + compiler | `js/parser.js` | scanner, `makeblock`, `makestage`, `pipeline`, `appendstage`, `appendblock`, `run`, `compile`, `compileblock`, every block compiler, the type grammar (`MATCHESTYPES`, `mapoutputs`), the composition element/block interfaces registered through `objectblock`, optimizers (`optimizertype`), triggers, mailbox config, contracts |
+| declared vocabularies | `js/factory/design.js`, `js/factory/ascii.js` | panel arrangement + the motion grammar; the ASCII grid/relation language |
+| actors | `js/actors/*` | composition (`composition.js`: element objects, insertion, board, modal), mailactor (routing, validation), runtimeactors (worldmap, api), renderactors (DOMQUERYCOMMANDS, queues, triggers, `SU*` helpers), renderactorhandlers (draw write point, writer hygiene, boardof, graphic runs, getters/setters, style optimizer registration), layoutengine (layout passes, `LAYOUTRULEDEFAULTS`), renderactor (re-fit ladder), drawing (draw registration, hypervisor behaviour) |
 | consumer surface | the application | host page, descriptor, root program, front modules — see `docs/USER-APP-GUIDE.md` and `docs/example/` |
 
 `docs/` sits above all of it: `README.md` is the index, `FILEMAP.md` maps symbols, `OBJECTS.md` covers surfaces.
@@ -48,16 +48,16 @@ interfaces are merged into the constants table at `makecompilerconstants` (`:397
 `interfaces`. Actor messages are added by `messagetype` + `REGISTERMESSAGETYPE` (`js/core.js:250`, `:356`) and
 bound with `REGISTERACTORMESSAGE` (`js/actors/mailactor.js:452`).
 
-Trigger `.sync = true`, animation `innerfn.kind`, and `REFLECTIVEREVISION` are **runtime properties on compiled
-values**, not manifest fields; nothing in the boot gates inspects them.
+Trigger `.sync = true` and animation `innerfn.kind` are **runtime properties on compiled values**, not manifest
+fields; nothing in the boot gates inspects them.
 
 ## Known gaps (recorded, not worked around)
 
 * `focus`, `blur`, `keydown` are not triggerable (`docs/USER-APP-GUIDE.md` §6).
 * `api`/`fetch` resolve their base only from `window.__API_CONFIG__` (`js/actors/runtimeactors.js:312-330`); a
   descriptor-only host has no path for them (`docs/DEV-BOOTSTRAP.md` §4).
-* `modalform`'s host record carries no `PARENT`, and `modalpanel`'s `open`/`close` verbs are routed to a handler
-  that does not implement them (`docs/OBJECTS.md` §3, §4).
+* ~~`modalform`'s host record carries no `PARENT`~~ — retired 2026-12-25 with the kind; the shell relation is
+  now structural (`ENSURESHELL`, `docs/OBJECTS.md` §3).
 * `docs/DEV-DOMAINS.md`, `DEV-KERNEL.md`, `DEV-DECLARATION.md`, `DEV-ACTORS-*.md`, `DECISIONS.md` and
   `AUTHORING-COOKBOOK.md` still carry pre-consolidation paths; `docs/FILEMAP.md` §2 resolves them.
 * `js/blocks/`, `js/constants/`, `js/nodes/`, `js/renderers/`, `js/fundamental/`, `js/functorial/` and

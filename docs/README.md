@@ -11,8 +11,8 @@ no consumer application's ids, files, colours or business rules belong in it.
 | **FILEMAP.md** | everyone | which `js/` file owns which symbol; historical paths cited by older docs → current homes; names that never existed | current, read first |
 | **USER-APP-GUIDE.md** | application author | host page, boot descriptor, root program, stages, cues, trigger payloads, block arms, failure catalogue | current |
 | **example/** | application author | one runnable application proving the guide (index.html + two pipeline files), with observed output | current, verified 2026-12-25 |
-| **OBJECTS.md** | anyone placing elements | the object binder, where elements are written, parentage per kind, bound ids, verbs, refresh-not-rebuild, geometry owners, cue value contract, closure rules | current |
-| **COMPOSITION.md** | application author, framework developer | the composition kinds — `makecard`, `makebutton`, `maketext`, `maketitle`, `makeinput`, `makelabel`, `makeselect`, `insertelement`, `board`, `modal` — contracts, refusals and observed verification | implemented additively, 2026-12-25 |
+| **OBJECTS.md** | anyone placing elements | the draw write point, parentage and the shell, refresh-not-rebuild, geometry owners, cue value contract, closure rules; retired binder/surface sections marked as history | rewritten 2026-12-25 |
+| **COMPOSITION.md** | application author, framework developer | the composition kinds — `makecard`, `maketext`, `maketitle`, `makebutton`, `makelabel`, `makeinput`, `makeselect`, `makeanimation`, `insertelement`, `board`, `modal` — contracts, refusals and observed verification | implemented, 2026-12-25 |
 | DOMQUERY-COMMANDS.md | application author | every accepted `domquery` command, members, props, refusals | corrected 2026-12-25; rows still carry pre-consolidation cites |
 | BLOCK-CONTRACTS.md | application author | type-spec grammar, enforcement matrix, block contract index, refusal catalogue | rewritten 2026-12-25 (Part E is now the example's declaration index) |
 | BLOCK-DISCIPLINE.md | pipeline author | `makeblock` arms, invocation shapes, refusals | owed audit (paths → FILEMAP) |
@@ -20,7 +20,7 @@ no consumer application's ids, files, colours or business rules belong in it.
 | AUTHORING-COOKBOOK.md | application author | worked examples per block and trigger | corrected 2026-12-25; §11 replaced by `docs/example/` |
 | ASCII-LAYOUT.md | application author | the `asciilayout` block, drawing language | current |
 | STYLE-WALKER.md | application author | styler rule/axis shapes | owed audit |
-| ANIMATION-BLOCKS.md | application author | `paneanimation`, `modalanimation`, `animationupdate` | owed audit (example ids → one consumer) |
+| ANIMATION-BLOCKS.md | application author | `makeanimation` and the motion grammar | rewritten 2026-12-25 |
 | TRANSFORMATIONS.md | application author | writer transformer sets | owed audit |
 | DESIGN-PHILOSOPHY.md | framework developer | rationale, invariants, purity model | current |
 | DECISIONS.md | framework developer | standing decisions with consequences | owed audit |
@@ -77,9 +77,9 @@ rows. Both halves are replaced by the table above, which was produced by listing
 * **Triggers carry no values.** Payload keys are uppercase and per-kind
   (`js/actors/renderactors.js:353-434`, `:560-562`, `:628`); a stage reads the DOM with a `domquery` block.
   Focus/blur/keydown are not triggerable.
-* **Surfaces.** `docs/OBJECTS.md`: the binder is shared by `panel`/`pane`/`modalpanel`/`modalform`, the engines
-  are not; a modal host is written into `document.body` (`js/actors/drawing.js:177`), so it is a sibling of
-  `#approot` and does not inherit inline styles from it.
+* **The shell.** The framework creates `<div id="shellroot">` after `#approot` at boot (`ENSURESHELL`,
+  `js/bootloader.js`); root boards and modals are inserted there, so a plate is a sibling of the application root
+  and does not inherit its inline styles. `docs/COMPOSITION.md` §2 is the contract.
 * **CCC.** `compileblock` (`js/parser.js:4022`) wraps each non-sync compiled function once via
   `wrapcompiledfn` (`:4980`); trigger and object-kind compilers are `.sync`.
 

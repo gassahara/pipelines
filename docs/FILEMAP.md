@@ -23,7 +23,7 @@ order-check `requires`; it does not confer ownership, and it is not complete in 
 | 6 | `js/actors/renderactorhandlers.js` | the `DRAW` write point, getter/setter/style/attr handlers, the optimizer command handler, panel/pane/modal surface builders, animation *surfaces*, **graphic runs** (composed motion), and the writer write seam: `WRITEHYGIENE`, `WRITEPROOF`, `WRITERENDERSOURCE` |
 | 7 | `js/actors/layoutengine.js` | layout passes and rules, the relayout message and scheduling |
 | 8 | `js/actors/renderactor.js` | the render actor host, its façade, and the relayout after-hook/watch |
-| 9 | `js/factory/design.js` | panel arrangement heuristics, reflective objects, the motion grammar (`MOTIONKINDS`, `MOTIONDESUGAR`, `ANIMATIONCOMPILEMOTION`) |
+| 9 | `js/factory/design.js` | panel arrangement heuristics, the motion grammar (`MOTIONKINDS`, `MOTIONDESUGAR`, `ANIMATIONCOMPILEMOTION`) |
 | 10 | `js/factory/ascii.js` | the ASCII grid/relation language and its store, pure, no load-time dependencies |
 | 11 | `js/actors/drawing.js` | panel/pane/modal builders, `DRAWOBJECTS`, and the hypervisor actor |
 | 12 | `js/actors/composition.js` | the composition kinds — `maketext`, `maketitle`, `makebutton`, `makelabel`, `makeinput`, `makeselect`, `makecard`, `makeanimation`, `board`, `modal`, `insertelement` — all type checking for them, and their render-actor handlers. Contract and verification: **`docs/COMPOSITION.md`** |
@@ -64,6 +64,17 @@ useful as *subjects*; the paths are not. The code was consolidated in `92543df` 
 * **Removed at the same time — `escapehtml` as a *blessed name*.** The function still exists in `js/core.js` and is
   used internally (debug overlay, `markdowntohtml`, the writer proof), but it is not a registered framework block
   and consumer bodies must not name it: markup hygiene is enforced by the render actor at its write seam.
+* **Removed 2026-12-25 — the container and animation surface.** The block kinds `panel`, `pane`, `modalpanel`,
+  `modalform`, `paneanimation`, `modalanimation`, `animationupdate`; their messages `PANELBUILD`, `PANEBUILD`,
+  `MODALPANEL`, `MODALFORM`, `PANELEDIT`, `PANELMEASURE`, `MODALANIMATE`, `PANEANIMATE`; the object binders
+  (`OBJCOMPILER`, `OBJBIND`, `OBJPAYLOAD`, `OBJSEND`, `OBJSENDER`, `OBJNAME`, `OBJOUT`, `OBJLIVE`, `OBJHANDLE`,
+  `OBJSEED`, `OBJLAYOUTOF`) and the four container compilers in `js/parser.js`; the animation compiler family;
+  the surface records (`PANELSURFACES`, `PANELROOTS`, `PANELPLACEMENTS`, `MODALRECORDS`, `MODALLAYERRECORDS`)
+  and the animation-surface builder with its `<id>-host/-panel/-pane/-status/-backdrop` ids in
+  `js/actors/renderactorhandlers.js`; and the `REFLECTIVE*` family in `js/factory/design.js`. Boards, plates and
+  graphics are objects now: `docs/COMPOSITION.md`, `docs/ANIMATION-BLOCKS.md`. **Kept:** the panel *arrangement*
+  engine (`PANELDECIDE` and friends) behind the `panelayout` command and the `panelorganizer` optimizer, and the
+  motion grammar — layout services, not surfaces.
 * **Never existed at those paths**: `js/frameworkblocks.js`, `js/context.js`, `js/actors/actorcore.js` (the plumbing
   is in `js/core.js`), `js/nodes/*`.
 * **Symbols documents invented**: `checkregistration`, `checkmanifesttypes`, `checkstateregistration` — boot runs
@@ -87,10 +98,12 @@ Two sources, merged at compile time by `makecompilerconstants` (`js/parser.js`):
    `fnencapsulation` — **fourteen**. Their compilers come from `createblockcompilers` in the same file.
 2. **Registered types** — every `blockinterface`/`objectblock`/`bothblock`/`optimizerblock` call adds one: the six
    triggers (`triggerelement`, `triggerwindow`, `triggerlocation`, `triggerviewport`, `triggertime`,
-   `triggervalue`), the four legacy containers (`panel`, `pane`, `modalpanel`, `modalform`), the three legacy
-   animation kinds (`paneanimation`, `modalanimation`, `animationupdate`), `legibilityaudit`, `layoutrectify`,
-   `asciilayout`, `relayout`, `styler`, `layout`, `styleoptimize`, `layoutoptimize`, `writerapply`, and the eleven
-   composition kinds in `js/actors/composition.js` (`docs/COMPOSITION.md`).
+   `triggervalue`), `legibilityaudit`, `layoutrectify`, `asciilayout`, `relayout`, `styler`, `layout`,
+   `styleoptimize`, `layoutoptimize`, `writerapply`, and the eleven composition kinds in
+   `js/actors/composition.js`: `board`, `modal`, `makecard`, `maketext`, `maketitle`, `makebutton`, `makelabel`,
+   `makeinput`, `makeselect`, `makeanimation`, `insertelement` (`docs/COMPOSITION.md`). The four legacy containers
+   and three legacy animation kinds were retired 2026-12-25; nothing registers them and they refuse as
+   `unknown block type`.
 
 `docs/BLOCK-DISCIPLINE.md` and `docs/PIPELINE-AUTHORING.md` list a shorter set; both are describing intent, not the
 registry. A block type is **never** a `domquery` command key (`docs/DOMQUERY-COMMANDS.md`), and the layout block is

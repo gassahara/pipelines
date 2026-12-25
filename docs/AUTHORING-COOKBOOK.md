@@ -226,34 +226,52 @@ var readHtml = makeblock('readAppHtml', 'domquery', null, {
 
 ---
 
-## 6 A CONSTRUCTION BLOCK
+## 6 A COMPOSITION BLOCK
 
-**Consumer contract:** Construction blocks (`panel`, `pane`, `modalpanel`, `modalform`) take `behaviour: null` and bind reflective layout handles via `command.properties` (`js/factory/parser.js`):
+**Consumer contract:** element and container blocks (`board`, `modal`, the `make*` kinds) take `behaviour: null`
+and produce **objects** through `command.properties` (`js/actors/composition.js`). Every producer publishes the
+same envelope plus the derived names; `insertelement` then places objects into container objects:
 
 ```js
-var panel = makeblock('mainPanel', 'panel', null, {
-  command: { properties: { objectname: 'hostpanel', shape: 'row', parent: 'approot', columns: 2 } },
+var board = makeblock('mainBoard', 'board', null, {
+  command: { properties: { objectname: 'mainsurface', id: 'mainboard', label: 'Main', width: 720 } },
+  outputs: { mainsurface: 'object', mainsurfaceid: 'string', mainsurfacehtml: 'string' }
+});
+
+var glyph = makeblock('loadGlyph', 'makeanimation', null, {
+  command: { properties: {
+    objectname: 'loadglyph', graphic: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle></svg>',
+    motion: { kind: 'spin', duration: 1800, loop: true }
+  } },
   outputs: {
-    hostpanel: 'object', panelid: 'string', panelelement: 'any',
-    panelobject: 'object', panellayout: 'any', panelsettle: 'any'
+    loadglyph: 'object', loadglyphid: 'string', loadglyphhtml: 'string',
+    loadglyphstart: 'callable', loadglyphupdate: 'callable', loadglyphmotionids: 'array'
   }
 });
 
-var pane = makeblock('buildMain', 'pane', null, {
-  command: { properties: { objectname: 'mainpane', spec: 'panespec', panel: 'mainPanel-panel' } },
-  outputs: {
-    mainpane: 'object', paneid: 'string', paneelement: 'any',
-    paneobject: 'object', panelayout: 'any', panesettle: 'any',
-    panelid: 'any', panecontext: 'any', panecontent: 'any'
-  }
+var place = makeblock('placeGlyph', 'insertelement', null, {
+  command: { properties: { target: 'mainsurface', elements: 'glyphs' } },
+  inputs: ['mainsurface', 'glyphs'],
+  outputs: { insertion: 'object' }
 });
 ```
 
 - **Consumer rules:**
-  - `objectname` is mandatory, must appear in `outputs`, and must not already exist in `env` (`[PANEL] ...`).
-  - Declare the compilers key set in `outputs`: `<objectname>`, `<kind>id`, `<kind>element`, `<kind>object`, `<kind>layout`, `<kind>settle` (`<kind>` = `panel` | `pane` | `modalpanel` | `modalform`), plus `panelid`, `panelayout`, `panecontext`, `panecontent` for `pane`, and `modalparts` for `modalpanel`/`modalform`.
-  - Recognized `command.properties` keys: `objectname`, `spec`, `rect`, `against`, `relation`, `stack`, `viewport`, `transformers`, `panel`, `sibling`, `expectfollowing`, `open`, `closeon`, `focus`, `inert`, `backdrop`, `dimension`, `bg`, `background`, `parent`, `paneid`, `reserve`. Modalform: `dimension` chooses the form box (a width number, `narrow`/`normal`/`wide`/`full`, or `{width, height}` in px or `'full'`), `bg` fills the full-screen backdrop behind the modal and `background` fills the modal form itself. An object is placed by an explicit `rect` (`x`, `y`, `width`, `height`) or relative to another object (`against` + `relation`: `below`, `beside`, `inside`, `over`); `stack` (`column` | `row`) arranges its children.
-- **What FRAMEWORK does (`[FRAMEWORK internal]`):** Resolves string properties matching paths/inputs, sends `PANELBUILD`/`PANEBUILD`/`MODALPANEL`/`MODALFORM` to `RENDERACTOR`, wraps the reply in `REFLECTIVEOBJECT`, and runs `settleNow()` when present (`REFLECTIVECONVERGE`).
+  - `objectname` is mandatory and must appear in `outputs` (`COMPNAME` refuses otherwise —
+    `[COMPOSITION] block "<id>" must declare <name> as an output …`).
+  - Declare the envelope set in `outputs`: `<objectname>`, `<objectname>id`, `<objectname>html`, and for an
+    animation also `<name>start`, `<name>update`, `<name>motionids` (`COMPREQUIREDOUTPUTS`), for a modal also
+    `<name>open`, `<name>close`, `<name>shown`, `<name>isshown`. There are no `<kind>element`/`<kind>layout`/
+    `<kind>settle` keys and no shared `modalparts` — the retired binder published those.
+  - Recognized `command.properties` keys per kind are in `docs/BLOCK-CONTRACTS.md` Part D and
+    `docs/COMPOSITION.md`; objects travel as **values** — `insertelement` names a container object and an array
+    of objects, never ids. The root of the page is adopted at boot (`ENSURESHELL`), and a root board or plate is
+    inserted against the shell resolved as an object (`docs/example/compose/pipelines/compose.js` reads
+    `shellroot` with a `domquery` and uses that as the target).
+- **What FRAMEWORK does (`[FRAMEWORK internal]`):** compiles markup from the spec (hygiene normalised again at
+  the actor seam), builds exactly-one-element objects via `ELEMENTBUILD`, inserts via `ELEMENTINSERT` reporting
+  `{applied, targetid, inserted, replaced, refused, started}`, and starts autostart animations on insertion.
+  Nothing wraps replies in reflective handles — that family is gone.
 
 ---
 
@@ -278,8 +296,8 @@ All remaining consumer-facing block types (`js/factory/blockcompiler.js`, `js/fa
   - Every failed attempt writes `msg.DIAGNOSTIC` into the pipeline env as `<blockid>refusal` before the policy decides — a triggervalue monitor watching that name can show a failure region (remember to clear it, or an identical later failure will not re-fire). A `'continue'` resolves the block with an empty result, so the stage's later blocks run with the wrapped block's outputs undefined — guard their inputs. **Only a failure that happens while the block runs is reachable this way**: a block that will not *compile* (a bad argument type, an output the author forgot to declare) aborts the stage, and no policy sees it. Authoring errors belong to the compile gate, value errors to `captureerror`. The diagnostic can be circular (a debug trace may reference the env): compare a flat signature of its fields, never a serialization of the whole object.
 - **`assertion`** (`js/factory/blockcompilersblocks.js` + `makecontract` in `js/factory/contract.js`):
   - `makeblock(id, 'assertion', null, { assertions: makecontract([{ desc, input, test, fields }]), mode?, outputs: { assert_ok: 'boolean', assert_table: 'array' } })`. Supported `fields`: `'receivedtype'`, `'isnull'`, `'isundef'`, `'isarray'`, `'length'`, `'value'`, `'path'`. Fails with `[CONTRACT_FAIL:<desc>]` unless `mode: 'data'`.
-- **`modalanimation` / `paneanimation` / `animationupdate`** (`js/factory/blockcompilersanimation.js`):
-  - `command.properties` declares `id`, `startname` (in `outputs`, unbound in `env`), `status: { html }`, `completion: { html }`, `condition: { inputs, fn }`, optional `motion`, `interval`, `timeout`, `dwell`, `autostart`. Outputs `<prefix>id`, `<prefix>object`, `<prefix>report`, and `<startname>`.
+- **`makeanimation`** (`js/actors/composition.js`):
+  - `command.properties` declares `objectname` (in `outputs`), `graphic` (exactly one element), `motion` (framework grammar), optional `id`, `condition: { inputs, fn }`, `interval` ≥16, `timeout`, `dwell`, `autostart`. Outputs the envelope plus `<name>start`, `<name>update`, `<name>motionids`. The old `paneanimation`/`modalanimation`/`animationupdate` kinds and their `startname`/`status`/`completion` contract are retired — `<name>update` replaces `animationupdate`.
 - **`legibilityaudit`** (`js/factory/blockcompilerslegibility.js`):
   - `command.properties` takes one of `id:`, `value:`, `fn:`, plus `options: { profile: 'aa' | 'aaa' | 'compound' }` and `correct`. Outputs `auditid`, `auditobject`, `auditreport`.
 - **`layoutrectify`** (`js/factory/blockcompilerslayout.js`):
@@ -299,31 +317,29 @@ All remaining consumer-facing block types (`js/factory/blockcompiler.js`, `js/fa
 
 ---
 
-## 6c VOCABULARY EXPOSITION — exploring valid values as JS data
+## 6c VOCABULARY EXPLORATION — where the legal values actually live
 
-FRAMEWORK publishes the vocabulary its vocabulary-dependent functions and block types accept as plain JS data, not as text to parse. Load it from the global `blockvocabulary(NAME)` (manifest row `factory/blockvocabulary.js`); `blockvocabularynames()` lists the names, and `BLOCKVOCABULARY` is the frozen table.
+There is no `blockvocabulary(NAME)` and no `BLOCKVOCABULARY` table (FILEMAP §3 lists it among symbols documents
+invented). The vocabulary each area accepts **is** plain JS data, but you read it from the frozen tables where it
+is defined:
+
+| area | real source (this tree) | what it publishes |
+|---|---|---|
+| layout rules | `LAYOUTRULEDEFAULTS`, `layoutrules` (`js/actors/layoutengine.js`) | defaults, enums (`overlap: 'ban' | 'allow'`, `axis: 'x-first' | 'y-first'`), number keys, relation names |
+| motion | `MOTIONKINDS`, `MOTIONCMDS`, `MOTIONCLOCKS`, `MOTIONEASINGS`, `MOTIONDEFAULTS`, `MOTIONCOMMANDSPEC` (`js/factory/design.js`) | the animation grammar the compiler enforces via `ANIMATIONMOTION` |
+| domquery commands | `DOMQUERYCOMMANDS` (`js/actors/renderactors.js`) | every command and its accepted properties — 42 keys, incl. `boardof` |
+| composition kinds | `COMPINSERTABLE`, `COMPSHAPES` (`js/actors/composition.js`) | which kinds are containers and which objects can be inserted |
 
 ```js
-var rulesVocab = blockvocabulary('layoutrules');
-// rulesVocab.rules.defaults   -> LAYOUTRULEDEFAULTS (overlap: 'ban', axis: 'x-first', ...)
-// rulesVocab.rules.enums      -> { overlap: ['ban', 'allow'], axis: ['x-first', 'y-first'] }
-// rulesVocab.rules.numbers    -> ['minwidth', 'minheight', 'maxwidth', 'maxheight', 'gap']
-// rulesVocab.rules.relations  -> ['left-of', 'right-of', 'above', 'below', 'next-to', 'behind', 'front-of']
-
-var rectVocab = blockvocabulary('layoutrectify');
-var overlap = rectVocab.rules.enums.overlap[0];   // 'ban' — the first legal value
-var spec = makeblock('myRect', 'layoutrectify', null, {
-  command: { properties: { id: 'boardroot', rules: { minwidth: 320, gap: 8, overlap: overlap } } },
+var ban = LAYOUTRULEDEFAULTS.overlap;              // 'ban' — the schema itself, not a copy
+var make = makeblock('myRect', 'layoutrectify', null, {
+  command: { properties: { id: 'boardroot', rules: { minwidth: 320, gap: 8, overlap: ban } } },
   inputs: [], outputs: { rectifiedreport: 'object' }
 });
 ```
 
-Names published:
-
-- Blocks: `layoutrectify`, `domquery` (every command with its accepted `properties`, `required`, `fields`, `idexempt`), `triggerelement`, `triggerwindow`, `triggerlocation`, `triggerviewport`, `triggertime` (attribute types, required flags, enum `values`, defaults, payload fields), `panel`, `pane`, `modalpanel`, `modalform`, `legibilityaudit`, `asciilayout`, `executionquery`.
-- Functions / domain vocabularies: `layoutrules` (the `rules` schema above), `animation` (motion `kinds`, `commands`, `clocks`, `easings`, `defaults`, `commandspec`, and the `modalanimation`/`paneanimation`/`animationupdate` property lists).
-
-A vocabulary entry is frozen plain JS data — arrays of enum values, objects of defaults and key lists, never a string. A `fn` block that needs a legal value reads it through a declared dep whose helper calls `blockvocabulary(...)`; the behaviour itself keeps to `inputs`, `outputs` and `deps`.
+A `fn` block that needs a legal value reads it through a declared dep or input, exactly as before — but the dep's
+helper names the real constant. The behaviour itself keeps to `inputs`, `outputs` and `deps`.
 
 ## 7 STAGES: ORCHESTRATION, EVENT, LOOP, RECOVERY, ASYNC
 
@@ -579,7 +595,7 @@ Six things that fail silently or late:
 
 1. **A misspelt `control.command`, or a `hover`/`mouseexit` trigger whose target is not yet in the DOM.** `runstage` treats an unknown `control.command` as a plain stage. `click`/`input`/`change` use document capture delegation, whereas `hover`/`mouseexit` bind directly to `document.getElementById(sourceid)` at registration time and fail if the element is not rendered yet (`js/actors/renderactors.js:510-542`).
 2. **The two-argument `appendstage`.** `appendstage(stage, child)` nests a stage inside a stage; nothing enters the pipeline. Use `appendstage(p, parentref, stage)` to attach to a pipeline.
-3. **Keys you did not declare, or `?` on the key instead of the type spec.** Put `?` on the *type* (`pane: 'object?'`), never on the key (`'pane?'`), and remember an absent optional key surfaces downstream as `[BLOCK_INPUT_UNDEFINED]`.
+3. **Keys you did not declare, or `?` on the key instead of the type spec.** Put `?` on the *type* (`pane: 'object?'`), never on the key (`pane?`), and remember an absent optional key surfaces downstream as `[BLOCK_INPUT_UNDEFINED]`. (`pane` here is just a key name — the `pane` block kind was retired 2026-12-25; pick a key like `plate` in new work.)
 4. **A writer without `replace: true`.** Omitting `replace: true` appends markup on every run while the sentinel proof keeps passing.
 5. **An `fn` block returning a bare value, or containing a comment mentioning `document.` / `.style`.** `callwithstack` throws `[CCC:TYPEVIOLATION]` on any non-object `fn` return, and `createblockanalyzers` scans the raw function string.
 6. **A host that skips `window.pipelinesbase` or the APPINIT probe witnesses.** `pipelinesbase` defaults to `"js/"` (`js/bootloader.js:603`); a front module missing its `testname` function or a root program missing `initname`/`probename` is refused by APPINIT (`docs/USER-APP-GUIDE.md` §4, §6).

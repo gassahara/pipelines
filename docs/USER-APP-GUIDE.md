@@ -238,8 +238,7 @@ application that needs them polls or uses a `domquery` getter, and the gap is do
 | `maketext` `maketitle` `makebutton` `makelabel` `makeinput` `makeselect` `makecard` | none | built object | `id?` plus the element's own arguments; outputs `<name>`, `<name>id`, `<name>html` — all checks in the compiler, escaping included (`docs/COMPOSITION.md` §3) |
 | `makeanimation` | none | built object + controls | `graphic` (exactly one element), `motion` in the framework grammar, `condition?`, `interval?` ≥16, `timeout?`, `dwell?`, `autostart`; outputs `<name>`, `<name>id`, `<name>html`, `<name>motionids`, `<name>start`, `<name>update` (§3, Animations) |
 | `insertelement` | none | `{applied, targetid, inserted, replaced, refused, started}` | `target` names a container object, `elements` names an array of objects — objects travel as values, never as ids (§4) |
-| `board` `modal` | none | container object + parts | `modal` requires `open`; both answer `<name>`, `<name>id`, `<name>element`, `<name>host`, `<name>parts`, and a modal also `<name>open`, `<name>close`, `<name>shown`, `<name>isshown` (§2) |
-| `panel` `pane` `modalpanel` `modalform` | none | bound object + ids | being retired for new work in favour of `board`/`modal` + `insertelement`; `objectname` must be a declared output, docs/OBJECTS.md |
+| `board` `modal` | none | container object | `modal` requires `open`; both answer the envelope `<name>`, `<name>id`, `<name>html`, and a modal also `<name>open`, `<name>close`, `<name>shown`, `<name>isshown` callables; both are insertable kinds (§2, `docs/COMPOSITION.md`) |
 | `api` / `fetch` | none | mapped response | `route method mapping payload timeout router`; wrap in `captureerror` |
 | `captureerror` | wraps a block | `{ ok, value, error }` shape per policy | `makecaptureerror(wrapped, policy)` (`:5673`) |
 | `wait`, `loader`, `crypto`, `executionquery`, `theory`, `assertion`, `fnencapsulation` | per compiler | see docs/BLOCK-CONTRACTS.md | registered in `createblockcompilerconstants` (`:6767`) |
@@ -292,13 +291,16 @@ object`, `must declare "outputs" as an object`, `must declare exactly one output
 It is a sharing device: one definition, many call sites. `docs/PIPELINE-AUTHORING.md` asks for blocks written
 at their sites instead, and `docs/example/` uses no capsule.
 
-## 10 SURFACES, IN ONE PARAGRAPH
+## 10 CONTAINERS, IN ONE PARAGRAPH
 
-`panel`, `pane`, `modalpanel`, `modalform` share a binder and nothing else: each sends its own message, each
-has its own capability set, a modal host is written into `document.body` (a sibling of `#approot`, so inline
-styles on the app root do not inherit into it), an `objectname` binds once per program, and only
-`panel`/`pane`/`modalpanel` objects have verbs. **Read `docs/OBJECTS.md` before authoring any surface**; the
-example deliberately has no modal so that the host-page story stays short.
+There are no surfaces any more. `board` and `modal` are **objects** like everything else: `make*` blocks and
+writers produce envelopes `{id, html, element, kind, shape}`, `insertelement(target, elements)` puts insertable
+objects into container objects, and `domquery boardof` converts a page element into a board so it can be a target.
+The framework creates `<div id="shellroot">` after `#approot` at boot, and root boards and modals are inserted
+there — siblings of the application root, never descendants, so styles written on `#approot` do not inherit into
+them and the scaffold can be made `inert` around an open plate. There is no `parent` argument and no mount point:
+objects do not place themselves, insertion does. `docs/COMPOSITION.md` is the contract; the retired
+`panel`/`pane`/`modalpanel`/`modalform` story it replaces is recorded, marked deleted, in `docs/OBJECTS.md`.
 
 ## 11 API CONFIG CHANNEL
 

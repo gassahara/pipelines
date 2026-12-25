@@ -14,13 +14,16 @@ compile time, never carried into a run.
 
 ## 0 — Status
 
-Implemented additively in `js/actors/composition.js` (manifest row twelve, `js/bootloader.js`), leaving the old
-kinds running: astro and the first example still boot with zero page errors and zero contract faults after the row
-was added. The §1 deletions are therefore **not yet performed** — they land once both frontends migrate.
+Implemented in `js/actors/composition.js` (manifest row twelve, `js/bootloader.js`) and the legacy surface it
+replaces has been **deleted** (2026-12-25, §1): the retired kinds refuse at compile and their handlers, messages,
+registries and reflective objects are out of `js/`. The first example (`docs/example/compose/`) runs on the new
+kinds alone with zero page errors. The astro frontend has to migrate its programs before it boots again — the
+frontend conforms to the framework, never the other way round.
 
 Verified 2026-12-25 on `docs/example/compose/` (`index.html`, `pipelines/compose.js`):
 
-* board attached to `#approot`, card detached then inserted, card carries `left: 24px`, `top: 24px`,
+* the shell exists after boot (`approot, shellroot` in body order), board attached to `#shellroot`, card detached
+  then inserted, card carries `left: 24px`, `top: 24px`,
   `width: 340px`, `role="group"`;
 * card children in insertion order: `card-title`, `card-note`, `lat-label`, `latfield`, `systemfield`,
   `go-button`; the title made `H2` from `level: 2`, the label carries `for="latfield"`, the select has both
@@ -56,18 +59,32 @@ Both came from using the API rather than reading it:
   attribute the previous one had set, so the background ended up live while a plate was open. `COMPHIDE` now sets
   `inert` while at least one modal is shown and releases it at zero (`MODALSTATES`).
 
-## 1 — What is deleted (deferred until the frontends migrate)
+## 1 — What is deleted
+
+Complete 2026-12-25: the parser half landed in `c0c890e`/`a8b9680` and the handler half in `d262cd5`. Boundary
+decided by reading the call sites, not by file names.
 
 | removed | where it lives today |
 |---|---|
-| block kinds `panel`, `pane`, `modalpanel`, `modalform` | `objectblock` registrations, `js/parser.js:7494-7497` |
-| messages `PANELBUILD`, `PANEBUILD`, `MODALPANEL`, `MODALFORM`, `PANELEDIT`, `PANELMEASURE` | `js/actors/drawing.js:530-1269` |
-| registries `PANELPLACEMENTS`, `PANELROOTS`, `PANELSURFACES`, `MODALRECORDS`, id suffixes `-panel -pane -host -form -close -status -field-N` | `js/actors/drawing.js:40`, `:117-119` |
-| the single catch-all verb route to `PANELEDIT` | `OBJSENDER`, `js/parser.js:7357-7369` |
+| block kinds `panel`, `pane`, `modalpanel`, `modalform` | deleted from `js/parser.js` (`objectblock` registrations and their `blockparams` entries) |
+| block kinds `paneanimation`, `modalanimation`, `animationupdate` | deleted from `js/parser.js` (`compileanimationblock` family) — `makeanimation` + `insertelement` replace them |
+| the reflective-object binders `OBJPAYLOAD`, `OBJSEND`, `OBJLAYOUTOF`, `OBJNAME`, `OBJSENDER`, `OBJSEED`, `OBJHANDLE`, `OBJOUT`, `OBJLIVE`, `OBJBIND`, `OBJCOMPILER` | deleted from `js/parser.js`; every element block now goes through `COMPELEMENTCOMPILER`, and containers are objects too (§2) |
+| messages `PANELBUILD`, `PANEBUILD`, `MODALPANEL`, `MODALFORM`, `PANELEDIT`, `PANELMEASURE` and their handlers | deleted from `js/actors/drawing.js` (the file now holds only the draw-registration helpers and the hypervisor behaviour vocabulary) |
+| messages `MODALANIMATE`, `PANEANIMATE`, the animation-surface builder and its `ANIMATIONSURFACE` registry | deleted from `js/actors/renderactorhandlers.js` — graphic runs replace them |
+| surface records `PANELSURFACES`, `PANELROOTS`, `MODALRECORDS`, `PANELROOT`, `PANELHOLDER`, `PANELGUARD`, `ROOTFORMS`, and the id suffixes `-panel -pane -host -form -close -status -field-N` | deleted from `js/actors/drawing.js`: an application never rebuilds an id by suffix, and never needs a holder to ask |
+| the `REFLECTIVE*` family | deleted from `js/factory/design.js`: its only consumers were the binders above |
 
-`OBJSENDER` is the root of the conflations this design removes: it sends every verb of every kind to one
-handler, which is why `open` and `close` never reached the code that implements them. Each kind gets its own
-routing table entry.
+**Kept deliberately — it is a layout service, not a container block:** the arrangement engine (`PANELDECIDE`,
+`PANELCLASSIFY`, `PANELRANKS`, `PANELORDER`, `PANELCANONICAL` in `js/factory/design.js`) and the `panelayout`
+command (`DOMQUERYCOMMANDS.panelayout` → `PANELAYOUT` → `RENDERHANDLER_PANELAYOUT` in
+`js/actors/layoutengine.js`), plus `optimizertype('panelorganizer')`. They measure an element that already exists and
+place it; they do not own a surface, mint ids or expose verbs, so nothing about the retired kinds is needed to keep
+them. `PANELPLACEMENTS`/`PANELREDRAW`/`PANELPLACEALL` are the *surface* side of arrangement and do go away; the
+command path keeps working because it never depended on them (it records into `LAYOUTTABLERECORD`).
+
+`OBJSENDER` was the root of the conflations this removes: it routed every verb of every kind to one handler, which is
+why `open` and `close` never reached the code that implements them. Composition has no verbs — an object answers
+through the callables its block publishes (§2).
 
 ## 2 — Containers
 
@@ -125,8 +142,8 @@ the corner control, a click on the backdrop, and Escape. Backdrop, focus trap, f
 background `inert` are the framework's. The accessible dialog semantics belong to the surface, never to the
 application.
 
-`<name>open` and `<name>close` are outputs carrying callables, exactly as the animation blocks already do with
-`startname` (`js/parser.js:7811-7816`, the precedent for a block whose output is a function). Consumers rename
+`<name>open` and `<name>close` are outputs carrying callables, exactly as `makeanimation` publishes
+`<name>start` and `<name>update` — the pattern for a block whose output is a function. Consumers rename
 through an `fn` block — `firstmodalclose`, `secondmodalclose` — because each block's output keys are fixed by
 its own declaration.
 

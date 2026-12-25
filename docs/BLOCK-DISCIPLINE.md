@@ -29,12 +29,15 @@ allowundefinedinputs, targetlabel, replace, command, ...). Property keys are low
 
 ## Block type is not a command
 
-Block types, as registered (union of `createblockcompilerconstants`, `js/parser.js:6767`, and the
-`blockinterface`/`objectblock`/`bothblock`/`optimizerblock` calls — full list with lines in `docs/FILEMAP.md` §4):
+Block types, as registered (union of `createblockcompilerconstants` and the
+`blockinterface`/`objectblock`/`bothblock`/`optimizerblock` calls — full list in `docs/FILEMAP.md` §4):
 fn, io, writer, domquery, api, fetch, wait, loader, crypto, executionquery, captureerror, theory,
 assertion, fnencapsulation, triggerelement, triggerwindow, triggerlocation, triggerviewport, triggertime,
-triggervalue, panel, pane, modalpanel, modalform, paneanimation, modalanimation, animationupdate,
-legibilityaudit, layoutrectify, styler, layout, styleoptimize, layoutoptimize, writerapply, asciilayout, relayout.
+triggervalue, board, modal, makecard, maketext, maketitle, makebutton, makelabel, makeinput, makeselect,
+makeanimation, insertelement, legibilityaudit, layoutrectify, styler, layout, styleoptimize, layoutoptimize,
+writerapply, asciilayout, relayout. The legacy `panel`/`pane`/`modalpanel`/`modalform` and
+`paneanimation`/`modalanimation`/`animationupdate` kinds were retired 2026-12-25 — compiling one now yields
+`unknown block type`.
 DOMQUERYCOMMANDS keys, all 42 (`js/actors/renderactors.js`): gethtml, getvalue, getstyle, getposition,
 getlayout, sethtml, setposition, setstyle, setvalue, setlayout, toggleclass, property, getviewport,
 getscreen, matchmedia, getelements, getelement, checkoverflow, checkspacing, checkoverlap,
@@ -44,9 +47,9 @@ panelayout, palettegenerate, optimizecontrast, optimizeharmony, optimizetextvisi
 optimizebuttonvisibility, verifycontrast, verifytextvisibility, verifybuttonvisibility,
 verifyharmony, checkfocusvisibility, boardof, relayout.
 
-Note the two name collisions: `relayout` is both a command (element re-fit, `js/actors/renderactor.js:584-597`)
-and a block type (ASCII sheet replay, `js/parser.js:8802`); `asciilayout` is a block type and has no command of
-the same name.
+Note the two name collisions: `relayout` is both a command (element re-fit, `js/actors/renderactor.js`)
+and a block type (ASCII sheet replay, `js/actors/composition.js`); `asciilayout` is a block type and has no
+command of the same name.
 
 Refusals: `[DOMQUERY] block "<id>" unknown COMMAND: <cmd>`;
 `[DOMQUERY] block "<id>" command "<cmd>" rejects property "<prop>"; accepted: <list>`.
@@ -68,8 +71,10 @@ Type specs are `name` with optional trailing `?` (docs/BLOCK-CONTRACTS.md Part A
   undefined requires a `?` spec (`object?`, `string?`, `number?`); the single outputs key is
   the capsule object.
 - domquery: outputs map follows the command reply; command contract separate.
-- paneanimation / modalanimation: startname must be an output key; its entry is a presence-only
-  marker `callable` (the compiler checks key presence only and writes a function into env).
+- makeanimation: `<name>start`, `<name>update`, `<name>motionids` and `<name>html` must all be declared outputs
+  (`COMPREQUIREDOUTPUTS`); `start`/`update` are callables the compiler writes into the env, invoked from stages.
+- board/modal: `objectname` must be a declared output (`COMPNAME`), `modal` additionally requires `open` at
+  compile and its four plate callables in outputs (`docs/COMPOSITION.md` §2).
 Authoring rule: string | number | object | array (+ `?` when nullable); flags number 0/1;
 never author boolean or function words; framework-owned contracts excepted.
 

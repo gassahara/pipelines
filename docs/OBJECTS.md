@@ -1,47 +1,44 @@
-# OBJECTS — surfaces, the draw write point, parentage, and what a bound object can do
+# OBJECTS — surfaces, the draw write point, parentage, and what an object can do
 
-Audience: anyone authoring a frontend that places elements. This file exists because the object block types
-(`panel`, `pane`, `modalpanel`, `modalform`) share one binder and readers — including me — wrongly infer that they
-therefore share placement, parenting and lifecycle semantics. They do not.
+> **Rewritten 2026-12-25 after the retirement.** The bound object block types `panel`, `pane`, `modalpanel`,
+> `modalform` and the animation kinds `paneanimation`/`modalanimation`/`animationupdate` **no longer exist**, and
+> with them went their binder (`OBJCOMPILER`/`OBJBIND`/`OBJPAYLOAD`/`OBJSEND`/`OBJOUT`/`OBJLIVE`/`OBJSENDER`),
+> their messages (`PANELBUILD`, `PANEBUILD`, `MODALPANEL`, `MODALFORM`, `PANELEDIT`, `PANELMEASURE`,
+> `MODALANIMATE`, `PANEANIMATE`), their surface records (`PANELSURFACES`, `PANELROOTS`, `PANELPLACEMENTS`,
+> `MODALRECORDS`), the animation-surface builder and the `REFLECTIVE*` object family. A section below that describes
+> any of them is a record of removed code, not a contract. **What exists is in `docs/COMPOSITION.md`:** element
+> blocks and writers produce objects, `insertelement` puts objects into containers, `domquery boardof` turns a page
+> element into a board, and the framework creates `#shellroot` at boot.
 
-Citations were verified against this checkout on 2026-12-25 by reading
-`js/parser.js`, `js/factory/design.js`, `js/actors/drawing.js`, `js/actors/renderactorhandlers.js`,
-`js/actors/renderactors.js`, `js/actors/renderactor.js`. Where a symbol is cited, the symbol exists; the older
-`js/factory/*.js` names used elsewhere in `docs/` are historical and resolve here:
-`blockcompilersblocks.js` → `js/parser.js`, `blockcompilers.js` → `js/parser.js`, `fnblock.js` → `js/parser.js`,
-`pipelinecompilers.js` → `js/parser.js`, `mailboxconfig.js` → `js/actors/mailactor.js`.
+Audience: anyone authoring a frontend that places elements. What remains in this file is the part that composition
+still depends on and that no other document covers: the single draw write point, how parentage is decided there, and
+how the layout/legibility passes read what was drawn.
 
-## 1 — The binder is shared; nothing else is
+Sections §1–§4 below keep their original numbering because other documents cite them by number; §1 and §3 describe
+deleted machinery and are marked as such.
 
-```js
-var compilepanelblock      = OBJCOMPILER('PANELBUILD', 'panel');       // parser.js:7489
-var compilepaneblock       = OBJCOMPILER('PANEBUILD', 'pane');         // :7490
-var compilemodalpanelblock = OBJCOMPILER('MODALPANEL', 'modalpanel');  // :7491
-var compilemodalformblock  = OBJCOMPILER('MODALFORM', 'modalform');    // :7492
-```
+## 1 — DELETED: the shared binder
 
-each registered with `objectblock(kind, ['command'], {command:'object'}, compile…)` (`:7494-7497`), and
-`OBJCOMPILER` returns `OBJBIND(KIND, TYPE, …)` (`:7481-7487`). `OBJBIND` does exactly three things (`:7455-7485`):
+The four object kinds once shared `OBJCOMPILER`, which did three things: `OBJNAME` (an `objectname` that had to be a
+declared, unbound output), `OBJPAYLOAD` (message members, with `ID` taken from the **block id**), and `OBJSEND` (that
+kind's own message type, awaiting `DOMRESULT`). Sharing a binder was never sharing semantics, and reading one kind's
+handler told you nothing about another's — the confusion this file was written against.
 
-1. `OBJNAME(PROPS, SIG, ID, env)` (`:7308-7328`) — `objectname` must be a non-empty string, must be one of the
-   block's declared `outputs`, and must not already be bound in the environment.
-2. `OBJPAYLOAD(ID, PROPS, SIG, env)` (`:7252-7278`) — builds the message members; `ID` is the **block id**.
-3. `OBJSEND(TYPE, PAYLOAD)` (`:7280-7301`) — sends **that block kind's own message type** and awaits `DOMRESULT`.
-
-So a `modalform` block sends `MODALFORM`. It never sends `PANELBUILD`, and a `panel` block never sends
-`MODALPANEL`. Reading one kind's handler tells you nothing about another's.
+Composition replaced it: every element block goes through `COMPELEMENTCOMPILER`, every producer publishes the same
+envelope `{id, html, element, kind, shape}`, and there is exactly one effect message for putting objects into
+containers (`ELEMENTINSERT`). `objectname` must still be a declared output, enforced by `COMPNAME`.
 
 ## 2 — Where an element is actually written
 
-`DRAWOBJECTS(RECORDS)` (`drawing.js:173-178`) is the internal entry used by the object handlers:
+`DRAWOBJECTS(RECORDS)` (`js/actors/drawing.js`) is the internal entry used by the ASCII layout pass:
 
 ```js
-return DRAWREGISTER(RECORDS, DRAWWALK(RECORDS, 0, document.body, []), false);   // drawing.js:177
+return DRAWREGISTER(RECORDS, DRAWWALK(RECORDS, 0, document.body, []), false);
 ```
 
-The walk root is **`document.body`, hardcoded**. The public `DRAW` message is different:
-`RENDERHANDLER_DRAW` honours `ARGS.ROOT` (`renderactorhandlers.js:378-390`), and that is what
-`asciilayout draw: true` uses (`parser.js:8543`, `ASCIISEND('DRAW', {OBJECTS, ROOT})`).
+The walk root is **`document.body`, hardcoded** — a record without a live parent is placed against the body, which is
+why the shell matters (§5). The public `DRAW` message is different: `RENDERHANDLER_DRAW` honours `ARGS.ROOT`, and
+that is what `asciilayout draw: true` uses (`ASCIISEND('DRAW', {OBJECTS, ROOT})`).
 
 `DRAWENSURE(RECORD, ROOT)` decides parentage (`renderactorhandlers.js:290-308`):
 
@@ -74,79 +71,65 @@ the generic fitter refuses to resize an element that has a drawn record (`render
 `REASON: 'drawn-geometry'`), and the panel placer leaves honoured children alone rather than restacking them
 (`drawing.js:278-302`).
 
-## 3 — Parentage, per kind (this is the table people need)
+## 3 — Parentage: the shell is the sibling relation, and it is now structural
 
-| kind | host / container | is `ARGS.PARENT` honoured? | evidence |
-|---|---|---|---|
-| `panel` | `<blockid>-panel` | **yes** — resolved, refused with `SKIPPEDELEMENT` when absent, passed to `OBJENSURE` *and* written into the record | `drawing.js:536-541`, `:552` |
-| `pane` | `<blockid>-pane` inside its panel | **yes** — `OBJENSURE(PANEID,'div',PANELID)`, record `PARENT: PANELID` | `:566-569`, `:588`, `:595` |
-| `modalpanel` | `<id>-host`, `<id>-panel`, `<id>-backdrop` | host: **no** (`OBJENSURE(HOSTID,'div')`); the panel is then moved **into the host**, overriding any parentage it got from PANELBUILD | `:1005-1011` |
-| `modalform` | `<id>-host`, `-backdrop`, `-form`, `-close`, `-status`, `-field-<n>` | host: **no** (`:1096`); form/close/status nest inside the host (records carry `PARENT: HOSTID` at `:1117`, `:1119`, `:1120`, `:1146`, `:1151`, `:1153`) | `:1068-1268` |
+The retired kinds each resolved parentage differently, and two of them ignored `ARGS.PARENT` entirely:
+`modalpanel`/`modalform` created their host with `OBJENSURE(HOSTID,'div')` — no parent — so the host landed as a
+child of `document.body`, and the declared `PARENT` member was sent but never read. That produced the fact this
+section existed to record:
 
-The important consequence, stated plainly because it surprises everyone once:
+> **A plate is a child of the shell, which is a sibling of the application root — never inside the root.**
 
-> **A modal host is a child of `document.body`. It is a sibling of the application root, not inside it.**
+Composition makes that structural instead of accidental. `ENSURESHELL` (`js/bootloader.js`) creates
+`<div id="shellroot">` immediately after `#approot` at boot; the app's root boards and every plate are inserted into
+`#shellroot` (`docs/COMPOSITION.md` §2). There is no `parent` argument to honour or ignore, because objects do not
+place themselves — `insertelement` does, against a container object.
 
-`MODALFORMTYPE` declares `PARENT` (`drawing.js:37`) and `OBJPAYLOAD` will send it (`parser.js:7274`), but
-`RENDERHANDLER_MODALFORM` does not read it, and the host record carries no `PARENT`
-(`drawing.js:1116`, `:1149`). Setting `parent` on a `modalform` block is therefore a no-op today.
+Three consequences follow exactly as before, and now fall out of the tree shape rather than a bug:
 
-That single fact explains three behaviours that look unrelated:
-
-* **Styles do not reach plates.** `color`, `font-family`, `font-size`, `line-height` written on the app root are
-  inline, and inline styles only inherit *downward*. A body-level host does not inherit them, so plate content
-  renders at UA defaults until rules are applied **to that host**.
-* **Sheets do not place plates.** `asciilayout`/`panelayout` arrange children of the drawn subject; a plate is not
-  in that subtree.
-* **`inert` targets the scaffold, not the overlay.** `MODALCLOSE` clears `inert` from `#shellroot`
-  (`drawing.js:507-510`) and `RENDERHANDLER_MODALFORM` sets it there by default (`:1087-1094`) — a relationship
-  that only makes sense because the overlay sits *outside* the scaffold.
+* **Styles do not reach plates** unless rules are applied to the shell or the plate: inline styles inherit downward
+  only, and the shell is not a descendant of `#approot`. A palette or sheet that must affect plates targets
+  `#shellroot` (or the plate ids) — the styler's own targets, not the app root.
+* **Sheets do not place plates.** `asciilayout`/`panelayout` arrange children of the drawn subject; a plate is not in
+  that subtree unless the sheet says so explicitly.
+* **`inert` targets the scaffold, not the overlay.** `COMPHIDE` counts open plates and sets `inert` on the element
+  `COMPBODYID` resolves — `#shellroot` when it exists, `#approot` otherwise — which is only meaningful because
+  the overlay and the scaffold are siblings.
 
 ## 4 — What the bound object is, and which verbs it has
 
 `OBJHANDLE` builds a reflective object (`parser.js:7363-7383`) seeded from the reply (`OBJSEED`, `:7344-7361`);
-`modalform` replies additionally bind `parts/fieldids/elementids/elements/fields/labels/rows/*element/formid`
-(`:7365-7381`). `OBJOUT` (`:7385-7433`) writes them into the pipeline environment; the keys are derived from
-`objectname`, e.g. with `objectname: 'boardsurface'`:
+## 4 — DELETED: bound objects and their verbs
 
-| emitted key | value |
+The reflective object was the second half of the retired design: `OBJHANDLE` built it from the reply, `OBJOUT` wrote
+its derived keys into the environment, and a capability table (`design.js`) decided which verbs each kind advertised.
+Every verb composed a message through one sender that chose only two message types. Observed rather than intended,
+and the reason the whole family is gone:
+
+* a `panel`/`pane` object was genuinely live — `insert`, `setLayout`, `reflect`, `settle` routed correctly;
+* a `modalpanel` object **advertised** `open`/`close` but the sender routed them to the pane handler, which does not
+  implement them, so the reply was an error rather than a state change — even though the modal handler *did*
+  implement `OPEN`/`CLOSE`, including centring, layer redraw, `aria-hidden`, focus and the close event;
+* a `modalform` object was absent from the capability table, so no verb was ever allowed on it;
+* the derived key `modalparts` was **shared across blocks**, so the last plate built overwrote the previous one's —
+  the worst kind of backchannel, because it looked like a per-object output.
+
+The lesson stands even though the machinery does not: **an advertised capability that no route implements is a bug
+with extra steps**, and an output key that is not per-object is a shared global. Composition replaces all of it:
+
+| retired | now |
 |---|---|
-| `boardsurface` | the reflective object |
-| `boardsurfaceid` / `modalformid` | the **block id** |
-| `boardsurfaceelement` / `modalformelement` | a string id, chosen in order: `PANEID` → `PARTS.panel` → `PANELID` → `PARTS.host` (`:7390`) |
-| `boardsurfaceformid`, `boardsurfacetitleid` | modalform only (`:7402-7403`, `:7416-7417`) |
-| `modalparts` | `{host, backdrop, close, form, status}` — **shared key, last block wins** (`:7400`) |
-| `boardsurfacehostelement`, `…formelement`, `…statuselement`, `…closeelement`, `…backdropelement` | element references (`:7410-7414`) |
-| `boardsurfacedom`, `modalfomdom`/`modalformdom` | live element fetched by `GETELEMENT` (`OBJLIVE`, `:7435-7453`) |
-
-So the surface ids a later block needs are **chain values**, obtainable as declared inputs — nothing has to spell
-`plateauth-host`. Conversely `modalparts` is not per-object and cannot identify a specific plate.
-
-Verbs come from a capability table (`design.js:481-487`):
-
-```
-panel, pane     insert remove removeByTag relayout setOptions getOptions setLayout reflect settle describe
-modalpanel      … the above + open close
-modal           remove removeByTag relayout reflect settle describe
-modalform       ← absent from the table, so REFLECTIVEHAS(KIND, verb) is false for every verb (:489-498)
-```
-
-Every verb composes a message: `REFLECTIVESEND(OBJECT, ACTION, PAYLOAD)` (`design.js:547-558`) calls
-`OBJECT.send`, which is `OBJSENDER(ID, KIND)` (`parser.js:7330-7342`), and that sender chooses only two message
-types: `PANELMEASURE` for `MEASURE`/`GETLAYOUT`, otherwise **`PANELEDIT`**. `RENDERHANDLER_PANELEDIT`
-(`drawing.js:786-939`) implements `MEASURE`, `INSERT`, `REMOVE`, `REMOVETAG`, `LAYOUT`, `OPTIONS` and ends with
-`{ERROR: '[PANEL] unknown ACTION: <ACTION>'}` (`:939`).
-
-Therefore, observed rather than intended:
-
-* a `panel`/`pane` object is genuinely live — `insert`, `setLayout`, `reflect`, `settle` all route correctly;
-* a `modalpanel` object advertises `open`/`close` (`design.js:888-897`) but those actions arrive at `PANELEDIT`,
-  which does not implement them, so the reply is an error rather than a state change — `RENDERHANDLER_MODALPANEL`
-  *does* implement `OPEN`/`CLOSE` (`drawing.js:990-1003`), including `MODALCENTRE`, the layer redraw, `aria-hidden`,
-  focus and the `modalclose` event, but nothing routes to it from the object;
-* a `modalform` object carries data and no verbs.
+| verbs on a bound object (`insert`, `remove`, `relayout`, `setOptions`, `setLayout`, `reflect`, `settle`, `describe`, `open`, `close`) | block kinds and callables: `insertelement` for containment, `<name>open`/`<name>close`/`<name>shown` for a plate, `<name>start`/`<name>update` for a run |
+| `objectname` + derived keys (`…id`, `…element`, `…host`, `…parts`, `…dom`) | the one envelope published as `<name>`, `<name>id`, `<name>html` — every name a consumer reads is a declared output (`docs/COMPOSITION.md` §3) |
+| ids reconstructed from a suffix convention (`plateauth-host`) | ids come from the object: minted by `COMPID`, stamped by the actor, published in the outputs |
+| a shared `modalparts` key | per-object outputs; two plates declare two objectnames |
 
 ## 5 — Refresh, never rebuild
+
+Composition refreshes through the same two operations it uses to place: a writer re-produces the object for a datum,
+and `insertelement` attaches it, replacing whatever the document holds under that id (the carrier reports it in
+`replaced`). Nothing deletes a container to recreate it — the retired surface builder did exactly that, deleting an
+existing host before rebuilding, which is why re-running a stage could destroy elements another block had composed.
 
 `OBJNAME` refuses a second binding of the same `objectname` for the program's lifetime
 (`parser.js:7322-7326`): *"one block binds an object for the program lifetime; refresh it with ledger-driven
@@ -167,23 +150,26 @@ not directly feedable to `rewritestyleattrs`.
    `cells` accepts `mincellwidth`, `mincellheight`, `maxcells`, `chainlimit`, `rectify: 'label' | 'container'`,
    `requireclosed` (`ascii.js:23-30`, `:611-612`); `maxcells` bounds the grid *area* (width × height of the
    drawing), not a box count (`:646-648`).
-2. **The panel engine** — `design.js:5-470` ranks `stack | split | grid-2 | grid-3 | sidebar` from measured
-   content with hysteresis; driven through `PANELMEASURE`/`PANELEDIT` (`drawing.js:753-775`, `:786-938`) and
-   `PANELPLACEALL` (`:265-331`).
-3. **The generic fitter** — `RELAYOUTPASS` (`renderactor.js:423-524`), reachable as the `relayout` command
-   (`renderactors.js:46`, handler `renderactor.js:584-597`) with props `id | options | viewport`; it measures any
-   element subtree and runs `overflow → overlay → overlap → spacing → scrollability → legibility → focus`
-   (`:264-274`), keeping a change only if utilisation gains `mingain` (default 200) and no new violation appears
-   (`:385-390`), and never touching drawn geometry (`:371-373`).
+2. **The panel engine** — `design.js` ranks `stack | split | grid-2 | grid-3 | sidebar` from measured content with
+   hysteresis, reached through the **`panelayout` command** (`DOMQUERYCOMMANDS.panelayout` → `PANELAYOUT` →
+   `RENDERHANDLER_PANELAYOUT` in `js/actors/layoutengine.js`) and the `panelorganizer` optimizer type. It measures and
+   places an element that already exists; the retired surface builders and `PANELPLACEALL`/`PANELREDRAW` that used to
+   drive it are gone, and the engine survives them.
+3. **The generic fitter** — `RELAYOUTPASS` (`js/actors/renderactor.js`), reachable as the `relayout` command with
+   props `id | options | viewport`; it measures any element subtree and runs
+   `overflow → overlay → overlap → spacing → scrollability → legibility → focus`, keeping a change only if utilisation
+   gains `mingain` (default 200) and no new violation appears, and never touching drawn geometry.
 
-After **every** DOM-touching message the render actor schedules a pass automatically:
-`RELAYOUTTRIGGERTYPES` includes `HTML`, `SETHTML`, `SETSTYLE`, `SETVALUE`, `REWRITESTYLEATTRS`, `PANELBUILD`,
-`PANEBUILD`, `MODALFORM`, `CANONICAL`, the `OPTIMIZE*` and the `CORRECT*` (`renderactor.js:4-14`), and
-`RENDERRELAYOUTAFTER` (`:543-560`) is registered as a post-hook (`:612`). **The scheduled root is
-`MESSAGE.ID || 'body'`** (`:554`) — so when the last message in a chain named a leaf element, the surface around
+After **every** DOM-touching message the render actor schedules a pass automatically. Read the current list rather
+than trusting a count: `RELAYOUTTRIGGERTYPES` in `js/actors/renderactor.js` (`grep -n "RELAYOUTTRIGGERTYPES" -A 14
+js/actors/renderactor.js`). It covers the writer paths (`HTML`, `SETHTML`), the style and correction passes
+(`SETSTYLE`, `SETVALUE`, `REWRITESTYLEATTRS`, the `OPTIMIZE*` and `CORRECT*`), the composition paths
+(`ELEMENTBUILD`, `ELEMENTINSERT`, `WRITERDETACH`) and the draw/panel placement paths; the retired `PANELBUILD`,
+`PANEBUILD`, `MODALFORM` and `CANONICAL` entries left with their handlers. **The scheduled root is
+`MESSAGE.ID || 'body'`** — so when the last message in a chain named a leaf element, the surface around
 it is never examined, and a chain that changed a whole surface should end with an explicit `relayout` on that
-surface's id. `RENDERRELAYOUTWATCH` also listens for `resize`/`orientationchange` itself with 8px hysteresis
-(`:562-576`), so a consumer does not need a timer to re-fit on viewport change.
+surface's id. `RENDERRELAYOUTWATCH` also listens for `resize`/`orientationchange` itself with 8px hysteresis,
+so a consumer does not need a timer to re-fit on viewport change.
 
 ## 7 — Monitored variables: the value contract
 

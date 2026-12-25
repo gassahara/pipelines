@@ -30,11 +30,12 @@ Compilers are installed by `createblockcompilers(blocktypes, inheritedkeys)` (`j
 - **domquery** `:6308` · **crypto** `:6506` · **wait** `:6519` · **executionquery** `:6529`
   · **loader** `:6552` · **captureerror** `:6557` · **theory** `:6561` · **assertion** `:6707` ·
   **api** `:6134` and **fetch** `:6135`, both delegating to `compilehttpblock` (`:5801`).
-- **extensions** register through `blockinterface` (`:1587`) and its wrappers: containers via `OBJCOMPILER`
-  (`:7481-7492`, which sets `raw.kind = KIND`), animation via `compileanimationblock` (`:7832`,
-  `innerfn.kind = 'animation'` at `:7858`), `layoutrectify` (`:8111`), `legibilityaudit` (`:7999`),
-  `asciilayout` (`:8476`), `relayout` (`:8755`), the optimizer blocks (`:8298`, `:8305`), `styler`/`layout`
-  (`:8386-8387`) and **six** trigger compilers with `.sync = true` (`:7182-7186`, `:7212`).
+- **extensions** register through `blockinterface` and its wrappers: `objectblock` for the layout and trigger
+  kinds and for the composition kinds (`board`, `modal`, the `make*` family, `insertelement` — registered in
+  `js/actors/composition.js`, which sets `raw.kind` per element), `layoutrectify`, `legibilityaudit`,
+  `asciilayout`, `relayout`, the optimizer blocks, `styler`/`layout` and **six** trigger compilers with
+  `.sync = true`. The container binder `OBJCOMPILER` and `compileanimationblock` were deleted 2026-12-25 with
+  the kinds they compiled (`docs/FILEMAP.md` §3).
 
 `compileblock` (`:4022`) resolves a `ref` (`:3999`), enforces `strictrefonly` (`:4027-4030`), looks up
 `constants.interfaces[block.type]`, validates parameters (`validateblockparams`, `:1617`), runs the analyzer when

@@ -4,8 +4,9 @@ Audience: the developer who needs a constant, a threshold or a predicate in this
 these fourteen files runs a pipeline stage; each is a vocabulary — a table, a rule set or a small language — that a
 compiler or a handler reads.
 
-This document covers **14 elements**, one `###` section each, in manifest order (`js/bootloader.js:413-428`). Every
-one of the fourteen is written:
+This document covers **14 elements**, one `###` section each, in historical manifest order. Thirteen are live
+vocabularies (their old `js/factory/*.js` member names resolve into this tree's files, see `docs/FILEMAP.md` §2);
+one, `factory/reflectiveobject.js`, is a **record of code deleted 2026-12-25** and is marked as such:
 
 | element | declarations | file lines | section |
 | --- | --- | --- | --- |
@@ -18,17 +19,17 @@ one of the fourteen is written:
 | `factory/layoutdirectives.js` | 31 | 335 | `:414` |
 | `factory/stylizerutilities.js` | 2 | 224 | `:470` |
 | `factory/panelheuristics.js` | 35 | 470 | `:526` |
-| `factory/reflectiveobject.js` | 23 | 433 | `:593` |
+| `factory/reflectiveobject.js` | — | — | **deleted 2026-12-25**, historical record |
 | `factory/motionvocabulary.js` | 30 | 309 | `:664` |
 | `factory/motionlanguage.js` | 22 | 465 | `:731` |
 | `factory/asciidesign.js` | 30 | 531 | `:797` |
 | `factory/asciirelate.js` | 17 | 273 | `:1012` |
 
-The `declarations` column counts `var` and `function` declarations at the top of each file — 252 across the layer —
-and it is **not** the manifest's `provides` count. Seven of the fourteen declare helpers the manifest does not
+The `declarations` column counts `var` and `function` declarations at the top of each file — 229 across the living
+thirteen — and it is **not** the manifest's `provides` count. Six of them declare helpers the manifest does not
 advertise: `factory/layoutdirectives.js` declares 31 and publishes 1, `factory/stylizerutilities.js` declares 2 and
-publishes 1, `messageregistry.js` declares 4 and publishes 3, `factory/reflectiveobject.js` declares 23 and publishes
-20, `factory/colorutils.js` declares 7 and publishes 4, `evalstack.js` and `messagetypes.js` likewise declare more than
+publishes 1, `messageregistry.js` declares 4 and publishes 3, `factory/colorutils.js` declares 7 and publishes 4,
+`evalstack.js` and `messagetypes.js` likewise declare more than
 they publish. Where a section names a symbol "unadvertised", that gap is the reason.
 
 Two conventions hold throughout. A citation of the form `:NNN` means line NNN **of the section's own file**; every
@@ -626,7 +627,13 @@ produces a layout that changes under the reader at a container edge. The cost is
 reported one measurement late, which is why `CHANGED` (`:168`) exists: the record says whether the accepted class is
 new, so a caller can distinguish "same layout, new measurement" from "layout adopted".
 
-### factory/reflectiveobject.js
+### factory/reflectiveobject.js — DELETED 2026-12-25
+
+> The `REFLECTIVE*` family is gone from `js/factory/design.js`; no manifest row advertises it, no binder built it,
+> and its only consumers (the object binders and container surfaces) were retired the same day. Everything below is
+> a record of removed code, kept because `docs/DECISIONS.md` cites the settle-loop as the reason composition
+> publishes callables instead of handles. The surviving "arrange by measured content" service is `PANELDECIDE`
+> (§panelheuristics) reached through the `panelorganizer` optimizer type.
 
 **Surface**
 

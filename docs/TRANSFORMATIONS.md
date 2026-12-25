@@ -28,12 +28,13 @@ contains rules named enclosingdiv, nestedlist, innerdivs.
 
 applywritertransformers(html, domContext, transformerSet) parses the markup and runs rules in
 order. Writer blocks apply the active set: a writer block attr `transformers` is merged with
-the current set (blockcompilersblocks.js) and sent as payload TRANSFORMERS; the HTML handler
-passes the payload's TRANSFORMERS as domContext to applywritertransformers. Container blocks
-(modalform/panel) send payload key `transformers` from the spec; the container
-handler passes that value directly as domContext (actors/drawing.js), so a
-container transformer value must be a transformer set object (or supplied through the
-writer/registry path).
+the current set and sent as payload TRANSFORMERS; the HTML and WRITERDETACH handlers pass the
+payload's TRANSFORMERS as domContext to applywritertransformers. Composition objects carry no
+transformers member: `ELEMENTBUILD`/`ELEMENTINSERT` build markup that the compiler already
+normalised, and the render actor re-applies hygiene at the write seam — a composed element is
+styled through `style`/the styler path, never by rewriting its markup on insert. (The retired
+container kinds used to pass a spec `transformers` straight into their handler; that route is
+gone with them.)
 
 ## Worked example
 

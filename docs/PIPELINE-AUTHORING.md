@@ -12,11 +12,14 @@
 > document are trustworthy, paths and line numbers are not.
 ## Block catalogue (type -> purpose)
 
-fn, io, writer, domquery, fnencapsulation, panel, pane, modalpanel,
-modalform, paneanimation, modalanimation, animationupdate, asciilayout, layoutrectify,
+fn, io, writer, domquery, fnencapsulation, board, modal, makecard, maketext, maketitle,
+makebutton, makelabel, makeinput, makeselect, makeanimation, insertelement, asciilayout, layoutrectify,
 legibilityaudit, api, fetch. See docs/BLOCK-DISCIPLINE.md for invocation arms and refusal
-strings, docs/ANIMATION-BLOCKS.md, docs/ASCII-LAYOUT.md, docs/STYLE-WALKER.md and
-docs/TRANSFORMATIONS.md for each contract.
+strings, docs/COMPOSITION.md for the element/container contract, docs/ANIMATION-BLOCKS.md,
+docs/ASCII-LAYOUT.md, docs/STYLE-WALKER.md and docs/TRANSFORMATIONS.md for the rest.
+The legacy container kinds (`panel`, `pane`, `modalpanel`, `modalform`) and animation kinds
+(`paneanimation`, `modalanimation`, `animationupdate`) were retired 2026-12-25; `board`/`modal`/
+`makeanimation` + `insertelement` replace them.
 
 ## Assembly direction (block-in-function inversion)
 
@@ -46,22 +49,16 @@ applied, violations, termination CONVERGED|STALLED|EXHAUSTED).
 panelayout properties: id, stack ('row'|'column'), viewport, rect ({height:'viewport'} or numbers),
 against, relation, force. Its viewport prop resolves from a declared input; rect is JS geometry.
 
-modalform properties: objectname, spec, open, closeon, focus, inert, backdrop, dimension, bg,
-background, transformers, viewport, parent. `dimension` is a width number, a preset
-('narrow'|'normal'|'wide'|'full') or {width, height} in pixels or 'full'; `bg` (or `BG`) is the backdrop
-fill and `background` is the modal form fill. Both are plain colour strings, never CSS order.
-modalform spec fields read keys: id, label, name, control ('input'|'select'|'button'|...),
-type, value, disabled, required, options [{value, label}], group, inputmode, size; title and
-submit. Fields render one element each; SPEC.actions is ignored.
-panel outputs must equal OBJOUT panel keys for objectname:
-<objectname>, panelid, panelement, panelobject, panellayout, panelsettle. PANELBUILD creates
-#<blockid>-panel under PARENT.
+modalform/panel/pane contracts are **gone with the kinds**: composition blocks declare `objectname` as a
+required output and publish the envelope `{id, html, element, kind, shape}` plus `<name>id`/`<name>html`
+(docs/COMPOSITION.md §3). There are no `OBJOUT` key sets, no `-panel`/`-host` id suffixes and no reflective
+handles any more; ids are honoured or minted by the framework and always read back from the object's outputs.
 
 ## TYPE AND CONTRACT CHECKLIST
 
 Before declaring outputs or returns, use docs/BLOCK-CONTRACTS.md: Part C authoring standard
 (string | number | object | array with `?` when nullable; flags number 0/1; no function word;
-callable marker for animation startname; fn blocks return an object carrier with primitives keyed
+fn blocks return an object carrier with primitives keyed
 {key: value}; CCC message [CCC:TYPEVIOLATION] return value failed type check), Part D block
 contract index (output keys per block type), Part E pipeline declaration index (which now points at
 `docs/example/` rather than restating one application's stages), Part B carrier rules, Part A type-spec grammar

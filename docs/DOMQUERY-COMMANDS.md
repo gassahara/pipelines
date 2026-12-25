@@ -167,7 +167,7 @@ makeblock('th_get', 'domquery', null, {
 3 rewritestyleattrs GOOD (array rules + array axes):
 ```
 makeblock('lay_apply_board', 'domquery', null, {
-  command: { COMMAND: 'rewritestyleattrs', properties: { id: 'boardpanel-panel', rules: 'stylerules', axes: 'boardaxes' } },
+  command: { COMMAND: 'rewritestyleattrs', properties: { id: 'workbench', rules: 'stylerules', axes: 'boardaxes' } },
   inputs: ['stylerules', 'boardaxes'],
   outputs: {}
 })
@@ -177,7 +177,7 @@ makeblock('lay_apply_board', 'domquery', null, {
 blocks.push(makeblock('rl_empty', 'fn', function (inputs) { return { emptyrules: [] }; },
   { inputs: [], outputs: { emptyrules: 'array' } }));
 blocks.push(makeblock('rl_apply', 'domquery', null, {
-  command: { COMMAND: 'rewritestyleattrs', properties: { id: 'boardpanel-panel', rules: 'emptyrules', axes: 'boardaxes' } },
+  command: { COMMAND: 'rewritestyleattrs', properties: { id: 'workbench', rules: 'emptyrules', axes: 'boardaxes' } },
   inputs: ['emptyrules', 'boardaxes'],
   outputs: {}
 }));
@@ -202,10 +202,12 @@ makeblock('mark_ready', 'domquery', null, {
   outputs: {}
 })
 ```
-8 panelayout (input-resolved viewport, rect at viewport height):
+8 panelayout (input-resolved viewport, rect at viewport height) — a layout **service**: it places an element that
+  already exists; it does not own a surface (the arrangement engine survives the retired containers,
+  `docs/COMPOSITION.md` §1):
 ```
 makeblock('laypanel', 'domquery', null, {
-  command: { COMMAND: 'panelayout', properties: { id: 'boardpanel-panel', stack: 'column', viewport: 'currentviewport', rect: { height: 'viewport' } } },
+  command: { COMMAND: 'panelayout', properties: { id: 'workbench', stack: 'column', viewport: 'currentviewport', rect: { height: 'viewport' } } },
   inputs: ['currentviewport'], outputs: { panelayoutreport: 'object' }
 })
 ```
@@ -253,7 +255,7 @@ makeblock('focus_board', 'domquery', null, {
 15 relayout message (if ever used):
 ```
 makeblock('relayout_cmd', 'domquery', null, {
-  command: { COMMAND: 'relayout', properties: { id: 'boardpanel-panel' } },
+  command: { COMMAND: 'relayout', properties: { id: 'workbench' } },
   outputs: {}
 })
 ```

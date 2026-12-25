@@ -70,8 +70,7 @@ FAIL; absent key vs `object?` → PASS (`MATCHESTYPES(undefined, 'object?')`); `
 | writer outputs | result shape (`compilers[blocktypes.writer]` in `js/parser.js`) | every write | `[WRITER] Block "<id>" returned invalid result`; then the write proof, whose text the render actor wraps (`docs/BLOCK-CONTRACTS.md` §WRITER MODES) |
 | domquery outputs | reply mapping in the domquery compiler (`createblockcompilers`, same file) | every reply | `[RESPONSE-SHAPE-VIOLATION] DOMQUERY <cmd> …` |
 | domquery message members | message type + `DOMQUERYCOMMANDS` members (`js/actors/renderactors.js`) | before the handler (`js/actors/mailactor.js`) | `[MAILACTOR] Message validation failed for <ACTOR>: …` |
-| animation outputs | presence of the `startname` key (`ANIMATIONPROPERTIES` in `js/parser.js`) | compile | `block "<id>" declares startname "<name>" but its outputs do not` |
-| object outputs | `OBJOUT` in `js/parser.js` | runtime | engine/panel errors, docs/OBJECTS.md §4 |
+| composition outputs | `COMPREQUIREDOUTPUTS` + `COMPNAME` (`js/actors/composition.js`) | compile | `block "<id>" must declare <name><key> as outputs: a control surface an author cannot name is not a contract` |
 | asciilayout / layoutrectify / legibilityaudit / relayout | own compilers in `js/parser.js` | runtime | own refusal strings |
 | block parameters | `validateblockparams` (`js/parser.js:1603`) against `blockparams('object'|'both', order, types)` | compile | `[BLOCKPARAMS] …`, `[BLOCKDEF] …` |
 
@@ -86,8 +85,9 @@ FAIL; absent key vs `object?` → PASS (`MATCHESTYPES(undefined, 'object?')`); `
   must be emitted as literal `true` (`js/parser.js:3902-3903`), so a cue-emitting `fn` declares that output as
   `boolean`, and block types the framework defines keep whatever specs their `blockparams` table declares
   (`asciilayout`'s `draw`, `legibilityaudit`'s `correct`).
-* Never author `function` as an output word. Capsules travel as `object`; an animation `startname` uses the
-  presence-only marker `callable` (`docs/ANIMATION-BLOCKS.md`).
+* Never author `function` as an output word. Capsules travel as `object`; callables published by composition
+  (`<name>start`, `<name>update`, `<name>open`, `<name>close`, `<name>shown`) use the marker `callable`
+  (`docs/ANIMATION-BLOCKS.md`, `docs/COMPOSITION.md` §3).
 * `fn` blocks return an object carrier keyed by every declared output (primitives must be keyed). A single
   object-valued output may be the object itself. Arrays and primitives are not carriers — CCC rejects them.
 * `rewritestyleattrs` `rules` must resolve to an **array** (empty is legal) and `axes` to an array; passing a
@@ -106,17 +106,12 @@ FAIL; absent key vs `object?` → PASS (`MATCHESTYPES(undefined, 'object?')`); `
 | io | `:6293` | base table | — | one bare or keyed many |
 | domquery | `:6308` | base table | command COMMAND properties | command key |
 | crypto / wait / executionquery / loader / captureerror / theory / assertion | `:6506`, `:6519`, `:6529`, `:6552`, `:6557`, `:6561`, `:6707` | base table | per compiler | per compiler |
-| panel | `OBJCOMPILER('PANELBUILD','panel')` `:7489` | `objectblock` `:7494` | objectname rect against relation stack parent viewport transformers | `objectname`, `panelid`, `panelement`, `panelobject`, `panellayout`, `panelsettle`, … (`OBJOUT` `:7385`) |
 | maketext / maketitle / makebutton / makelabel | `COMPELEMENTCOMPILER` (`js/actors/composition.js`) | `objectblock` calls in the same file | `id?`, `text`, plus `level` (1-3) for title, `for` for label | `<name>` = `{id, html, element, kind, shape, place, overlap}`, `<name>id`, `<name>html` | typed at compile; a build that is not exactly one element is refused by the actor and reported |
 | makeinput / makeselect / makecard | same | same | `type`/`options`/geometry as their own arguments | same envelope | `type` and `options` validated in the block's own check |
 | makeanimation | same, then `COMPMOTION` | same | `id?`, `graphic` (exactly one element), `motion`, `condition?`, `interval?` ≥16, `timeout?`, `dwell?`, `autostart` | the envelope plus `<name>motionids`, `<name>start`, `<name>update` | motion compiled by the framework grammar, targets confined by `COMPCHECKTARGETS`, run driven in the actor (`docs/COMPOSITION.md` §3) |
 | insertelement | `COMPILERINSERTELEMENT` (`js/actors/composition.js`) | same | `target` names a container object, `elements` names an array of objects | `{applied, targetid, inserted, replaced, refused, started}` | every check in the compiler (`COMPENTRYBROKEN`, `COMPMOTIONISCOHERENT`, `COMPNAMESVALUE`); the handler resolves and reports only |
-| board | `COMPCONTAINER('board')` (`js/actors/composition.js`) | same | `objectname`, `id?`, `parent?`, `label?`, geometry | `<name>`, `<name>id`, `<name>element`, `<name>host`, `<name>parts` | `objectname` must be declared and is bound once |
-| modal | `COMPCONTAINER('modal')` | same | `objectname`, `id?`, **`open` required**, `parent?`, `label?`, geometry | the board keys plus `<name>open`, `<name>close`, `<name>shown` callables and `<name>isshown` | `open` refused at compile when absent |
-| pane | `:7490` | `:7495` | objectname panel stack spec viewport transformers sibling expectfollowing paneid reserve | `paneid`, `panelement`, `paneobject`, `panecontext`, `panecontent`, `panelid`, `panelayout`, … |
-| modalpanel | `:7491` | `:7496` | objectname spec open closeon focus inert backdrop transformers viewport parent | `modalpanelid`, `modalpanelelement`, `modalpanelobject`, `modalpanellayout`, `modalpanelsettle`, `modalparts` |
-| modalform | `:7492` | `:7497` | objectname spec open closeon focus inert backdrop dimension bg background transformers viewport parent | `modalformid`, `modalformelement`, `modalformobject`, `modalformlayout`, `modalformsettle`, `modalparts`, `<name>formid` |
-| paneanimation / modalanimation / animationupdate | `compileanimationblock` `:7832` | `:7867-7869` | id startname status completion condition motion interval timeout dwell panel parent span autostart graphic | `<kind>id`, `<kind>object`, `<kind>report`, the `startname` key |
+| board | `COMPELEMENTCOMPILER('board','div','-board')` (`js/actors/composition.js`) | `objectblock` | `objectname` (required output), `id?`, `label?`, `x?/y?/width?/height?` | envelope `<name>` = `{id, html, element, kind: 'board', shape: 'container'}`, `<name>id`, `<name>html` | insertable kind (`COMPINSERTABLE`); markup is `role="group"` + label; no host/parts keys |
+| modal | `COMPELEMENTCOMPILER('modal','div','-modal')` | same | `objectname`, `id?`, **`open` required**, `label?`, geometry | the board envelope plus `<name>open`, `<name>close`, `<name>shown` callables and `<name>isshown` | `open` refused at compile when absent (`COMPREQUIREDOUTPUTS`); backdrop/content/close wired by `MODALWIRE`, Escape closes |
 | legibilityaudit | `:7999` | `:8016` | id correct options | audit report keys |
 | layoutrectify | `:8111` | `:8136` | id rules census pass | rectified report keys |
 | styler / layout | `APPLYBLOCKCOMPILER` `:8266` | `bothblock` `:8386`, `:8387` | dom env fn rules axes goals options mode | style/layout report |
@@ -155,8 +150,10 @@ counting each trigger block), 2 files, 0 page errors. Read `pipelines/hello.js` 
 * `block "<id>" declared outputs [<keys>] but returned <kind>` — `js/parser.js:3878`.
 * `[fnencapsulation] function "<name>" expects <n> arguments (<names>), received <m>` — the capsule callable,
   `js/parser.js:6062-6063` (produced by `compilefnencapsulationblock`, `:6070`).
-* `block "<id>" declares startname "<name>" but its outputs do not` — `js/parser.js:7587`.
-* `[ANIMATION] startname "<name>" already bound in this pipeline` — `js/parser.js:7761`.
+* `[COMPOSITION] block "<id>" must declare <name><key>, … as outputs: a control surface an author cannot name
+  is not a contract` — `COMPREQUIREDOUTPUTS` (`js/actors/composition.js`), diagnostic kind `composition-outputs`.
+* `[COMPOSITION] block "<id>" must declare <name> as an output: objectname has to be one of the block outputs
+  so the built object reaches the chain` — `COMPNAME` (same file), kind `composition-outputs`.
 * `[DOMQUERY] block "<id>" unknown COMMAND: <cmd>` / `rejects property "<prop>"` — `js/parser.js:6322-6325`,
   `:6337-6341`.
 * `[MAILACTOR] Message validation failed for <RECIPIENT>: …` — `js/actors/mailactor.js:783`, unknown type `:797`.

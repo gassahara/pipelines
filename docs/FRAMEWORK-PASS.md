@@ -42,13 +42,15 @@ body, and *reuse* belongs in the ref registry — not in module-global functions
 
 ## 1 What is available to emit (read from source and docs)
 
-- **Block types** (docs/BLOCK-DISCIPLINE.md, confirmed against registrations in parser.js): `fn`, `io`,
+- **Block types** (docs/BLOCK-DISCIPLINE.md, confirmed against registrations): `fn`, `io`,
   `writer`, `domquery`, `api`, `fetch`, `wait`, `loader`, `crypto`, `captureerror`,
-  `theory`, `assertion`, `fnencapsulation`, `panel`, `pane`, `modalpanel`, `modalform`, `paneanimation`,
-  `modalanimation`, `animationupdate`, `asciilayout`, `layoutrectify`, `legibilityaudit`.
-  - **Doc error to fix:** the docs spell it `ascilayout`; the registered name is **`asciilayout`**
-    (parser.js:8392 `objectblock('asciilayout', …)`).
-- **DOMQUERYCOMMANDS** — 40 keys listed in docs/BLOCK-DISCIPLINE.md:25-32 (`gethtml`…`relayout`), each
+  `theory`, `assertion`, `fnencapsulation`, `board`, `modal`, `makecard`, `maketext`, `maketitle`,
+  `makebutton`, `makelabel`, `makeinput`, `makeselect`, `makeanimation`, `insertelement`, `asciilayout`,
+  `layoutrectify`, `legibilityaudit`, `relayout`, plus the six triggers and the style/layout optimizers.
+  The `panel`/`pane`/`modalpanel`/`modalform`/`paneanimation`/`modalanimation`/`animationupdate` kinds this
+  document once listed were retired 2026-12-25 (`docs/FILEMAP.md` §3).
+  - **Doc error fixed:** the spelling is **`asciilayout`** (`objectblock('asciilayout', …)`).
+- **DOMQUERYCOMMANDS** — 42 keys listed in docs/BLOCK-DISCIPLINE.md, each
   with its own `BLOCKPROPS`; a command rejects properties outside that set, and rules/axes must resolve
   to **arrays** (`[MAILACTOR] Message validation failed … KIND at RULES … expected array`).
 - **Messages are closed.** `MAILPARSE` (core.js:412-483) rejects undeclared keys at top level except

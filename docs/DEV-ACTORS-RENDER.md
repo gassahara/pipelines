@@ -2,10 +2,19 @@
 
 Every DOM effect in the tree passes through one owner, `RENDERACTOR`. In this checkout that owner is **three files**:
 `js/actors/renderactor.js` (the host, its façade, the relayout hooks), `js/actors/renderactorhandlers.js` (the draw
-write point, getters, setters, styles, panel/pane/modal surfaces, animation surfaces, graphic runs, and the writer
-write seam), and `js/actors/composition.js` (element build, typed insertion, board and modal build).
+write point, writer hygiene and proof, `boardof`, graphic runs, getters, setters, styles, and the writer
+write seam), and `js/actors/composition.js` (element build, typed insertion, board and modal as objects).
 `js/actors/drawing.js` and `js/actors/layoutengine.js` register render-layer commands as well. Do not trust a count
 written here: `grep -rn "REGISTERACTORMESSAGE('RENDERACTOR'" js/` and count the lines.
+
+**Retired 2026-12-25 while this document stood still:** the panel/pane/modal *surfaces* and the *animation
+surfaces* are deleted — `PANELBUILD`/`PANEBUILD`/`MODALPANEL`/`MODALFORM`/`PANELEDIT`/`PANELMEASURE`,
+`MODALANIMATE`/`PANEANIMATE` and `ANIMATIONDISPATCH`, the panel-measure helpers (`PANELPANEENTRY`,
+`PANELMEASUREOF`, `PANELLAYOUTNAMED`, `PANELDECISIONOF`, `PANELAPPLYNAMED`) and the `REFLECTIVE*` objects. Where a
+section below still narrates one of them, it is a description of removed code. What replaced them is in
+`docs/COMPOSITION.md` and `docs/ANIMATION-BLOCKS.md`. What survived is the **arrangement engine**:
+`PANELAYOUT` → `RENDERHANDLER_PANELAYOUT` (`js/actors/layoutengine.js`) and `PANELDECIDE` (`js/factory/design.js`)
+— they measure and place existing elements and never owned a surface.
 
 The sections below are organised by the **member names** older documents used (`renderactorprimitives`,
 `renderactorevents`, `renderactorstyle`, and the rest). Those files no longer exist — the code was consolidated, see
@@ -14,10 +23,12 @@ pre-consolidation layout. They survive because the surrounding prose quotes them
 name, never as a location: find where a symbol actually is by reading `js/`, e.g. `grep -rn "function NAME" js/`.
 The code is the truth; this document is not.
 
-In the order the work happens, the sections are: primitives, DOM events, style, corrections, queries, animation
-surfaces, graphic runs (composed motion), setters, layout, theme, legibility, io, relayout, the host, panel
-measurement, containers, composition. There is **no canonical section**: the `CANONICAL` message, its handler and the
-whole `tx` converter vocabulary were removed on 2026-12-25 (`docs/FILEMAP.md` §3).
+In the order the work happens, the sections are: primitives, DOM events, style, corrections, queries, graphic runs
+(composed motion), setters, layout, theme, legibility, io, relayout, the host, panel arrangement, drawing. The
+retired animation-surface and panel-measurement narratives were rewritten around what survives. There is **no
+canonical section**:
+the `CANONICAL` message, its handler and the whole `tx` converter vocabulary were removed on 2026-12-25
+(`docs/FILEMAP.md` §3).
 
 
 > **Path note (2026-12-25).** This document cites a source layout this checkout does not have:
@@ -273,69 +284,50 @@ The envelope is assembled from five collectors: the subject's record (`:165` —
 
 The recorded choice is restriction by request: `LIMIT` is honoured inside the walk, before the child is visited (`:108`, `:115`), so `GETELEMENTS` cannot return a page by accident; the alternative — walk first, truncate the array afterwards — pays the cost anyway. The second choice is that a census of an object reports `MEASURED: false` (`:267`) with no context, relations or children (`:254-263`), refusing to derive a DOM neighbourhood for a subject that is not in the DOM.
 
-### actors/renderactorhandleranimation.js
+### Graphic runs — the only animation surface (`js/actors/renderactorhandlers.js`)
 
-`js/bootloader.js:179-189` · `source: actors/renderactor.js` · provides 23 · two command types.
+The retired `MODALANIMATE`/`PANEANIMATE` pair and their builder (`ANIMATIONSURFACEBUILD`, `ANIMATIONDISPATCH`,
+`ANIMATIONRESPONSE`, the `ANIMATIONSURFACES` registry, the surface loop `ANIMATIONLOOP`) are **gone**, including
+their `STATUS`/`COMPLETION`/`HOST`/`BACKDROP` message fields and surface records. A composed animation owns no
+host, panel, pane, status or text node, so nothing of that shape survives it. What remains is one message type:
 
-**Surface**
+`GRAPHICANIMATE` (`GRAPHICANIMATETYPE`) carries `{ACTION, ANIMATIONID, MOTION?, INTERVAL?, TIMEOUT?, DWELL?,
+RESTART?}` and is answered by `GRAPHICDISPATCH` over `GRAPHICRUNS`, a map keyed by the object id:
 
-`MODALANIMATETYPE` `:1` · `PANEANIMATETYPE` `:14` · `ANIMATIONREGISTRY` `:30` · `ANIMATIONSURFACE` `:36` · `ANIMATIONNODE` `:41` · `ANIMATIONMAKENODE` `:45` · `ANIMATIONPARENT` `:62` · `ANIMATIONASSIGNIDS` `:66` · `ANIMATIONLINEINTO` `:81` · `ANIMATIONSURFACEBUILD` `:90` · `ANIMATIONCMDVALUE` `:187` · `ANIMATIONSTEPS` `:203` · `ANIMATIONPOSEWRITE` `:220` · `ANIMATIONFRAMESWRITE` `:259` · `ANIMATIONFRAME` `:270` · `ANIMATIONLOOP` `:319` · `ANIMATIONSTARTLOOP` `:325` · `ANIMATIONSTOPSURFACE` `:333` · `ANIMATIONCOMPLETE` `:342` · `ANIMATIONRESPONSE` `:357` · `ANIMATIONDISPATCH` `:375` · `RENDERHANDLER_MODALANIMATE` `:418` · `RENDERHANDLER_PANEANIMATE` `:422`.
-
-**Workings**
-
-Two types, two handlers, one dispatcher: `MODALANIMATE` → `RENDERHANDLER_MODALANIMATE` (`:418`), registered `:426`, dispatching with kind `'modal'` (`:419`); `PANEANIMATE` → `RENDERHANDLER_PANEANIMATE` (`:422`), registered `:429`, dispatching with kind `'pane'` (`:423`). Both types declare the same ten fields (`:2-11`, `:15-24`): required `ACTION` and `ANIMATIONID`, optional `STATUS`, `COMPLETION`, `MOTION`, `PANEL`, `PARENT`, `SPAN`, `DWELL`, `RESTART`. `ACTION` is a three-value vocabulary inside `ANIMATIONDISPATCH`: `'START'` (`:378`), `'UPDATE'` (`:384`), `'STOP'` (`:409`).
-
-`START` builds a surface and starts its loop (`:379-381`). `ANIMATIONSURFACEBUILD` (`:90`) tears down any existing host
-of the same id first, clearing its timer (`:99-107`), then builds host → backdrop (modal only) → panel → pane →
-graphic/status/text (`:112-146`), sizing the host by kind (`:109-111`), assigning ids to every descendant of the motion
-SVG (`:154`, `:66-79`), registering the surface in `ENV.ANIMATION.SURFACES` (`:180`) and in the panel registry
-(`:181-183`). It calls `RENDERHANDLER_PANEBUILD` from the containers member to build the pane body (`:130-138`) — the
-only cross-member handler call in the actor. `UPDATE` rewrites the status line, the completion line and the motion
-graphic, resets poses and restarts the clock (`:384-407`), restarting a stopped or completed surface (`:406`). `STOP`
-sets the completion line, stops the loop, marks the surface complete and, for a modal, removes the host after `DWELL`
-(`:409-413`, `:346-353`).
-
-**Graphic runs — the composed kind (`js/actors/renderactorhandlers.js:1327-1920`)**
-
-A composed animation owns no host, panel, pane, status or text node, so it gets no `ANIMATIONSURFACE`. The
-third message type, `GRAPHICANIMATE` (`:1325`), carries `{ACTION, ANIMATIONID, MOTION?, INTERVAL?, TIMEOUT?,
-DWELL?, RESTART?}` and is answered by `GRAPHICDISPATCH` (`:1812`) over `GRAPHICRUNS` (`:1686`), a map keyed by the
-object id:
-
-- `GRAPHICRUNBUILD` (`:1699`) requires the object to be **in the document** — insertion happens first, which is
+- `GRAPHICRUNBUILD` requires the object to be **in the document** — insertion happens first, which is
   what makes `autostart` mean "insertion runs it" — and numbers the graphic's children with
-  `ANIMATIONMOTIONIDS` (`:1369`), the same `<id>-motion-N` convention as surfaces, returned as `MOTIONIDS`.
-- `GRAPHICLOOP` (`:1791`) ticks on the run's own interval (never below the 16 ms cadence), and ends by itself:
+  `ANIMATIONMOTIONIDS`, the `<id>-motion-N` convention, returned as `MOTIONIDS`.
+- `GRAPHICLOOP` ticks on the run's own interval (never below the 16 ms cadence), and ends by itself:
   `complete` when a non-looping timeline reaches its duration, `timeout` when `TIMEOUT` elapses, `detached` when
   `document.getElementById(id)` fails, `ended` when the block's `condition` stops holding. Then `dwell` holds the
-  last pose and `GRAPHICRETIRE` (`:1742`) marks the run gone.
-- `GRAPHICPOSE` (`:1785`) prefers the surface engine (`ANIMATIONFRAME`) and falls back to `GRAPHICNATIVE`
-  (`:1759`) for the three kinds whose compiled ast carries no states — `pulse` writes OPACITY, `colour` writes FILL
-  across `colors`, `frames` reuses `ANIMATIONFRAMESWRITE` over `svgs`. Nothing else in the render side reads
-  `ast.native`: `ANIMATIONFRAME` returns at once on empty states (`:1593`), so the pane and modal paths still
-  animate nothing for those kinds.
-- `GRAPHICSTART` (`:1906`) and `GRAPHICUPDATE` (`:1913`) are the in-actor entry points — the first is called by
-  `RENDERHANDLER_ELEMENTINSERT` (`js/actors/composition.js:582`) after appending, the second backs the
+  last pose and `GRAPHICRETIRE` marks the run gone.
+- `GRAPHICPOSE` writes the pose with the shared engine (`ANIMATIONFRAME`), which still exists as the pose
+  calculator for run ticks, and falls back to `GRAPHICNATIVE` for the kinds whose compiled ast carries no states —
+  `pulse` writes OPACITY, `colour` writes FILL across `colors`, `frames` reuses `ANIMATIONFRAMESWRITE` over `svgs`.
+- `GRAPHICSTART` and `GRAPHICUPDATE` are the in-actor entry points — the first is called by
+  `RENDERHANDLER_ELEMENTINSERT` (`js/actors/composition.js`) after appending, the second backs the
   `<name>update` callable. An `UPDATE` carrying `MOTION.svg` is refused: a graphic run does not rewrite its
   graphic, it retargets its timeline.
-- `GRAPHICDETACHTYPE` (`:1327`) → `RENDERHANDLER_GRAPHICDETACH` (`:1900`) ends the run for an id that left the
-  document, and `GRAPICHOLD` (`:1818`) also ends any *other* run whose motion drives that id — moving a node out
-  from under a timeline is ending that timeline. `GRAPHICANNOUNCE` (`js/actors/composition.js:575`) sends it when
-  an insertion replaces a node by id; a run whose object is removed some other way still stops on its next tick,
-  reporting `detached`, because the loop looks the node up before every pose.
+- `GRAPHICDETACHTYPE` → `RENDERHANDLER_GRAPHICDETACH` ends the run for an id that left the
+  document, and `GRAPICHOLD` also ends any *other* run whose motion drives that id — moving a node out
+  from under a timeline is ending that timeline. `GRAPHICANNOUNCE` (`js/actors/composition.js`) sends the detach
+  when an insertion replaces a node by id; a run whose object is removed some other way still stops on its next
+  tick, reporting `detached`, because the loop looks the node up before every pose.
 
-The loop is timeout-driven: `ANIMATIONLOOP` advances one frame and reschedules after `MOTIONDEFAULTS.CADENCE` (`:319-323`); `ANIMATIONFRAME` computes elapsed clock time, finds the bracketing states, interpolates each route with `ANIMATIONEASE` and writes the pose (`:270-317`). The reply is `{ PHASE, ANIMATIONID, HOSTID, PANEID, STATUSID, GRAPHICID, BACKDROPID, TEXTID, MOTIONKIND, MOTIONROOT, FRAME }` (`:358-371`).
+The loop is timeout-driven: `GRAPHICLOOP` advances one frame and reschedules after `MOTIONDEFAULTS.CADENCE`.
+Driving motion from `requestAnimationFrame` is refused because a run must keep its cadence independent of the
+page's frame budget. The reply a run reports is the phase map the block's `start`/`update` callables resolve into
+a carrier (`COMPREPORT`: `{animationid, phase, at, motionids, …}`), not a surface record — there is no `HOSTID`,
+`PANEID`, `STATUSID` or `BACKDROPID` anywhere in the tree any more.
 
 **Contract**
 
-- Precondition of `START`: none beyond `ANIMATIONID`; an existing host is replaced, not appended to (`:99-107`).
-- Precondition of `UPDATE` and `STOP`: a surface exists. Message `'[ANIMATION] update target absent: ' + String(ID)` with `PHASE: 'absent'` (`:383`). Precondition of `ACTION`: one of the three, else `'[ANIMATION] unknown ACTION: ' + String(ARGS.ACTION)` (`:415`).
-- Postcondition: the reply is `ANIMATIONRESPONSE` on every path but the two errors above. Postcondition of `ANIMATIONSTOPSURFACE`: `phase = 'stopped'` (`:338`) and the timer nulled (`:334-337`).
-- Quoted literals: `'MODALANIMATE'` (`:1`), `'PANEANIMATE'` (`:14`), phases `'run'` (`:327`), `'stopped'` (`:338`), `'complete'` (`:345`).
-
-**Arguments**
-
-The recorded choice is a cadence timer, not an animation frame: the surface advances on `setTimeout(…, MOTIONDEFAULTS.CADENCE)` (`:322`) and owns its phase, whereas the relayout member schedules on `requestAnimationFrame` (`js/actors/renderactorrelayout.js:553`). Driving motion from `requestAnimationFrame` is refused because a surface must keep its cadence independent of the page's frame budget. The second refusal is at `:383`: an `UPDATE` for a surface that no longer exists is an error carrying `PHASE: 'absent'`, not a silent rebuild.
+- Precondition of `START`: the object id is in the document; a second start of a live run is a restart, not a
+  second run.
+- Precondition of `UPDATE`: a run exists for `ANIMATIONID`; unknown `ACTION` answers
+  `'[ANIMATION] unknown ACTION: ' + String(ARGS.ACTION)`.
+- Postcondition: every phase transition is observable from the reply (`run`, `complete`, `timeout`, `detached`,
+  `ended`, `retired`) and from `GRAPHICRUNS` itself, which holds only live runs.
 
 ### actors/renderactorhandlersetters.js
 
@@ -377,7 +369,7 @@ The recorded choice is wait-and-retry for creation, fail-fast for destruction. `
 
 Fourteen types, fourteen handlers, each named `RENDERHANDLER_<type>`. Ten of them are five check/correct pairs delegating to the corrections member: `CHECKOVERFLOW` (`:83`), `:215` with `CORRECTOVERFLOW` (`:95`), `:217` · `CHECKSPACING` (`:108`), `:219` with `CORRECTSPACING` (`:119`), `:221` · `CHECKOVERLAP` (`:130`), `:223` with `CORRECTOVERLAP` (`:136`), `:225` · `CHECKSCROLLABILITY` (`:143`), `:227` with `CORRECTSCROLLABILITY` (`:149`), `:229` · `CHECKCONTROLLEDOVERLAY` (`:156`), `:231` with `CORRECTCONTROLLEDOVERLAY` (`:162`), `:233`. The remaining four: `REWRITESTYLEATTRS` (`:169`), `:235` · `CONSOLIDATESTYLES` (`:176`), `:237` · `PANELAYOUT` (`:184`), `:239` · `LAYOUTRECTIFY` (`:616`), `:654`.
 
-Payloads: the ten check/correct types are identical — `ID` plus optional `OPTIONS` (`:1-40`); `REWRITESTYLEATTRS` takes `RULES` and optional `AXES` (`:41-45`); `CONSOLIDATESTYLES` takes optional `SAFEPROPS` (`:46-49`); `PANELAYOUT` takes `ID`, `SHAPE`, `VIEWPORT` and optional `HEIGHT`, `FORCE` (`:50-56`); `LAYOUTRECTIFY` takes four optional fields — `RULES`, `CENSUS`, `VALUE`, `PASS` (`:250-255`).
+Payloads: the ten check/correct types are identical — `ID` plus optional `OPTIONS` (`:1-40`); `REWRITESTYLEATTRS` takes `RULES` and optional `AXES` (`:41-45`); `CONSOLIDATESTYLES` takes optional `SAFEPROPS` (`:46-49`); `PANELAYOUT` takes `ID` and optional `STACK`, `RECT`, `AGAINST`, `RELATION`, `VIEWPORT`, `FORCE` (`js/actors/layoutengine.js`); `LAYOUTRECTIFY` takes four optional fields — `RULES`, `CENSUS`, `VALUE`, `PASS` (`:250-255`).
 
 Replies: checks answer `{ VIOLATIONS }` (`:92`, `:116`, `:133`, `:146`, `:159`); correctors answer `{ APPLIED, CONVERGED }` through `CORRECTIONRESPONSE` (`:242-244`), the shape `convergeloop` returns (`js/actors/renderactorcorrections.js:16`); rewrites answer `{ APPLIED }` (`:173`, `:181`); `PANELAYOUT` answers `{ APPLIED, MAXWIDTH, SHAPE, ROLE, HEIGHT }` (`:212`).
 
@@ -386,7 +378,10 @@ Replies: checks answer `{ VIOLATIONS }` (`:92`, `:116`, `:133`, `:146`, `:159`);
 **Contract**
 
 - Precondition of a check/correct: the id resolves; else `{ APPLIED: false, SKIPPED: 'element not found: ' + ID }` (`js/actors/renderactorhandlerio.js:314`). Message `'stylizercore unavailable'` when the core is missing (`:246-247`, used `:91`, `:103`, `:114`, `:125`); `'viewport-undetectable'` when no width can be read (`:88`, `:100`, `:194`).
-- Precondition of `PANELAYOUT`: the element is not already panel-managed, or `FORCE` is true. Message `'panel-managed:' + ARGS.ID` with `APPLIED: false` (`:187-189`).
+- Preconditions of `PANELAYOUT`: the element resolves, else `{ APPLIED: false, SKIPPED: 'element not found: <id>' }`;
+  the stylizer core answers `computepanemaxwidth`; the viewport is detectable, else `SKIPPED: 'viewport-undetectable'`.
+  There is no panel-managed refusal any more — `PANELPLACEMENTS` was deleted with the surfaces, so a `panelayout`
+  simply places the element it is given and records the result in `LAYOUTTABLERECORD`.
 - Precondition of `LAYOUTRECTIFY`: a `CENSUS` with `CONTENT` or a `VALUE` object. Message `'layoutrectify requires a CENSUS or a VALUE object'` (`:624`). Postcondition: `APPLIED` is 0 or 1 — one pass, `layoutrectsame` decides (`:639`) — and `CONFORMING` is `REMAINING.length === 0` (`:648`); `PASS` is echoed, not incremented (`:649`).
 - Rect refusals, thrown as `'[LAYOUT] ' + code + ': ' + detail` with `err.diagnostic = { KIND: 'layout-' + code, CODE, DETAIL }` (`:283-287`): `RECT_INVALID` (`:305`, `:309`, `:324`, `:337`), `RECT_INCONSISTENT` (`:313`, `:326`), `OBLIGATION_INVALID` (`:384`, `:388`, `:404`), `TARGET_UNRESOLVED` (`:397`, `:589`), `RULES_INVALID` (`:414`, `:424`, `:434`, `:437`, `:442`, `:453`, `:455`, `:456`), `RULES_CONTRADICT` (`:428`, `:431`, `:451`, `:452`).
 - Quoted literals: `'CHECKOVERFLOW'` (`:1`), `'CORRECTOVERFLOW'` (`:5`), `'CHECKSPACING'` (`:9`), `'CORRECTSPACING'` (`:13`), `'CHECKOVERLAP'` (`:17`), `'CORRECTOVERLAP'` (`:21`), `'CHECKSCROLLABILITY'` (`:25`), `'CORRECTSCROLLABILITY'` (`:29`), `'CHECKCONTROLLEDOVERLAY'` (`:33`), `'CORRECTCONTROLLEDOVERLAY'` (`:37`), `'REWRITESTYLEATTRS'` (`:41`), `'CONSOLIDATESTYLES'` (`:46`), `'PANELAYOUT'` (`:50`), `'LAYOUTRECTIFY'` (`:250`).
@@ -567,80 +562,54 @@ The 24 `ENQUEUE*` helpers are one factory: `CREATEENQUEUER(TYPE, IDREQUIRED, EXT
 
 The recorded choice is one factory for 24 helpers with a boolean deciding where the id comes from (`:123-141`), refusing 24 hand-written senders: payload assembly, the tag and the response-specification rule exist once, so a new command cannot arrive with a subtly different envelope. The second choice is that the six id-less helpers still travel the same path with `IDREQUIRED` false (`:127`), so a viewport query and an element write differ in one argument and nothing else.
 
-### actors/renderactorhandlerpanelmeasure.js
+### Panel arrangement after the retirement (was: renderactorhandlerpanelmeasure.js)
 
-`js/bootloader.js:344-349` · `source: actors/renderactor.js` · provides 8 · no command type, no handler.
+The measuring half of the old containers member — `PANELPANEENTRY`, `PANELPANESOF`, `PANELMEASUREOF`,
+`PANELLAYOUTNAMED`, `PANELLAYOUTOF`, `PANELDECISIONOF`, `PANELAPPLYNAMED` — was **deleted 2026-12-25** with the
+surface machinery it served: it measured panes inside panel surfaces, recorded arrangements in
+`PANELPLACEMENTS` and redrew through `PANELREDRAW`/`PANELSIZES`/`PANELPLACEALL`, all of which are gone. The
+`'panelayout'` event and the decision record with `heuristicrevision`/`available`/`score` no longer exist.
 
-**Surface**
+What the arrangement engine is today has two entry points, and neither owns an element:
 
-`PANELPANEENTRY` `:1` · `PANELPANESOF` `:30` · `PANELMEASUREOF` `:45` · `PANELLAYOUTNAMED` `:88` · `PANELLAYOUTOF` `:106` · `PANELDECISIONOF` `:110` · `PANELAPPLYNAMED` `:118`.
-
-**Workings**
-
-This is the measuring half of the containers member, and it is concatenated before it (manifest `js/bootloader.js:344`
-versus `:437`). It calls `PANELCHILDOF`, `CONTAINERCONTENT`, `OBJNUM`, `PANELPLACEMENTS` and `CONTAINEREMIT`, all
-defined in `actors/actors/drawing.js` (`:541`, `:98`, `:44`, `:166`, `:241`) — function declarations, so the
-references resolve at call time, after both members have been evaluated.
-
-Three layers, strictly separated. *Measure*: `PANELPANEENTRY` (`:1`) builds one pane's entry from its intrinsic size
-and declared minimum (`:8`), returning `{ HIDDEN: true }` when the pane has no
-measurable content (`:7`); `PANELPANESOF` (`:30`) collects entries and counts the hidden (`:36-39`); `PANELMEASUREOF`
-(`:45`) reduces them to `MINW`, `MAXW`, gap, viewport and parent box (`:57-85`), taking the gap from `PANELPLACEMENTS`
-first and the spacing model second (`:50-52`), reserving 15 px of panel width when `RESERVE` is set (`:64-65`).
-*Decide*: `PANELDECISIONOF` (`:110`) hands the measurement to `PANELDECIDE` (`js/bootloader.js:334`) and attaches the
-measurement to the decision (`:114`).
-
-*Apply*: `PANELAPPLYNAMED` writes no CSS — it records the arrangement (`{ COLUMNS, GAP, SHAPE, POLICY }`) in
-`PANELPLACEMENTS` and calls `PANELREDRAW`, which runs the placement pass: `PANELSIZES` decides each child's width
-(dominant/narrow for `sidebar`, equal share for a declared grid, intrinsic-proportional for a row), `PANELPLACEALL`
-asks `layoutrules`/`layoutpassonce` for each slot under bounds and `overlap: 'ban'`, and `DRAWOBJECTS` draws each
-object at its absolute `x`/`y`; then a `'panelayout'` event is emitted. `PANELLAYOUTNAMED` (`:88`) turns a
-decision entry into the reply's `layout` object (`:90-103`):
-`{ name, columns, gap, height, spans, pinned, source, reason, heuristicrevision, available, score, columnwidth }`,
-with `height: 'auto'`, `pinned: source === 'user'` and `'forced:'` prefixed to the reason when forced (`:98`).
-
-**Contract**
-
-- Precondition of `PANELMEASUREOF`: the panel id resolves; a missing panel yields zeros rather than a throw (`:46-48`, `:61`, `:68`).
-- Postcondition of `PANELPANEENTRY`: `MINWIDTH` is the declared minimum when positive, else a guess clamped into 200..480 (`:9-15`).
-- Postcondition of `PANELMEASUREOF`: `MEASURED` is false only when there are no panes and at least one hidden pane (`:75`); `RESERVED` is true when the reserved width differs from the client width (`:83`).
-- Postcondition of `PANELAPPLYNAMED`: `false` when the panel or the entry is absent (`:120`); otherwise the panel is placed through `PANELREDRAW` and an `'panelayout'` event is emitted.
-- Quoted literals: `'column'`, `'row'`, `'sidebar'`, `'stack'`, `'user'`, `'default'`, `'panelayout'`.
-
-**Arguments**
-
-The recorded choice is that measuring never writes: `PANELMEASUREOF` returns a record and the only writer is `PANELAPPLYNAMED` (`:118`). One function that measures and applies is refused so a decision can be computed, reported and declined (`PANELDECISIONOF`, `:110`). The second refusal is in the minimum-width guess: with nothing declared the width is clamped into 200..480 rather than taken from the intrinsic size (`:10-15`), refusing to let one wide pane take the whole panel.
+* the **`panelayout` command** (`PANELAYOUT` → `RENDERHANDLER_PANELAYOUT`, `js/actors/layoutengine.js`): measures
+  an existing element through `computepanemaxwidth`, runs the declared rect through `layoutrules` +
+  `optimizerapply('layoutrectify', …)`, writes `position/left/top/width/height`, records the placement in
+  `LAYOUTTABLERECORD` and answers `{applied, maxwidth, shape, role, height, rect}`. It refuses a missing element
+  with `SKIPPED: 'element not found: <id>'` and an undetectable viewport with `SKIPPED: 'viewport-undetectable'`.
+* the **`panelorganizer` optimizer type** (`optimizertype`, `js/parser.js`): calls `PANELDECIDE`
+  (`js/factory/design.js`) with a caller-supplied `{ measure, panes, latch, memory, width, gap }` and returns the
+  ranked arrangement (`stack | split | grid-2 | grid-3 | sidebar` with hysteresis) as data. Deciding is still pure:
+  nothing in `PANELDECIDE` writes CSS or touches the document — the consumer applies the decision or not.
 
 ### actors/actors/drawing.js
 
-`js/bootloader.js:437-442` · no `source:` key — a render-layer row in its own right · provides 6 · six command types.
+A render-layer row in the manifest in its own right. After the 2026-12-25 retirement it registers **no container
+or animation commands at all** — `PANELBUILD`, `PANEBUILD`, `MODALFORM`, `PANELEDIT`, `MODALPANEL`,
+`PANELMEASURE`, their handlers, `PANELSURFACES`/`PANELROOTS`/`MODALRECORDS`/`PANELGUARD`/`PANELHOLDER`,
+`CONTAINERCLEAR`/`CONTAINERENSURE`, `ROOTFORMS` and the modal verbs are deleted. What the file owns now:
 
-**Surface**
+**Surface**: `DRAWOBJECTS`, `DRAWNGEOMETRY`, `DRAWREGISTER`, `DRAWHONOURS`, `DRAWRELEASE`, plus the hypervisor
+behaviour vocabulary (`LOAD`/`SAVE`/`SETENV`/`GET*`/`SETPROGRAM`/`MARKBOOT`/`EVENTTRIGGERED`/`ACTIVATEACTORS`
+message types, `HYPERVISORBEHAVIOR`, the `ENQUEUEHYPERVISOR*` helpers).
 
-`PANELBUILDTYPE` `:1` · `PANEBUILDTYPE` `:12` · `MODALFORMTYPE` `:28` · `RENDERHANDLER_PANELBUILD` `:383` · `RENDERHANDLER_PANEBUILD` `:418` · `RENDERHANDLER_MODALFORM` `:902`. Six advertised names against six registered types and three more defined here without advertisement: `PANELEDITTYPE` (`:472`), `MODALPANELTYPE` (`:493`), `PANELMEASURETYPE` (`:600`). This is the only render-layer row that is not concatenated into the host, so these names belong to its own script's globals, and it sees every member's functions because they were concatenated into the script loaded before it.
+**Workings**: the draw write point. `DRAWOBJECTS(RECORDS)` walks `document.body` (`DRAWWALK`), and `DRAWREGISTER`
+decides, per record, whether geometry is honoured: a record whose element is already in the document under its id
+keeps its drawn placement (`DRAWNGEOMETRY`), `DRAWHONOURS` pins an id against a claimed panel id, `DRAWRELEASE`
+lets it go. The public `DRAW` message is answered in `renderactorhandlers.js` and honours `ARGS.ROOT`;
+`asciilayout draw: true` sends it.
 
-**Workings**
+**Contract**:
 
-Six types, six handlers, each named `RENDERHANDLER_<type>`: `PANELBUILD` (`:383`), `:996` · `PANEBUILD` (`:418`), `:997` · `MODALFORM` (`:902`), `:998` · `PANELEDIT` (`:662`), `:896` · `MODALPANEL` (`:822`), `:899` · `PANELMEASURE` (`:609`), `:633`.
+- `DRAWOBJECTS` answers the walk entries (`DRAWWALK`'s records); a record already registered as declared geometry
+  is skipped on re-entry, which is what keeps an earlier drawn placement authoritative.
+- `DRAWHONOURS(ID, PANELID)` answers the stored record only when the id holds drawn geometry and, if a panel id
+  is given, its recorded parent matches; otherwise `null`. `DRAWRELEASE(ID)` returns whether a hold existed.
 
-Payloads (`:1-36`, `:472-504`, `:600-605`): `PANELBUILD` takes `ID` plus optional `SHAPE`, `HEIGHT`, `TRANSFORMERS`, `VIEWPORT`, `OPTIONS`, `PARENT`, `COLUMNS` (`:2-9`); `PANEBUILD` takes `ID` plus twelve optional fields including `SPEC`, `PANELID`, `SIBLINGID`, `EXPECTFOLLOWING`, `SPAN`, `PANEID`, `DISTRIBUTE` (`:13-25`); `MODALFORM` takes `ID` plus `SPEC`, `OPEN`, `CLOSEON`, `BACKDROP`, `TRANSFORMERS`, `VIEWPORT` (`:29-35`); `PANELEDIT` takes `ID`, `ACTION` and eleven optional fields, four of them `replyonlytype` — `PINNED`, `FALLBACK`, `APPLIEDFEASIBLE`, `REASON` (`:487-490`), fields the reply carries and the request may not; `MODALPANEL` takes `ID` plus eight optional fields (`:494-503`); `PANELMEASURE` takes `ID`, `KIND`, `ACTION`, `RESERVE` (`:601-604`).
-
-Replies: `PANELBUILD` answers `{ APPLIED, PANELID, SHAPE, ROLE, MAXWIDTH, GAP, HEIGHT, COLUMNS, PARENTID, REPORT, TOKEN }` (`:411-415`); `PANEBUILD` answers the same plus `PANEID`, `GROW`, `KIND`, `SPAN`, `DISTRIBUTED`, `CONTEXT`, `CONTENT`, `TRANSFORMERS` (`:460-469`); `PANELMEASURE` answers `OK`, `ACTION: 'MEASURE'`, `W`, `H`, `N`, `SP`, `MINW`, `MAXW`, `GAP`, `PANES`, `PT`, `PB`, `VH`, `HIDDEN`, `MEASURED`, `AVAILABLE`, `CHILDREN`, `PARTS`, `LAYOUT`, `OPTIONS`, `CONTENT`, `CONTEXT`, `SIGNATURE`, `PANELID`, `CHANGED`, `DESTROYED` (`:618-629`); `MODALFORM` answers `MODALID`, `BACKDROPID`, `CLOSEID`, `FORMID`, `STATUSID`, `PARTS`, `OBJECT`, `RULES`, `TRANSFORMERS` (`:980-993`).
-
-`PANELEDIT` is the mutation surface, with a seven-value `ACTION`: `'MEASURE'` delegates to the measure handler (`:665`), `'INSERT'` (`:667`), `'REMOVE'` (`:703`), `'REMOVETAG'` (`:719`), and `'LAYOUT'` with `'OPTIONS'` share one branch (`:762`). Every mutating branch re-decides and re-applies before replying (`:694-695`, `:710-711`, `:752-753`), so a panel is never left chosen-but-unwritten.
-
-**Contract**
-
-- Precondition of `PANELBUILD`: the declared `PARENT` exists, else `{ APPLIED: false, SKIPPED: 'element not found: ' + PARENTID }` (`:387`, helper at `js/actors/renderactorhandlerio.js:314`). Precondition of `PANEBUILD`: the panel exists (`'element not found: ' + PANELID`, `:423`); the pane is created if absent (`:425-427`).
-- Precondition of `PANELEDIT` `'INSERT'`: the entry names an element, else `'[PANEL] insert requires an id, an element or an object'` (`:670`). `'REMOVE'` on a node with no parent: `'[PANEL] update target absent: ' + WANTED` (`:708`).
-- Precondition of removal: the subtree holds no live surface, or `FORCE` is true. Message `'[PANEL] remove refused: subtree holds live surface "' + String(HOLDER) + '"'` (`:581`, used `:706`); for `REMOVETAG` the whole batch is refused with the first holder, `ENTRIES` truncated to three and `MATCHED` carrying the total (`:737-742`).
-- Precondition of `PANELEDIT` `'LAYOUT'`/`'OPTIONS'`: a named layout must be canonical, else `'UNPINNED:unknown "' + String(ARGS.NAME) + '"; expected ' + PANELORDER.join(', ')` (`:774`), and for a canonical but infeasible layout `'UNPINNED:' + REQUESTED + ' ' + String(NAMED.REASON)` (`:792`) — both with `APPLIED: false`, `PINNED: false`.
-- Postcondition of `PANELMEASURE`: an absent target replies `'[PANEL] measure target absent: ' + ID + ' (kind …, forms …)'` with `PHASE: 'absent'` (`:612-614`). Postcondition of `MODALPANEL`: `'OPEN'`/`'CLOSE'` toggles host display and `aria-hidden` and emits `'modalclose'` on close (`:828-841`); anything else builds through `RENDERHANDLER_PANELBUILD` (`:843`).
-- Quoted literals: `'PANELBUILD'` (`:1`), `'PANEBUILD'` (`:12`), `'MODALFORM'` (`:28`), `'PANELEDIT'` (`:472`), `'MODALPANEL'` (`:493`), `'PANELMEASURE'` (`:600`).
-
-**Arguments**
-
-Three choices are recorded. A build is a replace: `CONTAINERCLEAR` removes up to four nested elements with the same id before `CONTAINERENSURE` recreates (`:153-164`, `:388`, `:424`), so `PANELBUILD` is idempotent — reusing whatever is there is refused because a panel's children are decided by `PANELDECIDE` from measured content, and stale children would be measured. A build does not measure inline: it schedules a relayout pass unless `OPTIONS.immediate` is set (`:405-410`, `:454-459`), refusing the synchronous pass as the default because the element it just wrote has not been laid out yet. And `PANELGUARD` (`:575-583`) refuses to remove a subtree holding a live surface without `FORCE`, naming the holder rather than the target.
+**Arguments**: the one choice that survives is *honour what was drawn*: once an id carries drawn geometry, a later
+general pass does not silently restack it — the hold is explicit and releasable, which is why composition
+refreshes by re-producing objects and re-inserting them (`docs/OBJECTS.md` §5) instead of deleting and rebuilding
+containers.
 
 ## Trigger block extensions (P1–P9)
 
