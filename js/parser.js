@@ -4292,6 +4292,14 @@ function createblockcompilers(blocktypes, inheritedkeys) {
       if (typeof props.overrides === 'string' && (containspathaccessorchars(props.overrides) || (sig.inputs || []).indexOf(props.overrides) !== -1)) {
         resolvedoverrides = compilepathaccessor(props.overrides)(env);
       }
+      var resolvedmemory = props.memory;
+      if (typeof props.memory === 'string' && (containspathaccessorchars(props.memory) || (sig.inputs || []).indexOf(props.memory) !== -1)) {
+        resolvedmemory = compilepathaccessor(props.memory)(env);
+      }
+      var resolvedlatch = props.latch;
+      if (typeof props.latch === 'string' && (containspathaccessorchars(props.latch) || (sig.inputs || []).indexOf(props.latch) !== -1)) {
+        resolvedlatch = compilepathaccessor(props.latch)(env);
+      }
       if (cmd === 'palettegenerate' && typeof resolvedruleset !== 'function') {
         throw new Error('[DOMQUERY] palettegenerate block "' + id + '" RULESET must resolve to a function, got ' + (resolvedruleset === undefined ? 'undefined' : (Array.isArray(resolvedruleset) ? 'array' : typeof resolvedruleset)));
       }
@@ -4353,6 +4361,12 @@ function createblockcompilers(blocktypes, inheritedkeys) {
         AGAINST: props.against,
         RELATION: props.relation,
         VIEWPORT: resolvedviewport,
+        ARRANGE: (typeof props.arrange === 'string' && ((sig.inputs || []).indexOf(props.arrange) !== -1
+          || containspathaccessorchars(props.arrange))) ? compilepathaccessor(props.arrange)(env) : props.arrange,
+        GAP: (typeof props.gap === 'string' && ((sig.inputs || []).indexOf(props.gap) !== -1
+          || containspathaccessorchars(props.gap))) ? compilepathaccessor(props.gap)(env) : props.gap,
+        LATCH: resolvedlatch,
+        MEMORY: resolvedmemory,
         RULESET: resolvedruleset,
         OVERRIDES: resolvedoverrides
       };

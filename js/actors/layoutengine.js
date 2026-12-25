@@ -54,7 +54,11 @@ var PANELAYOUTTYPE = messagetype('PANELAYOUT', {
   AGAINST: optionaltype(stringtype()),
   RELATION: optionaltype(stringtype()),
   VIEWPORT: optionaltype(objecttype()),
-  FORCE: optionaltype(booleantype())
+  FORCE: optionaltype(booleantype()),
+  ARRANGE: optionaltype(anytype()),
+  GAP: optionaltype(anytype()),
+  LATCH: optionaltype(objecttype()),
+  MEMORY: optionaltype(anytype())
 });
 
 var RENDERHANDLER_CHECKOVERFLOW = OPTIMIZERHANDLERFOR('checkoverflow');
@@ -133,9 +137,148 @@ function layoutdeclaredrect(ARGS, ID, VW, VH, ROLE, SC, GAP) {
   return { ID: BASE.ID, LEFT: LEFT, TOP: TOP + OH + G, WIDTH: BASE.WIDTH, HEIGHT: 0, Z: BASE.Z, WANTEDHEIGHT: BASE.WANTEDHEIGHT };
 }
 
+function PANELAYOUTNUM(VALUE, FALLBACK) {
+  var N = Number(VALUE);
+  return (typeof N === 'number' && isFinite(N)) ? N : FALLBACK;
+}
+
+function PANELAYOUTPOSITIONOF(EL) {
+  var INLINE = (EL.style && typeof EL.style.position === 'string') ? EL.style.position : '';
+  if (INLINE !== '') return INLINE;
+  if (typeof getComputedStyle === 'function') {
+    try { return String(getComputedStyle(EL).position || ''); } catch (IGNORED) { }
+  }
+  return '';
+}
+
+function PANELAYOUTPANESOF(PARENT) {
+  var PANES = [];
+  var HIDDEN = 0;
+  var KIDS = Array.prototype.slice.call(PARENT.children || []);
+  KIDS.forEach(function (CHILD) {
+    if (!CHILD || CHILD.nodeType !== 1 || !CHILD.id) return;
+    var POS = PANELAYOUTPOSITIONOF(CHILD);
+    if (POS === 'absolute' || POS === 'fixed') return;
+    var INT = RELAYOUTINTRINSIC(CHILD, null);
+    var CENSUS = RELAYOUTCENSUS(CHILD);
+    var IW = PANELAYOUTNUM(INT.W, 0);
+    var IH = PANELAYOUTNUM(INT.H, 0);
+    if (IW <= 0 && IH <= 0) { HIDDEN = HIDDEN + 1; return; }
+    var GUESS = (PANELAYOUTNUM(CENSUS.BUTTONS, 0) >= 1) ? 260 : IW;
+    if (GUESS > 480) GUESS = 480;
+    if (GUESS < 200) GUESS = 200;
+    PANES.push({
+      ID: String(CHILD.id),
+      INTRINSICW: IW,
+      INTRINSICH: IH,
+      MINWIDTH: GUESS,
+      TEXT: PANELAYOUTNUM(CENSUS.TEXT, 0),
+      BUTTONS: PANELAYOUTNUM(CENSUS.BUTTONS, 0),
+      IMAGES: PANELAYOUTNUM(CENSUS.IMAGES, 0),
+      SCROLL: PANELAYOUTNUM(CENSUS.SCROLLBOXES, 0)
+    });
+  });
+  return { PANES: PANES, HIDDEN: HIDDEN };
+}
+
+function PANELAYOUTGRID(EL, WINNER, GAP, EDGE) {
+  EL.style.display = 'grid';
+  EL.style.gap = String(GAP) + 'px';
+  if (WINNER.NAME === 'stack') {
+    EL.style.gridTemplateColumns = 'minmax(0, 1fr)';
+  } else if (WINNER.NAME === 'sidebar') {
+    var NARROW = String(Math.max(120, Math.round(PANELAYOUTNUM(WINNER.NARROW, 200)))) + 'px';
+    EL.style.gridTemplateColumns = (EDGE === 'last') ? NARROW + ' minmax(0, 1fr)' : 'minmax(0, 1fr) ' + NARROW;
+  } else {
+    var COLS = Math.max(1, Math.round(PANELAYOUTNUM(WINNER.COLS, 2)));
+    var TRACKS = [];
+    var INDEX = 0;
+    while (INDEX < COLS) { TRACKS.push('minmax(0, 1fr)'); INDEX = INDEX + 1; }
+    EL.style.gridTemplateColumns = TRACKS.join(' ');
+  }
+}
+
+function RENDERHANDLER_PANELAYOUTARRANGE(ENV, ARGS, EL) {
+  if (typeof RELAYOUTCONTEXT !== 'function' || typeof RELAYOUTINTRINSIC !== 'function'
+      || typeof RELAYOUTCENSUS !== 'function') {
+    return { RESPONSE: { ERROR: '[PANELAYOUT] measurement primitives unavailable: RELAYOUTCONTEXT/RELAYOUTINTRINSIC/RELAYOUTCENSUS' } };
+  }
+  var CTX = RELAYOUTCONTEXT(document.body || null);
+  var COLLECTED = PANELAYOUTPANESOF(EL);
+  var GAP = (typeof ARGS.GAP === 'number' && isFinite(ARGS.GAP) && ARGS.GAP >= 0)
+    ? ARGS.GAP
+    : ((CTX.SPACING && typeof CTX.SPACING.gap === 'number') ? CTX.SPACING.gap : 16);
+  if (COLLECTED.PANES.length === 0) {
+    return { RESPONSE: { APPLIED: false, SKIPPED: 'no flow children to arrange: ' + String(ARGS.ID),
+                         HIDDEN: COLLECTED.HIDDEN } };
+  }
+  var CLIENT = PANELAYOUTNUM(EL.clientWidth, 0);
+  var RECT = (typeof EL.getBoundingClientRect === 'function') ? EL.getBoundingClientRect() : null;
+  var MINW = 0;
+  var MAXW = 0;
+  COLLECTED.PANES.forEach(function (PANE) {
+    if (PANE.MINWIDTH > MINW) MINW = PANE.MINWIDTH;
+    if (PANE.INTRINSICW > MAXW) MAXW = PANE.INTRINSICW;
+  });
+  var MEASURE = {
+    W: CLIENT,
+    H: PANELAYOUTNUM(EL.clientHeight, 0),
+    PT: RECT ? PANELAYOUTNUM(RECT.top, 0) : 0,
+    PB: PANELAYOUTNUM((CTX.ROOTBOTTOM !== undefined) ? CTX.ROOTBOTTOM : (RECT ? RECT.bottom : 0), 0),
+    VW: PANELAYOUTNUM((ARGS.VIEWPORT && ARGS.VIEWPORT.VIEWPORTWIDTH) || CTX.VIEWPORTWIDTH, 0),
+    VH: PANELAYOUTNUM((ARGS.VIEWPORT && ARGS.VIEWPORT.VIEWPORTHEIGHT) || CTX.VIEWPORTHEIGHT, 0),
+    N: COLLECTED.PANES.length,
+    MEASURED: true,
+    SP: GAP,
+    MINW: MINW,
+    MAXW: MAXW
+  };
+  var DECISION = optimizerapply('panelorganizer', MEASURE, {
+    panes: COLLECTED.PANES,
+    latch: ARGS.LATCH || {},
+    memory: (ARGS.MEMORY === undefined || ARGS.MEMORY === null) ? null : ARGS.MEMORY,
+    width: CLIENT,
+    gap: GAP
+  }, null);
+  var WINNER = DECISION.WINNER;
+  if (!WINNER) {
+    return { RESPONSE: { APPLIED: false, SKIPPED: 'no feasible arrangement: ' + String(ARGS.ID),
+                         SIGNATURE: DECISION.SIGNATURE,
+                         MEMORY: { WIDTH: DECISION.CLASSES.WIDTHMEMORY, HEIGHT: DECISION.CLASSES.HEIGHTMEMORY,
+                                   POSITION: DECISION.CLASSES.POSITIONMEMORY },
+                         OPTIONS: DECISION.OPTIONS.map(function (ENTRY) {
+                           return { name: ENTRY.NAME, feasible: false, reason: ENTRY.REASON };
+                         }) } };
+  }
+  PANELAYOUTGRID(EL, WINNER, DECISION.GAP, (DECISION.CONTENT && DECISION.CONTENT.EDGE) || 'first');
+  if (typeof LAYOUTTABLERECORD === 'function') {
+    LAYOUTTABLERECORD(EL, {
+      KIND: 'panelayout',
+      PROPS: { display: EL.style.display, gap: EL.style.gap,
+               gridTemplateColumns: EL.style.gridTemplateColumns }
+    });
+  }
+  return { RESPONSE: {
+    APPLIED: true, ARRANGED: true, TARGETID: String(ARGS.ID),
+    SHAPE: WINNER.NAME, COLUMNS: WINNER.COLS, COLW: WINNER.COLW, NARROW: WINNER.NARROW,
+    GAP: DECISION.GAP, PANES: COLLECTED.PANES.length, HIDDEN: COLLECTED.HIDDEN,
+    KIND: DECISION.CONTENT.KIND, REVISION: DECISION.REVISION,
+    SIGNATURE: DECISION.SIGNATURE,
+    MEMORY: { WIDTH: DECISION.CLASSES.WIDTHMEMORY, HEIGHT: DECISION.CLASSES.HEIGHTMEMORY,
+              POSITION: DECISION.CLASSES.POSITIONMEMORY },
+    OPTIONS: DECISION.OPTIONS.map(function (ENTRY) {
+      return { name: ENTRY.NAME, score: ENTRY.SCORE, rank: ENTRY.RANK,
+               feasible: ENTRY.FEASIBLE === true, reason: ENTRY.REASON };
+    })
+  } };
+}
+
 function RENDERHANDLER_PANELAYOUT(ENV, ARGS) {
   var EL = requireelement(ARGS.ID, function() { return null; });
   if (!EL) return { RESPONSE: { APPLIED: false, SKIPPED: 'element not found: ' + ARGS.ID } };
+  if (ARGS.ARRANGE === true || ARGS.ARRANGE === 1 || ARGS.ARRANGE === 'true') {
+    return RENDERHANDLER_PANELAYOUTARRANGE(ENV, ARGS, EL);
+  }
   var SC = getstylizercore();
   if (!SC || typeof SC.computepanemaxwidth !== 'function') return { RESPONSE: { ERROR: 'stylizercore.computepanemaxwidth unavailable' } };
   var VIEWPORT = ARGS.VIEWPORT || {};

@@ -32,7 +32,7 @@ var DOMQUERYCOMMANDS = Object.freeze({
   correctcontrolledoverlay: domquerycmd('correctcontrolledoverlay', 'setter', 'CORRECTCONTROLLEDOVERLAY', ['ID','OPTIONS'], ['id','options'], false, []),
   rewritestyleattrs: domquerycmd('rewritestyleattrs', 'setter', 'REWRITESTYLEATTRS', ['ID','RULES','AXES'], ['id','rules','axes'], false, ['rules']),
   consolidatestyles: domquerycmd('consolidatestyles', 'setter', 'CONSOLIDATESTYLES', ['ID','SAFEPROPS'], ['id','safeprops'], false, []),
-  panelayout: domquerycmd('panelayout', 'setter', 'PANELAYOUT', ['ID','STACK','RECT','AGAINST','RELATION','VIEWPORT','FORCE'], ['id','stack','rect','against','relation','viewport','force'], false, []),
+  panelayout: domquerycmd('panelayout', 'setter', 'PANELAYOUT', ['ID','STACK','RECT','AGAINST','RELATION','VIEWPORT','FORCE','ARRANGE','GAP','LATCH','MEMORY'], ['id','stack','rect','against','relation','viewport','force','arrange','gap','latch','memory'], false, []),
   palettegenerate: domquerycmd('palettegenerate', 'message', 'PALETTEGENERATE', ['ID','RULESET','OVERRIDES'], ['id','ruleset','overrides'], false, []),
   optimizecontrast: domquerycmd('optimizecontrast', 'setter', 'OPTIMIZECONTRAST', ['ID','THEMESTYLES','OPTIONS'], ['id','themestyles','options'], false, []),
   optimizeharmony: domquerycmd('optimizeharmony', 'setter', 'OPTIMIZEHARMONY', ['ID','THEMESTYLES','OPTIONS'], ['id','themestyles','options'], false, []),
