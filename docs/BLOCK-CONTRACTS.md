@@ -102,7 +102,7 @@ FAIL; absent key vs `object?` → PASS (`MATCHESTYPES(undefined, 'object?')`); `
 | fn | `:6121` (`compilefnblock` `:2166`) | base table `:6767` | — | declared carrier keys |
 | fnencapsulation | `:6132` | base table | name inputs returns outputs deps | one capsule key |
 | api / fetch | `:6134`, `:6135` (`compilehttpblock` `:5801`) | base table | route method mapping payload timeout router | declared |
-| writer | `:6137` | base table | targetlabel replace transformers | `{id, html}` returned, not declared |
+| writer | `:6137` (params `:3964`, object name helper `:6029`) | base table | `behaviour inputs outputs deps transformers targetlabel replace` — and **`detached`** | mounted: `{id, html}` returned, not declared. detached: the produced object under `objectname` plus `<name>id` | result shape checked; write proof in both modes |
 | canonical | `:6227` | base table | converters | values |
 | io | `:6293` | base table | — | one bare or keyed many |
 | domquery | `:6308` | base table | command COMMAND properties | command key |
@@ -163,3 +163,27 @@ counting each trigger block), 2 files, 0 page errors. Read `pipelines/hello.js` 
 * `[REVIVABILITY] <label> uses "this"` — `js/parser.js:1720`.
 * `[WRITER] Block "<id>" returned invalid result` / `[WRITER-WRITE-PROOF-FAILED] writer "<id>" …` —
   `js/parser.js:6148`, `:6202`.
+
+## WRITER MODES
+
+`writer` has two arms, chosen by the `detached` attribute (`js/parser.js:3964`, compiler `:6146`+).
+
+* **mounted (default)** — the result needs a place to go: `target = result.id || targetlabel || env.approot`
+  (`:6151`), the actor requires that element (`WITHELEMENTRETRY`), applies the transformer set and inserts
+  (`renderactorhandlers.js:507-521`), then the compiler proves the sentinel is in `#target` (`:6199-6211`).
+* **detached** — the result names an object, not a destination. The behaviour still returns `{id, html}`;
+  nothing resolves a target, `targetlabel` or `approot` is never consulted, and the compiler sends
+  `RENDERACTOR/WRITERDETACH` (`:6151-6172`). The actor parses the markup, applies the same writer transformer
+  set so renderers still run, stamps the **id onto the produced node** (`renderactorhandlers.js:790-800`),
+  keeps the hidden write proof inside the object, and returns a dom ref. The block publishes under the same
+  static output names an element block uses:
+
+```
+outputs: { objectname: 'object', objectname + 'id': 'string' }
+value:   { id: 'skychart', element: <dom ref>, kind: 'writer' }
+```
+
+  A container attaches it with `insertelement` (`docs/COMPOSITION.md` §4), which accepts built objects and
+  written objects alike; re-writing a datum re-attaches under the same id and replaces the previous object
+  instead of adding a second one. Verified on `docs/example/compose/`: a `<figure>` with an svg inside, id
+  stamped by the actor, present in the card and never in `document.body` before insertion.

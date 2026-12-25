@@ -231,7 +231,7 @@ application that needs them polls or uses a `domquery` getter, and the gap is do
 |---|---|---|---|
 | `fn` | `(inputs, deps, properties)` | object carrier | one output may be the object itself; `analyzefnblock` (`:2045`) enforces purity |
 | `io` | `(inputs, env)` | bare value or object | one impure host operation, not purity-scanned; a bare reply fills the single output |
-| `writer` | `(inputs, deps, properties)` | `{id, html}` | target = `result.id \|\| targetlabel \|\| env.approot`; `[WRITER] Block "<id>" returned invalid result` otherwise (`:6148-6151`) |
+| `writer` | `(inputs, deps, properties)` | `{id, html}` | mounted by default: target = `result.id` or `targetlabel` or `env.approot` (`:6148-6151`). With `detached: true` it produces a **detached object** under `objectname` + `<name>id`, which a container attaches (`docs/BLOCK-CONTRACTS.md` §WRITER MODES) |
 | `domquery` | none (null) | command's reply | `command: {COMMAND: '<DOMQUERYCOMMANDS key>', properties: {...}}`, see docs/DOMQUERY-COMMANDS.md |
 | `styler` | none | style report | `dom` (id or ids), `rules`, `axes` — names resolved from declared inputs (`bothblock('styler', …)`, `:8386`; sends `APPLYSTYLE` to `STYLERACTOR`) |
 | `styleoptimize` / `layoutoptimize` | none | goal report | `goals` from `STYLEOPTIMIZEGOALS` / `LAYOUTOPTIMIZEGOALS` (`:8335-8336`, `:8388-8389`) |

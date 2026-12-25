@@ -164,7 +164,7 @@ Rules that follow from the law:
 
 | | |
 |---|---|
-| arguments | `target` (a bound object from the chain), `elements` (**array** of built objects from the chain) |
+| arguments | `target` (a bound object from the chain), `elements` (**array** of built objects **or detached writer objects** from the chain) |
 | outputs | one carrier object, named by the block's single declared output (or by `objectname` when several are declared): `{applied, targetid, inserted, refused, started}` — `inserted` in the order given, `started` the children whose animation began because of this insertion |
 | effect | one message from the block compiler to the render actor; the actor attaches and returns what it did |
 | refusal | an absent target, a non-object target, an array entry that is not a built object, or an element already attached → a structured refusal naming the index and the reason, never a silent partial attach |
@@ -175,6 +175,10 @@ The only difference is what kind the target object is, and the target validates 
 A nested board is **one placeable unit** to its parent: the parent arranges the outer box, the inner board
 arranges its own contents. Two boards never arrange the same children, and an element belongs to exactly one
 container — re-inserting an attached object is a refusal naming the holder, not a move.
+
+**Written objects are insertable too.** A `writer` block with `detached: true` produces the same kind of
+value: `{id, element, kind: 'writer'}`. Attaching one replaces any object already in the document under that
+id, so re-rendering a datum is one write and one attach, never a duplicate.
 
 **Order.** Insertion order is creation order is DOM order. The block compiler orchestrates with the render
 actor: the first element in the array becomes the first child. There is no index argument and no sibling

@@ -120,6 +120,26 @@ function composeprogram(options) {
         inputs: ['boardinsert', 'cardinsert', 'modalinsert'],
         outputs: { composition: 'object' }, allowundefinedinputs: true
     }));
+    build = appendblock(build, makeblock('wchart', 'writer', function (inputs) {
+        return {
+            id: 'skychart',
+            html: '<figure aria-label="wheel"><svg viewBox="0 0 40 40" width="40" height="40" fill="none" '
+                + 'stroke="currentColor"><circle cx="20" cy="20" r="17"></circle><path d="M20 3v34"></path>'
+                + '</svg><figcaption>written, not mounted</figcaption></figure>'
+        };
+    }, {
+        objectname: 'chartobject',
+        detached: true,
+        inputs: [],
+        outputs: { chartobject: 'object', chartobjectid: 'string' }
+    }));
+    build = appendblock(build, makeblock('chartlist', 'fn', function (inputs) {
+        return { chartlist: [inputs.chartobject] };
+    }, { inputs: ['chartobject'], outputs: { chartlist: 'array' } }));
+    build = appendblock(build, makeblock('attachchart', 'insertelement', null, {
+        command: { properties: { target: 'card1', elements: 'chartlist' } },
+        inputs: ['card1', 'chartlist'], outputs: { chartattach: 'object' }
+    }));
     p = appendstage(p, null, build);
 
     var reveal = makestage('reveal', { command: 'BOOT' });
