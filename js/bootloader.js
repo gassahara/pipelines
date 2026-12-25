@@ -321,41 +321,9 @@ var pipelinesmanifest = [
       'TRIGGERTIMECOMPILER',
       'TRIGGERVALUECOMPILER',
       'OPTIONVALUE',
-      'RESOLVEDPROPS',
-      'OPTIONINTO',
-      'OBJPAYLOAD',
-      'OBJSEND',
-      'OBJLAYOUTOF',
-      'OBJNAME',
-      'OBJSENDER',
-      'OBJSEED',
-      'OBJHANDLE',
-      'OBJOUT',
-      'OBJLIVE',
-      'OBJBIND',
-      'OBJCOMPILER',
-      'compilepanelblock',
-      'compilepaneblock',
-      'compilemodalpanelblock',
-      'compilemodalformblock',
-      'ANIMATIONDESCRIBE',
       'ANIMATIONERROR',
-      'ANIMATIONRESOLVE',
-      'ANIMATIONLINE',
       'ANIMATIONCONDITION',
       'ANIMATIONMOTION',
-      'ANIMATIONPROPERTIES',
-      'ANIMATIONSEND',
-      'ANIMATIONWRITERECORD',
-      'ANIMATIONAPPLY',
-      'ANIMATIONSTARTER',
-      'ANIMATIONTICK',
-      'ANIMATIONSTOP',
-      'ANIMATIONSTART',
-      'compileanimationblock',
-      'compilemodalanimationblock',
-      'compilepaneanimationblock',
-      'compileanimationupdateblock',
       'LEGIBILITYMAXPASSES',
       'DOMAINRESOLVESUBJECT',
       'LEGIBILITYRESOLVESUBJECT',
@@ -1640,6 +1608,7 @@ var boot = (function () {
         console.log('[bootloader] framework boot succeeded:', result.loaded, 'programs');
         showprogress();
         waitfordomready(function() {
+          ENSURESHELL();
           startworldmap().then(function() {
             loadfrontmodules(cfg.frontendbase, cfg.frontmodules, function(errfront) {
               if (errfront) { fail('frontmodules', [], result.loaded, result.manifestdrift, String(errfront.message || errfront)); return; }
@@ -1664,5 +1633,23 @@ var boot = (function () {
     return state.promise;
   };
 })();
+
+function ENSURESHELL() {
+  if (typeof document === 'undefined' || !document.createElement || !document.body) return null;
+  var APP = document.getElementById('approot');
+  if (!APP) {
+    APP = document.createElement('div');
+    APP.id = 'approot';
+    document.body.appendChild(APP);
+  }
+  var SHELL = document.getElementById('shellroot');
+  if (!SHELL) {
+    SHELL = document.createElement('div');
+    SHELL.id = 'shellroot';
+    if (APP.parentNode) APP.parentNode.insertBefore(SHELL, APP.nextSibling);
+    else document.body.appendChild(SHELL);
+  }
+  return SHELL;
+}
 
 var bootapplication = boot;

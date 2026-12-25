@@ -11,14 +11,14 @@ function composeprogram(options) {
 
     var build = makestage('build', { command: 'BOOT' });
     build = appendblock(build, makeblock('adoptroot', 'domquery', null, {
-        command: { COMMAND: 'boardof', properties: { id: 'approot', label: 'composition frame' } },
+        command: { COMMAND: 'boardof', properties: { id: 'shellroot', label: 'composition frame' } },
         inputs: [], outputs: { rootboard: 'object' }
     }));
     build = appendblock(build, makeblock('pageregistered', 'fn', function (inputs) {
         return { pageregistered: inputs.rootboard.kind === 'board' && inputs.rootboard.shape === 'container' };
     }, { inputs: ['rootboard'], outputs: { pageregistered: 'boolean' } }));
     build = appendblock(build, makeblock('pageelement', 'domquery', null, {
-        command: { COMMAND: 'getelement', properties: { id: 'approot' } },
+        command: { COMMAND: 'getelement', properties: { id: 'shellroot' } },
         inputs: [], outputs: { pageroot: 'object' }
     }));
     build = appendblock(build, makeblock('mainboard', 'board', null, {
@@ -117,8 +117,8 @@ function composeprogram(options) {
         return { modalgroup: [inputs.modal1] };
     }, { inputs: ['modal1'], outputs: { modalgroup: 'array' } }));
     build = appendblock(build, makeblock('insertmodal', 'insertelement', null, {
-        command: { properties: { objectname: 'modalinsertion', target: 'board1', elements: 'modalgroup' } },
-        inputs: ['board1', 'modalgroup'],
+        command: { properties: { objectname: 'modalinsertion', target: 'pageroot', elements: 'modalgroup' } },
+        inputs: ['pageroot', 'modalgroup'],
         outputs: { modalinsertion: 'object' }
     }));
     build = appendblock(build, makecaptureerror(makeblock('retryinsert', 'insertelement', null, {

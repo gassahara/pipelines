@@ -79,25 +79,30 @@ routing table entry.
 
 There is **no mount, no mount point and no `parent` argument.** A board, a modal and a card are objects produced by
 blocks; a block that wants one of them to hold children calls `insertelement`. Nothing places itself in the page, so
-nothing needs a place — and the only element involved before any insertion is the one the page already owns, which
-enters the chain as an object of its own:
+nothing needs a place.
 
-**The page root becomes a board with `domquery boardof`.** The host page supplies an element (`#approot` by
-convention). `boardof` takes its id and hands back the board object for it — `{id, kind: 'board',
+**The framework owns the shell, and the shell holds the boards and the plates.** At boot, `ENSURESHELL`
+(`js/bootloader.js`) creates `<div id="shellroot">` immediately after `#approot` when the page did not declare it.
+The application's root boards live in `#shellroot`, and so do the plates: a modal is a sibling of the boards, never
+a descendant of `#approot`. That is why `inert` is applied to the shell — scaffold and overlay are siblings by
+design, so inering the scaffold is what hides the content.
+
+**A page element becomes a board with `domquery boardof`.** `boardof` takes its id and hands back the board object for it — `{id, kind: 'board',
 shape: 'container', element, html}` — stamping the group semantics on the element as it converts it:
 
 ```js
-makeblock('adoptroot', 'domquery', null, {
-    command: { COMMAND: 'boardof', properties: { id: 'approot', label: 'composition frame' } },
-    inputs: [], outputs: { rootboard: 'object' }
+makeblock('adoptshell', 'domquery', null, {
+    command: { COMMAND: 'boardof', properties: { id: 'shellroot', label: 'composition frame' } },
+    inputs: [], outputs: { shell: 'object' }
 })
 ```
 
 After that conversion, `getelement` on the same id returns **the board object**, not a bare node: the element has
 become a board, so the chain carries a value rather than a name. This is the only way an element the composition did
-not build enters the pipeline, and it enters as a block's output. Observed on `docs/example/compose/`:
-`rootboard.kind === 'board'`, `#approot` gained `role="group"` and its label, and inserting the first board reported
-`targetid: "approot"`, `inserted: ["workbench"]`.
+not build enters the pipeline, and it enters as a block's output. Observed on `docs/example/compose/`: body order is
+`approot, shellroot`, `shell.kind === 'board'`, `#shellroot` carries `role="group"` and its label, and both
+insertions report `targetid: "shellroot"` — `inserted: ["workbench"]` for the root board and `inserted: ["panel1"]`
+for the plate, as siblings in the shell.
 
 **Emptiness is valid.** A board, a card or a modal content box with no children is a correct object: it renders
 nothing until something is inserted, and `insertelement` with an empty array reports `applied: 0` rather than a
