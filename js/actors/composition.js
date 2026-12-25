@@ -1,7 +1,3 @@
-/* Composition: element blocks and containers.
-   An element block describes an element; the actor builds it detached; insertion mounts it.
-   Nothing in this file renders markup for a consumer, and nothing stores objects by id. */
-
 var COMPSHAPES = Object.freeze({ container: 'container', element: 'element', written: 'written' });
 var COMPCONTAINERS = Object.freeze(['card', 'board', 'modal']);
 var COMPINSERTABLE = Object.freeze(['card', 'text', 'title', 'button', 'label', 'input', 'select',
@@ -13,9 +9,6 @@ function COMPISTYPEABLE(KIND, LIST) {
   return LIST.reduce(function (HIT, ENTRY) { return HIT || ENTRY === KIND; }, false);
 }
 
-/* Motion is parsed by the framework's own motion grammar (`ANIMATIONCOMPILEMOTION`, js/factory/design.js),
-   so a composed animation accepts exactly the timelines an animation block accepted: a desugared kind, or
-   explicit states and routes. The result is an ast; the actor ticks it, never a pipeline stage. */
 function COMPMOTION(PROPS, ENV, SIG, BLOCKID, ANIMATIONID) {
   var GIVEN = COMPOSITIONOPTION(PROPS.motion, ENV, SIG);
   if (!GIVEN || typeof GIVEN !== 'object') {
@@ -106,9 +99,6 @@ function COMPCOND(PROPS, ENV, SIG, BLOCKID) {
   return { fn: PROPS.condition.fn, inputs: Array.isArray(PROPS.condition.inputs) ? PROPS.condition.inputs : [] };
 }
 
-/* The gate is polled where the pipeline env lives (the same shape ANIMATIONTICK uses), and it hands the run
-   to the actor when the predicate stops holding. A stage never drives frames; it only decides whether the
-   motion still applies. The return value says whether the run may proceed. */
 function COMPGATE(RUNID, CONDITION, ENV, INTERVAL) {
   if (!CONDITION) return true;
   var HOLDS = false;
@@ -168,8 +158,6 @@ function COMPSIGNAL(ID, SPEC, ACTION, PATCH) {
   return sendandawait('RENDERACTOR', 'GRAPHICANIMATE', PAYLOAD, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT');
 }
 
-/* A block argument that is a plain string is a name only when the pipeline can resolve it: an input, a dep, or
-   a path. Anything else is a literal, and a literal cannot be a container or an array of built objects. */
 function COMPNAMESVALUE(VALUE, SIG, BLOCKID, ARGUMENT, NOUN) {
   if (typeof VALUE !== 'string') {
     throw COMPOSITIONERROR('block "' + String(BLOCKID) + '" ' + ARGUMENT + ' must name ' + NOUN + ': a '
@@ -184,9 +172,6 @@ function COMPNAMESVALUE(VALUE, SIG, BLOCKID, ARGUMENT, NOUN) {
     { BLOCKID: BLOCKID, ARGUMENT: ARGUMENT, NAME: VALUE, INPUTS: ((SIG && SIG.inputs) || []).join(', ') });
 }
 
-/* A composed animation moves its own graphic and nothing else. The ids the graphic can be moved by are the
-   object id plus the ids the actor numbered into it, so a motion that names any other id is refused here —
-   the alternative is a pose writer that silently writes to somebody else's node. */
 function COMPMOTIONTARGETS(AST) {
   var TARGETS = [];
   var STATES = Array.isArray(AST.states) ? AST.states : [];
@@ -213,9 +198,6 @@ function COMPCHECKTARGETS(MOTION, ALLOWED, BLOCKID, ANIMATIONID) {
     { BLOCKID: BLOCKID, ID: String(ANIMATIONID), STRAY: STRAY, ALLOWED: ALLOWED });
 }
 
-/* Geometry is a value, so it is decided here: numbers become px, strings pass through, and a card that
-   declares x/y is placed inside its container. A board is the containing block for that. Nothing is
-   positioned when the author said nothing — the object then fits its content and its container. */
 function COMPGEOATTRS(PLACE, FORKIND) {
   var STYLE = {};
   var P = PLACE || {};
@@ -334,7 +316,6 @@ function COMPSPEC(KIND, TAG, PROPS) {
   };
 }
 
-/* Escaping is this file's job, never a consumer body's: a value becomes text or an attribute here. */
 function COMTESCAPE(VALUE) {
   return String(VALUE === undefined || VALUE === null ? '' : VALUE)
     .split('').reduce(function (ACC, CH) {
@@ -547,8 +528,9 @@ var MODALBUILDTYPE = messagetype('MODALBUILD', {
 });
 
 function COMPNODEFROM(MARKUP, ID) {
+  var CLEAN = (typeof WRITEHYGIENE === 'function') ? WRITEHYGIENE(MARKUP) : String(MARKUP);
   var SCRATCH = document.createElement('div');
-  SCRATCH.innerHTML = String(MARKUP);
+  SCRATCH.innerHTML = CLEAN;
   if (SCRATCH.children.length !== 1) return null;
   var NODE = SCRATCH.children[0];
   NODE.id = String(ID);
@@ -589,12 +571,6 @@ function COMPRETURN(VALUE, RAWFN) {
   return RAWFN ? RAWFN(VALUE) : null;
 }
 
-/* The actor only answers for the document: it resolves the mount point and the objects it was handed,
-   replaces what the document already holds under an id, appends, and starts the runs it was told to start.
-   Every kind, shape and coherence decision lives in the block compiler (`COMPILERINSERTELEMENT`). */
-/* Whoever takes a composed object out of the document says so: the run ends, and so does any run whose
-   motion drives that node. Without the announcement a detached run still dies on its own, but only after the
-   next tick, and the phase would read `detached` instead of `ended`. */
 function GRAPHICANNOUNCE(ID, RAWFN) {
   if (typeof sendandawait !== 'function' || typeof ACTORTYPEBOUND !== 'function') return;
   if (ACTORTYPEBOUND('RENDERACTOR', 'GRAPHICDETACH') === false) return;
@@ -813,9 +789,6 @@ function COMPCONTAINER(KIND, TYPE, SUFFIX) {
 var COMPILERBOARD = COMPCONTAINER('board', 'BOARDBUILD', '-board');
 var COMPILERMODAL = COMPCONTAINER('modal', 'MODALBUILD', '-modal');
 
-/* One place decides what may be composed: this compiler. An entry that is a bare id, an unknown shape,
-   a kind outside the insertable set, or an animation without a compiled timeline is refused here, before a
-   message exists. */
 function COMPISINSERTABLE(ENTRY) {
   return !!ENTRY && typeof ENTRY === 'object'
     && COMPSHAPES[ENTRY.shape] !== undefined
@@ -826,8 +799,6 @@ function COMPISANIMATION(ENTRY) {
   return !!ENTRY && ENTRY.kind === 'animation';
 }
 
-/* A timeline is coherent when it says what to draw: two or more states for a pose motion, or the lists a
-   native kind needs. The driver lives in the actor; this is the only place that decides whether it can run. */
 function COMPMOTIONISCOHERENT(MOTION) {
   if (!MOTION || typeof MOTION !== 'object') return 'motion';
   if (!MOTION.ast || typeof MOTION.ast !== 'object') return 'motion.ast';

@@ -405,7 +405,7 @@ var HTMLTYPE = messagetype('HTML', {
   MARKUP: stringtype(),
   APPEND: booleantype(),
   TRANSFORMERS: optionaltype(objecttype()),
-  SENTINEL: optionaltype(stringtype())
+  PROOF: optionaltype(stringtype())
 });
 var REMOVETYPE = messagetype('REMOVE', {
   ID: stringtype()
@@ -504,18 +504,87 @@ function PANELREDRAWANCESTORS(EL) {
   }
 }
 
+function HYGIENEREMOVALS() {
+  return ['script', 'style', 'iframe', 'object', 'embed', 'link', 'meta', 'base', 'form', 'title'];
+}
+
+function HYGIENEURLKEYS() {
+  return ['href', 'src', 'xlink:href', 'action', 'formaction', 'data', 'poster', 'background'];
+}
+
+function HYGIENEISJSURL(VALUE) {
+  var TEXT = String(VALUE === undefined || VALUE === null ? '' : VALUE).split('').reduce(function (ACC, CH) {
+    return (CH === ' ' || CH === '\t' || CH === '\n' || CH === '\r') ? ACC : ACC + CH.toLowerCase();
+  }, '');
+  return TEXT.indexOf('javascript:') === 0 || TEXT.indexOf('data:text/html') === 0;
+}
+
+function HYGIENESTRIP(EL) {
+  var NAMES = Array.prototype.slice.call(EL.attributes || []);
+  NAMES.forEach(function (NAME) {
+    var KEY = String(NAME.name || '').toLowerCase();
+    if (KEY.indexOf('on') === 0) { EL.removeAttribute(NAME.name); return; }
+    if (HYGIENEURLKEYS().indexOf(KEY) !== -1 && HYGIENEISJSURL(NAME.value)) { EL.removeAttribute(NAME.name); }
+  });
+}
+
+function HYGIENEWALK(ROOT) {
+  var REMOVE = HYGIENEREMOVALS();
+  var CHILDREN = Array.prototype.slice.call(ROOT.children || []);
+  CHILDREN.forEach(function (CHILD) {
+    if (REMOVE.indexOf(String(CHILD.tagName || '').toLowerCase()) !== -1) {
+      ROOT.removeChild(CHILD);
+      return;
+    }
+    HYGIENESTRIP(CHILD);
+    HYGIENEWALK(CHILD);
+  });
+  var ALL = Array.prototype.slice.call(ROOT.getElementsByTagName('*'));
+  ALL.forEach(function (NODE) {
+    if (REMOVE.indexOf(String(NODE.tagName || '').toLowerCase()) !== -1 && NODE.parentNode) {
+      NODE.parentNode.removeChild(NODE);
+      return;
+    }
+    HYGIENESTRIP(NODE);
+  });
+}
+
+function WRITEHYGIENE(MARKUP) {
+  if (typeof document === 'undefined' || !document.createElement) return String(MARKUP === undefined ? '' : MARKUP);
+  var SCRATCH = document.createElement('div');
+  SCRATCH.innerHTML = String(MARKUP === undefined ? '' : MARKUP);
+  HYGIENEWALK(SCRATCH);
+  return SCRATCH.innerHTML;
+}
+
+function WRITEPROOF(PROOF) {
+  if (typeof document === 'undefined' || !document.createElement) return '';
+  var TEXT = String(PROOF === undefined || PROOF === null ? '' : PROOF);
+  if (TEXT.length === 0) return '';
+  var SPAN = document.createElement('span');
+  SPAN.setAttribute('style', 'display:none');
+  SPAN.setAttribute('aria-hidden', 'true');
+  SPAN.textContent = TEXT;
+  return SPAN.outerHTML;
+}
+
+function WRITERENDERSOURCE(MARKUP, DOMCONTEXT, TRANSFORMERS) {
+  var ACTIVESET = TRANSFORMERS ||
+    (typeof getwritertransformerset === 'function' ? getwritertransformerset() : null);
+  var TRANSFORMED = (ACTIVESET && typeof applywritertransformers === 'function')
+    ? applywritertransformers(String(MARKUP || ''), DOMCONTEXT, ACTIVESET)
+    : String(MARKUP || '');
+  return WRITEHYGIENE(TRANSFORMED);
+}
+
 function RENDERHANDLER_HTML(ENV, ARGS) {
   return WAITFORDOMREADY()
     .then(function() {
       return WITHELEMENTRETRY(ARGS.ID, null, function(EL) {
         var DOMCONTEXT = BUILDWRITERDOMCONTEXT(EL, ARGS.APPEND);
-        var ACTIVESET = ARGS.TRANSFORMERS ||
-          (typeof getwritertransformerset === 'function' ? getwritertransformerset() : null);
-        var TRANSFORMED = (ACTIVESET && typeof applywritertransformers === 'function')
-          ? applywritertransformers(ARGS.MARKUP, DOMCONTEXT, ACTIVESET)
-          : ARGS.MARKUP;
-        var SENTINEL = (typeof ARGS.SENTINEL === 'string') ? ARGS.SENTINEL : '';
-        var FINALMARKUP = SENTINEL + TRANSFORMED;
+        var CLEAN = WRITERENDERSOURCE(ARGS.MARKUP, DOMCONTEXT, ARGS.TRANSFORMERS);
+        var PROOF = WRITEPROOF(ARGS.PROOF);
+        var FINALMARKUP = PROOF + CLEAN;
         if (ARGS.APPEND) EL.insertAdjacentHTML('beforeend', FINALMARKUP);
         else EL.innerHTML = FINALMARKUP;
         PANELREDRAWANCESTORS(EL);
@@ -529,11 +598,9 @@ var WRITERDETACHTYPE = messagetype('WRITERDETACH', {
   ID: stringtype(),
   MARKUP: stringtype(),
   TRANSFORMERS: optionaltype(objecttype()),
-  SENTINEL: optionaltype(stringtype())
+  PROOF: optionaltype(stringtype())
 });
 
-/* Builds the writer's object without touching the document: the node is created, transformed
-   and proven in isolation, and handed back as a dom ref for a container to attach. */
 function RENDERHANDLER_WRITERDETACH(ENV, ARGS) {
   return WAITFORDOMREADY().then(function() {
     if (typeof document === 'undefined' || !document.createElement) {
@@ -541,22 +608,18 @@ function RENDERHANDLER_WRITERDETACH(ENV, ARGS) {
     }
     var WANTED = String(ARGS.ID);
     var SCRATCH = document.createElement('div');
-    SCRATCH.innerHTML = String(ARGS.MARKUP);
+    SCRATCH.innerHTML = WRITEHYGIENE(ARGS.MARKUP);
     var ROOT = (SCRATCH.children.length === 1) ? SCRATCH.children[0] : null;
     var NODE = ROOT || document.createElement('div');
-    var CONTENT = ROOT ? String(ROOT.innerHTML) : String(ARGS.MARKUP);
-    var ACTIVESET = (typeof getwritertransformerset === 'function') ? getwritertransformerset() : null;
-    var TRANSFORMED = (ACTIVESET && typeof applywritertransformers === 'function')
-      ? applywritertransformers(CONTENT, BUILDWRITERDOMCONTEXT(NODE, false), ACTIVESET)
-      : CONTENT;
-    var SENTINEL = (typeof ARGS.SENTINEL === 'string') ? ARGS.SENTINEL : '';
+    var CONTENT = ROOT ? String(NODE.innerHTML) : String(SCRATCH.innerHTML);
+    var RENDERED = WRITERENDERSOURCE(CONTENT, BUILDWRITERDOMCONTEXT(NODE, false),
+      (typeof getwritertransformerset === 'function') ? getwritertransformerset() : null);
+    var PROOF = WRITEPROOF(ARGS.PROOF);
     if (ROOT) { SCRATCH.removeChild(ROOT); }
-    NODE.innerHTML = SENTINEL + TRANSFORMED;
-    if (SENTINEL.length > 0 && String(NODE.innerHTML).indexOf(SENTINEL) === -1) {
+    NODE.innerHTML = PROOF + RENDERED;
+    if (String(PROOF).length > 0 && String(NODE.textContent || '').indexOf(String(ARGS.PROOF)) === -1) {
       return { RESPONSE: { ERROR: '[RENDERACTOR] detached write proof failed for ' + WANTED } };
     }
-    /* The id belongs to the object, not to the author's string: the actor stamps it, so a writer body
-       never has to know where the node will end up living. */
     NODE.id = WANTED;
     var REG = ENV.RENDER && ENV.RENDER.ACTORREGISTRY;
     var REFFN = (typeof createdomref === 'function') ? createdomref : function(E) { return E; };
@@ -1699,9 +1762,6 @@ function GRAPHICNUMBER(VALUE, Fallback) {
   return (typeof VALUE === 'number' && isFinite(VALUE) && VALUE > 0) ? VALUE : Fallback;
 }
 
-/* A composed animation owns no host, panel, pane, status line or text: the object it was built into
-   is the graphic. So a run is registered against the object id, driven by the same pose writer the
-   surfaces use, and it ends by itself. */
 function GRAPHICRUNBUILD(ARGS) {
   var ID = String(ARGS.ANIMATIONID);
   var NODE = GRAPHICNODE(ID);
@@ -1759,9 +1819,6 @@ function GRAPHICFINISH(RUN, PHASE) {
   return RUN;
 }
 
-/* The pose engine drives a states timeline; the three native kinds (pulse, colour, frames) compile to an
-   ast whose states are empty (ASTNATIVEMOTION, js/factory/design.js:1627), so they are written here from the
-   same pose writer, against the object the run was built into. */
 function GRAPHICNATIVE(RUN, ELAPSED) {
   var AST = RUN.ast;
   var PROPS = (AST.props && typeof AST.props === 'object') ? AST.props : {};
@@ -1895,8 +1952,6 @@ function RENDERHANDLER_GRAPHICANIMATE(ENV, ARGS) {
 
 REGISTERACTORMESSAGE('RENDERACTOR', GRAPHICANIMATETYPE, RENDERHANDLER_GRAPHICANIMATE);
 
-/* Removal is a document event the actor cannot observe by itself, so the code that takes a node out says so.
-   It is a render-actor primitive, not a consumer block: a pipeline stage never announces a detach. */
 function RENDERHANDLER_GRAPHICDETACH(ENV, ARGS) {
   return GRAPHICDISPATCH(ENV, { ACTION: 'DETACH', ANIMATIONID: ARGS.ANIMATIONID });
 }

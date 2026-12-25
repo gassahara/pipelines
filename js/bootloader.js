@@ -45,7 +45,7 @@ var pipelinesmanifest = [
       'ltdegree',
       'ltnumber',
       'ltsolve',
-'trampoline', 'escaperun', 'copykeys', 'iswhitespace', 'ishexdigit',
+'trampoline', 'copykeys', 'iswhitespace', 'ishexdigit',
       'rangemap', 'deepmerge', 'resolvepath', 'escapehtml', 'MESSAGETYPESBLOCK',
       'MESSAGEENVELOPEKEYS', 'messagetypevalidkinds', 'GETMESSAGETYPE', 'MESSAGETYPEEXISTS', 'copiespec',
       'kindmatches', 'stringtype', 'numbertype', 'booleantype', 'functiontype',
@@ -898,7 +898,15 @@ var pipelinesmanifest = [
       'ANIMATIONRESPONSE',
       'ANIMATIONDISPATCH',
       'RENDERHANDLER_MODALANIMATE',
-      'RENDERHANDLER_PANEANIMATE'
+      'RENDERHANDLER_PANEANIMATE',
+      'HYGIENEREMOVALS',
+      'HYGIENEURLKEYS',
+      'HYGIENEISJSURL',
+      'HYGIENESTRIP',
+      'HYGIENEWALK',
+      'WRITEHYGIENE',
+      'WRITEPROOF',
+      'WRITERENDERSOURCE'
     ] },
   { src: 'actors/layoutengine.js',
     requires: [
@@ -1297,15 +1305,11 @@ var pipelinesmanifest = [
       'WAITFORDOMREADY',
       'ANIMATIONMOTION',
       'ANIMATIONCONDITION',
-      'MOTIONKINDS',
       'copykeys',
       'ANIMATIONMOTIONIDS',
       'GRAPHICSTART',
       'GRAPHICUPDATE',
-      'MOTIONMOD',
-      'MOTIONCLAMP',
-      'MOTIONCMDS',
-      'MOTIONDEFAULTS'
+      'WRITEHYGIENE'
     ],
     provides: [
       'COMPSHAPES',

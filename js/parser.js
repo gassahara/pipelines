@@ -6147,17 +6147,12 @@ function createblockcompilers(blocktypes, inheritedkeys) {
         if (!result || typeof result !== 'object' || result.html === undefined || result.id === undefined) {
           throw new Error('[WRITER] Block "' + id + '" returned invalid result');
         }
-        /* A detached writer states which object it makes, never where it goes. The actor builds the DOM so
-           renderers still run, stamps the id into it, and returns the object under the same output names an
-           element block publishes. A container attaches it later, so nothing here resolves a target, reads
-           targetlabel or reaches for approot. */
         if (DETACHED) {
           var DNAME = WRITEROBJECTNAME(merged, sig, id);
           return sendandawait('RENDERACTOR', 'WRITERDETACH', {
             ID: String(result.id),
             MARKUP: String(result.html),
-            SENTINEL: '<span style="display:none" aria-hidden="true">'
-              + escapehtml('writerproof:' + String(id)) + '</span>'
+            PROOF: 'writerproof:' + String(id)
           }, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT').then(function (BUILT) {
             if (!BUILT || typeof BUILT !== 'object' || BUILT.ERROR !== undefined) {
               var DERR = new Error('[WRITER] detached write failed for "' + String(result.id) + '": '
@@ -6179,7 +6174,6 @@ function createblockcompilers(blocktypes, inheritedkeys) {
         if (!target) throw new Error('[WRITER] missing targetlabel/approot');
 
         var SENTINELTEXT = 'writerproof:' + String(id);
-        var sentinelMarkup = '<span style="display:none" aria-hidden="true">' + escapehtml(SENTINELTEXT) + '</span>';
 
         var defaultTransformers = (typeof getwritertransformerset === 'function')
           ? getwritertransformerset()
@@ -6205,7 +6199,7 @@ function createblockcompilers(blocktypes, inheritedkeys) {
           ID: target,
           MARKUP: String(result.html),
           APPEND: !merged.replace,
-          SENTINEL: sentinelMarkup
+          PROOF: SENTINELTEXT
         };
         if (activeTransformers) {
           htmlPayload.TRANSFORMERS = activeTransformers;

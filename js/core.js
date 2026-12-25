@@ -52,15 +52,8 @@ function resolvepath(path, source) {
     return walk(0, source);
 }
 
-/* Bodies name this one (it is a registered framework block), so it never fails silently on a number. */
-function escapehtml(value) {
-    if (typeof value === 'string') return escaperun(value);
-    if (value === null || value === undefined || value === true || value === false) return '';
-    if (typeof value === 'number') return isFinite(value) ? String(value) : '';
-    return escaperun(String(value));
-}
-
-function escaperun(str) {
+function escapehtml(str) {
+    if (typeof str !== 'string') return '';
     return str.split('').map(function (ch) {
 	if (ch === '&') return '&amp;';
 	if (ch === '<') return '&lt;';
@@ -2141,9 +2134,6 @@ function yjsubnodes(n) {
     return (yjnodekind(n) === 'element' && Array.isArray(n.children)) ? n.children : [];
 }
 
-/* Consumer bodies may name this: the analyzer whitelists frameworkblockids(), and text that enters
-   markup is escaped through the framework's own name rather than a body-local helper. */
-registerframeworkblock('escapehtml', { type: 'fn', inputs: { value: 'string' }, outputs: { escaped: 'string' }, purity: 'pure' });
 registerframeworkblock('yjnodekind', { type: 'fn', inputs: { n: 'node' }, outputs: { kind: 'string' }, purity: 'pure' });
 registerframeworkblock('yjtagof',    { type: 'fn', inputs: { n: 'node' }, outputs: { tag: 'string' }, purity: 'pure' });
 registerframeworkblock('yjattrsof',  { type: 'fn', inputs: { n: 'node' }, outputs: { attrs: 'object' }, purity: 'pure' });
@@ -2872,7 +2862,6 @@ function removerawelementref(ref) {
   rawmap = rawmap.filter(function(entry) { return entry.ref !== ref; });
 }
 function createdomref(rawelement, actorregistry) {
-  /* Any DOM node is referencable: an <svg> root is as real as a <div>, and composition builds both. */
   var ISNODE = (typeof Node !== 'undefined')
     ? (rawelement instanceof Node)
     : !!(rawelement && typeof rawelement.nodeType === 'number');
