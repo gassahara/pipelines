@@ -48,6 +48,9 @@ rectifiedobject, rectifiedcontext, rectifiedrelations, rectifiedreport (conforms
 applied, violations, termination CONVERGED|STALLED|EXHAUSTED).
 panelayout properties: id, stack ('row'|'column'), viewport, rect ({height:'viewport'} or numbers),
 against, relation, force. Its viewport prop resolves from a declared input; rect is JS geometry.
+**Arrange mode** (`arrange: true`): the command measures the element's flow children (content height included,
+absolute/fixed children excluded), runs the ranking engine, applies the winner as CSS grid on the element, and
+answers the ranked options plus `memory` — which the next call passes back for hysteresis.
 
 modalform/panel/pane contracts are **gone with the kinds**: composition blocks declare `objectname` as a
 required output and publish the envelope `{id, html, element, kind, shape}` plus `<name>id`/`<name>html`
@@ -83,12 +86,21 @@ makeblock('lay_apply_board', 'domquery', null, {
 // BAD: rules resolves to an object such as boardrules =>
 // [MAILACTOR] Message validation failed for RENDERACTOR: KIND at RULES (type REWRITESTYLEATTRS, expected array)
 ```
-panelayout with input-resolved viewport and literal height:
+panelayout with input-resolved viewport and rect at viewport height:
 ```
 makeblock('laypanel', 'domquery', null, {
-  command: { COMMAND: 'panelayout', properties: { id: 'scpanel-panel', shape: 'column', viewport: 'currentviewport', height: 'viewport' } },
+  command: { COMMAND: 'panelayout', properties: { id: 'workbench', stack: 'column', viewport: 'currentviewport', rect: { height: 'viewport' } } },
   inputs: ['currentviewport'], outputs: { panelayoutreport: 'object' }
 })
 ```
+```
+panelayout in arrange mode — measure the flow children, let the engine rank, apply the grid:
+```
+makeblock('ordercells', 'domquery', null, {
+  command: { COMMAND: 'panelayout', properties: { id: 'workbench', arrange: true, gap: 16, memory: 'lastmemory' } },
+  inputs: ['lastmemory'], outputs: { arrangement: 'object' }
+})
+```
+(the `memory` object the reply answers is what feeds the next call — hysteresis travels as a chain value, F22.)
 Framework internals (registry, resolver, outbound projection, mailactor validation) are kept
 separate in the [FRAMEWORK INTERNALS] section of docs/DOMQUERY-COMMANDS.md.

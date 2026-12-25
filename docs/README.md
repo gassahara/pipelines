@@ -58,30 +58,36 @@ rows. Both halves are replaced by the table above, which was produced by listing
 
 ## Current contract
 
-* **Boot.** `bootapplication` is `boot(config, ondone)` (`js/bootloader.js:1554`, aliased `:1602`); one call per
-  page. Result `{ok, phase, failures, loaded, manifestdrift, appresult, error}`, phases
+* **Boot.** `bootapplication` is `boot(config, ondone)` (`js/bootloader.js`, aliased at the file's foot);
+  one call per page. Result `{ok, phase, failures, loaded, manifestdrift, appresult, error}`, phases
   `framework | worldmap | frontmodules | rootprogram | invoke | complete`. `manifestdrift` is always `[]` today.
-* **Gates.** Four, not five: `checkexistence` (`js/bootloader.js:1165`), `checkvocabulary` (`:1174`),
-  `checkworldmapstate` (`:1202`), `checkrequirements` (`:1216`), joined in `aggregate()` (`:1241-1257`).
+  Boot also creates the shell (§ below).
+* **Gates.** Four, not five: `checkexistence`, `checkvocabulary`, `checkworldmapstate`, `checkrequirements`
+  (`js/bootloader.js`), joined in `aggregate()`. `checkregistration`, `checkmanifesttypes` and
+  `checkstateregistration` never existed (`docs/FILEMAP.md` §3).
 * **Mailbox defaults** `20000 / 100 / 25000 / 5000 / 20000`
   (`expectationtimeout, pollinterval, mailboxwaittimeout, scriptwitnesstimeout, storewaittimeout`), layered
   defaults → legacy global → explicit `options.mailboxconfig`, applied once on the first manifest row.
-* **Block types.** Fifteen base types in `createblockcompilerconstants` (`js/parser.js:6767`) plus the types
-  registered by `blockinterface`/`objectblock`/`bothblock`/`optimizerblock` calls
-  (`:7214-7219`, `:7494-7497`, `:7867-7869`, `:8016`, `:8136`, `:8386-8389`, `:8393`, `:8556`, `:8802`).
-  The roster with lines is `docs/FILEMAP.md` §4.
+* **Block types.** Fourteen base types in `createblockcompilerconstants` (`js/parser.js`) plus the types
+  registered by the `objectblock`/`bothblock`/`optimizerblock`/`blockinterface` calls — **43 interfaces in
+  total** through `makecompilerconstants`. The roster is `docs/FILEMAP.md` §4. The retired container and
+  animation kinds are not among them (`docs/COMPOSITION.md` §1).
 * **A block type is never a domquery command.** Commands are the 42 keys of `DOMQUERYCOMMANDS`
-  (`js/actors/renderactors.js:5-47`); the spelling is `asciilayout`.
-* **Cues.** A watched variable fires only on literal `true` (`js/parser.js:3902-3905`), and the monitor clears
-  both worldmap slots before firing (`js/actors/renderactors.js:657-677`).
-* **Triggers carry no values.** Payload keys are uppercase and per-kind
-  (`js/actors/renderactors.js:353-434`, `:560-562`, `:628`); a stage reads the DOM with a `domquery` block.
-  Focus/blur/keydown are not triggerable.
+  (`js/actors/renderactors.js`); the spelling is `asciilayout`.
+* **Cues.** A watched variable fires only on literal `true` (`TRIGGERVALUECOMPILER` / the monitor path in
+  `js/parser.js`), and the monitor clears both worldmap slots — `WATCH.<pipeline>.<var>` and
+  `PIPELINES.<pipeline>.<var>` — and confirms by read-back before firing (`WXSWEEP`,
+  `js/actors/renderactors.js`).
+* **Triggers carry no values.** Payload keys are uppercase and per-kind (`js/actors/renderactors.js`);
+  a stage reads the DOM with a `domquery` block. Focus/blur/keydown are not triggerable.
+  A `triggervalue` declares `variable` + `interval` (+ optional `timeout`); `condition` is a compile refusal (F19).
 * **The shell.** The framework creates `<div id="shellroot">` after `#approot` at boot (`ENSURESHELL`,
   `js/bootloader.js`); root boards and modals are inserted there, so a plate is a sibling of the application root
   and does not inherit its inline styles. `docs/COMPOSITION.md` §2 is the contract.
-* **CCC.** `compileblock` (`js/parser.js:4022`) wraps each non-sync compiled function once via
-  `wrapcompiledfn` (`:4980`); trigger and object-kind compilers are `.sync`.
+* **Geometry.** Production honours dimensions; **insertion decides position** — `x`/`y` place explicitly,
+  absence centres (`COMPPLACEONINSERT`, `js/actors/composition.js`; `docs/COMPOSITION.md` §5b).
+* **CCC.** `compileblock` (`js/parser.js`) wraps each non-sync compiled function once via
+  `wrapcompiledfn`; trigger and object-kind compilers are `.sync`.
 
 ## Documentation conformance standard
 

@@ -12,9 +12,10 @@ surfaces* are deleted — `PANELBUILD`/`PANEBUILD`/`MODALPANEL`/`MODALFORM`/`PAN
 `MODALANIMATE`/`PANEANIMATE` and `ANIMATIONDISPATCH`, the panel-measure helpers (`PANELPANEENTRY`,
 `PANELMEASUREOF`, `PANELLAYOUTNAMED`, `PANELDECISIONOF`, `PANELAPPLYNAMED`) and the `REFLECTIVE*` objects. Where a
 section below still narrates one of them, it is a description of removed code. What replaced them is in
-`docs/COMPOSITION.md` and `docs/ANIMATION-BLOCKS.md`. What survived is the **arrangement engine**:
-`PANELAYOUT` → `RENDERHANDLER_PANELAYOUT` (`js/actors/layoutengine.js`) and `PANELDECIDE` (`js/factory/design.js`)
-— they measure and place existing elements and never owned a surface.
+`docs/COMPOSITION.md` and `docs/ANIMATION-BLOCKS.md`. What survived is the **arrangement service**: the
+`panelayout` command (`PANELAYOUT` → `RENDERHANDLER_PANELAYOUT`, `js/actors/layoutengine.js`) — single-element
+placement in its explicit modes, and child arrangement (ranking via `PANELDECIDE`, `js/factory/design.js`) in
+`arrange` mode — and it owns no surface.
 
 The sections below are organised by the **member names** older documents used (`renderactorprimitives`,
 `renderactorevents`, `renderactorstyle`, and the rest). Those files no longer exist — the code was consolidated, see
@@ -567,20 +568,32 @@ The recorded choice is one factory for 24 helpers with a boolean deciding where 
 The measuring half of the old containers member — `PANELPANEENTRY`, `PANELPANESOF`, `PANELMEASUREOF`,
 `PANELLAYOUTNAMED`, `PANELLAYOUTOF`, `PANELDECISIONOF`, `PANELAPPLYNAMED` — was **deleted 2026-12-25** with the
 surface machinery it served: it measured panes inside panel surfaces, recorded arrangements in
-`PANELPLACEMENTS` and redrew through `PANELREDRAW`/`PANELSIZES`/`PANELPLACEALL`, all of which are gone. The
-`'panelayout'` event and the decision record with `heuristicrevision`/`available`/`score` no longer exist.
+`PANELPLACEMENTS` and redrew through `PANELREDRAW`/`PANELSIZES`/`PANELPLACEALL`, all of which are gone.
 
-What the arrangement engine is today has two entry points, and neither owns an element:
+What replaced it is one command, `panelayout` (`PANELAYOUT` → `RENDERHANDLER_PANELAYOUT`,
+`js/actors/layoutengine.js`), with two modes and no surface either way:
 
-* the **`panelayout` command** (`PANELAYOUT` → `RENDERHANDLER_PANELAYOUT`, `js/actors/layoutengine.js`): measures
-  an existing element through `computepanemaxwidth`, runs the declared rect through `layoutrules` +
-  `optimizerapply('layoutrectify', …)`, writes `position/left/top/width/height`, records the placement in
-  `LAYOUTTABLERECORD` and answers `{applied, maxwidth, shape, role, height, rect}`. It refuses a missing element
-  with `SKIPPED: 'element not found: <id>'` and an undetectable viewport with `SKIPPED: 'viewport-undetectable'`.
-* the **`panelorganizer` optimizer type** (`optimizertype`, `js/parser.js`): calls `PANELDECIDE`
-  (`js/factory/design.js`) with a caller-supplied `{ measure, panes, latch, memory, width, gap }` and returns the
-  ranked arrangement (`stack | split | grid-2 | grid-3 | sidebar` with hysteresis) as data. Deciding is still pure:
-  nothing in `PANELDECIDE` writes CSS or touches the document — the consumer applies the decision or not.
+* **Place** (default): measures an existing element through `computepanemaxwidth`, runs the declared rect through
+  `layoutrules` + `optimizerapply('layoutrectify', …)`, writes `position/left/top/width/height`, records the
+  placement in `LAYOUTTABLERECORD`, answers `{applied, maxwidth, shape, role, height, rect}`. Refusals:
+  `SKIPPED: 'element not found: <id>'`, `SKIPPED: 'viewport-undetectable'`.
+* **Arrange** (`arrange: true`): the measuring half rebuilt without surfaces. `PANELAYOUTPANESOF` censuses the
+  element's **flow children** — skipping `position: absolute/fixed` (the drawable case, placed by insertion) and
+  zero-size nodes — using the surviving primitives `RELAYOUTINTRINSIC` (content height from `scrollHeight` — the
+  requirement's *content height as optimizer weight*, finally weighted) and `RELAYOUTCENSUS` (text/buttons/
+  images/scroll). The container's box becomes the engine's `{W, H, N, SP, PT, PB, VW, VH, MINW, MAXW}` measure;
+  `optimizerapply('panelorganizer', …)` runs `PANELDECIDE` and ranks `stack | split | grid-2 | grid-3 | sidebar`
+  with the same hysteresis bands (520/880 width, 480/800 height, two consecutive changes before a reclass).
+  `PANELAYOUTGRID` then expresses the winner as CSS — `display: grid`, `gap`, `grid-template-columns`
+  (`sidebar` gets its measured `NARROW` track on the dominant child's edge) — records it, and answers
+  `{applied, arranged, shape, columns, colw, narrow, gap, panes, kind, revision, signature, memory, options}`.
+  `memory` is the hysteresis record for the next call: it travels back as a chain value, so a rerun pins classes
+  instead of oscillating. Refusals: `SKIPPED: 'no flow children to arrange: <id>'`,
+  `SKIPPED: 'no feasible arrangement: <id>'` (with every option's `reason`), and
+  `ERROR: '[PANELAYOUT] measurement primitives unavailable: …'` if the renderactor row has not loaded.
+
+`PANELDECIDE` itself remains pure: deciding is data in, data out; nothing in `js/factory/design.js` touches the
+document. Measurement and application live in the handler because only the actor sees the document.
 
 ### actors/actors/drawing.js
 

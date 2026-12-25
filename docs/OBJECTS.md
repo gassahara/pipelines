@@ -151,10 +151,12 @@ not directly feedable to `rewritestyleattrs`.
    `requireclosed` (`ascii.js:23-30`, `:611-612`); `maxcells` bounds the grid *area* (width × height of the
    drawing), not a box count (`:646-648`).
 2. **The panel engine** — `design.js` ranks `stack | split | grid-2 | grid-3 | sidebar` from measured content with
-   hysteresis, reached through the **`panelayout` command** (`DOMQUERYCOMMANDS.panelayout` → `PANELAYOUT` →
-   `RENDERHANDLER_PANELAYOUT` in `js/actors/layoutengine.js`) and the `panelorganizer` optimizer type. It measures and
-   places an element that already exists; the retired surface builders and `PANELPLACEALL`/`PANELREDRAW` that used to
-   drive it are gone, and the engine survives them.
+   hysteresis, reached through the **`panelayout` command in its `arrange` mode**
+   (`DOMQUERYCOMMANDS.panelayout` → `PANELAYOUT` → `RENDERHANDLER_PANELAYOUT` → `optimizerapply('panelorganizer')`
+   in `js/actors/layoutengine.js`). It measures an element's flow children (content height included; absolute/fixed
+   children are the drawable case and stay out of the census), applies the winner as CSS grid, and answers a
+   `memory` record the next call passes back. The retired surface builders and
+   `PANELPLACEALL`/`PANELREDRAW` that used to drive it are gone, and the engine survives them.
 3. **The generic fitter** — `RELAYOUTPASS` (`js/actors/renderactor.js`), reachable as the `relayout` command with
    props `id | options | viewport`; it measures any element subtree and runs
    `overflow → overlay → overlap → spacing → scrollability → legibility → focus`, keeping a change only if utilisation

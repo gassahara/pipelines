@@ -37,6 +37,14 @@ Verified 2026-12-25 on `docs/example/compose/` (`index.html`, `pipelines/compose
 * children may be attached to a **detached** parent: `fillfields` nests eighteen labels and controls inside
   `site-fields` before that card is itself inserted, which is what makes composition order-free.
 
+* **Arrangement is not composition** — and it has a route: the same `panelayout` command with `arrange: true`
+  measures flow children (content height included, the inserted drawables excluded), lets the pure
+  `PANELDECIDE` engine rank the five shapes, applies the winner as CSS grid, and answers `memory` for
+  hysteresis. Observed on `docs/example/compose/`: two measured cells in the 420-wide board classify `narrow`,
+  the engine answers `{arranged: true, shape: 'stack', columns: 1}`, the board carries
+  `display:grid; grid-template-columns: minmax(0, 1fr)`, and `split` reports infeasible because the measured
+  column width falls below the children's minimum — a decision made **from content**, not guessed.
+
 Compile-time refusals are asserted by `/tmp/opencode/v2comprefuse.js`: 13 of 13 cases as specified, including
 `level: 4`, a missing `text`, a label without `for`, `type: "color"`, empty `options`, a missing `target` and a
 modal without `open`. One of them is refused before this file ever runs: `makeblock` itself reports
@@ -72,13 +80,18 @@ decided by reading the call sites, not by file names.
 | surface records `PANELSURFACES`, `PANELROOTS`, `MODALRECORDS`, `PANELROOT`, `PANELHOLDER`, `PANELGUARD`, `ROOTFORMS`, and the id suffixes `-panel -pane -host -form -close -status -field-N` | deleted from `js/actors/drawing.js`: an application never rebuilds an id by suffix, and never needs a holder to ask |
 | the `REFLECTIVE*` family | deleted from `js/factory/design.js`: its only consumers were the binders above |
 
-**Kept deliberately — it is a layout service, not a container block:** the arrangement engine (`PANELDECIDE`,
-`PANELCLASSIFY`, `PANELRANKS`, `PANELORDER`, `PANELCANONICAL` in `js/factory/design.js`) and the `panelayout`
-command (`DOMQUERYCOMMANDS.panelayout` → `PANELAYOUT` → `RENDERHANDLER_PANELAYOUT` in
-`js/actors/layoutengine.js`), plus `optimizertype('panelorganizer')`. They measure an element that already exists and
-place it; they do not own a surface, mint ids or expose verbs, so nothing about the retired kinds is needed to keep
-them. `PANELPLACEMENTS`/`PANELREDRAW`/`PANELPLACEALL` are the *surface* side of arrangement and do go away; the
-command path keeps working because it never depended on them (it records into `LAYOUTTABLERECORD`).
+**Kept deliberately, now with a live route:** the `panelayout` command (`DOMQUERYCOMMANDS.panelayout` →
+`PANELAYOUT` → `RENDERHANDLER_PANELAYOUT` in `js/actors/layoutengine.js`) places a single element in its two
+explicit modes (rect / against+relation) **and arranges children in `arrange` mode** — measuring the container's
+flow children (content height included, absolute/fixed drawables excluded), running the ranking engine
+(`PANELDECIDE`, `PANELCLASSIFY`, `PANELRANKS`, `PANELORDER`, `PANELCANONICAL` in `js/factory/design.js`,
+registered as `optimizertype('panelorganizer')`), and expressing the winner as CSS grid on the container. The
+reply's `memory` object is the hysteresis chain value for the next call (`docs/PIPELINE-AUTHORING.md`). The
+retirement initially left this engine registered but **unrouted** — the hand-written handler ignored the
+optimizer table, so the registration was an advertised capability with no path; `arrange` mode is the route,
+built from the surviving measurement primitives (`RELAYOUTINTRINSIC`/`RELAYOUTCENSUS`).
+`PANELPLACEMENTS`/`PANELREDRAW`/`PANELPLACEALL` were the *surface* side of arrangement and are gone; the command
+never needed them (it records into `LAYOUTTABLERECORD`).
 
 `OBJSENDER` was the root of the conflations this removes: it routed every verb of every kind to one handler, which is
 why `open` and `close` never reached the code that implements them. Composition has no verbs — an object answers

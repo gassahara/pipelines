@@ -1,11 +1,13 @@
 # FRAMEWORK-PASS — kernel consolidation, loading, and ASCIIWIRE
 
 > **Status 2026-12-25.** The reading below still holds except where `docs/FILEMAP.md` now corrects it: the
-> manifest is **twelve** rows, `DOMQUERYCOMMANDS` has **41** commands, and `js/support.js` is not loaded by the
-> bootloader (`core.js` owns its symbols), so anything here describing a `support.js` row is historical. §3.4's
-> prerequisites are largely done: the stale `js/factory/*` paths are mapped in `FILEMAP.md`, and the composition
-> kinds (`docs/COMPOSITION.md`) are what a new frontend authors with. This note is a working record, not a
-> contract; the contracts are `BLOCK-CONTRACTS.md`, `COMPOSITION.md` and `USER-APP-GUIDE.md`.
+> manifest is **twelve** rows and stays twelve (`support.js` never was one of them — its absorption into
+> `core.js` predates the current table), `DOMQUERYCOMMANDS` has **42** commands, and `js/support.js` is not
+> loaded by the bootloader (`core.js` owns its symbols), so anything here describing a `support.js` row is
+> historical. §3.4's prerequisites are largely done: the stale `js/factory/*` paths are mapped in `FILEMAP.md`,
+> and the composition kinds (`docs/COMPOSITION.md`) are what a new frontend authors with. This note is a
+> working record, not a contract; the contracts are `BLOCK-CONTRACTS.md`, `COMPOSITION.md` and
+> `USER-APP-GUIDE.md`.
 
 Rewritten 2026-12-22 **from reading**, replacing the version that carried a PARTLY UNTRUSTED header
 because its graphs came from regex scans. Everything below cites a file that was opened and read.
@@ -84,7 +86,8 @@ What is verified by reading `bootloader.js`:
   while ownership of actor message types lives in the `REGISTERACTORMESSAGE` vocabulary (comment at 1186).
 - `boot` (1326+) then loads the consumer `frontmodules` **sequentially** too (`next(i)`, with a
   `testname` witness per module and a top-level `onerror` capture), then the root program.
-- The consolidation already removed one whole row (`support.js`), so 12 rows → 11.
+- The consolidation absorbed `support.js` into `core.js`; the manifest today is **twelve** rows (the
+  composition row is the newest), and `js/support.js` is loaded by nothing.
 
 Therefore the credible sequence, each step verifiable by the existing gates:
 
@@ -93,9 +96,9 @@ Therefore the credible sequence, each step verifiable by the existing gates:
    change, and `checkrequirements` is the check.
 2. **S2 — wave loading.** `runpipelineboot` can group rows by dependency depth from the same
    `requires` graph and load each wave concurrently, awaiting a wave before the next. This preserves the
-   ordering guarantee `checkrequirements` asserts, and cuts the serial waterfall (11 rows today) to the
+   ordering guarantee `checkrequirements` asserts, and cuts the serial waterfall (12 rows today) to the
    number of waves. Gate: both frontend boots + flows.
-3. **S3 — split the big rows by capability.** `parser.js` is ~8.6k lines holding the scanner, the
+3. **S3 — split the big rows by capability.** `parser.js` is ~6.4k lines holding the scanner, the
    declaration builders, `compileblock`, all compiler families, the optimizers grammar and the trigger
    compilers; the empty `blocks/ constants/ nodes/ fundamental/ renderers/ functorial/
    factory/definitions/` directories are the scaffold the docs already name. Splitting along those seams
@@ -128,8 +131,11 @@ and the block set is *completed by the framework* instead of hand-authored.
 
 ### 3.2 Grammar sketch (proposal, to be pinned while reading parser.js)
 
-Directive lines beside the existing label/wall vocabulary; every directive must compile to one of the 23
-block types or 40 domquery commands from §1, and nothing else:
+Directive lines beside the existing label/wall vocabulary; every directive must compile to one of the
+**43 block types** (the `interfaces` table of `makecompilerconstants`: the fourteen base types plus the
+twenty-nine registered by `objectblock`/`bothblock`/`optimizerblock`/`blockinterface` — composition,
+triggers, layout, optimizers; roster in `docs/FILEMAP.md` §4) or the **42** domquery commands from §1, and
+nothing else:
 
 | glyph line | compiles to | notes |
 |---|---|---|
@@ -157,7 +163,7 @@ compile-time refusal rather than a runtime mystery.
 
 1. Read `parser.js` in full (scanner → declaration builders → interfaces/`blockparams` → compiler table →
    triggers → optimizers grammar) so `wire` slots into the real registry rather than an imagined one.
-2. Read `docs/DOMQUERY-COMMANDS.md` and `docs/BLOCK-CONTRACTS.md` Parts A-E for the exact 40 command
+2. Read `docs/DOMQUERY-COMMANDS.md` and `docs/BLOCK-CONTRACTS.md` Parts A-E for the exact 42 command
    contracts and output type grammar to emit.
 3. Fix the stale doc surface discovered this pass: `ascilayout` → `asciilayout`; DEV-COMPILERS'
    `js/factory/*.js` paths (fnblock, blockcompilersblocks, blockcompilers, blockcompilerstriggers) point

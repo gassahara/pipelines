@@ -633,7 +633,7 @@ new, so a caller can distinguish "same layout, new measurement" from "layout ado
 > and its only consumers (the object binders and container surfaces) were retired the same day. Everything below is
 > a record of removed code, kept because `docs/DECISIONS.md` cites the settle-loop as the reason composition
 > publishes callables instead of handles. The surviving "arrange by measured content" service is `PANELDECIDE`
-> (§panelheuristics) reached through the `panelorganizer` optimizer type.
+> (§panelheuristics), reached by the `panelayout` command's `arrange` mode through `optimizertype('panelorganizer')`.
 
 **Surface**
 

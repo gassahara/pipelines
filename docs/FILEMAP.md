@@ -76,8 +76,8 @@ useful as *subjects*; the paths are not. The code was consolidated in `92543df` 
   and the animation-surface builder with its `<id>-host/-panel/-pane/-status/-backdrop` ids in
   `js/actors/renderactorhandlers.js`; and the `REFLECTIVE*` family in `js/factory/design.js`. Boards, plates and
   graphics are objects now: `docs/COMPOSITION.md`, `docs/ANIMATION-BLOCKS.md`. **Kept:** the panel *arrangement*
-  engine (`PANELDECIDE` and friends) behind the `panelayout` command and the `panelorganizer` optimizer, and the
-  motion grammar — layout services, not surfaces.
+  engine (`PANELDECIDE` and friends) reached by the `panelayout` command's `arrange` mode through the
+  `panelorganizer` optimizer, and the motion grammar — layout services, not surfaces.
 * **Never existed at those paths**: `js/frameworkblocks.js`, `js/context.js`, `js/actors/actorcore.js` (the plumbing
   is in `js/core.js`), `js/nodes/*`.
 * **Symbols documents invented**: `checkregistration`, `checkmanifesttypes`, `checkstateregistration` — boot runs

@@ -283,6 +283,49 @@ function composeprogram(options) {
         return { deadanim: [{ id: 'motionless', kind: 'animation', shape: 'element',
             element: inputs.pulse.element, motion: null }] };
     }, { inputs: ['pulse'], outputs: { deadanim: 'array' } }));
+    build = appendblock(build, makeblock('makeworkcell1', 'makecard', null, {
+        command: { properties: { objectname: 'cell1', id: 'workcellone' } },
+        inputs: [], outputs: { cell1: 'object', cell1id: 'string' }
+    }));
+    build = appendblock(build, makeblock('makeworkcell2', 'makecard', null, {
+        command: { properties: { objectname: 'cell2', id: 'workcelltwo' } },
+        inputs: [], outputs: { cell2: 'object', cell2id: 'string' }
+    }));
+    build = appendblock(build, makeblock('celltext1', 'maketext', null, {
+        command: { properties: { objectname: 'cellprose1', id: 'workcellonetext',
+            text: 'arrangement proof content: prose in the first work cell, long enough to be measured as text by the census' } },
+        inputs: [], outputs: { cellprose1: 'object', cellprose1id: 'string' }
+    }));
+    build = appendblock(build, makeblock('celltext2', 'maketext', null, {
+        command: { properties: { objectname: 'cellprose2', id: 'workcelltwotext',
+            text: 'arrangement proof content: prose in the second work cell, measured by the same census pass the engine ranks from' } },
+        inputs: [], outputs: { cellprose2: 'object', cellprose2id: 'string' }
+    }));
+    build = appendblock(build, makeblock('celltextlist1', 'fn', function (inputs) {
+        return { celltexts1: [inputs.cellprose1] };
+    }, { inputs: ['cellprose1'], outputs: { celltexts1: 'array' } }));
+    build = appendblock(build, makeblock('celltextlist2', 'fn', function (inputs) {
+        return { celltexts2: [inputs.cellprose2] };
+    }, { inputs: ['cellprose2'], outputs: { celltexts2: 'array' } }));
+    build = appendblock(build, makeblock('fillcell1', 'insertelement', null, {
+        command: { properties: { objectname: 'cellfill1', target: 'cell1', elements: 'celltexts1' } },
+        inputs: ['cell1', 'celltexts1'], outputs: { cellfill1: 'object' }
+    }));
+    build = appendblock(build, makeblock('fillcell2', 'insertelement', null, {
+        command: { properties: { objectname: 'cellfill2', target: 'cell2', elements: 'celltexts2' } },
+        inputs: ['cell2', 'celltexts2'], outputs: { cellfill2: 'object' }
+    }));
+    build = appendblock(build, makeblock('celllist', 'fn', function (inputs) {
+        return { cells: [inputs.cell1, inputs.cell2] };
+    }, { inputs: ['cell1', 'cell2'], outputs: { cells: 'array' } }));
+    build = appendblock(build, makeblock('insertcells', 'insertelement', null, {
+        command: { properties: { objectname: 'cellsinserted', target: 'board1', elements: 'cells' } },
+        inputs: ['board1', 'cells'], outputs: { cellsinserted: 'object' }
+    }));
+    build = appendblock(build, makeblock('arrangeworkbench', 'domquery', null, {
+        command: { COMMAND: 'panelayout', properties: { id: 'workbench', arrange: true, gap: 16 } },
+        inputs: [], outputs: { arrangement: 'object' }
+    }));
     p = appendstage(p, null, build);
 
     var reveal = makestage('reveal', { command: 'BOOT' });

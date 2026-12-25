@@ -65,14 +65,16 @@ make the count zero and the ring permanent, which is a worse page.
 ## A second example: `compose/`
 
 `docs/example/compose/` is the runnable proof of the composition kinds — a board, a card built detached and
-inserted, a title, label, input, select and button, and a modal opened, closed and dismissed by Escape. See
-`docs/COMPOSITION.md` §0 for what was observed.
+inserted, a title, label, input, select and button, a modal opened, closed and dismissed by Escape, animations
+started, patched and retired, writer markup sanitised at the actor, compiler refusals enumerated, and the
+`panelayout` **arrange** mode ranking two measured cells into a CSS grid. See `docs/COMPOSITION.md` §0 for what
+was observed.
 
 ## What this example deliberately leaves out
 
-* **Surfaces** (`panel`, `pane`, `modalpanel`, `modalform`): they have their own engine, and the one fact people
-  get wrong is that a modal host is written into `document.body`, a sibling of `#approot`. Read
-  **`docs/OBJECTS.md`** before using any of them.
+* **Surfaces** — retired 2026-12-25 with the kinds: `panel`, `pane`, `modalpanel`, `modalform` now refuse as
+  `unknown block type`, and their history is marked as such in **`docs/OBJECTS.md`**. Composition has no surface
+  to get wrong.
 * **`api` / `fetch`**: they need an HTTP target and, without `window.__API_CONFIG__`, refuse
   `AUTH_URL_ABSENT` (`docs/USER-APP-GUIDE.md` §11). `io` blocks are the descriptor-only path.
 * **`fnencapsulation`, refs, `deps`**: sharing devices. The framework offers them, `docs/PIPELINE-AUTHORING.md`
