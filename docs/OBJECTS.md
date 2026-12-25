@@ -212,10 +212,10 @@ and the scan also rejects `document.` access inside `fn`/`writer` bodies and the
 `TextEncoder`, `navigator`, `Intl`. Those belong in `io` blocks (not purity-scanned, one host
 operation each) or in `domquery` commands, never in an `fn` body.
 
-`escapehtml` **is** available, because escaping is not a host operation: it is a registered framework block
-(`js/core.js:2146`), so a `writer` body that composes markup escapes through the framework's own name instead of
-writing a helper of its own. It stringifies a number and returns `''` only for `null`, `undefined` and booleans
-(`js/core.js:56`). `docs/BLOCK-CONTRACTS.md` §FRAMEWORK BLOCKS lists everything registered.
+`escapehtml` is **not** available to a body: markup hygiene is not a body's job. The render actor normalises every
+markup string at its write seam (`WRITEHYGIENE`, `js/actors/renderactorhandlers.js`), so a `writer` body returns
+text and structure and the actor removes what must not render and escapes text on the way in. See
+`docs/COMPOSITION.md` §3 and `docs/BLOCK-CONTRACTS.md` §WRITER MODES.
 
 Because the scan is textual, **a body may not contain the substring `document.` or `.style` even in a comment or
 a string** — and a rule table whose rows use a `style` key must be built without reading `row.style` inside an

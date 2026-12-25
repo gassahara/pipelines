@@ -171,24 +171,34 @@ counting each trigger block), 2 files, 0 page errors. Read `pipelines/hello.js` 
 
 ## WRITER MODES
 
-`writer` has two arms, chosen by the `detached` attribute (`js/parser.js:3964`, compiler `:6146`+).
+`writer` has two arms, chosen by the `detached` attribute (`js/parser.js:3950`, compiler `:6135`).
 
 * **mounted (default)** — the result needs a place to go: `target = result.id || targetlabel || env.approot`
-  (`:6151`), the actor requires that element (`WITHELEMENTRETRY`), applies the transformer set and inserts
-  (`renderactorhandlers.js:507-521`), then the compiler proves the sentinel is in `#target` (`:6199-6211`).
+  (`:6173`), the actor requires that element (`WITHELEMENTRETRY`), normalises and transforms the markup
+  (`RENDERHANDLER_HTML`, `js/actors/renderactorhandlers.js:580`), inserts it, and the compiler then proves the
+  write by looking for the proof text inside the target (`:6221-6238`).
 * **detached** — the result names an object, not a destination. The behaviour still returns `{id, html}`;
   nothing resolves a target, `targetlabel` or `approot` is never consulted, and the compiler sends
-  `RENDERACTOR/WRITERDETACH` (`:6151-6172`). The actor parses the markup, applies the same writer transformer
-  set so renderers still run, stamps the **id onto the produced node** (`renderactorhandlers.js:790-800`),
-  keeps the hidden write proof inside the object, and returns a dom ref. The block publishes under the same
-  static output names an element block uses:
+  `RENDERACTOR/WRITERDETACH` (`:6150-6170`). The actor builds the node in isolation
+  (`RENDERHANDLER_WRITERDETACH`, `js/actors/renderactorhandlers.js:604`), stamps the **id onto the produced node**,
+  keeps the hidden write proof inside the object, and returns a dom ref. The block publishes the same envelope an
+  element block publishes, under the same static output names:
 
 ```
-outputs: { objectname: 'object', objectname + 'id': 'string' }
-value:   { id: 'skychart', element: <dom ref>, kind: 'writer' }
+outputs: { objectname: 'object', objectname + 'id': 'string', objectname + 'html': 'string' }
+value:   { id: 'skychart', html: '<figure>…', element: <dom ref>, kind: 'writer', shape: 'written' }
 ```
 
-  A container attaches it with `insertelement` (`docs/COMPOSITION.md` §4), which accepts built objects and
-  written objects alike; re-writing a datum re-attaches under the same id and replaces the previous object
-  instead of adding a second one. Verified on `docs/example/compose/`: a `<figure>` with an svg inside, id
-  stamped by the actor, present in the card and never in `document.body` before insertion.
+* **Markup hygiene is the actor's, on both arms.** `WRITEHYGIENE` (`:552`) runs on every markup string the actor
+  renders: it parses the string, removes `script`, `style`, `iframe`, `object`, `embed`, `link`, `meta`, `base`,
+  `form` and `title` elements, strips every `on*` attribute and any `javascript:`/`data:text/html` value on a
+  URL-bearing attribute, and returns the re-serialised result. `WRITEPROOF` (`:560`) builds the hidden proof span
+  by assigning `textContent`, and `WRITERENDERSOURCE` (`:571`) runs the writer transformer set over the clean
+  markup. A `writer` body therefore never escapes and never names an escape helper: it returns text and structure,
+  the actor decides what may render. Verified on `docs/example/compose/`: a body emitting
+  `<i>dust</i> & "salt" <script>no</script>` lands as text with no `script` element in the document.
+
+A container attaches a written object with `insertelement` (`docs/COMPOSITION.md` §4), which accepts built objects
+and written objects alike; re-writing a datum re-attaches under the same id and replaces the previous object
+instead of adding a second one. Ids come from the object: the actor stamps `id`, the block publishes `<name>id`,
+and nothing rebuilds an id by string.

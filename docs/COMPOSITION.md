@@ -170,12 +170,15 @@ Rules that follow from the law:
 * **The object is a built node, not a recipe.** `element` holds the detached node the actor built from `html`
   (`ELEMENTBUILD` → `RENDERHANDLER_ELEMENTBUILD`), with the id stamped by the actor. An element block and a
   detached writer therefore publish the *same* envelope, differing only in `kind`.
-* **Escaping.** An element block never concatenates a value into markup: the framework projects the declared
-  arguments and escapes them in `COMPMARKUP`/`COMTESCAPE` (`js/actors/composition.js`), on the way to the build
-  message. A `writer` body *does* author markup, so it escapes through the framework's own registered name
-  `escapehtml` (`js/core.js:56`, registered at `:2143`): it is in the analyzer whitelist because it is a
-  registered framework block, it maps `& < > ' "` and stringifies a number rather than returning `''`. Writing a
-  second `escape` inside a body is the body-local helper the law forbids.
+* **Markup hygiene belongs to the render actor, not to the body.** An element block never concatenates a value
+  into markup: the framework projects its declared arguments in `COMPMARKUP`, and values become text or attributes
+  there. A `writer` body authors markup and returns `{id, html}` without escaping anything, because every string
+  reaching the DOM passes through `WRITEHYGIENE` (`js/actors/renderactorhandlers.js`) at the actor's write seam —
+  on `HTML`, on `WRITERDETACH` and on `ELEMENTBUILD`. That step parses the string, removes elements and attributes
+  that must not render (`script`, `style`, `iframe`, `object`, `embed`, `link`, `meta`, `base`, `form`, `title`, any
+  `on*` attribute, and `javascript:` or `data:text/html` in a URL-bearing attribute) and hands the document the
+  re-serialised result, so text that was authored as text stays text. Escaping is therefore not a name a body
+  reaches for, and a body that defines its own `esc` is the body-local helper the law forbids.
 * **Arguments name chain values.** `target`, `elements`, `for`, `text`, `options` and the rest must be a literal
   or the name of a block output (`COMPNAMESVALUE`): a literal object where a container is expected is refused at
   compile, because an object the pipeline did not produce cannot carry a built node.

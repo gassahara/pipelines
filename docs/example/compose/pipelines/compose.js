@@ -209,7 +209,10 @@ function composeprogram(options) {
     build = appendblock(build, makeblock('wescape', 'writer', function (inputs) {
         return {
             id: 'escapetest',
-            html: '<p aria-label="escaped">' + escapehtml(inputs.hostile) + '</p>'
+            html: '<p aria-label="raw datum">' + inputs.hostile
+                + '<a href="javascript:history.go(0)" onclick="steal()" onerror="steal()">link</a>'
+                + '<script src="gone.js"></script><style>p{color:red}</style><iframe src="gone"></iframe>'
+                + '<b>kept</b></p>'
         };
     }, {
         objectname: 'escapeobject',

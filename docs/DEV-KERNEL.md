@@ -333,10 +333,11 @@ and no hardcoded URL (`:83-90`). It returns a frozen object every call — no ca
 The api debug switch is domain-neutral: `apidebugenabled` (`:18-30`) reads `window.__FRAMEWORK_DEBUG__`,
 `window.__FRAMEWORK_DEBUG_CALLSITES__` and `window.__FRAMEWORK_DEBUG_ENDPOINTS__`; no KIS-prefixed key is read.
 
-*html.* `escapehtml(value)` (now `js/core.js:56`) maps `& < > ' "` to `&amp; &lt; &gt; &#39; &quot;` per
-character, through `escaperun` (`js/core.js:63`). A number is stringified (so `escapehtml(42)` is `'42'`), and
-`null`, `undefined` and booleans give `''` — it has nothing to escape. It is registered as a framework block
-(`js/core.js:2143`), which is what lets a `writer` body name it instead of writing its own helper. `markdowntohtml(md)` (`:146-173`) escapes first
+*html.* `escapehtml(str)` (`js/core.js:56`) returns `''` for a non-string and otherwise maps `& < > ' "` to
+`&amp; &lt; &gt; &#39; &quot;` per character (`:58-64`). It is a framework-internal function — the debug overlay
+(`:1815+`), `markdowntohtml` and the writer proof path call it. It is **not** a registered framework block and no
+consumer body names it: markup hygiene lives at the render actor's write seam (`docs/BLOCK-CONTRACTS.md` §WRITER
+MODES), so a body neither escapes nor defines an escape helper. `markdowntohtml(md)` (`:146-173`) escapes first
 (`:148`) — so markup in the input can never become tags — then splits on newlines, maps each line through
 `parseline` and `formatinlinetext` (`:150-152`), groups lines into blank-line-separated blocks (`:153-161`), and
 emits a heading block verbatim, a `<ul>` when the first line is an `<li>`, else a `<p>` with `<br>` joins
@@ -379,8 +380,7 @@ js/utils.js:237   [createnodefromtemplate] Document object not available; provid
 with no schema, or with no `validate` global present, the value is returned unchecked. `js/utils.js:237` fires when
 neither an explicit `doc` nor an ambient `document` exists or the ambient one lacks `createElement` (`:236`).
 
-Every other failure path is a return, not a throw: `escapehtml` gives `''` for `null`/`undefined`/booleans
-(`js/core.js:57`), `markdowntohtml` and
+Every other failure path is a return, not a throw: `escapehtml` gives `''` (`:57`), `markdowntohtml` and
 `formataitext` give `''` for falsy input (`:147`, `:176`), `resolvepath` gives `source` (`:186`) or `null` (`:190`),
 `getproperty`/`getfunction` give `nothing()` (`:213`, `:220`), `createnodefromtemplate` gives `nothing()` for a falsy
 template (`:233`), `deepmerge` gives `source` (`:2-3`). Postcondition for the two maybe-returning readers: a value
