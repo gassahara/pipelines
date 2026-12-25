@@ -13,6 +13,16 @@ the heading count: eight `###` sections, one per `src`, in manifest order.
 Message literals are quoted with the interpolation site written `<name>`; every one carries the line that raises
 it. Every other claim carries `path:line` as well.
 
+
+> **Path note (2026-12-25).** This document cites a source layout this checkout does not have:
+> `js/factory/blockcompilers*.js`, `js/factory/fnblock.js`, `js/factory/pipeline*.js`, `js/typesystem.js`,
+> `js/evalstack.js`, `js/actors/renderactorprimitives.js`, `js/utils.js`. The code was consolidated into
+> `js/parser.js`, `js/core.js`, `js/factory/design.js`, `js/factory/ascii.js` and `js/actors/*`.
+> Use **`docs/FILEMAP.md`** §2 for the current home of any symbol cited below; §3 lists the names that were
+> never implemented. Actor names are cited as files in the DEV-ACTORS-* documents
+> (`js/actors/actorcore.js`, `executionactor.js`, `worldmapactor.js`, `renderactorhandlerio.js`, …): those
+> files do not exist either — the ten actors are mapped in **`docs/FILEMAP.md` §2b**. Symbol names in this
+> document are trustworthy, paths and line numbers are not.
 ## One script, one symbol table
 
 Six of the eight rows declare `source: 'factory/blockcompiler.js'` — `js/bootloader.js:283`, `:292`, `:297`,
@@ -724,4 +734,4 @@ mistake "no theory" for "a theory that scored nothing".
 
 ### Trigger block types (P1–P9)
 
-Five block types are registered by extension rather than by the base table: `triggerelement` (`sourceid` non-empty string, `event` in `click|input|change|hover|mouseexit`), `triggerwindow` (`event` in `resize|orientationchange|popstate|hashchange`), `triggerlocation` (no attrs), `triggerviewport` (`minwidthdelta` default 8, `minheightdelta` default 0, both finite >= 0) and `triggertime` (`delay` finite > 0, `repeat` default false). Each has a 4-argument compiler in `js/factory/blockcompilerstriggers.js` returning a frozen trigger value; `registerblockcompilerextension` is called ten times (five `blocktypes`, five `compilers`) in that file, which provides eleven globals and whose manifest row is `js/bootloader.js:336-343`. `control.trigger` is a block value; legacy `{sourceid, event}` control remains accepted. Variant `validateeventstage` accepts block-trigger controls with known type and `validateblocktype` admits the five type names (`js/typesystem.js:325,380-402`).
+Six trigger types plus the container, animation, layout, ascii, legibility, optimizer and `writerapply` types are registered by extension (`blockinterface`, `js/parser.js:1587`) rather than by the base table: `triggerelement` (`sourceid` non-empty string, `event` in `click|input|change|hover|mouseexit`), `triggerwindow` (`event` in `resize|orientationchange|popstate|hashchange`), `triggerlocation` (no attrs), `triggerviewport` (`minwidthdelta` default 8, `minheightdelta` default 0, both finite >= 0) and `triggertime` (`delay` finite > 0, `repeat` default false). Each has a 4-argument compiler in `js/factory/blockcompilerstriggers.js` returning a frozen trigger value; `registerblockcompilerextension` is called ten times (five `blocktypes`, five `compilers`) in that file, which provides eleven globals and whose manifest row is `js/bootloader.js:336-343`. `control.trigger` is a block value; legacy `{sourceid, event}` control remains accepted. Variant `validateeventstage` accepts block-trigger controls with known type and `validateblocktype` admits the five type names (`js/typesystem.js:325,380-402`).

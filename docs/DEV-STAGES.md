@@ -5,11 +5,21 @@ Authority: `js/factory/pipelineorchestration.js`, `js/factory/blockcompilerstrig
 `js/actors/renderactorhandlerio.js`, `js/actors/renderactorprimitives.js`, `js/actors/hypervisoractor.js`,
 `js/typesystem.js`, `js/bootloader.js`.
 
-This document is the full developer reference for stages and the five trigger block types added by P1–P9 of
+This document is the full developer reference for stages and the six trigger block types added by P1–P9 of
 `ANALYSIS.md` (frozen cycle `ANALYSIS_stage-triggers`).
 
 ---
 
+
+> **Path note (2026-12-25).** This document cites a source layout this checkout does not have:
+> `js/factory/blockcompilers*.js`, `js/factory/fnblock.js`, `js/factory/pipeline*.js`, `js/typesystem.js`,
+> `js/evalstack.js`, `js/actors/renderactorprimitives.js`, `js/utils.js`. The code was consolidated into
+> `js/parser.js`, `js/core.js`, `js/factory/design.js`, `js/factory/ascii.js` and `js/actors/*`.
+> Use **`docs/FILEMAP.md`** §2 for the current home of any symbol cited below; §3 lists the names that were
+> never implemented. Actor names are cited as files in the DEV-ACTORS-* documents
+> (`js/actors/actorcore.js`, `executionactor.js`, `worldmapactor.js`, `renderactorhandlerio.js`, …): those
+> files do not exist either — the ten actors are mapped in **`docs/FILEMAP.md` §2b**. Symbol names in this
+> document are trustworthy, paths and line numbers are not.
 ## 1 STAGE MODEL AND DISPATCH
 
 **Surface.** `makestage(id, control)` returns `{ element: 'STAGE', id, control, elements: [], token }`
@@ -210,8 +220,11 @@ env copy: `TRIGGERFIRE` reads the world map at fire time.
 - Validator surface: `validateeventstage` accepts `control.trigger` block values with a known trigger type, reports
   `EVENT stage "<id>" control.trigger must be a block value` or `EVENT stage "<id>" control.trigger has unknown trigger
   block type: <type>`, and keeps the legacy `requires control.sourceid (non-empty string)` /
-  `requires control.event (non-empty string)` messages when `trigger` is absent (`js/typesystem.js:381-403`).
-  `validateblocktype` admits the five type names (`js/typesystem.js:324-327`).
+  `requires control.event (non-empty string)` messages when `trigger` is absent. The actual refusals are
+  `[compileblock] unknown block type "<type>" in block "<id>" — known types: <list>`
+  (`js/parser.js:4043`) and, per kind, `[trigger:<kind>] <reason>` with
+  `diagnostic {KIND:'trigger-invalid', TRIGGERKIND:<kind>}` (`TRIGGERFAIL`, `js/parser.js:7085-7089`);
+  there is no `validateblocktype` and no `js/typesystem.js` (`docs/FILEMAP.md` §3).
 - Boundaries: `history.pushState` / `replaceState` fire neither `popstate` nor `hashchange`; a `triggerlocation` fires
   only on the two observable events. `triggerviewport` with the default `minheightdelta: 0` fires on every resize
   because `|Δh| >= 0` holds for any height delta including zero; set an explicit threshold when gating on height.

@@ -1,5 +1,15 @@
 # BLOCK-DISCIPLINE
 
+
+> **Path note (2026-12-25).** This document cites a source layout this checkout does not have:
+> `js/factory/blockcompilers*.js`, `js/factory/fnblock.js`, `js/factory/pipeline*.js`, `js/typesystem.js`,
+> `js/evalstack.js`, `js/actors/renderactorprimitives.js`, `js/utils.js`. The code was consolidated into
+> `js/parser.js`, `js/core.js`, `js/factory/design.js`, `js/factory/ascii.js` and `js/actors/*`.
+> Use **`docs/FILEMAP.md`** §2 for the current home of any symbol cited below; §3 lists the names that were
+> never implemented. Actor names are cited as files in the DEV-ACTORS-* documents
+> (`js/actors/actorcore.js`, `executionactor.js`, `worldmapactor.js`, `renderactorhandlerio.js`, …): those
+> files do not exist either — the ten actors are mapped in **`docs/FILEMAP.md` §2b**. Symbol names in this
+> document are trustworthy, paths and line numbers are not.
 ## makeblock
 
 `makeblock(id, type, behaviour, attrs)`; `attrs` are the block attrs (inputs, outputs,
@@ -8,8 +18,8 @@ allowundefinedinputs, targetlabel, replace, command, ...). Property keys are low
 ## Invocation arms
 
 - fn / writer / canonical: behaviour (inputs, deps, properties); fn returns an object carrier
-  (keyed {key: value} for primitives; single object output may be the object, wrapped by
-  pipelinecompilers.js:403-406); writer returns {id, html}.
+  (keyed {key: value} for primitives; a single object output may be the object, wrapped by
+  `wrapblockresult`, `js/parser.js:5656`); writer returns {id, html}.
 - io: behaviour `(inputs, env)`; one impure host operation; single output returns bare value.
 - domquery: `command: {COMMAND: '<DOMQUERYCOMMANDS key>', properties: {...}}`; properties must
   be a subset of that command's BLOCKPROPS; string values resolve from declared inputs or
@@ -19,17 +29,24 @@ allowundefinedinputs, targetlabel, replace, command, ...). Property keys are low
 
 ## Block type is not a command
 
-Block types: fn, io, writer, canonical, domquery, api, fetch, wait, loader, crypto,
-captureerror, theory, assertion, fnencapsulation, panel, pane, modalpanel,
-modalform, paneanimation, modalanimation, animationupdate, asciilayout, layoutrectify,
-legibilityaudit. DOMQUERYCOMMANDS keys: gethtml, getvalue, getstyle, getposition, getlayout,
-sethtml, setposition, setstyle, setvalue, setlayout, toggleclass, property, getviewport,
-getscreen, matchmedia, getelements, checkoverflow, checkspacing, checkoverlap,
+Block types, as registered (union of `createblockcompilerconstants`, `js/parser.js:6767`, and the
+`blockinterface`/`objectblock`/`bothblock`/`optimizerblock` calls — full list with lines in `docs/FILEMAP.md` §4):
+fn, io, writer, canonical, domquery, api, fetch, wait, loader, crypto, executionquery, captureerror, theory,
+assertion, fnencapsulation, triggerelement, triggerwindow, triggerlocation, triggerviewport, triggertime,
+triggervalue, panel, pane, modalpanel, modalform, paneanimation, modalanimation, animationupdate,
+legibilityaudit, layoutrectify, styler, layout, styleoptimize, layoutoptimize, writerapply, asciilayout, relayout.
+DOMQUERYCOMMANDS keys, all 41 (`js/actors/renderactors.js:5-47`): gethtml, getvalue, getstyle, getposition,
+getlayout, sethtml, setposition, setstyle, setvalue, setlayout, toggleclass, property, getviewport,
+getscreen, matchmedia, getelements, getelement, checkoverflow, checkspacing, checkoverlap,
 checkscrollability, checkcontrolledoverlay, correctoverflow, correctspacing, correctoverlap,
 correctscrollability, correctcontrolledoverlay, rewritestyleattrs, consolidatestyles,
 panelayout, palettegenerate, optimizecontrast, optimizeharmony, optimizetextvisibility,
 optimizebuttonvisibility, verifycontrast, verifytextvisibility, verifybuttonvisibility,
 verifyharmony, checkfocusvisibility, relayout.
+
+Note the two name collisions: `relayout` is both a command (element re-fit, `js/actors/renderactor.js:584-597`)
+and a block type (ASCII sheet replay, `js/parser.js:8802`); `asciilayout` is a block type and has no command of
+the same name.
 
 Refusals: `[DOMQUERY] block "<id>" unknown COMMAND: <cmd>`;
 `[DOMQUERY] block "<id>" command "<cmd>" rejects property "<prop>"; accepted: <list>`.
@@ -43,8 +60,8 @@ count and returns a Promise of the returns-keyed object.
 ## OUTPUT TYPE RULES
 
 Type specs are `name` with optional trailing `?` (docs/BLOCK-CONTRACTS.md Part A). Per arm:
-- fn: declared outputs; returns object carrier (CCC default object rule on fn:<id>,
-  evalstack.js:119-125; carrier rule pipelinecompilers.js:389-413); type specs declarative.
+- fn: declared outputs; returns object carrier (CCC default object rule armed on `fn:<id>` —
+  `applyccc` `js/core.js:637`, `callwithstack` `:666`; carrier rule `js/parser.js:3878`); type specs declarative.
 - io: one output returns bare value, many keyed; outputs declarative; one host operation.
 - writer: returns `{id, html}`; outputs map optional/declarative.
 - fnencapsulation: `returns` map is enforced by mapoutputs at every capsule call; null or

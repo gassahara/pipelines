@@ -5,6 +5,16 @@ Pipeline authoring builds declarative stage/block values (`pipeline`, `makestage
 (`js/factory/blockcompiler.js`), which resolves deps/contract, invokes the type compiler and returns
 the executable function.
 
+
+> **Path note (2026-12-25).** This document cites a source layout this checkout does not have:
+> `js/factory/blockcompilers*.js`, `js/factory/fnblock.js`, `js/factory/pipeline*.js`, `js/typesystem.js`,
+> `js/evalstack.js`, `js/actors/renderactorprimitives.js`, `js/utils.js`. The code was consolidated into
+> `js/parser.js`, `js/core.js`, `js/factory/design.js`, `js/factory/ascii.js` and `js/actors/*`.
+> Use **`docs/FILEMAP.md`** §2 for the current home of any symbol cited below; §3 lists the names that were
+> never implemented. Actor names are cited as files in the DEV-ACTORS-* documents
+> (`js/actors/actorcore.js`, `executionactor.js`, `worldmapactor.js`, `renderactorhandlerio.js`, …): those
+> files do not exist either — the ten actors are mapped in **`docs/FILEMAP.md` §2b**. Symbol names in this
+> document are trustworthy, paths and line numbers are not.
 ## compileblock seam
 
 Compilers have the four-argument shape `(MERGED, ID, SIG, INHERITED)` and return a raw inner function

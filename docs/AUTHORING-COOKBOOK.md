@@ -5,38 +5,54 @@ Every example below is built only from symbols that exist in this tree — `pipe
 There are no classes and no modules. A pipeline is a plain object (`js/factory/pipelinecompilers.js`, `pipeline`), a stage is a plain object (`makestage`), a block is a plain object (`makeblock`).
 
 > **Consumer vs FRAMEWORK Boundary (Read First):**
-> Application authors (**consumers**) interact with FRAMEWORK **exclusively** through the declarative block-compiler constructs (`pipeline`, `makestage`, `makeblock`, `makepipelineelement`, `makecontract`, `makecaptureerror`, `makelib`, `makeprogram`, `append*`, `run`, `compile`) plus the host boot entrypoints (`bootpipeline`, `appinitmailboxconfig`, `STARTWORLDMAPACTOR`).
+> Application authors (**consumers**) interact with FRAMEWORK **exclusively** through the declarative block-compiler constructs (`pipeline`, `makestage`, `makeblock`, `makepipelineelement`, `makecontract`, `makecaptureerror`, `makelib`, `makeprogram`, `append*`, `run`, `compile` — `js/parser.js:3611`, `:3429`, `:3571`, `:3604`, `:49`, `:5673`, `:3421`, `:3425`, `:3670`/`:3728`/`:3738`, `:5506`, `:5521`) plus the host boot entrypoints (`bootapplication` = `boot`, `js/bootloader.js:1554`/`:1602`; `bootpipeline` `:1285`; `bootloadermailboxconfig` `js/parser.js:45`; `STARTWORLDMAPACTOR` `js/actors/runtimeactors.js:155`).
 > Consumers **never** call or access FRAMEWORK internals (actors, mailbox tags, `SENDINSTRUCTION`, `EVALSTACK`, registries, or raw DOM primitives). Everything marked **`[FRAMEWORK internal]`** below explains what the runtime does under the hood so you understand why contracts and error messages behave as they do — not APIs for your application to call.
 
 ---
 
+
+> **Path note (2026-12-25).** This document cites a source layout this checkout does not have:
+> `js/factory/blockcompilers*.js`, `js/factory/fnblock.js`, `js/factory/pipeline*.js`, `js/typesystem.js`,
+> `js/evalstack.js`, `js/actors/renderactorprimitives.js`, `js/utils.js`. The code was consolidated into
+> `js/parser.js`, `js/core.js`, `js/factory/design.js`, `js/factory/ascii.js` and `js/actors/*`.
+> Use **`docs/FILEMAP.md`** §2 for the current home of any symbol cited below; §3 lists the names that were
+> never implemented. Actor names are cited as files in the DEV-ACTORS-* documents
+> (`js/actors/actorcore.js`, `executionactor.js`, `worldmapactor.js`, `renderactorhandlerio.js`, …): those
+> files do not exist either — the ten actors are mapped in **`docs/FILEMAP.md` §2b**. Symbol names in this
+> document are trustworthy, paths and line numbers are not.
 ## 0 FROM AN EMPTY PAGE — THE BOOT HANDSHAKE
 
 Booting splits cleanly between what **you (the consumer)** provide on the host side and what **FRAMEWORK** executes internally:
 
 ```html
-<!-- [Consumer — Host Page] -->
+<!-- [Consumer — Host Page] — this is docs/example/index.html verbatim -->
+<div id="bootloader">loading the framework</div>
 <div id="approot"></div>
 <script src="<framework-base>/js/bootloader.js"></script>
 <script>
   bootapplication({
-    rootpipelinefile: 'pipelines/astro.js',
-    rootpipelineinitname: 'astroprogram',
-    rootpipelineprobename: 'astroprobe',
+    rootpipelinefile: 'pipelines/hello.js',
+    rootpipelineinitname: 'helloprogram',
+    rootpipelineprobename: 'helloprobe',
     frontmodules: [
-      { src: 'pipelines/astroview.js', testname: 'astroview' },
-      { src: 'pipelines/astroanim.js', testname: 'astroanim' }
+      { src: 'pipelines/hellostyle.js', testname: 'hellostyle' }
     ],
-    label: 'astro frontend'
+    label: 'example app'
   }, function (result) { if (!result || result.ok !== true) { console.error('[boot] ' + String((result && result.error) || 'unknown')); } });
 </script>
 ```
+
+The descriptor may sit inline as above or in a script of the application's choosing; the framework only requires
+that it runs after `bootloader.js` has defined `bootapplication` (`js/bootloader.js:1602`). Names, file layout and
+how many front modules an application splits into belong to the application.
 
 ### What the consumer provides and invokes
 
 - **Host Page (`index.html`, `[Consumer]`):**
   - Provides a mount element (conventionally `#approot`).
-  - Loads `<framework-base>/js/bootloader.js` and calls the inline `bootapplication(config, ondone)` descriptor directly; the astro and kitchen hosts have no `appinit.js` file and no `window.pipelinesbase` assignment.
+  - Loads `<framework-base>/js/bootloader.js` and calls `bootapplication(config, ondone)` (`js/bootloader.js:1554`,
+    aliased `:1602`). Nothing else is required of the page: no separate bootstrap file, no
+    `window.pipelinesbase` assignment (that global only re-points the framework base, `:1276-1280`).
 - **Inline Boot (`bootapplication`, `[Consumer]`):**
   - Passes root file, init/probe names, frontmodules roster, label and optional lowercase `apiconfig`; `bootapplication` internally runs `bootpipeline`, mailbox layering, front-module witnesses, root program load and invocation with `{autorun, baseenv, frontendbase, strictrefonly, roster}`; the second argument `ondone(result)` receives `{ok, phase, failures, loaded, manifestdrift, appresult, error}`.
 - **Application Program (`[Consumer]`):**
@@ -97,15 +113,15 @@ var compose = makeblock('composeLabel', 'fn', function (inputs) {
 **What you must obey (Consumer):**
 - **Return a plain object, not a scalar or array.** `[FRAMEWORK internal]` `callwithstack` (`js/evalstack.js`) enforces a `resultrule` on `'fn:'` calls requiring `v != null && typeof v === 'object' && !Array.isArray(v)`, throwing `[CCC:TYPEVIOLATION] return value failed type check` before the element seam runs.
 - **Declare `inputs` as an array, `outputs` as a plain object, and `deps` (if used) as an array** (`[FN_CONTRACT]` in `js/factory/blockcompilers.js`, `buildblockproperties`).
-- **No free identifiers, `this`, or DOM/style access.** `[FRAMEWORK internal]` `analyzefnblock` (`js/factory/fnblock.js`) parses `fn.toString()` via `parsesource` (`js/factory/parser.js`) and rejects any free variable not in `deps`, `inputs`, host builtins, or `frameworkblockids()`. Because `createblockanalyzers` scans the raw source text for `document.` and `containsstyleaccess`, never write `document.` or `.style` even inside a comment in an `fn` or `writer` body. Source text is capped at `fnmaxsourcechars` (`50000`, `js/factory/mailboxconfig.js`). A helper a block needs travels as a declared input (see `inputs.writemonitorwidget` in a kitchen pipeline) or is written inline in the block's own body — never as a closure over authoring-time variables and never as a call to a function defined outside the block. The same discipline covers trigger `condition` functions, which the gate does not check: write them as literal function expressions whose keys and paths are literals in the body.
+- **No free identifiers, `this`, or DOM/style access.** `[FRAMEWORK internal]` `analyzefnblock` (`js/parser.js:2045`) parses `fn.toString()` via `parsesource` (`js/parser.js:1517`) and rejects any free variable not in `deps`, `inputs`, the builtin list (`:2112`) or `frameworkblockids()` (`:2115-2117`). Because `createblockanalyzers` (`:2148`) scans the raw source text for `document.` and `containsstyleaccess` (`:1740`), never write `document.` or `.style` even inside a comment in an `fn` or `writer` body. Source text is capped at `fnmaxsourcechars` (50000, `js/parser.js:47`, checked at `:2055`). A helper a block needs travels as a declared input — some block produced it — or is written inline in the block's own body; never as a closure over authoring-time variables and never as a call to a function defined outside the block. The same discipline covers trigger `condition` functions, which the gate does not check: write them as literal function expressions whose keys and paths are literals in the body.
 - **Inputs must be defined before the block runs,** else `[BLOCK_INPUT_UNDEFINED]` is thrown unless you set `allowundefinedinputs: true` (`assertdefinedinputs`, `js/factory/fnblock.js`).
-- **`strictinputs: true` checks `properties.inputs.<key>`, not `inputs.<key>`.** `[FRAMEWORK internal]` `analyzeinputusage` (`js/factory/fnblock.js`) scans for `properties.inputs.<name>` reads; enabling `strictinputs: true` while reading the first parameter `inputs.first` triggers `[FN_INPUT_UNUSED]`.
+- **`strictinputs: true` checks `properties.inputs.<key>`, not `inputs.<key>`.** `[FRAMEWORK internal]` `analyzeinputusage` (`js/parser.js:2037`, message at `:2129`) scans for `properties.inputs.<name>` reads; enabling `strictinputs: true` while reading the first parameter `inputs.first` triggers `[FN_INPUT_UNUSED]`.
 - **Type vocabulary** (enforced at Seam B): `'string'`, `'number'`, `'boolean'`, `'object'` (non-null, non-array), `'array'`, `'any'`, and any of these with a trailing `?`.
-- **Framework signature primitives:** `yjnodekind`, `yjtagof`, `yjattrsof`, `yjtextof`, `yjsubnodes` (`js/frameworkblocks.js`) are registered with `fn: null` — they are pure helper functions and type signatures, not standalone runnable blocks.
+- **Framework signature primitives:** `yjnodekind`, `yjtagof`, `yjattrsof`, `yjtextof`, `yjsubnodes` (`js/core.js:2114-2138`, registered through `registerframeworkblock`/`frameworkblockfn` `:2104` and advertised by the `core.js` manifest row) are registered with `fn: null` — they are pure helper functions and type signatures, not standalone runnable blocks.
 
 **How FRAMEWORK projects your return value (`[FRAMEWORK internal]`):**
-- **Seam A (block inside a stage, `createpersistentelementwrapper` in `js/factory/pipelinecompilers.js`):** keeps only declared keys that are present on the returned object (`carriershape[k] !== undefined`), wraps a single declared output if absent on an object carrier (`wrapblockresult`), and calls `mapoutputs(carriershape, demandkeys)` *without* `outputtypes` — so undeclared keys are dropped and type specs are not checked at Seam A.
-- **Seam B (nested `PIPELINE` element, `processpipelineelement` in `js/factory/pipelineorchestration.js`):** calls `mapoutputs(wrapped, Object.keys(el.outputs || {}), el.outputs)` with the type map, checking every non-optional key for presence and type.
+- **Seam A (block inside a stage, `createpersistentelementwrapper`, `js/parser.js:3815`):** keeps only declared keys that are present on the returned object (`carriershape[k] !== undefined`), wraps a single declared output if absent on an object carrier (`wrapblockresult`), and calls `mapoutputs(carriershape, demandkeys)` *without* `outputtypes` — so undeclared keys are dropped and type specs are not checked at Seam A.
+- **Seam B (nested `PIPELINE` element, `processpipelineelement`, `js/parser.js:5030`):** calls `mapoutputs(wrapped, Object.keys(el.outputs || {}), el.outputs)` with the type map, checking every non-optional key for presence and type.
 
 ---
 
@@ -269,7 +285,7 @@ All remaining consumer-facing block types (`js/factory/blockcompiler.js`, `js/fa
   - `command.properties` takes one of `id:`, `value:`, `fn:`, plus `options: { profile: 'aa' | 'aaa' | 'compound' }` and `correct`. Outputs `auditid`, `auditobject`, `auditreport`.
 - **`layoutrectify`** (`js/factory/blockcompilerslayout.js`):
   - `command.properties` takes one of `id:` or `value:`, plus `rules`. Outputs `rectifiedid`, `rectifiedobject`, `rectifiedcontext`, `rectifiedrelations`, `rectifiedreport`.
-  - The `rules` object is validated by `layoutrules` (`js/actors/renderactorhandlerlayout.js`); every field is optional and omitted fields take `LAYOUTRULEDEFAULTS`:
+  - The `rules` object is validated by `layoutrules` (`js/actors/layoutengine.js`, used from `js/actors/drawing.js:310`); every field is optional and omitted fields take `LAYOUTRULEDEFAULTS`:
     - `minwidth`, `minheight`, `maxwidth`, `maxheight`, `gap`: non-negative numbers (defaults `0, 0, Infinity, Infinity, 0`); `minwidth <= maxwidth`, `minheight <= maxheight`.
     - `overlap`: the enum string `'ban'` or `'allow'` (default `'ban'`) — a boolean is rejected with `RULES_INVALID: overlap must be "ban" or "allow"`.
     - `overlapallow`: array of element ids exempt from the overlap ban (default `[]`).
@@ -485,10 +501,10 @@ Common fields: `KIND`, `TYPE`, `TIMESTAMP`.
 
 **What FRAMEWORK owns (`[FRAMEWORK internal]`):**
 - `js/factory/blockcompilerstriggers.js` compiles trigger blocks purely into frozen `TRIGGER` specs.
-- `RENDERACTOR` (`js/actors/renderactorevents.js`, `js/actors/renderactorhandlerio.js`) owns all `document`, `window`, element, and `setTimeout` listeners, keyed by `PIPELINEID + '\u0000' + STAGEID + '\u0000' + BLOCKID` (re-registering replaces the prior record; one-shot `triggertime` timers auto-remove after firing; `RENDERACTOR` also exposes `UNREGISTERTRIGGER` at the actor/host level for explicit cancellation).
+- `RENDERACTOR` / `EVENTACTOR` (trigger listening and watches live in `js/actors/renderactors.js`: `ENSUREEVENTOBSERVER` `:386`, element registration `:498-542`, window/location/viewport listeners `:353-371`, watches `:601-710`; the DOM verbs are in `js/actors/renderactorhandlers.js`) owns all `document`, `window`, element, and `setTimeout` listeners, keyed by `PIPELINEID + '\u0000' + STAGEID + '\u0000' + BLOCKID` (re-registering replaces the prior record; one-shot `triggertime` timers auto-remove after firing; `RENDERACTOR` also exposes `UNREGISTERTRIGGER` at the actor/host level for explicit cancellation).
 - Every fire sends `EVENTTRIGGERED` to `HYPERVISORACTOR` (`js/actors/drawing.js`), which runs the stage on a shallow copy of the **pipeline's env slot** (`ISOLATEDENV`, read at fire time) with `triggerevent` attached — the trigger record holds no env copy, so the fired stage sees prior pipeline writes; the walk's own writes are published back to the pipeline slot when it settles.
 - `triggervalue` monitors are owned by `EVENTACTOR` (`js/actors/renderactors.js` `REGISTERVARIABLEMONITOR`): the record is armed only when the trigger registers (no boot timer), each tick is a `setTimeout` task that reads the world snapshot `WORLDMAPACTOR` pushes to registered observers (requested once by `OBSERVE` message at first registration) and evaluates `condition` against the pipeline's env slot, and `timeout` cancels the monitor.
-- Layout triggers (`RENDERRELAYOUTAFTER` / `RENDERRELAYOUTWATCH` in `js/actors/renderactorrelayout.js`) are a separate `RENDERACTOR` internal mechanism and do not fire pipeline `EVENT` stages.
+- Layout triggers (`RENDERRELAYOUTAFTER` `js/actors/renderactor.js:543` and `RENDERRELAYOUTWATCH` `:562`) are a separate `RENDERACTOR` internal mechanism and do not fire pipeline `EVENT` stages.
 
 **Failure messages you can meet:**
 - `[trigger:element] sourceid must be a non-empty string`
@@ -562,7 +578,7 @@ Errors raised while a block runs carry a `diagnostic` with `BLOCKID`/`ELEMENTID`
 
 Six things that fail silently or late:
 
-1. **A misspelt `control.command`, or a `hover`/`mouseexit` trigger whose target is not yet in the DOM.** `runstage` treats an unknown `control.command` as a plain stage. `click`/`input`/`change` use document capture delegation, whereas `hover`/`mouseexit` bind directly to `document.getElementById(sourceid)` at registration time and fail if the element is not rendered yet (`js/actors/renderactorhandlerio.js`).
+1. **A misspelt `control.command`, or a `hover`/`mouseexit` trigger whose target is not yet in the DOM.** `runstage` treats an unknown `control.command` as a plain stage. `click`/`input`/`change` use document capture delegation, whereas `hover`/`mouseexit` bind directly to `document.getElementById(sourceid)` at registration time and fail if the element is not rendered yet (`js/actors/renderactors.js:510-542`).
 2. **The two-argument `appendstage`.** `appendstage(stage, child)` nests a stage inside a stage; nothing enters the pipeline. Use `appendstage(p, parentref, stage)` to attach to a pipeline.
 3. **Keys you did not declare, or `?` on the key instead of the type spec.** Put `?` on the *type* (`pane: 'object?'`), never on the key (`'pane?'`), and remember an absent optional key surfaces downstream as `[BLOCK_INPUT_UNDEFINED]`.
 4. **A writer without `replace: true`.** Omitting `replace: true` appends markup on every run while the sentinel proof keeps passing.
@@ -571,513 +587,62 @@ Six things that fail silently or late:
 
 ---
 
-## 11 END-TO-END ANNOTATED "HELLO WORLD" APPLICATION
-
-This walkthrough separates **what the consumer authors** from **what FRAMEWORK executes internally**:
-
-```
-CONSUMER FILES                               FRAMEWORK INTERNALS (./js/)
-──────────────                               ──────────────────────────────
-index.html
-  ├─ #approot + window.__API_CONFIG__
-  ├─ <script src="js/bootloader.js"> ──────► defines pipelinesmanifest + bootpipeline()
-  ├─ window.pipelinesbase = 'js/'
-  └─ <script src="appinit.js">
-        ├─ preload factory/mailboxconfig ──► appinitmailboxconfig() writes APPINIT*
-        ├─ bootpipeline(...) ──────────────► loads 75 manifest rows + 4 boot gates + manifestdrift
-        ├─ STARTWORLDMAPACTOR() ───────────► WORLDMAPACTOR restores persisted state
-        ├─ load hello-blocks.js (witness)
-        ├─ load hello-app.js (init/probe)
-        └─ initHelloApp(options)
-              └─ pipeline + makestage + makeblock + append* + run(p, options)
-                    │
-                    ├──► FRAMEWORK compiles, analyzes purity, routes via MAILACTOR/EXECUTIONACTOR,
-                    │    executes DOM/crypto/canonical via RENDERACTOR, binds triggers on RENDERACTOR,
-                    │    runs triggered stages via HYPERVISORACTOR on isolated env copies
-                    ▼
-              consumer observes: resolved `finalEnv` + rendered DOM in #approot / #hello-status
-```
-
-### 11.1 `index.html` — `[Consumer]` Host Page
-
-Contract source: `docs/USER-APP-GUIDE.md` §2 & §7; `js/bootloader.js:603`; `js/utils.js` (`createapiconstants`).
-
-```html
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <title>FRAMEWORK Hello World</title>
-</head>
-<body>
-  <!--
-    [Consumer] Mount element: writer blocks fall back to env.approot or
-    targetlabel; #approot is the conventional host root.
-  -->
-  <div id="approot"></div>
-
-  <!--
-    [Consumer] Neutral host API config: read internally by FRAMEWORK's
-    createapiconstants() (js/utils.js) if your pipeline runs `api`/`fetch` blocks.
-  -->
-  <script>
-    window.__API_CONFIG__ = {
-      apiBase: '/api',
-      authUrl: '/auth',
-      routerUrl: '/router'
-    };
-  </script>
-
-  <!--
-    [Consumer -> FRAMEWORK boundary] Load bootloader.js FIRST (not a manifest row).
-    Defines `var pipelinesbase = "js/"` (js/bootloader.js:603) and `bootpipeline`.
-  -->
-  <script src="js/bootloader.js"></script>
-
-  <!--
-    [Consumer] Re-point window.pipelinesbase if `js/` lives elsewhere
-    (e.g. '/framework/js/') BEFORE loading appinit.js.
-  -->
-  <script>
-    window.pipelinesbase = 'js/';
-  </script>
-
-  <!--
-    [Consumer] Host bootstrap: drives bootpipeline(), STARTWORLDMAPACTOR(),
-    application script loading, and root pipeline invocation.
-  -->
-  <script src="appinit.js"></script>
-</body>
-</html>
-```
-
-### 11.2 `appinit.js` — `[Consumer]` Host Bootstrap (APPINIT)
-
-Contract source: `docs/USER-APP-GUIDE.md` §4 & §6; `js/bootloader.js` (`bootpipeline`); `js/factory/mailboxconfig.js` (`appinitmailboxconfig`); `js/actors/worldmapactor.js` (`STARTWORLDMAPACTOR`).
-
-```js
-(function () {
-  // [Consumer] Mailbox timing overrides applied via appinitmailboxconfig().
-  // Valid keys: expectationtimeout, pollinterval, mailboxwaittimeout,
-  // scriptwitnesstimeout, storewaittimeout (js/factory/mailboxconfig.js).
-  var appinitmailboxdefaults = {
-    expectationtimeout: 20000,
-    pollinterval: 100,
-    mailboxwaittimeout: 25000,
-    scriptwitnesstimeout: 5000,
-    storewaittimeout: 20000
-  };
-
-  // [Consumer] Application module and root program declarations.
-  var appinitbase = './';
-  var frontmodules = [
-    { src: 'hello-blocks.js', testname: 'helloblockstest' }
-  ];
-  var rootpipelinefile = 'hello-app.js';
-  var rootpipelineinitname = 'initHelloApp';
-  var rootpipelineprobename = 'probeHelloApp';
-
-  function loadscript(src) {
-    return new Promise(function (resolve, reject) {
-      var s = document.createElement('script');
-      s.src = src;
-      s.onload = function () { resolve(); };
-      s.onerror = function () { reject(new Error('Failed to load script: ' + src)); };
-      document.head.appendChild(s);
-    });
-  }
-
-  function loadfrontmodules() {
-    var chain = Promise.resolve();
-    frontmodules.forEach(function (mod) {
-      chain = chain.then(function () {
-        return loadscript(appinitbase + mod.src).then(function () {
-          if (typeof window[mod.testname] !== 'function') {
-            throw new Error('FRONT module did not define: ' + mod.testname + ' (src: ' + mod.src + ')');
-          }
-        });
-      });
-    });
-    return chain;
-  }
-
-  function loadrootpipeline() {
-    return loadscript(appinitbase + rootpipelinefile).then(function () {
-      if (typeof window[rootpipelineinitname] !== 'function') {
-        throw new Error('Root pipeline program did not define: ' + rootpipelineinitname);
-      }
-      if (typeof window[rootpipelineprobename] !== 'function') {
-        throw new Error('Root pipeline did not define: ' + rootpipelineprobename);
-      }
-    });
-  }
-
-  function startapp() {
-    // [Consumer -> FRAMEWORK] Restore persisted state before running pipelines.
-    return STARTWORLDMAPACTOR()
-      .then(loadfrontmodules)
-      .then(loadrootpipeline)
-      .then(function () {
-        // [Consumer] Invoke the root program with the APPINIT options contract.
-        return window[rootpipelineinitname]({
-          autorun: true,
-          baseenv: { who: 'Ada', minWidth: 24 },
-          frontendbase: appinitbase,
-          strictrefonly: true,
-          roster: true
-        });
-      })
-      .catch(function (err) {
-        console.error('[appinit] application initialization failed:', err);
-      });
-  }
-
-  function boot() {
-    // [Consumer] Preload mailboxconfig.js so appinitmailboxconfig exists before boot.
-    loadscript(window.pipelinesbase + 'factory/mailboxconfig.js')
-      .then(function () {
-        if (typeof appinitmailboxconfig === 'function') {
-          appinitmailboxconfig(appinitmailboxdefaults);
-        }
-
-        // [Consumer -> FRAMEWORK] Hand off to bootloader; FRAMEWORK loads all 75 rows.
-        bootpipeline(function (result) {
-          if (!result.ok) {
-            console.error('[appinit] shared boot failed:', result.failures);
-            return;
-          }
-          if (result.manifestdrift && result.manifestdrift.length > 0) {
-            console.warn('[appinit] manifest drift:', result.manifestdrift);
-          }
-          if (typeof showbootloader === 'function') showbootloader();
-          startapp().then(function () {
-            if (typeof hidebootloader === 'function') hidebootloader();
-          });
-        }, { mailboxconfig: window.APPINITBOOTLOADERMAILBOXCONFIG || null });
-      });
-  }
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', boot, { once: true });
-  } else {
-    boot();
-  }
-})();
-```
-
-### 11.3 `hello-blocks.js` — `[Consumer]` Front Module (Globals + `deps`)
-
-```js
-// Required witness for appinit.js `frontmodules` check:
-function helloblockstest() {
-  return true;
-}
-
-// Application helper exposed to `fn` blocks via `deps: ['formatGreetingBadge']`:
-function formatGreetingBadge(name, timestamp) {
-  return 'Hello, ' + String(name) + ' @ ' + String(timestamp);
-}
-```
-
-### 11.4 `hello-app.js` — `[Consumer]` Application Pipeline
-
-Notice that **nothing in `hello-app.js` calls FRAMEWORK internals** (`SENDINSTRUCTION`, `RENDERACTORNAMES`, `GENERATETAG`, actors, mailbox, or DOM APIs). It only constructs values using the block-compiler surface (`pipeline`, `makestage`, `makeblock`, `makepipelineelement`, `makecontract`, `append*`) and calls `run(p, opts)`.
-
-```js
-// Required probe witness for appinit.js:
-function probeHelloApp() {
-  return { name: 'helloWorld', ready: true };
-}
-
-// Required initializer invoked by appinit.js:
-function initHelloApp(options) {
-  var opts = options || {};
-
-  // =========================================================================
-  // STAGE 1: ORDINARY ORCHESTRATION (fn, writer, domquery, crypto, wait,
-  //          canonical, assertion)
-  // =========================================================================
-
-  // 1a. `fn` block: pure ES5, no comments inside the body, no `this`, no `document.`/`.style`.
-  //     Must return a plain non-null, non-array object.
-  //     Optional output syntax puts `?` on the TYPE SPEC (`note: 'string?'`).
-  var buildGreeting = makeblock('buildGreeting', 'fn', function (inputs, deps) {
-    var text = deps.formatGreetingBadge(inputs.who, Date.now());
-    var out = { greeting: text };
-    if (inputs.who === 'Ada') {
-      out.note = 'pioneer';
-    }
-    return out;
-  }, {
-    inputs: ['who'],
-    deps: ['formatGreetingBadge'],
-    outputs: { greeting: 'string', note: 'string?' }
-  });
-
-  // 1b. `writer` block: returns `{ html, id }`; `replace: true` replaces #approot.
-  //     FRAMEWORK handles sentinel write-proof verification internally.
-  //     First output (`written`) receives `{ html, id }` (declare `'object'`, not `'string'`).
-  var writeHello = makeblock('writeHello', 'writer', function (inputs) {
-    var html =
-      '<div id="hello-card">' +
-        '<h2>' + inputs.greeting + '</h2>' +
-        '<p id="hello-status">Waiting for interaction...</p>' +
-        '<button id="hello-btn" type="button">Ping Trigger</button>' +
-      '</div>';
-    return { html: html, id: 'approot' };
-  }, {
-    inputs: ['greeting'],
-    outputs: { written: 'object' },
-    targetlabel: 'approot',
-    replace: true
-  });
-
-  // 1c. `domquery` block: reads rendered HTML through the declarative command surface.
-  var readCard = makeblock('readCard', 'domquery', null, {
-    inputs: [],
-    outputs: { cardHtml: 'object' },
-    command: { COMMAND: 'gethtml', properties: { id: 'hello-card' } }
-  });
-
-  // 1d. `crypto` block: requests 4 random bytes.
-  var genEntropy = makeblock('genEntropy', 'crypto', null, {
-    bytes: 4,
-    outputs: { entropy: 'array' }
-  });
-
-  // 1e. `wait` block: non-blocking 25 ms delay.
-  var shortPause = makeblock('shortPause', 'wait', null, {
-    ms: 25,
-    outputs: {}
-  });
-
-  // 1f. `canonical` block: converts markdown/json/html into a converged `tx-tree@1`.
-  var buildCanonical = makeblock('buildCanonical', 'canonical', function (inputs) {
-    return {
-      values: ['# Status\n- greeted: ' + inputs.who],
-      format: 'md'
-    };
-  }, {
-    inputs: ['who'],
-    outputs: { canonicalTree: 'object' }
-  });
-
-  // 1g. `assertion` block: declarative runtime contract via `makecontract(...)`.
-  var helloContract = makecontract([
-    {
-      desc: 'greeting is non-empty string',
-      input: 'greeting',
-      test: function (v) { return typeof v === 'string' && v.length > 0; },
-      fields: ['receivedtype', 'length']
-    },
-    {
-      desc: 'entropy has 4 bytes',
-      input: 'entropy',
-      test: function (v) { return Array.isArray(v) && v.length === 4; },
-      fields: ['isarray', 'length']
-    }
-  ]);
-
-  var verifyHello = makeblock('verifyHello', 'assertion', null, {
-    assertions: helloContract,
-    outputs: { assert_ok: 'boolean', assert_table: 'array' }
-  });
-
-  var stage1 = makestage('stageMain', {});
-  stage1 = appendblock(stage1, buildGreeting);
-  stage1 = appendblock(stage1, writeHello);
-  stage1 = appendblock(stage1, readCard);
-  stage1 = appendblock(stage1, genEntropy);
-  stage1 = appendblock(stage1, shortPause);
-  stage1 = appendblock(stage1, buildCanonical);
-  stage1 = appendblock(stage1, verifyHello);
-
-  // =========================================================================
-  // STAGE 2: NESTED PIPELINE ELEMENT (Seam B type & optional `?` validation)
-  // =========================================================================
-
-  var childEl = makepipelineelement('childSummary', function () {
-    var cBlock = makeblock('computeSummary', 'fn', function (inputs) {
-      return { summary: inputs.greeting + ' (bytes=' + inputs.entropy.length + ')' };
-    }, {
-      inputs: ['greeting', 'entropy'],
-      outputs: { summary: 'string' }
-    });
-    var cStage = appendblock(makestage('childStage', {}), cBlock);
-    return appendstage(pipeline('frontend', 'helloChild', {}), null, cStage);
-  }, {
-    outputs: { summary: 'string', optionalTag: 'string?' }
-  });
-
-  // =========================================================================
-  // STAGE 3: LOOP STAGE
-  // =========================================================================
-
-  var incAttempt = makeblock('incAttempt', 'fn', function (inputs) {
-    return { attempt: (inputs.attempt || 0) + 1 };
-  }, {
-    inputs: ['attempt'],
-    allowundefinedinputs: true,
-    outputs: { attempt: 'number' }
-  });
-
-  var loopStage = appendblock(makestage('stageLoop', {
-    command: 'LOOP',
-    inputs: ['attempt'],
-    fn: function (control, state) {
-      return (state.attempt || 0) < 2;
-    }
-  }), incAttempt);
-
-  // =========================================================================
-  // STAGE 4: RECOVERY STAGE (`!state.error` must return `'continue'`)
-  // =========================================================================
-
-  var maybeFlaky = makeblock('flakyStep', 'fn', function (inputs) {
-    if ((inputs.flakyStepretrycount || 0) < 1) {
-      throw new Error('simulated transient failure');
-    }
-    return { recovered: true };
-  }, {
-    inputs: ['flakyStepretrycount'],
-    allowundefinedinputs: true,
-    outputs: { recovered: 'boolean' }
-  });
-
-  var recoveryStage = appendblock(makestage('stageRecover', {
-    command: 'RECOVERY',
-    inputs: ['flakyStepretrycount', 'error'],
-    fn: function (control, state) {
-      if (!state.error) return 'continue';
-      return (state.flakyStepretrycount || 0) < 2 ? 'retry' : 'abort';
-    }
-  }), maybeFlaky);
-
-  // =========================================================================
-  // STAGE 5: ASYNC STAGE (detached background work)
-  // =========================================================================
-
-  var bgBlock = makeblock('bgLog', 'fn', function (inputs) {
-    console.log('[helloWorld async]', inputs.summary);
-    return { bgDone: true };
-  }, {
-    inputs: ['summary'],
-    outputs: { bgDone: 'boolean' }
-  });
-
-  var asyncStage = appendblock(makestage('stageAsync', {}), bgBlock);
-  asyncStage.async = true;
-
-  // =========================================================================
-  // STAGES 6–8: EVENT STAGES WITH TRIGGER BLOCKS
-  // =========================================================================
-  // Triggered stages receive `inputs.triggerevent` on an isolated env copy.
-  // Effects are expressed via `writer` / `domquery` blocks, never direct DOM calls.
-
-  // 6. Element `click` trigger on #hello-btn
-  var trgClick = makeblock('trgBtnClick', 'triggerelement', null, {
-    sourceid: 'hello-btn',
-    event: 'click'
-  });
-
-  var formatClick = makeblock('formatClick', 'fn', function (inputs) {
-    return {
-      statusHtml: 'Clicked #' + inputs.triggerevent.TARGETID +
-        ' at ' + inputs.triggerevent.TIMESTAMP
-    };
-  }, { inputs: ['triggerevent'], outputs: { statusHtml: 'string' } });
-
-  var writeStatus = makeblock('writeStatus', 'writer', function (inputs) {
-    return { html: inputs.statusHtml, id: 'hello-status' };
-  }, {
-    inputs: ['statusHtml'],
-    outputs: { statusWritten: 'object' },
-    targetlabel: 'hello-status',
-    replace: true
-  });
-
-  var onClickStage = makestage('onBtnClick', { command: 'EVENT', trigger: trgClick });
-  onClickStage = appendblock(onClickStage, formatClick);
-  onClickStage = appendblock(onClickStage, writeStatus);
-
-  // 7. Element `hover` trigger (#hello-btn exists in DOM because Stage 1 rendered it)
-  var trgHover = makeblock('trgBtnHover', 'triggerelement', null, {
-    sourceid: 'hello-btn',
-    event: 'hover'
-  });
-
-  var logHover = makeblock('logHover', 'fn', function (inputs) {
-    console.log('[hover]', inputs.triggerevent.DOMEVENT, inputs.triggerevent.TARGETID);
-    return { hoveredAt: inputs.triggerevent.TIMESTAMP };
-  }, { inputs: ['triggerevent'], outputs: { hoveredAt: 'number' } });
-
-  var onHoverStage = appendblock(
-    makestage('onBtnHover', { command: 'EVENT', trigger: trgHover }),
-    logHover
-  );
-
-  // 8. One-shot `triggertime` trigger (1500 ms; FRAMEWORK auto-removes after firing)
-  var trgOnce = makeblock('trgWelcomeDelay', 'triggertime', null, {
-    delay: 1500
-  });
-
-  var formatReady = makeblock('formatReady', 'fn', function (inputs) {
-    return {
-      readyHtml: 'Ready after ' + inputs.triggerevent.DELAY + 'ms (fire #' +
-        inputs.triggerevent.FIRECOUNT + ')'
-    };
-  }, { inputs: ['triggerevent'], outputs: { readyHtml: 'string' } });
-
-  var writeReady = makeblock('writeReady', 'writer', function (inputs) {
-    return { html: inputs.readyHtml, id: 'hello-status' };
-  }, {
-    inputs: ['readyHtml'],
-    outputs: { readyWritten: 'object' },
-    targetlabel: 'hello-status',
-    replace: true
-  });
-
-  var onTimerStage = makestage('onWelcomeTimer', { command: 'EVENT', trigger: trgOnce });
-  onTimerStage = appendblock(onTimerStage, formatReady);
-  onTimerStage = appendblock(onTimerStage, writeReady);
-
-  // =========================================================================
-  // ASSEMBLE AND RUN THE PIPELINE
-  // =========================================================================
-
-  var p = pipeline('frontend', 'helloWorld', {
-    baseenv: opts.baseenv || { who: 'Ada' }
-  });
-
-  p = appendstage(p, null, stage1);
-  p = appendstage(p, null, makestage('stageNested', {}));
-  p = appendpipelineelement(p, [1], childEl);
-  p = appendstage(p, null, loopStage);
-  p = appendstage(p, null, recoveryStage);
-  p = appendstage(p, null, asyncStage);
-  p = appendstage(p, null, onClickStage);
-  p = appendstage(p, null, onHoverStage);
-  p = appendstage(p, null, onTimerStage);
-
-  return run(p, opts).then(function (finalEnv) {
-    // Consumer observes the resolved finalEnv and rendered DOM effects.
-    console.log('[helloWorld] boot run complete:', {
-      greeting: finalEnv.greeting,
-      summary: finalEnv.summary,
-      attempt: finalEnv.attempt,
-      recovered: finalEnv.recovered,
-      assert_ok: finalEnv.assert_ok
-    });
-    return finalEnv;
-  });
-}
-```
-
-### 11.5 Why Stage Order & Boundary Separation Matter Here
-
-1. **No FRAMEWORK internals in `hello-app.js`:** Every block uses `makeblock` / `makestage` / `makepipelineelement` / `makecontract` / `append*` / `run`, and one-shot `triggertime` self-releases without calling `SENDINSTRUCTION`.
-2. **Stage 1 (`writeHello`) runs before Stage 7 (`onBtnHover`):** `triggerelement` with `event: 'hover'` binds to `document.getElementById('hello-btn')` inside `RENDERACTOR` at registration time. Registering `onBtnHover` before `#hello-btn` exists rejects with `[registereventstage] Registration failed for onBtnHover: element not found: hello-btn`.
-3. **Stage 2 uses `makepipelineelement` to demonstrate Seam B:** Unlike Seam A (Stage 1), Seam B runs 3-argument `mapoutputs`, enforcing `'string'` on `summary` and honoring `'string?'` on the omitted `optionalTag`.
+## 11 END-TO-END: THE RUNNABLE EXAMPLE
+
+The full worked application is **`docs/example/`** — `index.html`, `pipelines/hello.js`,
+`pipelines/hellostyle.js`. It is not a sketch: it was booted in Chromium (1180x820) on 2026-12-25 with zero page
+errors and zero contract faults, and `docs/example/README.md` records the observed DOM, the measured status line
+and the result of typing, clicking and resizing. Read those three files instead of a transcription of them here:
+a copy of an application inside a document is the thing that goes stale.
+
+What the example is organised to show, stage by stage:
+
+| stage | kind | shows |
+|---|---|---|
+| `content` | EVENT `triggervalue contentboolean` | a `writer` reading the ledger, escaping its own text, returning `{id, html}` |
+| `typed` | EVENT `triggerelement namefield input` | reading a field with `domquery getvalue`, because the trigger payload carries no value |
+| `clicked` | EVENT `triggerelement again click` | a pure `fn` fold into the ledger, then a cue |
+| `boot` | BOOT | an `io` block for `Date.now()`, a `fn` that declares the whole ledger shape |
+| `shell` | BOOT | the scaffold `writer`, and the first cues — emitted after the DOM exists |
+| `look` | EVENT `triggervalue lookboolean` | `getviewport` → authored rule table → `styler` → `verifycontrast` + `checkfocusvisibility` → a writer that prints what was measured → `relayout` |
+
+### 11.1 The boundary, which is the actual lesson
+
+`docs/example/` contains no framework internals. No `SENDINSTRUCTION`, no actor names, no mailbox calls, no
+`document.*` inside a block body, no `while`, no `for`, no `this`. Everything the application does goes through
+`pipeline`, `makestage`, `appendstage`, `makeblock`, `run`, and the block types' own declarative properties. The
+purity analyzer is what makes that enforceable rather than stylistic: a body that references anything undeclared
+fails with `[FN_PURITY_VIOLATION] block "<id>" has undeclared free identifiers: <names>`
+(`js/parser.js:2045`, whitelist `:2112`) and a body containing `document.` fails with
+`[KLEISLI VIOLATION] fn block accesses DOM directly` (`:2155`).
+
+Consequences worth internalising before writing a stage:
+
+* **Helpers do not exist.** A `fn` cannot import a formatting function. It can receive one as a declared input
+  (which means some block produced it) or state its logic inline. The example's two writers each carry their own
+  three-line escape function rather than sharing one — that repetition is deliberate and cheaper than a global.
+* **Host operations are blocks.** `localStorage`, `navigator`, `crypto`, `fetch` and friends are not in the
+  whitelist, so they belong in `io` blocks (`js/parser.js:6293`) or in `api`/`fetch`/`domquery` blocks. The
+  example's only impure reads are `bootnow` (`io`) and the DOM commands.
+* **A value moves only through declared outputs.** F22-style: nothing is read from `window`, nothing is
+  remembered in a module variable; `ledger` is produced by `bootstate` and consumed by name.
+
+### 11.2 Ordering rules that are real, and one that is not
+
+* **Real.** A `triggervalue` stage registers its watched variable when the stage is visited
+  (`js/parser.js:5171`), so declare responders before the stage that emits their cue, and remember the emitted
+  value must be literal `true` (`:3902-3903`).
+* **Real.** `hover`/`mouseexit` need the element at registration time and refuse with
+  `[registereventstage] Registration failed for <stage>: element not found: <id>` (`js/parser.js:5189`,
+  `js/actors/renderactors.js:517`).
+* **Not real.** "`click` needs the element to exist first." It does not: `js/actors/renderactors.js:510-515`
+  installs a delegated observer when the element is absent, which is precisely why a responder can be registered
+  before the `shell` stage writes the button it listens for. Earlier revisions of this cookbook claimed the
+  opposite and demonstrated it with a stage order that only worked by accident.
+* **Not real.** "Every chain must end with a `relayout`." The render actor already schedules a pass after each
+  DOM-touching message (`js/actors/renderactor.js:4-14`, `:543-560`), rooted at that message's own id
+  (`:554`). Add an explicit pass only when the chain changed a surface whose id was not the last message's target
+  — e.g. after writing into a card, a `relayout` on the containing surface.
 
 ## Embedded function encapsulation
 

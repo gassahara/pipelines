@@ -1,5 +1,15 @@
 # PIPELINE-AUTHORING
 
+
+> **Path note (2026-12-25).** This document cites a source layout this checkout does not have:
+> `js/factory/blockcompilers*.js`, `js/factory/fnblock.js`, `js/factory/pipeline*.js`, `js/typesystem.js`,
+> `js/evalstack.js`, `js/actors/renderactorprimitives.js`, `js/utils.js`. The code was consolidated into
+> `js/parser.js`, `js/core.js`, `js/factory/design.js`, `js/factory/ascii.js` and `js/actors/*`.
+> Use **`docs/FILEMAP.md`** §2 for the current home of any symbol cited below; §3 lists the names that were
+> never implemented. Actor names are cited as files in the DEV-ACTORS-* documents
+> (`js/actors/actorcore.js`, `executionactor.js`, `worldmapactor.js`, `renderactorhandlerio.js`, …): those
+> files do not exist either — the ten actors are mapped in **`docs/FILEMAP.md` §2b**. Symbol names in this
+> document are trustworthy, paths and line numbers are not.
 ## Block catalogue (type -> purpose)
 
 fn, io, writer, domquery, fnencapsulation, panel, pane, modalpanel,
@@ -53,8 +63,9 @@ Before declaring outputs or returns, use docs/BLOCK-CONTRACTS.md: Part C authori
 (string | number | object | array with `?` when nullable; flags number 0/1; no function word;
 callable marker for animation startname; fn blocks return an object carrier with primitives keyed
 {key: value}; CCC message [CCC:TYPEVIOLATION] return value failed type check), Part D block
-contract index (output keys per block type), Part E pipeline declaration index (worked astro
-example), Part B carrier rules, Part A type-spec grammar and exact messages.
+contract index (output keys per block type), Part E pipeline declaration index (which now points at
+`docs/example/` rather than restating one application's stages), Part B carrier rules, Part A type-spec grammar
+and exact messages.
 
 ## COOKBOOK [CONSUMER ACCESSORS]
 

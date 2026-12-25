@@ -1,8 +1,12 @@
 # DEV-BOOTSTRAP — the boot layer and the trigger path
 
 This document describes the boot contract as it stands in `js/bootloader.js` (`bootapplication`,
-`bootpipeline`), the host descriptor, and the trigger block vocabulary in
-`js/factory/blockcompilerstriggers.js`. Source symbols are authoritative; line numbers are not.
+`bootpipeline`), the host descriptor, and the trigger block vocabulary in `js/parser.js`.
+
+Authority: `js/bootloader.js` (manifest `pipelinesmanifest` `:1-1159`, `bootpipeline` `:1285`, gates
+`checkexistence` `:1165` / `checkvocabulary` `:1174` / `checkworldmapstate` `:1202` / `checkrequirements` `:1216`,
+`boot`/`bootapplication` `:1554`/`:1602`) and `js/parser.js` (trigger block types `:7214-7219`). Source symbols are
+authoritative; line numbers are checked per edit cycle.
 
 ## 1 MANIFEST AND BOOT GATES
 
@@ -72,49 +76,65 @@ legacy `window.APPINITBOOTLOADERMAILBOXCONFIG` if it is an object, then explicit
 
 ## 4 HOST DESCRIPTORS
 
-Astro host (`../../astro/frontend/index.html`): bootloader script then one inline
-`bootapplication({...})` with root `pipelines/astro.js`, init `astroprogram`, probe `astroprobe`,
-frontmodules `astroview`/`astroanim`, apiconfig lowercase authurl/routerurl, label `astro frontend`;
-no `appinit.js`, no `window.pipelinesbase`, no `window.__API_CONFIG__`.
+A host page needs exactly two things: the bootloader script, then one `bootapplication(config, ondone)` call.
+Everything else is the consumer's choice, and `docs/example/index.html` is the reference shape:
 
-Kitchen host (`../../kitchen/frontend/index.html`): keeps the supabase CDN script and
-`window.__API_CONFIG__` (authUrl, routerUrl, apiBase) as the legacy API config consumed by
-`createapiconstants()`/`APIACTOR`/`KISSESSION`; bootloader script then one inline `bootapplication`
-with root `pipelines/shell.js`, init `shellpipelineprogram`, probe `shellprobe`, exact 41-entry
-frontmodules array (including `yj-triggerquery-helpers.js` testname `yjxsteprefusal` before
-`yj-triggerquery.js` testname `yjbuildtriggerquerystage`), `strictrefonly:true`, `autorun:true`,
-label `kitchen frontend`; no `appinit.js`, no `window.pipelinesbase`, no manual hide script.
-Kitchen host leaves `apiconfig` omitted so `baseenv.apicfg` comes from the legacy createapiconstants
-path.
+```html
+<div id="bootloader">loading the framework</div>
+<div id="approot"></div>
+<script src="../../js/bootloader.js"></script>
+<script>
+  bootapplication({
+    rootpipelinefile: 'pipelines/hello.js',
+    rootpipelineinitname: 'helloprogram',
+    rootpipelineprobename: 'helloprobe',
+    frontmodules: [{ src: 'pipelines/hellostyle.js', testname: 'hellostyle' }],
+    label: 'example app'
+  }, function (result) { if (result.ok !== true) { console.log(result.phase, result.error); } });
+</script>
+```
+
+What the framework requires of a descriptor (validated in `normalizeconfig`): `rootpipelinefile`,
+`rootpipelineinitname`, `rootpipelineprobename`; optional `frontmodules[]` with `src` + `testname`,
+`frontendbase`, `frameworkbase`, `baseenv`, `apiconfig` (`authurl`, `routerurl`), `mailboxconfig`,
+`autorun`, `strictrefonly`, `roster`, `loaderid`, `label`. Keys are lowercase.
+
+What it does **not** require, and where confusion came from:
+
+* **`appinit.js` is not a framework concept.** The descriptor may live inline or in a separate script; the only
+  rule is that it runs after `bootloader.js` has defined `bootapplication`. An earlier revision of this document
+  asserted both shapes in two sections at once; the contract is the sentence before this one.
+* **`window.pipelinesbase` is optional.** It seeds the framework base (`js/bootloader.js:1276-1280`), defaulting
+  to `'js/'`; when it is unset the loader's own directory is used (`:1385`). Set it only when the framework is
+  served from somewhere other than the bootloader's path.
+* **`window.__API_CONFIG__` is a legacy channel.** `createapiconstants()` (`js/core.js:1860`) reads the
+  camelCase keys `authUrl`, `routerUrl`, `apiBase` from it, and the bootloader folds the same global into
+  `baseenv.apicfg` (`js/bootloader.js:1528-1531`). A host that omits it gets `apicfg` from the descriptor's
+  `apiconfig` alone — and then `api`/`fetch` blocks cannot resolve a base URL
+  (`AUTH_URL_ABSENT` / `ROUTER_URL_ABSENT` / `API_BASE_ABSENT`, `js/actors/runtimeactors.js:312-330`), because
+  those actors read only the legacy global. This is a framework gap, documented rather than worked around.
+* **Witnesses are per-name, not "four".** One init function, one probe function, and one `testname` per front
+  module: `bootapplication` checks each is a function on `window` (`js/bootloader.js:1500`, `:1516-1517`). An
+  application with three front modules needs five. No block, stage or behaviour needs a global name.
 
 ## 5 TRIGGER PATH AND BLOCK TYPES
 
-`js/factory/blockcompilerstriggers.js` registers five sync trigger block types and sets `.sync = true`
-on each compiler so `compileblock` returns the raw sync function:
+The six sync trigger block types are registered in `js/parser.js` (`objectblock` calls at `:7214-7219`,
+compilers just above, `.sync = true` set on each) so `compileblock` returns the raw sync function:
 `triggerelement` (`sourceid` non-empty, event in `click,input,change,hover,mouseexit`; aliases
-hover->mouseenter, mouseexit->mouseleave), `triggerwindow` (event in
+hover→mouseenter, mouseexit→mouseleave), `triggerwindow` (event in
 `resize,orientationchange,popstate,hashchange`), `triggerlocation`, `triggerviewport` (optional
 finite non-negative minwidthdelta/minheightdelta; defaults 8/0), `triggertime` (delay finite >0,
 repeat optional boolean). Invalid config throws `[trigger:<kind>] <reason>` with diagnostic
 `{KIND:'trigger-invalid', TRIGGERKIND:<kind>}`.
 
-Kitchen legacy EVENT stages retained deliberately: focus/blur stages in `shell.js` and keydown stages
-in `yj-sectionkey.js`/`yj-inputkey.js` are not expressible in the current trigger vocabulary and
-remain unchanged until a framework extension is authorised. Astro element triggers use `sourceid`
-(not `element`); astro `statusclock`/`animations` use `triggertime` with positive delay.
+`focus`, `blur` and `keydown` are not in the trigger vocabulary, so an application that needs them either polls
+with a `domquery` getter or adds a host-level listener outside the pipeline. The element trigger accepts `source` or `sourceid` (`TRIGGERELEMENTCOMPILER`, `js/parser.js:7090`) and never a
+key called `element`; an unresolved value still compiles to a spec whose `SOURCEID` is the raw string
+(`:7133-7136`), so a typo in an id fails at listen time, not at compile time. A fired stage receives the payload
+as `triggerevent` with **uppercase keys and no value field** (`js/actors/renderactors.js:353-434`, `:560-562`,
+`:628`; `js/actors/drawing.js:1494-1499`) — see `docs/USER-APP-GUIDE.md` §6.
 
-The frontmodules array is read from kitchen/frontend/index.html and currently has 41 entries; the testname witness order rule is unchanged. The second bootapplication argument ondone receives {ok, phase, failures, loaded, manifestdrift, appresult, error} and host pages log result.error when ok is not true.
-
-## HOST DESCRIPTOR UPDATE — astro host now uses appinit.js
-
-The astro host page loads `bootloader.js` then `appinit.js`; the descriptor lives in
-`appinit.js` and is passed to `bootapplication` there. Earlier §4 host-table sentences saying
-the astro host has "no appinit.js" and the inline descriptor description are superseded.
-Boot gates are unchanged: descriptor keys are validated by normalizeconfig
-(rootpipelinefile, rootpipelineinitname, rootpipelineprobename, frontmodules[].src/testname,
-apiconfig.authurl, apiconfig.routerurl, label). The four global function witnesses are
-`astroprogram`, `astroprobe`, `astroview`, `astroanim`; failure messages:
-`FRONT module did not define: <testname> (src: <src>)`,
-`Root pipeline program did not define: <name>`, `Root pipeline did not define: <name>`.
-Embedded fn blocks create no globals; only the four witness names are required on window.
-The astro host still sets no `window.pipelinesbase` and no `window.__API_CONFIG__`.
+The second `bootapplication` argument is an optional `ondone` callback receiving
+`{ok, phase, failures, loaded, manifestdrift, appresult, error}`; a host should report `result.error` when
+`result.ok !== true` rather than assume a console line is enough.

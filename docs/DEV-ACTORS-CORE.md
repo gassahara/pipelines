@@ -80,6 +80,16 @@ Consequence, stated once and not repeated below: a `SUBMIT` reaches the handle's
 
 `runpipelineboot` (`js/bootloader.js:528-569`) runs four checks before any actor is trusted: `checkexistence` (`:473-480`), every published name is a global; `checkregistration` (`:482-492`), every entry of a row's `types` must satisfy `typeof RESOLVEHANDLER(owner, type) === 'function'` (`:489`); `checkstateregistration` (`:494-499`), owner `WORLDMAPACTOR` must have state (`:496-497`, satisfied by `worldmapactor.js:228`); `checkrequirements` (`:510-526`), a `requires` name must be published by an earlier row and not be a host global (`:515-522`). A `types` entry with no `REGISTERACTORMESSAGE` fails the boot — which is why the two stray entries of 0.2 pass.
 
+
+> **Path note (2026-12-25).** This document cites a source layout this checkout does not have:
+> `js/factory/blockcompilers*.js`, `js/factory/fnblock.js`, `js/factory/pipeline*.js`, `js/typesystem.js`,
+> `js/evalstack.js`, `js/actors/renderactorprimitives.js`, `js/utils.js`. The code was consolidated into
+> `js/parser.js`, `js/core.js`, `js/factory/design.js`, `js/factory/ascii.js` and `js/actors/*`.
+> Use **`docs/FILEMAP.md`** §2 for the current home of any symbol cited below; §3 lists the names that were
+> never implemented. Actor names are cited as files in the DEV-ACTORS-* documents
+> (`js/actors/actorcore.js`, `executionactor.js`, `worldmapactor.js`, `renderactorhandlerio.js`, …): those
+> files do not exist either — the ten actors are mapped in **`docs/FILEMAP.md` §2b**. Symbol names in this
+> document are trustworthy, paths and line numbers are not.
 ### actors/actorcore.js
 **Surface**
 

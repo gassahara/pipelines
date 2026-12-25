@@ -1,28 +1,38 @@
 # DOMQUERY-COMMANDS — every accepted command, contract, spec and cookbook
 
-Two layers are separated throughout this document.
+Two layers are separated throughout this document. See also **docs/OBJECTS.md** for surfaces, parentage and the
+draw write point; several commands here exist precisely because of what that file describes.
 
 ## [FRAMEWORK INTERNALS]
 
-Registry: js/actors/renderactorprimitives.js:1-42 DOMQUERYCOMMANDS rows (KIND, MSGTYPE,
-MEMBERS, BLOCKPROPS, IDEXEMPT, REQUIREDPROPS). Compiler: js/factory/blockcompilersblocks.js
-341-532 resolves string properties from declared inputs or dotted/bracket path accessors
-(403-453), projects outbound CANDIDATE by DOMQUERYMESSAGEFIELDS (460-489), calls sendandawait
-to RENDERACTOR (491), and wraps replies with wrapblockresult (blockcompilers.js:130-139).
-Mailactor validates the payload against the message type before the handler (refusal at
-mailactor.js:642). Handlers live in js/actors/renderactorhandler*.js.
+Registry: `js/actors/renderactors.js:1-47` — `domquerycmd(CMD, KIND, MSGTYPE, MEMBERS, BLOCKPROPS, IDEXEMPT,
+REQUIREDPROPS)` rows collected into `DOMQUERYCOMMANDS` (`:1`, `:5-47`), with the derived tables
+`DOMQUERYMESSAGEFIELDS` and `DOMQUERYBLOCKPROPS` (`:48-56`). Compiler: `js/parser.js` —
+`compilers[blocktypes.domquery]` (`:6308`) rejects an unknown COMMAND via `DOMQUERYMSGTYPEFOR` (`:6013-6019`) and
+the property-subset check against `DOMQUERYBLOCKPROPS` (`:6336-6345`), then resolves string properties from
+declared inputs or dotted/bracket path accessors (`resolvedid`/`resolvedvalue`/`resolvedrules`/
+`resolvedaxes`/`resolvedthemestyles`/`resolvedoptions`/`resolvedviewport`, `:6375-6432`), projects the outbound
+CANDIDATE by `DOMQUERYMESSAGEFIELDS` (`:6429-6440`) and calls `sendandawait` (`:6442`+), wrapping replies with
+`wrapblockresult` (`:5656`). Validation of the payload against the message type happens before any handler runs
+(`js/actors/mailactor.js:783`, and `:797` for an unknown message type). Handlers live in
+`js/actors/renderactorhandlers.js`, `js/actors/layoutengine.js` and `js/actors/drawing.js`.
+
+Older revisions of this file cited `js/actors/renderactorprimitives.js`, `js/factory/blockcompilersblocks.js`,
+`js/factory/blockcompilers.js`, `js/typesystem.js` and `js/evalstack.js`. Those paths do not exist in this
+checkout; the symbols now resolve as above, and `VALIDATEDOMQUERYCOMMAND` was never a real function name.
 
 ## [CONSUMER ACCESSORS]
 
 Block spec: makeblock(id, 'domquery', null, {command: {COMMAND: '<name>', properties: {...}},
 inputs: [...], outputs: {...}}). Keys: command COMMAND is a DOMQUERYCOMMANDS key; properties
-keys must be lowercase BLOCKPROPS keys (subset check at compile, blockcompilersblocks.js:359-
-371); required properties must be non-empty literal strings (VALIDATEDOMQUERYCOMMAND); string
-property values resolve from declared inputs; resolved values must satisfy the message member
-type (arrays where required); outputs map receives the handler reply: one output wraps the
-whole reply under its key, many outputs expect a keyed reply object.
+keys must be lowercase BLOCKPROPS keys (subset check in the domquery compiler, js/parser.js:6336-6345);
+required properties must be non-empty resolveable strings; string property values resolve from
+declared inputs or dotted/bracket path accessors (js/parser.js:6375-6432); resolved values must satisfy
+the message member type (arrays where required); outputs map receives the handler reply: one output wraps
+the whole reply under its key, many outputs expect a keyed reply object (wrapblockresult,
+js/parser.js:5656).
 
-## COMMAND TABLE (40 commands)
+## COMMAND TABLE (41 commands, the whole of `DOMQUERYCOMMANDS`)
 
 | command | kind | msgtype | idexempt | blockprops | required | members | notes |
 |---|---|---|---|---|---|---|---|
@@ -41,7 +51,8 @@ whole reply under its key, many outputs expect a keyed reply object.
 | getviewport | getter | GETVIEWPORT | TRUE | (none) | none | (none) | properties must be {}; id rejected at compile |
 | getscreen | getter | GETSCREEN | TRUE | (none) | none | (none) | properties {} |
 | matchmedia | getter | MATCHMEDIA | TRUE | query | none | QUERY | properties query |
-| getelements | getter | GETELEMENTS | false | id tagname limit | none | ID TAGNAME LIMIT | - |
+| getelements | getter | GETELEMENTS | false | id tagname limit | none | ID TAGNAME LIMIT | replies with descriptors, not nodes |
+| getelement | getter | GETELEMENT | false | id | none | ID | `RENDERHANDLER_GETELEMENT` answers the live element itself (`renderactorhandlers.js:144-148`), so declare the output as `ref`/`object` and never serialise it into the report |
 | checkoverflow | getter | CHECKOVERFLOW | false | id options | none | ID OPTIONS | - |
 | checkspacing | getter | CHECKSPACING | false | id options | none | ID OPTIONS | - |
 | checkoverlap | getter | CHECKOVERLAP | false | id options | none | ID OPTIONS | - |
@@ -55,7 +66,7 @@ whole reply under its key, many outputs expect a keyed reply object.
 | rewritestyleattrs | setter | REWRITESTYLEATTRS | false | id rules axes | rules | ID RULES AXES | RULES MUST resolve to array (empty allowed); AXES array; non-array rules fails mailactor before handler |
 | consolidatestyles | setter | CONSOLIDATESTYLES | false | id safeprops | none | ID SAFEPROPS | - |
 | panelayout | setter | PANELAYOUT | false | id stack rect against relation viewport force | none | ID STACK RECT AGAINST RELATION VIEWPORT FORCE | stack 'row' or 'column'; viewport from getviewport object; rect explicit geometry (`height: 'viewport'` fills the viewport); against + relation (`below` | `beside` | `inside` | `over`) |
-| palettegenerate | message | PALETTEGENERATE | false | id ruleset overrides | none | ID RULESET OVERRIDES | ruleset MUST be function or non-empty resolveable string (compile 344-350, runtime 423-425); returns PALETTE wrapped |
+| palettegenerate | message | PALETTEGENERATE | false | id ruleset overrides | none | ID RULESET OVERRIDES | ruleset MUST be a function or a non-empty resolveable string (gate js/parser.js:6313-6320); returns the PALETTE reply wrapped |
 | optimizecontrast | setter | OPTIMIZECONTRAST | false | id themestyles options | none | ID THEMESTYLES OPTIONS | optional members omitted |
 | optimizeharmony | setter | OPTIMIZEHARMONY | false | id themestyles options | none | ID THEMESTYLES OPTIONS | - |
 | optimizetextvisibility | setter | OPTIMIZETEXTVISIBILITY | false | id themestyles options | none | ID THEMESTYLES OPTIONS | - |
@@ -65,31 +76,76 @@ whole reply under its key, many outputs expect a keyed reply object.
 | verifybuttonvisibility | getter | VERIFYBUTTONVISIBILITY | false | id | none | ID | - |
 | verifyharmony | getter | VERIFYHARMONY | false | id options | none | ID OPTIONS | - |
 | checkfocusvisibility | getter | CHECKFOCUSVISIBILITY | false | id | none | ID | - |
-| relayout | message | RELAYOUT | false | id options viewport | none | ID OPTIONS VIEWPORT | neither used as domquery in astro nor required |
+| relayout | message | RELAYOUT | false | id options viewport | none | ID OPTIONS VIEWPORT | generic element re-fit (`RENDERHANDLER_RELAYOUT`, js/actors/renderactor.js:584-597). **Not** the `relayout` block type: `objectblock('relayout', ['id','viewport','reset'], …)` (js/parser.js:8802) replays stored ASCII sheets |
 
 Member value types beyond REWRITESTYLEATTRS.RULES are specified by the message type schema
 (`per schema`); this document states names and fails observed so far.
 
 ## REFUSAL CATALOGUE
 
-- `[DOMQUERY] block "<id>" unknown COMMAND: <cmd>` — blockcompilersblocks.js:355.
-- `[DOMQUERY] block "<id>" command "<cmd>" rejects property "<prop>"; accepted: <list>` — 366.
-- `DOMQUERY: block "<id>" requires command.properties` / `requires command.properties.id` /
-  `requires command.properties.<required>` — typesystem.js:339-378 + VALIDATEDOMQUERYCOMMAND.
-- `[DOMQUERY] palettegenerate block "<id>" requires command.properties.ruleset as a function or
-  a non-empty resolveable string` — blockcompilersblocks.js:348-350 (compile) and 423-425
-  (runtime RULESET must resolve to a function).
-- `[MAILACTOR] Message validation failed for RENDERACTOR: KIND at RULES (type
-  REWRITESTYLEATTRS, expected array)` — mailactor.js:642 (non-array resolved rules; handler
-  never reached).
-- `[DOMQUERY] unknown COMMAND: <cmd>` — blockcompilersblocks.js:458 (runtime no message type).
-- `[DOMQUERY] <cmd> failed for id "<id>": ...` / response-shape corruption — 509-513, 498-507.
+- `[DOMQUERY] block "<id>" unknown COMMAND: <cmd>` — `js/parser.js:6322-6325` (compile-time gate) and
+  `js/parser.js:6428` (runtime, no message type).
+- `[DOMQUERY] block "<id>" command "<cmd>" rejects property "<prop>"; accepted: <list>` — `js/parser.js:6337-6341`,
+  the BLOCKPROPS subset check. Diagnostic `KIND: 'domquery-block-property'`.
+- `[DOMQUERY] palettegenerate block "<id>" requires command.properties.ruleset as a function or a non-empty
+  resolveable string, got <kind>` — `js/parser.js:6313-6320`.
+- `[DOMQUERY] requires COMMAND` — `js/parser.js:6366`.
+- `[MAILACTOR] Message validation failed for <RECIPIENT>: <detail>` — `js/actors/mailactor.js:783`; for an
+  unregistered type, `[MAILACTOR] Message validation failed for <RECIPIENT>: unknown message type: <TYPE>`
+  (`js/actors/mailactor.js:797`). Example: a `rewritestyleattrs` whose RULES resolves to an object rather than an
+  array is refused here, **before the handler runs**.
+- `[DOMQUERY] block "<id>" command "<cmd>" message type "<MSGTYPE>" contract mismatch; required: …; missing: …;
+  undeclared: …` — `js/parser.js:6359-6363`, diagnostic `KIND: 'domquery-message-contract'`.
+- `[BLOCKDEF] block "<id>" of type "domquery": domquery requires command.COMMAND` — `js/parser.js:3541`, raised by
+  the block-definition validator, not the compiler.
 
 ## REPLY WRAPPING
 
-One declared output: wrapblockresult wraps the reply value under that key. Many outputs: the
-reply must be an object carrying each key. palettegenerate: the PALETTE reply field is wrapped
-(blockcompilersblocks.js:525-527).
+`wrapblockresult` (`js/parser.js:5656`) maps the reply onto the block's declared outputs: one output receives
+the whole reply under its key, many outputs require a keyed reply object. The outbound payload is projected by
+`DOMQUERYMESSAGEFIELDS` (`js/parser.js:6429-6460`) and sent to the actor that owns the message
+(`DOMQUERYACTORFOR(msgtype)`, `:6461`) — commands are spread over **three actors**, not one:
+`RENDERACTOR` (draw/get/set), `STYLERACTOR` (the `OPTIMIZE*`/`VERIFY*`/`CHECKFOCUSVISIBILITY`/`PALETTEGENERATE`
+rows, registered at `js/actors/renderactorhandlers.js:715-725`) and `LAYOUTACTOR` (`RELAYOUT`,
+`js/actors/renderactor.js:597`).
+
+Two reply shapes catch people out:
+
+* **Check commands return `{VIOLATIONS: rows}`.** `OPTIMIZERCOMMANDHANDLER` wraps an array answer that way
+  (`js/parser.js:8959`), so `verifycontrast`, `verifyharmony`, `verifytextvisibility`,
+  `verifybuttonvisibility` and `checkfocusvisibility` all arrive as an object with one array field, and a single
+  declared output receives the object, not the rows. Row fields are lowercase:
+  `{element, ratio, expected, color, bg}` for contrast (`js/actors/renderactors.js:1696-1712`),
+  `{element, issue}` for focus (`:1778-1787`).
+  Omit `minratio` on `verifycontrast` to get each element's real WCAG floor instead of a constant one.
+* **`palettegenerate` answers `{PALETTE: <what your ruleset returned>}`** (`renderactorhandlers.js:681-684`);
+  the ruleset is invoked **in the actor**, so it must be a real function (a literal at the property, or an input
+  that resolves to a function) and it cannot close over the pipeline environment.
+
+`RENDERHANDLER_GETVALUE` answers a bare value — a string for inputs, a boolean for checkbox/radio
+(`renderactorhandlers.js:38-45`), so declare the output as `string?` when the element may be absent.
+
+For a runnable chain that uses `getviewport → styler → verifycontrast → checkfocusvisibility → relayout` and
+writes the measured numbers back into the page, see `docs/example/pipelines/hellostyle.js`.
+
+## NAME CLASHES
+
+| name | as a domquery command | as a block type |
+|---|---|---|
+| `relayout` | element re-fit ladder (`renderactor.js:584-597`) | ASCII sheet replay from the stored layout, `reset` clears the store (`parser.js:8755`, `:8802`) |
+| `layout` | — | `bothblock('layout', …)` (`parser.js:8387`) |
+| `getlayout` | measured box of an element | — |
+| `setstyle` | one inline property bag on one element | — |
+| `styler` | — | `bothblock('styler', …)` applies a rule table (`parser.js:8386`, sends `APPLYSTYLE` to `STYLERACTOR`) |
+| `styleoptimize` / `layoutoptimize` | — | optimizer blocks with a `goals` list (`parser.js:8335-8336`, `:8388-8389`) |
+| `rewritestyleattrs` | applies styler-shaped rules/axes without a walker root | — |
+
+A `relayout` block and a `relayout` command solve different problems: the block replays what `asciilayout`
+stored, the command re-fits whatever the DOM currently holds. Its redraw walk is rooted at `document.body`
+(`parser.js:8775`) while each order carries the `PARENT` of the layout it came from
+(`js/factory/ascii.js:888-896`), so nesting survives but a sheet with percentage measures also emits a record
+for the subject itself with `PARENT: null` (`:905-908`) — and `DRAWENSURE` re-homes an element whose parent
+differs (`renderactorhandlers.js:306`).
 
 ## COOKBOOK — [CONSUMER ACCESSORS]
 
@@ -103,14 +159,14 @@ makeblock('lay_vp', 'domquery', null, {
 2 getvalue from a select emitted by the shell:
 ```
 makeblock('th_get', 'domquery', null, {
-  command: { COMMAND: 'getvalue', properties: { id: 'palette' } },
+  command: { COMMAND: 'getvalue', properties: { id: 'themefield' } },
   outputs: { changevalue: 'string?' }
 })
 ```
 3 rewritestyleattrs GOOD (array rules + array axes):
 ```
 makeblock('lay_apply_board', 'domquery', null, {
-  command: { COMMAND: 'rewritestyleattrs', properties: { id: 'scpanel-panel', rules: 'stylerules', axes: 'boardaxes' } },
+  command: { COMMAND: 'rewritestyleattrs', properties: { id: 'boardpanel-panel', rules: 'stylerules', axes: 'boardaxes' } },
   inputs: ['stylerules', 'boardaxes'],
   outputs: {}
 })
@@ -120,7 +176,7 @@ makeblock('lay_apply_board', 'domquery', null, {
 blocks.push(makeblock('rl_empty', 'fn', function (inputs) { return { emptyrules: [] }; },
   { inputs: [], outputs: { emptyrules: 'array' } }));
 blocks.push(makeblock('rl_apply', 'domquery', null, {
-  command: { COMMAND: 'rewritestyleattrs', properties: { id: 'scpanel-panel', rules: 'emptyrules', axes: 'boardaxes' } },
+  command: { COMMAND: 'rewritestyleattrs', properties: { id: 'boardpanel-panel', rules: 'emptyrules', axes: 'boardaxes' } },
   inputs: ['emptyrules', 'boardaxes'],
   outputs: {}
 }));
@@ -141,14 +197,14 @@ makeblock('set_name', 'domquery', null, {
 7 toggleclass:
 ```
 makeblock('mark_ready', 'domquery', null, {
-  command: { COMMAND: 'toggleclass', properties: { id: 'nav', classname: 'ready', force: 'true' } },
+  command: { COMMAND: 'toggleclass', properties: { id: 'topbar', classname: 'ready', force: 'true' } },
   outputs: {}
 })
 ```
 8 panelayout (input-resolved viewport, rect at viewport height):
 ```
 makeblock('laypanel', 'domquery', null, {
-  command: { COMMAND: 'panelayout', properties: { id: 'scpanel-panel', stack: 'column', viewport: 'currentviewport', rect: { height: 'viewport' } } },
+  command: { COMMAND: 'panelayout', properties: { id: 'boardpanel-panel', stack: 'column', viewport: 'currentviewport', rect: { height: 'viewport' } } },
   inputs: ['currentviewport'], outputs: { panelayoutreport: 'object' }
 })
 ```
@@ -196,7 +252,7 @@ makeblock('focus_board', 'domquery', null, {
 15 relayout message (if ever used):
 ```
 makeblock('relayout_cmd', 'domquery', null, {
-  command: { COMMAND: 'relayout', properties: { id: 'scpanel-panel' } },
+  command: { COMMAND: 'relayout', properties: { id: 'boardpanel-panel' } },
   outputs: {}
 })
 ```

@@ -6,6 +6,16 @@ document; each names the line that decides it.
 
 ---
 
+
+> **Path note (2026-12-25).** This document cites a source layout this checkout does not have:
+> `js/factory/blockcompilers*.js`, `js/factory/fnblock.js`, `js/factory/pipeline*.js`, `js/typesystem.js`,
+> `js/evalstack.js`, `js/actors/renderactorprimitives.js`, `js/utils.js`. The code was consolidated into
+> `js/parser.js`, `js/core.js`, `js/factory/design.js`, `js/factory/ascii.js` and `js/actors/*`.
+> Use **`docs/FILEMAP.md`** §2 for the current home of any symbol cited below; §3 lists the names that were
+> never implemented. Actor names are cited as files in the DEV-ACTORS-* documents
+> (`js/actors/actorcore.js`, `executionactor.js`, `worldmapactor.js`, `renderactorhandlerio.js`, …): those
+> files do not exist either — the ten actors are mapped in **`docs/FILEMAP.md` §2b**. Symbol names in this
+> document are trustworthy, paths and line numbers are not.
 ## 1. Outputs are projected twice, by two different operations
 
 An element's outputs are mapped onto the environment by `mapoutputs` at the seam (`js/factory/pipelinecompilers.js:403-410`)
@@ -39,11 +49,15 @@ where it declared `{ value: "string" }`.
 
 ## 5. The manifest is the declaration of the whole framework
 
-`js/bootloader.js:1-467` is one frozen table of 74 rows, each naming a file and what it provides. Loading is driven by
-it (`:528-569`), so a file that exists and is not in the manifest is not part of the system, and a manifest row whose
-file is missing is a boot failure rather than a lazy gap. **Cost** — the manifest must be edited by hand whenever a
-file arrives, and it has drifted: `GETLAYOUT` appears twice (`:255`, `:269`), three rows publish nothing (`:156`,
-`:202`, `:223`), and `js/context.js` has no row at all.
+`js/bootloader.js:1-1159` is one table of **eleven** rows (`pipelinesmanifest`, `:1`), each with `src`,
+`requires`, `provides`. Loading is driven by it (`bootpipeline` `:1285`, `loadnext`/`loadprogram`), so a file that
+exists and is not in the manifest is not part of the system (`js/support.js` is exactly that case), and a manifest
+row whose file is missing is a boot failure rather than a lazy gap. **Cost** — the manifest must be edited by hand
+whenever a file arrives, and every `requires` name must have been `provides`-declared by an *earlier* row
+(`checkrequirements`, `:1216`), which is what makes the load order strictly sequential and keeps `core.js` first.
+An earlier revision of this section claimed 74 rows, a duplicated `GETLAYOUT` row, three empty-`provides` rows and
+a row-less `js/context.js`; none of that is in the file — the table has 11 rows, no `types` key at all, no empty
+`provides` list, and no `js/context.js` exists (`docs/FILEMAP.md` §3).
 
 ## 6. Registrations are checked per `(owner, type)` at boot
 

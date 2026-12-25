@@ -5,6 +5,16 @@ The language layer scans and parses block behaviours and pipeline declarations w
 and parser utilities provide tokenization/parsing; `js/typesystem.js` declares block-type contract
 validation.
 
+
+> **Path note (2026-12-25).** This document cites a source layout this checkout does not have:
+> `js/factory/blockcompilers*.js`, `js/factory/fnblock.js`, `js/factory/pipeline*.js`, `js/typesystem.js`,
+> `js/evalstack.js`, `js/actors/renderactorprimitives.js`, `js/utils.js`. The code was consolidated into
+> `js/parser.js`, `js/core.js`, `js/factory/design.js`, `js/factory/ascii.js` and `js/actors/*`.
+> Use **`docs/FILEMAP.md`** §2 for the current home of any symbol cited below; §3 lists the names that were
+> never implemented. Actor names are cited as files in the DEV-ACTORS-* documents
+> (`js/actors/actorcore.js`, `executionactor.js`, `worldmapactor.js`, `renderactorhandlerio.js`, …): those
+> files do not exist either — the ten actors are mapped in **`docs/FILEMAP.md` §2b**. Symbol names in this
+> document are trustworthy, paths and line numbers are not.
 ## fn analysis and compiler
 
 `analyzefnblock` gates free identifiers against declared inputs, deps, properties and the documented
@@ -52,29 +62,42 @@ An embedded `fn` block takes its behaviour as an inline function expression; the
 checks free identifiers and the call passes `(inputs, deps, properties)`. A `fnencapsulation`
 block publishes one capsule output; `capsule.call(a, b, ...)` takes exactly the declared
 `inputs` count and returns a Promise of the `returns`-keyed map. Neither form creates a
-window global. The bootloader still requires the four named witnesses on window:
-rootpipelineinitname (`astroprogram`), rootpipelineprobename (`astroprobe`), and each
-frontmodule `testname` (`astroview`, `astroanim`). Inline blocks never replace those names.
+window global. The bootloader requires one global witness per declared name —
+`rootpipelineinitname`, `rootpipelineprobename`, and each `frontmodules[].testname` — checked with
+`typeof window[name] === 'function'` (`js/bootloader.js:1500`, `:1516-1517`); an application with two front
+modules needs four names, one with none needs two. Inline blocks never replace those names.
+See `docs/example/index.html` for the smallest honest shape.
 
 ## TYPE SPEC GRAMMAR (MATCHESTYPES)
 
-A type spec is `name` with optional trailing `?`. MATCHESTYPES (js/factory/fnblock.js:265-274):
-line 269 returns OPTIONAL for null/undefined, so null and undefined satisfy ONLY a `?` spec;
-line 270 `any` is true for non-null/undefined values; line 271 `array` is Array.isArray;
-line 272 `object` is non-null non-array; line 273 all other names compare `typeof VALUE`.
-Names: any, string, number, boolean, object, array (function by typeof; never authored).
-No coercion; no numeric range check.
-Enforcement: mapoutputs (fnblock.js:283-323) validates fnencapsulation returns at every
-capsule call; compileblock performs no output type validation. Every fn block must resolve to
-a non-null non-array object: the CCC default rule on label fn:<id> (evalstack.js:119-125)
-rejects primitives and arrays with [CCC:TYPEVIOLATION] return value failed type check
-(evalstack.js:107); the output carrier rule (pipelinecompilers.js:389-413) requires an object
-carrier for declared outputs, wraps a single missing key, and copies defined keys only. io
-single-output blocks return bare values inside the behaviour; the io compiler wraps them with
-wrapblockresult (blockcompilersblocks.js:326-339). fn and io type specs are declarative;
-typesystem validateexplicitblockcontract checks object shapes only.
-Exact errors: `[RESPONSE-SHAPE-VIOLATION] output "<key>" expected <spec>, observed <observed>`
-and `missing required output "<key>" from block result`.
-Authoring rule for astro: string | number | object | array with `?` when nullable; flags are
-number 0/1; animation startname uses the presence-only marker `callable`; capsules are object.
+A type spec is `name` with optional trailing `?`. `MATCHESTYPES` (`js/parser.js:1876-1885`) is the whole rule:
+
+```js
+if (typeof SPEC !== 'string' || SPEC.length === 0) return true;          // :1877  empty spec admits anything
+var OPTIONAL = SPEC.charAt(SPEC.length - 1) === '?';                     // :1878
+var EXPECTED = OPTIONAL ? SPEC.slice(0, -1) : SPEC;                      // :1879
+if (VALUE === undefined || VALUE === null) return OPTIONAL;              // :1880  null/undefined need '?'
+if (EXPECTED === 'any') return true;                                     // :1881
+if (EXPECTED === 'array') return Array.isArray(VALUE);                   // :1882
+if (EXPECTED === 'object') return typeof VALUE === 'object' && VALUE !== null && !Array.isArray(VALUE); // :1883
+return typeof VALUE === EXPECTED;                                        // :1884  string|number|boolean|function…
+```
+
+`DESCRIBEOBSERVED` (`:1887-1892`) reports `null`, `undefined`, `array`, otherwise `typeof`. So `boolean` and
+`function` are *parseable* spec words — `typeof` compares against them — but authored code does not use them:
+`boolean` invites the truthiness mistake (`1` satisfies nothing, and a watched cue needs literal `true`), and
+`function` cannot survive the JSON-safe contract tables these documents keep. Authored vocabulary:
+`string | number | object | array`, `?` when nullable, flags as `number` 0/1, the presence-only marker `callable`
+for an animation `startname`, `object` for a capsule. There is no coercion and no range check.
+
+Enforcement: `mapoutputs` (`js/parser.js:1894`) validates a carrier against the declared keys and specs;
+`compileblock` itself performs no output validation. Every `fn` must resolve to a non-null non-array object,
+because the compiler arms a result rule on the label `fn:<id>` (`applyccc`/`callwithstack`, `js/core.js:637`,
+`:666`), which rejects primitives and arrays with `[CCC:TYPEVIOLATION] return value failed type check`. The
+element seam requires an object carrier for declared outputs and copies only defined keys
+(`js/parser.js:3878`). An `io` behaviour returns a bare value, which the compiler wraps with
+`wrapblockresult` (`js/parser.js:5656`). `fn` and `io` specs are declarative: they describe, and only
+`mapoutputs`/CCC enforce.
+Exact errors: `[RESPONSE-SHAPE-VIOLATION] output "<key>" expected <spec>, observed <observed>` and
+`missing required output "<key>" from block result`.
 Full tables, block index and pipeline index: docs/BLOCK-CONTRACTS.md.

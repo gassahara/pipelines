@@ -1,182 +1,165 @@
 # BLOCK-CONTRACTS — block contracts and type-spec reference
 
-Searchable reference for block outputs/returns type specs and enforcement. Keyword index:
-type spec, nullable, '?', any, string, number, boolean, object, array, function, callable,
-response shape violation, missing output, mapoutputs, capsule, fnencapsulation, outputs,
-returns, enforcement matrix, block type index, pipeline declaration index.
+Keyword index: type spec, nullable, `?`, any, string, number, object, array, callable, response shape violation,
+missing output, mapoutputs, capsule, fnencapsulation, outputs, returns, enforcement matrix, block type index.
+
+```
+Rewritten 2026-12-25 against js/ at fb41802. Earlier revisions cited js/factory/fnblock.js,
+blockcompilersblocks.js, pipelinecompilers.js, evalstack.js, typesystem.js and a misspelled block type
+(`ascilayout`); none of those files exist and the type name is asciilayout. See docs/FILEMAP.md.
+```
 
 ## READ THIS FIRST
 
-Two separate things are documented here. Part A is what the framework runtime actually does.
-Part B is what it enforces and where. Part C is the authoring standard for astro pipelines.
-When Part A and Part C differ (boolean, function), Part A is truth and Part C is the rule.
+Part A is what the runtime does. Part B is where it is enforced. Part C is the authoring standard this
+repository's applications follow. Part D is the block index. Part E is a worked declaration index of the
+runnable example. Part F is the refusal catalogue. When Part A and Part C differ (`boolean`, `function`), Part A
+is truth and Part C is the rule.
 
-## PART A — RUNTIME PARSER (MATCHESTYPES, js/factory/fnblock.js:265-274)
+## PART A — RUNTIME PARSER
 
-Grammar: a type spec is a string `name` with an optional trailing `?`.
-Tests in source order:
-- line 267: `var OPTIONAL = SPEC.charAt(SPEC.length - 1) === '?';`
-- line 269: `if (VALUE === undefined || VALUE === null) return OPTIONAL;`
-- line 270: `if (EXPECTED === 'any') return true;`
-- line 271: `if (EXPECTED === 'array') return Array.isArray(VALUE);`
-- line 272: `if (EXPECTED === 'object') return typeof VALUE === 'object' && VALUE !== null && !Array.isArray(VALUE);`
-- line 273: `return typeof VALUE === EXPECTED;`
+`MATCHESTYPES` (`js/parser.js:1876-1885`) is the entire grammar. A type spec is a string `name` with an optional
+trailing `?`. Tests in source order:
+
+```js
+if (typeof SPEC !== 'string' || SPEC.length === 0) return true;                 // :1877
+var OPTIONAL = SPEC.charAt(SPEC.length - 1) === '?';                            // :1878
+var EXPECTED = OPTIONAL ? SPEC.slice(0, -1) : SPEC;                             // :1879
+if (VALUE === undefined || VALUE === null) return OPTIONAL;                     // :1880
+if (EXPECTED === 'any') return true;                                            // :1881
+if (EXPECTED === 'array') return Array.isArray(VALUE);                          // :1882
+if (EXPECTED === 'object') return typeof VALUE === 'object' && VALUE !== null && !Array.isArray(VALUE); // :1883
+return typeof VALUE === EXPECTED;                                               // :1884
+```
 
 | name | test | non-null accepted | null / undefined | notes |
 |---|---|---|---|---|
-| any | line 270 | every non-null, non-undefined value | only as any? | not a substitute for a known shape |
-| string | line 273 typeof | strings | only as string? | no coercion |
-| number | line 273 typeof | numbers incl. NaN and Infinity | only as number? | no range check; integer is a typesystem.js schema keyword, not a type spec |
-| boolean | line 273 typeof | true, false | only as boolean? | parser supports it; astro authoring uses number 0/1 |
-| object | line 272 | non-null non-array objects | only as object? | excludes arrays, functions, null |
-| array | line 271 | arrays | only as array? | - |
-| function | line 273 typeof | functions | only as function? | never authored as an output type word; see callable |
-| other word | line 273 | typeof equality match only | never with ? | unsanctioned; do not use |
+| any | `:1881` | every non-null, non-undefined value | only as `any?` | not a substitute for a known shape |
+| string | `:1884` typeof | strings | only as `string?` | no coercion |
+| number | `:1884` typeof | numbers incl. NaN and Infinity | only as `number?` | no range check; there is no `integer` spec word |
+| boolean | `:1884` typeof | true, false | only as `boolean?` | the parser supports it; authored specs use number 0/1 — the one exception is a watched cue, see Part C |
+| object | `:1883` | non-null non-array objects | only as `object?` | excludes arrays, functions, null |
+| array | `:1882` | arrays | only as `array?` | — |
+| function | `:1884` typeof | functions | only as `function?` | never authored as an output type word; see `callable` |
+| other word | `:1884` | typeof equality only | never with `?` | unsanctioned; do not use |
 
-Nullability rule: `?` is the ONLY nullable marker. `any` is non-optional: null and undefined are
-rejected before the kind test (line 269 runs before line 270). `object?` accepts null and
-plain objects; `any?` accepts every value including null; always choose the narrowest name.
+Nullability: `?` is the **only** nullable marker, and it is tested before the kind test — `any` is not optional,
+because `:1880` returns `false` for null/undefined unless the spec ends in `?`. `object?` accepts null and plain
+objects; `any?` accepts everything; choose the narrowest name.
 
-Observed vocabulary (DESCRIBEOBSERVED, fnblock.js:276-281): null, undefined, array, typeof.
-Messages (mapoutputs fnblock.js:283-323):
-- `[RESPONSE-SHAPE-VIOLATION] output "<key>" expected <spec>, observed <observed>` (lines 307-316)
-- `missing required output "<key>" from block result` (line 302)
-- diagnostic fields: KIND response-shape-violation, KEY, EXPECTED, OBSERVED, VALUE.
+`DESCRIBEOBSERVED` (`:1887-1892`) reports `null`, `undefined`, `array`, then `typeof`. `mapoutputs`
+(`:1894-1924`) raises:
 
-Worked parse traces:
-- expected any, observed null -> FAIL (line 269 returns false; line 270 never reached).
-- expected object?, observed null -> PASS (line 269 returns true).
-- expected object, observed array -> FAIL (line 272 excludes arrays).
-- expected string, observed number -> FAIL (line 273 typeof mismatch).
-- missing key, spec object? -> PASS (line 299 MATCHESTYPES(undefined, 'object?') true).
-- expected any?, observed null -> PASS.
+* `mapoutputs: rawresult must be an object` (`:1896`), `mapoutputs: outputkeys must be an array` (`:1899`)
+* `missing required output "<key>" from block result` (`:1913`)
+* `[RESPONSE-SHAPE-VIOLATION] output "<key>" expected <spec>, observed <observed>` (`:1918-1920`), with
+  diagnostic `KIND: 'response-shape-violation'`, `KEY`, `EXPECTED`, `OBSERVED`, `VALUE`
+
+Traces: `any` vs `null` → FAIL; `object?` vs `null` → PASS; `object` vs `array` → FAIL; `string` vs `number` →
+FAIL; absent key vs `object?` → PASS (`MATCHESTYPES(undefined, 'object?')`); `any?` vs `null` → PASS.
 
 ## PART B — ENFORCEMENT MATRIX
 
 | declaration site | checker | when | failure |
 |---|---|---|---|
-| fnencapsulation returns | mapoutputs fnblock.js:283-323 | every capsule call (blockcompilersblocks.js:78) | RESPONSE-SHAPE-VIOLATION / missing output |
-| fn outputs carrier | CCC default resultrule on label fn:<id> (evalstack.js:119-125) | every fn block return | CCC:TYPEVIOLATION return value failed type check (evalstack.js:107) |
-| block outputs carrier | pipelinecompilers.js:389-413 | after element settles | block "<id>" declared outputs [...] but returned <kind>; single missing key wraps object; only defined keys copied |
-| fn outputs types | none (compilefnblock fnblock.js:590-621) | - | specs declarative; shape enforced by carrier |
-| io outputs | none (wrapblockresult blockcompilers.js:130-139) | - | declarative only |
-| writer outputs | none (writer requires result.id and result.html) | - | declarative |
-| domquery outputs | command reply contract | reply mapping | domquery errors |
-| domquery message members | DOMQUERYCOMMANDS MEMBERS + message type structure (mailactor.js:642) | every sendandawait in domquery (blockcompilersblocks.js:491) | [MAILACTOR] Message validation failed for RENDERACTOR: KIND at <member> (type <TYPE>, expected <kind>) |
-| animation outputs | key presence only for startname (blockcompilersanimation.js:88; env write :319) | compile / props | `block "<id>" declares startname "<name>" but its outputs do not` |
-| object outputs | OBJOUT keys (parser.js:137-153) | runtime | engine / panel errors |
-| ascilayout / layoutrectify / legibilityaudit | own compilers | runtime | own refusal strings |
-| typesystem validateexplicitblockcontract (typesystem.js:406-433) | inputs/deps/outputs object shape only | validation | EXPLICIT CONTRACT errors |
+| fn outputs carrier | CCC rule armed on label `fn:<id>` (`js/core.js:637`, `:666`) | every `fn` return | `[CCC:TYPEVIOLATION] return value failed type check` |
+| block outputs carrier | element seam (`js/parser.js:3878`) | after the element settles | `block "<id>" declared outputs [...] but returned <kind>`; only defined keys are copied |
+| fnencapsulation returns | `mapoutputs` (`js/parser.js:1894`) | every capsule call | RESPONSE-SHAPE-VIOLATION / missing output |
+| fn output types | none (`compilefnblock` `js/parser.js:2166`) | — | specs are declarative; shape comes from the carrier |
+| io outputs | none (`wrapblockresult` `js/parser.js:5656`) | — | declarative only |
+| writer outputs | result shape (`js/parser.js:6148`) | every write | `[WRITER] Block "<id>" returned invalid result`; then the write proof (`:6200-6208`) |
+| domquery outputs | reply mapping (`:6442`+) | every reply | `[RESPONSE-SHAPE-VIOLATION] DOMQUERY <cmd> …` (`:6470`) |
+| domquery message members | message type + `DOMQUERYCOMMANDS` members (`js/actors/renderactors.js:5-47`) | before the handler (`js/actors/mailactor.js:783`) | `[MAILACTOR] Message validation failed for <ACTOR>: …` |
+| animation outputs | presence of the `startname` key (`js/parser.js:7585`) | compile | `block "<id>" declares startname "<name>" but its outputs do not` |
+| object outputs | `OBJOUT` (`js/parser.js:7385-7433`) | runtime | engine/panel errors, docs/OBJECTS.md §4 |
+| asciilayout / layoutrectify / legibilityaudit / relayout | own compilers (`:8476`, `:8111`, `:7999`, `:8755`) | runtime | own refusal strings |
+| block parameters | `validateblockparams` (`js/parser.js:1617`) against `blockparams('object'|'both', order, types)` | compile | `[BLOCKPARAMS] …`, `[BLOCKDEF] …` |
+
+`validateexplicitblockcontract` and `validateblocktype` do not exist (`docs/FILEMAP.md` §3).
 
 ## PART C — AUTHORING STANDARD
 
-- Use only string, number, object, array, plus `?` exactly when the value can be null or undefined.
-- Narrowest name: `object?` for record-or-null (e.g. session), `string?` for storage reads,
-  `number?` for coordinates; never `any` for a known shape.
-- Flags are number 0/1 (do not author boolean specs). Framework-owned contracts (e.g.
-  ascilayout `asciimeasured` declared boolean by blockcompilersascii.js) keep their names.
-- Never author `function` as an output type word. Encapsulated functions travel as the
-  fnencapsulation capsule object (declared `object`). Animation startname outputs use the
-  presence-only marker `callable`: the compiler checks only that the output key exists
-  (blockcompilersanimation.js:88) and writes a function into env (:319).
-- fn blocks return an object carrier: a keyed object {key: value} for every declared output
-  (primitives MUST be keyed); a single object-valued output may be the object itself (wrapped
-  by pipelinecompilers.js:403-406). Arrays and primitives are not carriers; CCC rejects them.
-- rewritestyleattrs rules must resolve to a styler rule array (empty array allowed) and axes to an axis rule array; never pass the layout rules object as rules (mailactor validates RULES array before the handler).
-- Checklist: for each key ask null? undefined? array? object? number? string?; write the spec;
-  check every return branch; fn returns object carrier; match fnencapsulation returns keys;
-  include animation startname.
+* Use only `string`, `number`, `object`, `array`, plus `?` exactly when the value can be null or undefined.
+* Narrowest name: `object?` for record-or-null, `string?` for a storage read or a `getvalue`, `number?` for a
+  coordinate; never `any` for a known shape.
+* Flags are `number` 0/1. The framework-declared exceptions are the framework's own: a **watched cue variable**
+  must be emitted as literal `true` (`js/parser.js:3902-3903`), so a cue-emitting `fn` declares that output as
+  `boolean`, and block types the framework defines keep whatever specs their `blockparams` table declares
+  (`asciilayout`'s `draw`, `legibilityaudit`'s `correct`).
+* Never author `function` as an output word. Capsules travel as `object`; an animation `startname` uses the
+  presence-only marker `callable` (`docs/ANIMATION-BLOCKS.md`).
+* `fn` blocks return an object carrier keyed by every declared output (primitives must be keyed). A single
+  object-valued output may be the object itself. Arrays and primitives are not carriers — CCC rejects them.
+* `rewritestyleattrs` `rules` must resolve to an **array** (empty is legal) and `axes` to an array; passing a
+  layout-rules object fails in the mailactor before any handler runs (`js/actors/mailactor.js:783`).
+* Checklist per declared key: can it be null? undefined? an array? what is the narrowest name? does every return
+  branch produce it? does the carrier include it?
 
 ## PART D — BLOCK CONTRACT INDEX
 
-| type | compiler | inputs | properties | outputs | enforcement |
-|---|---|---|---|---|---|
-| fn | blockcompilersblocks.js | declared inputs | none | object carrier; keyed {key:value} for primitives; single object output may be the object (wrapped) | CCC object rule + carrier check; type specs declarative |
-| io | blockcompilersblocks.js | declared inputs | none | bare one output / keyed many | declarative |
-| writer | blockcompilersblocks.js | declared inputs | targetlabel replace | result id and html | result shape checked |
-| canonical | blockcompilersblocks.js | declared inputs | none | values array | canonical converter |
-| domquery | blockcompilersblocks.js | declared inputs | command COMMAND properties | command output key | command contract + mailactor message-type validation of resolved members (RULES array, AXES array); see docs/DOMQUERY-COMMANDS.md |
-| fnencapsulation | blockcompilersblocks.js | name inputs returns outputs | deps optional | one capsule object | mapoutputs on returns at call |
-| panel | parser.js | declared inputs | objectname rect against relation stack parent viewport transformers | objectname panelid panelement panelobject panellayout panelsettle | OBJOUT keys |
-| pane | parser.js | declared inputs | objectname panel stack spec viewport transformers sibling expectfollowing paneid reserve | objectname paneid panelement paneobject panecontext panecontent panelid panelayout | OBJOUT keys |
-| modalpanel | parser.js | declared inputs | objectname spec open closeon focus inert backdrop transformers viewport parent | objectname modalpanelid modalpanelelement modalpanelobject modalpanellayout modalpanelsettle modalparts | OBJOUT keys |
-| modalform | parser.js | declared inputs | objectname spec open closeon focus inert backdrop dimension bg background transformers viewport parent | objectname modalformid modalformelement modalformobject modalformlayout modalformsettle modalparts | OBJOUT keys |
-| paneanimation | blockcompilersanimation.js | declared inputs | id startname status completion condition motion interval timeout dwell panel parent span autostart graphic | paneanimationid paneanimationobject paneanimationreport startname | startname key presence |
-| modalanimation | blockcompilersanimation.js | declared inputs | same as paneanimation | modalanimationid modalanimationobject modalanimationreport startname | startname key presence |
-| animationupdate | blockcompilersanimation.js | declared inputs | id plus patch keys | animationupdateid animationupdateobject animationupdatereport | update target record |
-| ascilayout | blockcompilersascii.js | design etc | id or objects design bounds cells relations | asciifield asciiobjects asciitokens asciicontainers asciirelations asciimeasured | own compiler (asciimeasured boolean framework) |
-| layoutrectify | blockcompilerslayout.js | rules etc | id rules | rectifiedid rectifiedobject rectifiedcontext rectifiedrelations rectifiedreport | own compiler |
-| legibilityaudit | blockcompilerslegibility.js | verify outputs | id correct | auditid auditobject auditreport | own compiler |
-| api | blockcompilers.js compilehttpblock | declared inputs | route method mapping payload timeout router | declared outputs | APIACTOR contract |
-| fetch | blockcompilers.js compilehttpblock | declared inputs | route method mapping payload timeout router | declared outputs | APIACTOR contract |
-| triggerelement | blockcompilerstriggers.js | none | sourceid event | trigger object | trigger config |
-| triggerwindow | blockcompilerstriggers.js | none | event | trigger object | trigger config |
-| triggerlocation | blockcompilerstriggers.js | none | event | trigger object | trigger config |
-| triggerviewport | blockcompilerstriggers.js | none | minwidthdelta minheightdelta | trigger object | trigger config |
-| triggertime | blockcompilerstriggers.js | none | delay repeat | trigger object | trigger config |
-
-## PART E — ASTRO PIPELINE DECLARATION INDEX (post K1)
-
-| block id | stage | kind | map | declarations |
+| type | compiler (`js/parser.js`) | registered at | properties | outputs |
 |---|---|---|---|---|
-| blread | bootledger | io | outputs | rawledger string? |
-| blnormalize | bootledger | fn | outputs | ledger object, drawstate object, appearance object, sessionstate object |
-| sc_read | scaffold | io | outputs | user key exp ver raw string? |
-| sc_now | scaffold | io | outputs | nowms number, nowiso string |
-| sessiondef | scaffold | fnencapsulation | returns | state string, reason string, session object? |
-| sc_sessioncall | scaffold | fn | outputs | sessstate string, sessreason string, sesssession object? |
-| sc_normalize | scaffold | fn | outputs | ledger, drawstate, appearance, sessionstate objects |
-| sc_write | scaffold | io | outputs | wrote number (1/0) |
-| sc_specs | scaffold | fn | outputs | modalspec object, modalopen object |
-| sc_mould | scaffold | fn | outputs | ledger object, drawstate object |
-| scpanel | scaffold | panel | outputs | boardmainpanel, panelid, panelement, panelobject, panellayout, panelsettle |
-| lay_tables | layout | fn | outputs | drawings array, ornamentrules array |
-| lay_design | layout | fn | outputs | designsheet string |
-| lay_vp | layout | domquery | outputs | currentviewport object |
-| drawdef | layout | fnencapsulation | returns | drawing object |
-| resolvedef | layout | fnencapsulation | returns | stylerules array, styleruleaxes array, layoutrules object, paletterules array, drawing object |
-| lay_derive | layout | fn | outputs | boardrules object, boardaxes array |
-| lay_gap | layout | fn | outputs | layoutgap number |
-| layrect | layout | layoutrectify | outputs | rectifiedid string, rectifiedobject object, rectifiedcontext array, rectifiedrelations array, rectifiedreport object |
-| laylegibility | layout | legibilityaudit | outputs | auditid string, auditobject object, auditreport object |
-| layascii | layout | ascilayout | outputs | asciifield object, asciiobjects array, asciitokens array, asciicontainers array, asciirelations object, asciimeasured boolean (framework) |
-| lay_verdict | layout | fn | outputs | layoutverdict object |
-| verdictdef | layout | fnencapsulation | returns | layoutverdict object |
-| th_get | theme stages | domquery | outputs | changevalue string? |
-| th_persist | theme stages | io | outputs | wrote number (1/0) |
-| rl_guard | relayout | fn | outputs | relayoutok number (1/0), currentviewport object |
-| rl_persist | relayout | io | outputs | wrote number (1/0) |
-| cl_fields | statusclock | fn | outputs | statusrow object |
-| clockdef | statusclock | fnencapsulation | returns | clockhtml string |
-| au_health | auth | io | outputs | health object |
-| au_verdict | auth | fn | outputs | doorverdict object |
-| au_persist | auth | io | outputs | wrote number (1/0) |
-| si_spec | site | fn | outputs | sitespec object, modalopen object |
-| ev_geolocate_io | ev_geolocate | io | outputs | geolat number?, geolon number?, geoerror string |
-| ev_geolocate_persist | ev_geolocate | io | outputs | wrote number (1/0) |
-| astroanim* | animations | paneanimation | outputs | id string, object object, report object, startname callable |
-| astroanimmodal | animations | modalanimation | outputs | id string, object object, report object, startmodal callable |
+| fn | `:6121` (`compilefnblock` `:2166`) | base table `:6767` | — | declared carrier keys |
+| fnencapsulation | `:6132` | base table | name inputs returns outputs deps | one capsule key |
+| api / fetch | `:6134`, `:6135` (`compilehttpblock` `:5801`) | base table | route method mapping payload timeout router | declared |
+| writer | `:6137` | base table | targetlabel replace transformers | `{id, html}` returned, not declared |
+| canonical | `:6227` | base table | converters | values |
+| io | `:6293` | base table | — | one bare or keyed many |
+| domquery | `:6308` | base table | command COMMAND properties | command key |
+| crypto / wait / executionquery / loader / captureerror / theory / assertion | `:6506`, `:6519`, `:6529`, `:6552`, `:6557`, `:6561`, `:6707` | base table | per compiler | per compiler |
+| panel | `OBJCOMPILER('PANELBUILD','panel')` `:7489` | `objectblock` `:7494` | objectname rect against relation stack parent viewport transformers | `objectname`, `panelid`, `panelement`, `panelobject`, `panellayout`, `panelsettle`, … (`OBJOUT` `:7385`) |
+| pane | `:7490` | `:7495` | objectname panel stack spec viewport transformers sibling expectfollowing paneid reserve | `paneid`, `panelement`, `paneobject`, `panecontext`, `panecontent`, `panelid`, `panelayout`, … |
+| modalpanel | `:7491` | `:7496` | objectname spec open closeon focus inert backdrop transformers viewport parent | `modalpanelid`, `modalpanelelement`, `modalpanelobject`, `modalpanellayout`, `modalpanelsettle`, `modalparts` |
+| modalform | `:7492` | `:7497` | objectname spec open closeon focus inert backdrop dimension bg background transformers viewport parent | `modalformid`, `modalformelement`, `modalformobject`, `modalformlayout`, `modalformsettle`, `modalparts`, `<name>formid` |
+| paneanimation / modalanimation / animationupdate | `compileanimationblock` `:7832` | `:7867-7869` | id startname status completion condition motion interval timeout dwell panel parent span autostart graphic | `<kind>id`, `<kind>object`, `<kind>report`, the `startname` key |
+| legibilityaudit | `:7999` | `:8016` | id correct options | audit report keys |
+| layoutrectify | `:8111` | `:8136` | id rules census pass | rectified report keys |
+| styler / layout | `APPLYBLOCKCOMPILER` `:8266` | `bothblock` `:8386`, `:8387` | dom env fn rules axes goals options mode | style/layout report |
+| styleoptimize / layoutoptimize | `OPTIMIZEBLOCKCOMPILER` `:8305` (`:8335-8336`) | `optimizerblock` `:8388-8389` | dom env goals options mode | optimizer report |
+| writerapply | `:8343` region | `bothblock` `:8393` | html id env transforms style layout mode | applied report |
+| asciilayout | `:8476` | `objectblock` `:8556` | objects id design bounds cells relations draw context | ascii field/objects/tokens/containers/relations/report |
+| relayout (block) | `:8755` | `objectblock` `:8802` | id viewport reset | `relayoutroot`, `relayouthistory`, `relayoutorders`, `relayoutreport` |
+| triggerelement / window / location / viewport / time / value | `:7089`–`:7212` (all `.sync`) | `objectblock` `:7214-7219` | see docs/USER-APP-GUIDE.md §6 | `TRIGGER` spec |
+
+`asciilayout` — not `ascilayout` — is the registered name. An unregistered type is refused by `compileblock`
+(`:4022`) with `[compileblock] unknown block type "<type>" in block "<id>" — known types: <list>` (`:4043`), and
+declaring a type twice throws `[blockinterface] duplicate block type: <TYPE>` (`:1591`).
+
+## PART E — WORKED DECLARATION INDEX (docs/example)
+
+The complete declaration index of a real, running pipeline is `docs/example/` — 6 stages, 22 blocks (14 + 8,
+counting each trigger block), 2 files, 0 page errors. Read `pipelines/hello.js` for `io` / `fn` / `writer` /
+`domquery` / triggers and
+`pipelines/hellostyle.js` for `styler` plus the read-back chain. Its shape, in one line each:
+
+| stage | kind | trigger | blocks | declarations |
+|---|---|---|---|---|
+| content | EVENT | `triggervalue contentboolean 150` | `wcard` writer, `cuecard` fn | `ledger` in → `{id:'card', html}`; out `lookboolean: boolean` |
+| typed | EVENT | `triggerelement namefield input` | `typedget` domquery, `typedreport` fn, `cuetyped` fn | `getvalue` out `typedname: string`; ledger object; cue `contentboolean` |
+| clicked | EVENT | `triggerelement again click` | `countreport` fn, `cuecount` fn | ledger in/out; cue `contentboolean` |
+| boot | BOOT | — | `bootnow` io, `bootstate` fn | `bootnowms: number`, `ledger: object` |
+| shell | BOOT | — | `wshell` writer, `bootcue` fn | writes the scaffold; cues `contentboolean`, `lookboolean` |
+| look | EVENT | `triggervalue lookboolean 150` | `lookviewport` domquery, `lookrules` fn, `lookapply` styler, `lookcontrast` domquery, `lookfocus` domquery, `wlookstatus` writer, `lookfit` domquery | `lookview: object`, `lookRules: array`, `lookAxes: array`, `lookBand: string`, `lookBase: number`, `lookcontrast: object`, `lookfocus: object`, `lookfit: object` |
 
 ## PART F — MESSAGE AND REFUSAL CATALOGUE
 
-- `[RESPONSE-SHAPE-VIOLATION] output "<key>" expected <spec>, observed <observed>` — fnblock.js:307-316.
-- `missing required output "<key>" from block result` — fnblock.js:302.
-- `mapoutputs: rawresult must be an object` — fnblock.js:284-286.
-- `[CCC:TYPEVIOLATION] return value failed type check` — evalstack.js:107 (default fn: label rule, evalstack.js:119-125).
-- `block "<id>" declared outputs [...] but returned <kind>` — pipelinecompilers.js:393-401.
-- `[fnencapsulation] function "<name>" expects <n> arguments (<names>), received <m>` — blockcompilersblocks.js:90-92.
-- `block "<id>" declares startname "<name>" but its outputs do not` — blockcompilersanimation.js:89-90.
-- `[DOMQUERY] block "<id>" unknown COMMAND: <cmd>` — blockcompilersblocks.js:355.
-- `[DOMQUERY] block "<id>" command "<cmd>" rejects property "<prop>"; accepted: <list>` — blockcompilersblocks.js:366.
-- [MAILACTOR] Message validation failed for RENDERACTOR: KIND at RULES (type REWRITESTYLEATTRS, expected array) — mailactor.js:642 (non-array resolved rules; handler never reached).
-- `[PANEL] block "<id>" must declare objectname as a non-empty string` — parser.js:82.
-- `[ASCII] ...` refusals — blockcompilersascii.js.
-- `[LAYOUT] ...` refusals — blockcompilerslayout.js.
-- `[trigger:<kind>] <reason>` — blockcompilerstriggers.js.
-
-## PART G — CROSS-REFERENCES
-
-docs/DEV-LANGUAGE.md (type spec grammar), docs/COMPILER-PIPELINE.md (enforcement),
-docs/BLOCK-DISCIPLINE.md (arms and commands), docs/ASCII-LAYOUT.md (ascii outputs),
-docs/ANIMATION-BLOCKS.md (startname marker), docs/PIPELINE-AUTHORING.md (authoring checklist),
-docs/STYLE-WALKER.md, docs/TRANSFORMATIONS.md and docs/DOMQUERY-COMMANDS.md (all 40 domquery commands, contracts, cookbook).
+* `[RESPONSE-SHAPE-VIOLATION] output "<key>" expected <spec>, observed <observed>` — `js/parser.js:1918`.
+* `missing required output "<key>" from block result` — `js/parser.js:1913`.
+* `mapoutputs: rawresult must be an object` — `js/parser.js:1896`.
+* `[CCC:TYPEVIOLATION] return value failed type check` — `js/core.js:637` (`callwithstack` `:666`).
+* `block "<id>" declared outputs [<keys>] but returned <kind>` — `js/parser.js:3878`.
+* `[fnencapsulation] function "<name>" expects <n> arguments (<names>), received <m>` — the capsule callable,
+  `js/parser.js:6062-6063` (produced by `compilefnencapsulationblock`, `:6070`).
+* `block "<id>" declares startname "<name>" but its outputs do not` — `js/parser.js:7587`.
+* `[ANIMATION] startname "<name>" already bound in this pipeline` — `js/parser.js:7761`.
+* `[DOMQUERY] block "<id>" unknown COMMAND: <cmd>` / `rejects property "<prop>"` — `js/parser.js:6322-6325`,
+  `:6337-6341`.
+* `[MAILACTOR] Message validation failed for <RECIPIENT>: …` — `js/actors/mailactor.js:783`, unknown type `:797`.
+* `[trigger:<kind>] <reason>` with `diagnostic {KIND:'trigger-invalid', TRIGGERKIND}` — `js/parser.js:7085`.
+* `[compileblock] P5 violation: …` — a block with no behaviour under `strictrefonly` (`js/parser.js:4027-4030`).
+* `[FN_PURITY_VIOLATION] block "<id>" has undeclared free identifiers: <names>` — `analyzefnblock`
+  (`js/parser.js:2045`, whitelist `:2112`).
+* `[KLEISLI VIOLATION] fn block accesses DOM directly` — `js/parser.js:2155`.
+* `[REVIVABILITY] <label> uses "this"` — `js/parser.js:1720`.
+* `[WRITER] Block "<id>" returned invalid result` / `[WRITER-WRITE-PROOF-FAILED] writer "<id>" …` —
+  `js/parser.js:6148`, `:6202`.

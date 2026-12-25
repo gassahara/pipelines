@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FRAMEWORK example — composition</title>
+</head>
+<body>
+  <div id="bootloader">loading the framework</div>
+  <div id="approot"></div>
+  <script src="../../../js/bootloader.js"></script>
+  <script>
+    bootapplication({
+      rootpipelinefile: 'pipelines/compose.js',
+      rootpipelineinitname: 'composeprogram',
+      rootpipelineprobename: 'composeprobe',
+      label: 'composition example'
+    }, function (result) {
+      if (result.ok !== true) {
+        console.log('[compose] boot failed at ' + result.phase + ': ' + result.error);
+      }
+    });
+  </script>
+</body>
+</html>

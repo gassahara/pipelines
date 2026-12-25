@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FRAMEWORK example — hello</title>
+</head>
+<body>
+  <div id="bootloader">loading the framework</div>
+  <div id="approot"></div>
+  <script src="../../js/bootloader.js"></script>
+  <script>
+    bootapplication({
+      rootpipelinefile: 'pipelines/hello.js',
+      rootpipelineinitname: 'helloprogram',
+      rootpipelineprobename: 'helloprobe',
+      frontmodules: [
+        { src: 'pipelines/hellostyle.js', testname: 'hellostyle' }
+      ],
+      label: 'example app'
+    }, function (result) {
+      if (result.ok !== true) {
+        console.log('[example] boot failed at ' + result.phase + ': ' + result.error);
+      }
+    });
+  </script>
+</body>
+</html>

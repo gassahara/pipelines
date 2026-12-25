@@ -14,6 +14,16 @@ events (`:156`), style (`:159`), corrections (`:162`), queries (`:172`), animati
 (`:193`), theme (`:202`), legibility (`:205`), io (`:223`), canonical (`:226`), relayout (`:229`), the host (`:238`),
 panelmeasure (`:344`), containers (`:437`).
 
+
+> **Path note (2026-12-25).** This document cites a source layout this checkout does not have:
+> `js/factory/blockcompilers*.js`, `js/factory/fnblock.js`, `js/factory/pipeline*.js`, `js/typesystem.js`,
+> `js/evalstack.js`, `js/actors/renderactorprimitives.js`, `js/utils.js`. The code was consolidated into
+> `js/parser.js`, `js/core.js`, `js/factory/design.js`, `js/factory/ascii.js` and `js/actors/*`.
+> Use **`docs/FILEMAP.md`** §2 for the current home of any symbol cited below; §3 lists the names that were
+> never implemented. Actor names are cited as files in the DEV-ACTORS-* documents
+> (`js/actors/actorcore.js`, `executionactor.js`, `worldmapactor.js`, `renderactorhandlerio.js`, …): those
+> files do not exist either — the ten actors are mapped in **`docs/FILEMAP.md` §2b**. Symbol names in this
+> document are trustworthy, paths and line numbers are not.
 ## Conventions, stated once
 
 The command surface is 73 distinct types. The host's `types` array (`js/bootloader.js:251-270`) holds 74 entries and 73
@@ -612,4 +622,4 @@ Three choices are recorded. A build is a replace: `CONTAINERCLEAR` removes up to
 
 ## Trigger block extensions (P1–P9)
 
-Five trigger block types extend the compiler table at boot from `js/factory/blockcompilerstriggers.js` (manifest row `js/bootloader.js:336-343`): `triggerelement`, `triggerwindow`, `triggerlocation`, `triggerviewport`, `triggertime`. The render slice carries `TRIGGERS` and `TRIGGEROBSERVERS` (`js/actors/renderactorprimitives.js:98-112`). The events member now adds `TRIGGERKINDOBSERVERS`, `TRIGGERKEY`, `TRIGGERMAPOF`, `TRIGGERFIRE`, `TRIGGERMATCHING`, `ENSUREWINDOWTRIGGEROBSERVER`, `TRIGGERWINDOWDISPATCH` and `ENSUREWINDOWKINDS` (`js/actors/renderactorevents.js:36-127`); `ENSUREEVENTOBSERVER` (`:134-186`) keeps the three document capture binds for `click`/`input`/`change`, skips `hover`/`mouseexit` in the document handler, and the legacy GC `domevent` path is preserved. The io member adds the `UNREGISTERTRIGGER` type and `RENDERHANDLER_UNREGISTERTRIGGER` (`js/actors/renderactorhandlerio.js:331-358`), and `RENDERHANDLER_REGISTEREVENTLISTENER` (`:231-306`) now builds a per-kind trigger record with timers and element-bound hover listeners. `RENDERACTORNAMES` gains `UNREGISTERTRIGGER` (`js/actors/renderactor.js:61`), so the owner's `types` array holds 74 entries / 73 distinct and the names object 75 entries / 74 distinct. Line citations in the earlier sections of this document predate the P1–P9 edits (CB12 drift notice) and were not renumbered.
+Six trigger block types are registered in `js/parser.js` (`objectblock` calls `:7214-7219`, compilers `:7089-7212`, each `.sync = true` at `:7182-7186` and `:7212`): `triggerelement`, `triggerwindow`, `triggerlocation`, `triggerviewport`, `triggertime`. The render slice carries `TRIGGERS` and `TRIGGEROBSERVERS` (`js/actors/renderactorprimitives.js:98-112`). The events member now adds `TRIGGERKINDOBSERVERS`, `TRIGGERKEY`, `TRIGGERMAPOF`, `TRIGGERFIRE`, `TRIGGERMATCHING`, `ENSUREWINDOWTRIGGEROBSERVER`, `TRIGGERWINDOWDISPATCH` and `ENSUREWINDOWKINDS` (`js/actors/renderactorevents.js:36-127`); `ENSUREEVENTOBSERVER` (`:134-186`) keeps the three document capture binds for `click`/`input`/`change`, skips `hover`/`mouseexit` in the document handler, and the legacy GC `domevent` path is preserved. The io member adds the `UNREGISTERTRIGGER` type and `RENDERHANDLER_UNREGISTERTRIGGER` (`js/actors/renderactorhandlerio.js:331-358`), and `RENDERHANDLER_REGISTEREVENTLISTENER` (`:231-306`) now builds a per-kind trigger record with timers and element-bound hover listeners. `RENDERACTORNAMES` gains `UNREGISTERTRIGGER` (`js/actors/renderactor.js:61`), so the owner's `types` array holds 74 entries / 73 distinct and the names object 75 entries / 74 distinct. Line citations in the earlier sections of this document predate the P1–P9 edits (CB12 drift notice) and were not renumbered.

@@ -1,103 +1,96 @@
 # FRAMEWORK — documentation index
 
-This directory documents the block compiler, the boot layer, the pipeline language and the frontend
-applications built on them. It is an index and a contract map, not an implementation guide.
+This directory documents the block compiler, the boot layer, the pipeline language and the DOM/surface
+contract. It is an index and a contract map, not an implementation guide, and it describes **the framework**:
+no consumer application's ids, files, colours or business rules belong in it.
 
-## Documents
+## Start here
 
 | document | audience | subject | state |
 |---|---|---|---|
-| README.md | everyone | index, boundary, current contract, conformance standard | current |
-| USER-APP-GUIDE.md | application author | host page, inline bootapplication descriptor, boot contract, root programs, failure catalogue, stages and triggers, fnencapsulation | current |
-| AUTHORING-COOKBOOK.md | application author | worked examples for current blocks and triggers | owed audit |
-| SYSTEM-MAP.md | framework developer | manifest rows, publishes/requires, layer map | NOT PRESENT - owed remediation |
-| DEV-BOOTSTRAP.md | framework developer | bootapplication, bootpipeline, mailbox layer, front modules, root program invocation, trigger path | current |
-| COMPILER-PIPELINE.md | framework developer | compile chain, compileblock seam, analyzers, compiler extensions, fnencapsulation | current |
-| DEV-COMPILERS.md | framework developer | six compiler families, raw compiler contract, central CCC, triggers, fnencapsulation integration | owed audit for legacy body; appended contract is authoritative |
-| DEV-LANGUAGE.md | framework developer | scanner, parser, type rules, fn analyzer, fnencapsulation language contract | owed audit for legacy body; appended contract is authoritative |
-| DEV-DECLARATION.md | framework developer | declaration model | owed audit |
-| DEV-KERNEL.md | framework developer | kernel and primitive model | owed audit |
-| DEV-TRANSDUCERS.md | framework developer | transducers and data transformations | owed audit |
-| DEV-STAGES.md | framework developer | stage/pipeline construction | owed audit |
+| **FILEMAP.md** | everyone | which `js/` file owns which symbol; historical paths cited by older docs → current homes; names that never existed | current, read first |
+| **USER-APP-GUIDE.md** | application author | host page, boot descriptor, root program, stages, cues, trigger payloads, block arms, failure catalogue | current |
+| **example/** | application author | one runnable application proving the guide (index.html + two pipeline files), with observed output | current, verified 2026-12-25 |
+| **OBJECTS.md** | anyone placing elements | the object binder, where elements are written, parentage per kind, bound ids, verbs, refresh-not-rebuild, geometry owners, cue value contract, closure rules | current |
+| **COMPOSITION.md** | application author, framework developer | the composition kinds — `makecard`, `makebutton`, `maketext`, `maketitle`, `makeinput`, `makelabel`, `makeselect`, `insertelement`, `board`, `modal` — contracts, refusals and observed verification | implemented additively, 2026-12-25 |
+| DOMQUERY-COMMANDS.md | application author | every accepted `domquery` command, members, props, refusals | corrected 2026-12-25; rows still carry pre-consolidation cites |
+| BLOCK-CONTRACTS.md | application author | type-spec grammar, enforcement matrix, block contract index, refusal catalogue | rewritten 2026-12-25 (Part E is now the example's declaration index) |
+| BLOCK-DISCIPLINE.md | pipeline author | `makeblock` arms, invocation shapes, refusals | owed audit (paths → FILEMAP) |
+| PIPELINE-AUTHORING.md | pipeline author | inline blocks, authoring direction | owed audit |
+| AUTHORING-COOKBOOK.md | application author | worked examples per block and trigger | corrected 2026-12-25; §11 replaced by `docs/example/` |
+| ASCII-LAYOUT.md | application author | the `asciilayout` block, drawing language | current |
+| STYLE-WALKER.md | application author | styler rule/axis shapes | owed audit |
+| ANIMATION-BLOCKS.md | application author | `paneanimation`, `modalanimation`, `animationupdate` | owed audit (example ids → one consumer) |
+| TRANSFORMATIONS.md | application author | writer transformer sets | owed audit |
+| DESIGN-PHILOSOPHY.md | framework developer | rationale, invariants, purity model | current |
+| DECISIONS.md | framework developer | standing decisions with consequences | owed audit |
+| COMPILER-PIPELINE.md | framework developer | compile chain, `compileblock` seam, analyzers, extension points | owed audit |
+| DEV-COMPILERS.md | framework developer | compiler families, raw compiler contract, central CCC | owed audit |
+| DEV-LANGUAGE.md | framework developer | scanner, parser, type rules, fn analyzer | owed audit |
+| DEV-STAGES.md | framework developer | stage/pipeline construction, trigger registration | owed audit |
+| DEV-BOOTSTRAP.md | framework developer | bootpipeline, manifest rows, front modules, trigger path | corrected 2026-12-25 |
+| DEV-COMMUNICATION.md | framework developer | message and response types | owed audit |
+| DEV-KERNEL.md | framework developer | kernel and primitives | owed audit |
+| DEV-TRANSDUCERS.md | framework developer | canonical converters | owed audit |
 | DEV-DOMAINS.md | framework developer | domain vocabularies | owed audit |
 | DEV-ACTORS-CORE.md | framework developer | core actors | owed audit |
-| DEV-ACTORS-RENDER.md | framework developer | render actors | owed audit |
-| DEV-COMMUNICATION.md | framework developer | message and response types | owed audit |
-| PIPELINE-AUTHORING.md | pipeline author | pipeline authoring basics | NOT PRESENT - owed remediation |
-| PIPELINE-FLOW.md | framework developer | execution flow | NOT PRESENT - owed remediation |
-| BLOCK-DISCIPLINE.md | pipeline author | block declaration discipline | NOT PRESENT - owed remediation |
-| STYLE-WALKER.md | framework developer | style walker | NOT PRESENT - owed remediation |
-| AST-RENDERER.md | framework developer | AST rendering | NOT PRESENT - owed remediation |
-| DECISIONS.md | framework developer | standing decisions | NOT PRESENT - owed remediation |
-| DESIGN-PHILOSOPHY.md | framework developer | rationale, invariants, purity model | current |
-| COMPILER-PIPELINE.md (above) | framework developer | compiler extension contract | current |
+| DEV-ACTORS-RENDER.md | framework developer | render/styler/layout/hypervisor actors | owed audit |
+| DEV-DECLARATION.md | framework developer | declaration model, manifest rows | owed audit |
+| SYSTEM-MAP.md | framework developer | layer map and row counts | owed audit — read the manifest instead |
+| FRAMEWORK-PASS.md | framework developer | consolidation/loading plan, ASCIIWIRE proposal | proposal, not contract |
+
+There is no `PIPELINE-FLOW.md` and no `AST-RENDERER.md`. Earlier rows in this file listed eight documents as
+"NOT PRESENT - owed remediation" that exist on disk (BLOCK-DISCIPLINE, STYLE-WALKER, PIPELINE-AUTHORING,
+SYSTEM-MAP, DECISIONS, ANIMATION-BLOCKS, ASCII-LAYOUT, TRANSFORMATIONS), and a later section contradicted those
+rows. Both halves are replaced by the table above, which was produced by listing the directory.
 
 ## Authority and boundary
 
-Source is authoritative for behaviour; documents describe the current contract in source symbols.
-Astro host: one inline `bootapplication({...})` descriptor in `astro/frontend/index.html`; no
-`appinit.js`, no `window.pipelinesbase`, no `window.__API_CONFIG__` page global. Framework legacy
-fallbacks (`window.pipelinesbase`, `createapiconstants()`/`window.__API_CONFIG__`) remain for other
-hosts and for the kitchen host where APIActor requires `apiBase`. Kitchen host uses inline
-`bootapplication` with its 41 frontmodules and keeps `window.__API_CONFIG__` as the documented legacy
-API configuration source.
+* Source is authoritative for behaviour. Documents describe the current contract using source symbols.
+* **Every path cited in these documents must exist.** `docs/FILEMAP.md` §2 is the migration table for the
+  paths that no longer do, and §3 lists the symbols that were never implemented
+  (`checkregistration`, `checkmanifesttypes`, `checkstateregistration`, `BLOCKVOCABULARY`, `validateblocktype`,
+  `VALIDATEDOMQUERYCOMMAND`, `appinitmailboxconfig`, `registerblockcompilerextension`, `parsedirectives`,
+  `MOTIONTYPES`, `consolidateclosures`, `PARSELEGIBILITYPROFILE`).
+* Consumer applications are **evidence, not content**. Where a document used one application's file names,
+  element ids or palette, that row is replaced with a neutral one or with `docs/example/`.
+* Framework internals and consumer accessors stay separated inside each document; a consumer contract never
+  cites an internal helper as if it were callable.
 
-## Current contract (C1-C5)
+## Current contract
 
-- Boot: `bootapplication(config, ondone)` in `js/bootloader.js` is the single pre-boot global; nested
-  helpers own validation, bootpipeline call, mailbox defaults/layering (20000/100/25000/5000/20000;
-  defaults -> legacy `window.APPINITBOOTLOADERMAILBOXCONFIG` -> explicit `options.mailboxconfig`),
-  progress, DOM-ready wait, `STARTWORLDMAPACTOR`, sequential front-module load with testname and
-  top-level error capture, root program witnesses, invocation with
-  `{autorun, baseenv, frontendbase, strictrefonly, roster}`, loader cleanup and failure surface
-  `The <label> did not start: <message>`.
-- Result: `{ok, phase, failures, loaded, manifestdrift, appresult, error}`; phases `framework`,
-  `worldmap`, `frontmodules`, `rootprogram`, `invoke`, `complete`.
-- CCC: `compileblock` wraps every non-sync compiled function exactly once via `wrapcompiledfn`;
-  primitive/extension compilers return raw inner functions; trigger compilers set `.sync = true`.
-- `fnencapsulation`: one-output block type publishing a frozen capsule `{contract, call}` with lowercase
-  contract fields `{name, id, type, inputs, outputs, deps}`; `call` positional in contract inputs order.
-- Triggers: `triggerelement` requires `sourceid` and event in `click,input,change,hover,mouseexit`;
-  `triggerwindow` supports `resize,orientationchange,popstate,hashchange`; `triggertime` requires
-  delay > 0 and optional boolean repeat.
-- `SYSTEM-MAP.md` row count: read the manifest in `js/bootloader.js` when editing that table; do not
-  repeat conflicting prose counts.
+* **Boot.** `bootapplication` is `boot(config, ondone)` (`js/bootloader.js:1554`, aliased `:1602`); one call per
+  page. Result `{ok, phase, failures, loaded, manifestdrift, appresult, error}`, phases
+  `framework | worldmap | frontmodules | rootprogram | invoke | complete`. `manifestdrift` is always `[]` today.
+* **Gates.** Four, not five: `checkexistence` (`js/bootloader.js:1165`), `checkvocabulary` (`:1174`),
+  `checkworldmapstate` (`:1202`), `checkrequirements` (`:1216`), joined in `aggregate()` (`:1241-1257`).
+* **Mailbox defaults** `20000 / 100 / 25000 / 5000 / 20000`
+  (`expectationtimeout, pollinterval, mailboxwaittimeout, scriptwitnesstimeout, storewaittimeout`), layered
+  defaults → legacy global → explicit `options.mailboxconfig`, applied once on the first manifest row.
+* **Block types.** Fifteen base types in `createblockcompilerconstants` (`js/parser.js:6767`) plus the types
+  registered by `blockinterface`/`objectblock`/`bothblock`/`optimizerblock` calls
+  (`:7214-7219`, `:7494-7497`, `:7867-7869`, `:8016`, `:8136`, `:8386-8389`, `:8393`, `:8556`, `:8802`).
+  The roster with lines is `docs/FILEMAP.md` §4.
+* **A block type is never a domquery command.** Commands are the 41 keys of `DOMQUERYCOMMANDS`
+  (`js/actors/renderactors.js:5-47`); the spelling is `asciilayout`.
+* **Cues.** A watched variable fires only on literal `true` (`js/parser.js:3902-3905`), and the monitor clears
+  both worldmap slots before firing (`js/actors/renderactors.js:657-677`).
+* **Triggers carry no values.** Payload keys are uppercase and per-kind
+  (`js/actors/renderactors.js:353-434`, `:560-562`, `:628`); a stage reads the DOM with a `domquery` block.
+  Focus/blur/keydown are not triggerable.
+* **Surfaces.** `docs/OBJECTS.md`: the binder is shared by `panel`/`pane`/`modalpanel`/`modalform`, the engines
+  are not; a modal host is written into `document.body` (`js/actors/drawing.js:177`), so it is a sibling of
+  `#approot` and does not inherit inline styles from it.
+* **CCC.** `compileblock` (`js/parser.js:4022`) wraps each non-sync compiled function once via
+  `wrapcompiledfn` (`:4980`); trigger and object-kind compilers are `.sync`.
 
 ## Documentation conformance standard
 
-Every document must state purpose/audience, source symbols used, typed contract tables, worked
-examples, failure catalogue with exact messages/diagnostic kinds, invariants and resolved links.
-Line-number citations are used only when verified in the same edit cycle; symbol names are preferred.
-No appended correction block may contradict earlier body text; contradictions are replaced in place.
-Owed-audit documents are listed above and are not claimed compliant until audited; blocked legacy
-behaviours (kitchen `window.__API_CONFIG__`, focus/blur/keydown legacy EVENT stages, fnencapsulation
-non-use in multi-output builders) are recorded, not waived.
+Every document states purpose and audience, names the source symbols it relies on, gives typed contract tables,
+one worked example, a failure catalogue with exact messages and diagnostic kinds, and its invariants. Citations
+are `file:symbol`, plus `file:line` only when checked in the same edit cycle (`docs/FILEMAP.md` §5). Appended
+correction blocks are not allowed to coexist with the text they correct — contradictions are replaced in place,
+which is how this index and `docs/USER-APP-GUIDE.md` were rewritten on 2026-12-25.
 
-Prose gates: heading uniqueness, every `js/` path exists, attributed symbols declared in named files,
-tables restating declarations equal the declaration field-for-field, no stale changed line ranges,
-no leftover contradictory addendum heading, file <=1000 lines for code.
-
-Five index paths were probed and returned File not found; they are listed as absent, not as current.
-
-Seven probed-absent documentation paths: PIPELINE-AUTHORING.md, PIPELINE-FLOW.md, BLOCK-DISCIPLINE.md, STYLE-WALKER.md, AST-RENDERER.md, DECISIONS.md, SYSTEM-MAP.md.
-
-## CURRENT CONTRACT DOCS INDEX (supersedes earlier NOT PRESENT rows)
-
-The following documents now exist beside this README: docs/BLOCK-DISCIPLINE.md,
-docs/ANIMATION-BLOCKS.md, docs/ASCII-LAYOUT.md, docs/STYLE-WALKER.md,
-docs/PIPELINE-AUTHORING.md, docs/TRANSFORMATIONS.md. Earlier rows recording them as
-NOT PRESENT are superseded by this index. Host shape: the astro page loads bootloader.js
-then appinit.js (docs/USER-APP-GUIDE.md "HOST UPDATE — appinit.js").
-
-## BLOCK CONTRACTS REFERENCE
-
-docs/BLOCK-CONTRACTS.md is present and is the reference for block output/returns type specs:
-MATCHESTYPES parser grammar (`name` with optional `?`), enforcement matrix, authoring
-standard (string | number | object | array, number 0/1 flags, callable marker), 23-type block
-contract index, astro pipeline declaration index, message catalogue.
-
-## DOMQUERY COMMAND REFERENCE
-
-docs/DOMQUERY-COMMANDS.md is present: all 40 accepted domquery commands with contracts and
-specs, framework-internals vs consumer-accessors separation, refusal catalogue and cookbook
-examples.
+Prose gates: unique headings; every cited `js/` path exists; attributed symbols are declared in the named file;
+tables match the declaration field-for-field; no stale "changed" ranges; documents stay under 1000 lines.

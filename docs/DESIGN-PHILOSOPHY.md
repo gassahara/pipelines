@@ -4,6 +4,16 @@ FRAMEWORK is browser-only ES5 flat-global libraries. No modules, no build step, 
 state. Functions are plain functions; values are frozen where shared; pipelines carry only declared
 inputs, deps and outputs.
 
+
+> **Path note (2026-12-25).** This document cites a source layout this checkout does not have:
+> `js/factory/blockcompilers*.js`, `js/factory/fnblock.js`, `js/factory/pipeline*.js`, `js/typesystem.js`,
+> `js/evalstack.js`, `js/actors/renderactorprimitives.js`, `js/utils.js`. The code was consolidated into
+> `js/parser.js`, `js/core.js`, `js/factory/design.js`, `js/factory/ascii.js` and `js/actors/*`.
+> Use **`docs/FILEMAP.md`** §2 for the current home of any symbol cited below; §3 lists the names that were
+> never implemented. Actor names are cited as files in the DEV-ACTORS-* documents
+> (`js/actors/actorcore.js`, `executionactor.js`, `worldmapactor.js`, `renderactorhandlerio.js`, …): those
+> files do not exist either — the ten actors are mapped in **`docs/FILEMAP.md` §2b**. Symbol names in this
+> document are trustworthy, paths and line numbers are not.
 ## Boot ownership and pre-boot exception
 
 `js/bootloader.js` owns the entire boot behind one pre-boot global `bootapplication(config, ondone)`
@@ -42,5 +52,8 @@ are standing recorded gaps, not waived compliance.
 
 Trigger blocks: element sourceid/click-input-change-hover-mouseexit; window resize/orientationchange/
 popstate/hashchange; location; viewport deltas; time delay/repeat. Legacy EVENT stages retained in
-kitchen only where current trigger vocabulary lacks focus/blur/keydown. Docs are replaced in place;
+Legacy EVENT stages are not a framework feature: `focus`, `blur` and `keydown` are outside the trigger
+vocabulary (`TRIGGERELEMENTEVENTS`, `js/parser.js:7075`), so an application that needs them either polls with a
+`domquery` getter or keeps a host-level listener outside the pipeline. That gap is recorded here rather than
+papered over, and no application's stage names belong in this document. Docs are replaced in place;
 no appended contradiction; reports use symbols rather than shifting line numbers.
