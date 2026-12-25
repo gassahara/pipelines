@@ -525,6 +525,48 @@ function RENDERHANDLER_HTML(ENV, ARGS) {
     .catch(function(ERR) { return { RESPONSE: { ERROR: ERR.message || String(ERR) } }; });
 }
 
+var WRITERDETACHTYPE = messagetype('WRITERDETACH', {
+  ID: stringtype(),
+  MARKUP: stringtype(),
+  TRANSFORMERS: optionaltype(objecttype()),
+  SENTINEL: optionaltype(stringtype())
+});
+
+/* Builds the writer's object without touching the document: the node is created, transformed
+   and proven in isolation, and handed back as a dom ref for a container to attach. */
+function RENDERHANDLER_WRITERDETACH(ENV, ARGS) {
+  return WAITFORDOMREADY().then(function() {
+    if (typeof document === 'undefined' || !document.createElement) {
+      return { RESPONSE: { ERROR: '[RENDERACTOR] detached writer needs a document' } };
+    }
+    var WANTED = String(ARGS.ID);
+    var SCRATCH = document.createElement('div');
+    SCRATCH.innerHTML = String(ARGS.MARKUP);
+    var ROOT = (SCRATCH.children.length === 1) ? SCRATCH.children[0] : null;
+    var NODE = ROOT || document.createElement('div');
+    var CONTENT = ROOT ? String(ROOT.innerHTML) : String(ARGS.MARKUP);
+    var ACTIVESET = (typeof getwritertransformerset === 'function') ? getwritertransformerset() : null;
+    var TRANSFORMED = (ACTIVESET && typeof applywritertransformers === 'function')
+      ? applywritertransformers(CONTENT, BUILDWRITERDOMCONTEXT(NODE, false), ACTIVESET)
+      : CONTENT;
+    var SENTINEL = (typeof ARGS.SENTINEL === 'string') ? ARGS.SENTINEL : '';
+    if (ROOT) { SCRATCH.removeChild(ROOT); }
+    NODE.innerHTML = SENTINEL + TRANSFORMED;
+    if (SENTINEL.length > 0 && String(NODE.innerHTML).indexOf(SENTINEL) === -1) {
+      return { RESPONSE: { ERROR: '[RENDERACTOR] detached write proof failed for ' + WANTED } };
+    }
+    /* The id belongs to the object, not to the author's string: the actor stamps it, so a writer body
+       never has to know where the node will end up living. */
+    NODE.id = WANTED;
+    var REG = ENV.RENDER && ENV.RENDER.ACTORREGISTRY;
+    var REFFN = (typeof createdomref === 'function') ? createdomref : function(E) { return E; };
+    return { RESPONSE: { ID: WANTED, REF: REFFN(NODE, REG) } };
+  })
+  .catch(function(ERR) { return { RESPONSE: { ERROR: ERR.message || String(ERR) } }; });
+}
+
+REGISTERACTORMESSAGE('RENDERACTOR', WRITERDETACHTYPE, RENDERHANDLER_WRITERDETACH);
+
 function applystylemap(EL, MAP, TARGET) {
   var bag = TARGET === 'self' ? EL : EL.style;
   Object.keys(MAP || {}).forEach(function(PROP) { bag[PROP] = MAP[PROP]; });

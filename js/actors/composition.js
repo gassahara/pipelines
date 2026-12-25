@@ -267,12 +267,34 @@ function RENDERHANDLER_ELEMENTINSERT(ENV, ARGS) {
   var REFUSED = [];
   var PARENTDESCRIPTOR = DETACHEDELEMENTS[String(ARGS.TARGET)];
   var NESTED = !!PARENTDESCRIPTOR && !document.getElementById(String(ARGS.TARGET));
-  (Array.isArray(ARGS.ELEMENTS) ? ARGS.ELEMENTS : []).forEach(function (ELEMENTID, INDEX) {
-    var DESCRIPTOR = DETACHEDELEMENTS[String(ELEMENTID)];
+  var RAWFN = (typeof getrawelement === 'function') ? getrawelement : null;
+  (Array.isArray(ARGS.ELEMENTS) ? ARGS.ELEMENTS : []).forEach(function (ITEM, INDEX) {
+    var ENTRY = (ITEM && typeof ITEM === 'object') ? ITEM : { id: String(ITEM) };
+    if (ENTRY.ref) {
+      var NODE = RAWFN ? RAWFN(ENTRY.ref) : null;
+      var WID = String(ENTRY.id || (NODE && NODE.id) || '');
+      if (!NODE) {
+        REFUSED.push({ index: INDEX, id: WID, reason: 'the written object is gone' });
+        return;
+      }
+      if (WID.length === 0) {
+        REFUSED.push({ index: INDEX, id: '', reason: 'a written object without an id' });
+        return;
+      }
+      var PRIOR = document.getElementById(WID);
+      if (PRIOR && PRIOR.parentNode && PRIOR !== NODE) PRIOR.parentNode.removeChild(PRIOR);
+      if (NODE.parentNode) NODE.parentNode.removeChild(NODE);
+      TARGET.appendChild(NODE);
+      ATTACHEDIDS[WID] = String(TARGET.id);
+      INSERTED.push(WID);
+      return;
+    }
+    var ELEMENTID = String(ENTRY.id || '');
+    var DESCRIPTOR = DETACHEDELEMENTS[ELEMENTID];
     if (!DESCRIPTOR) {
       REFUSED.push({
-        index: INDEX, id: String(ELEMENTID), reason: ATTACHEDIDS[String(ELEMENTID)]
-          ? 'already attached to ' + String(ATTACHEDIDS[String(ELEMENTID)])
+        index: INDEX, id: ELEMENTID, reason: ATTACHEDIDS[ELEMENTID]
+          ? 'already attached to ' + String(ATTACHEDIDS[ELEMENTID])
           : 'no built object with that id'
       });
       return;
@@ -498,7 +520,10 @@ function COMPILERINSERTELEMENT(MERGED, ID, SIG) {
         'composition-argument', { BLOCKID: ID, ARGUMENT: 'elements' });
     }
     var ELEMENTS = GIVEN.reduce(function (ACC, ENTRY) {
-      return ACC.concat([String((ENTRY && typeof ENTRY === 'object') ? ENTRY.id : ENTRY)]);
+      if (ENTRY && typeof ENTRY === 'object' && ENTRY.element) {
+        return ACC.concat([{ id: String(ENTRY.id || ''), ref: ENTRY.element }]);
+      }
+      return ACC.concat([{ id: String((ENTRY && typeof ENTRY === 'object') ? ENTRY.id : ENTRY) }]);
     }, []);
     if (typeof ACTORTYPEBOUND === 'function' && !ACTORTYPEBOUND('RENDERACTOR', 'ELEMENTINSERT')) {
       throw COMPOSITIONERROR('message type not registered: ELEMENTINSERT', 'composition-message', null);

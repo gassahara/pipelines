@@ -580,7 +580,8 @@ var pipelinesmanifest = [
       'OPTIMIZERHANDLERCACHE',
       'LAYOUTOPTIONSVIEWPORT',
       'LAYOUTOPTIONSMINGAP',
-      'LAYOUTCORRECTIONRESULT'
+      'LAYOUTCORRECTIONRESULT',
+      'WRITEROBJECTNAME'
     ] },
   { src: 'actors/mailactor.js',
     requires: [
@@ -774,7 +775,9 @@ var pipelinesmanifest = [
       'ANIMATIONRESPONSE',
       'ANIMATIONDISPATCH',
       'RENDERHANDLER_MODALANIMATE',
-      'RENDERHANDLER_PANEANIMATE'
+      'RENDERHANDLER_PANEANIMATE',
+      'RENDERHANDLER_WRITERDETACH',
+      'WRITERDETACHTYPE'
     ] },
   { src: 'actors/layoutengine.js',
     requires: [

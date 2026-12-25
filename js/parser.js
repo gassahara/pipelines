@@ -3961,7 +3961,7 @@ var COREBLOCKPARAMS = {
   fnencapsulation: blockparams('object', ['name', 'behaviour', 'inputs', 'returns', 'deps'], { name: 'string', behaviour: 'function', inputs: 'array', returns: 'object', deps: 'array' }),
   api: blockparams('object', ['route', 'router', 'method', 'mapping', 'validate'], { route: 'string', router: 'string', method: 'string', mapping: 'object', validate: 'function' }),
   fetch: blockparams('object', ['endpoint', 'method', 'mapping', 'validate'], { endpoint: 'string', method: 'string', mapping: 'object', validate: 'function' }),
-  writer: blockparams('object', ['behaviour', 'inputs', 'outputs', 'deps', 'transformers', 'targetlabel', 'replace'], { behaviour: 'function', inputs: 'array', outputs: 'object', deps: 'array', transformers: 'object', targetlabel: 'string', replace: 'boolean' }),
+  writer: blockparams('object', ['behaviour', 'inputs', 'outputs', 'deps', 'transformers', 'targetlabel', 'replace', 'detached'], { behaviour: 'function', inputs: 'array', outputs: 'object', deps: 'array', transformers: 'object', targetlabel: 'string', replace: 'boolean', detached: 'boolean' }),
   canonical: blockparams('object', ['behaviour', 'rules', 'formats'], { behaviour: 'function', rules: 'object', formats: 'array' }),
   io: blockparams('object', ['behaviour', 'inputs', 'outputs'], { behaviour: 'function', inputs: 'array', outputs: 'object' }),
   domquery: blockparams('object', ['command'], { command: 'object' }),
@@ -6026,6 +6026,18 @@ function DOMQUERYACTORFOR(MSGTYPE) {
   return 'RENDERACTOR';
 }
 
+function WRITEROBJECTNAME(MERGED, SIG, BLOCKID) {
+  var PROPS = (MERGED && MERGED.command && MERGED.command.properties) ? MERGED.command.properties : {};
+  var NAME = (typeof MERGED.objectname === 'string' && MERGED.objectname.length > 0)
+    ? MERGED.objectname
+    : ((typeof PROPS.objectname === 'string' && PROPS.objectname.length > 0) ? PROPS.objectname : 'writerobject');
+  if (!Object.prototype.hasOwnProperty.call(SIG.outputs || {}, NAME)) {
+    throw new Error('[WRITER] Block "' + String(BLOCKID) + '" must declare ' + NAME
+      + ' as an output: a detached writer publishes the object it produced');
+  }
+  return NAME;
+}
+
 function createblockcompilers(blocktypes, inheritedkeys) {
   var compilers = {};
   function fncheckinputarray(list) {
@@ -6144,9 +6156,34 @@ function createblockcompilers(blocktypes, inheritedkeys) {
       var properties = buildblockproperties(merged, inheritedproperties, sig, env);
       var inputs = properties.inputs || {};
       var deps   = properties.deps   || {};
+      var DETACHED = merged.detached === true;
       return Promise.resolve(fn(inputs, deps, properties)).then(function(result) {
         if (!result || typeof result !== 'object' || result.html === undefined || result.id === undefined) {
           throw new Error('[WRITER] Block "' + id + '" returned invalid result');
+        }
+        /* A detached writer states which object it makes, never where it goes. The actor builds the DOM so
+           renderers still run, stamps the id into it, and returns the object under the same output names an
+           element block publishes. A container attaches it later, so nothing here resolves a target, reads
+           targetlabel or reaches for approot. */
+        if (DETACHED) {
+          var DNAME = WRITEROBJECTNAME(merged, sig, id);
+          return sendandawait('RENDERACTOR', 'WRITERDETACH', {
+            ID: String(result.id),
+            MARKUP: String(result.html),
+            SENTINEL: '<span style="display:none" aria-hidden="true">'
+              + escapehtml('writerproof:' + String(id)) + '</span>'
+          }, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT').then(function (BUILT) {
+            if (!BUILT || typeof BUILT !== 'object' || BUILT.ERROR !== undefined) {
+              var DERR = new Error('[WRITER] detached write failed for "' + String(result.id) + '": '
+                + String((BUILT && BUILT.ERROR) || 'no object returned'));
+              DERR.diagnostic = { KIND: 'writer-detached-failed', BLOCKID: id, RESPONSE: BUILT };
+              throw DERR;
+            }
+            var CARRIER = {};
+            CARRIER[DNAME] = { id: String(BUILT.ID), element: BUILT.REF, kind: 'writer' };
+            CARRIER[DNAME + 'id'] = String(BUILT.ID);
+            return CARRIER;
+          });
         }
         var target = result.id || merged.targetlabel || env.approot;
         if (!target) throw new Error('[WRITER] missing targetlabel/approot');
