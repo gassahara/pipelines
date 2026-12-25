@@ -32,12 +32,10 @@ Verified 2026-12-25 on `docs/example/compose/` (`index.html`, `pipelines/compose
   background inerted while open;
 * `modal1open` / `modal1close` were called from `io` blocks, and pressing Escape hid the host
   (`display: none`, `aria-hidden="true"`) with no application handler involved;
-* a second `insertelement` of the same objects reported six structured refusals,
-  `{index, id, reason: "already attached to placecard"}`;
+* a second `insertelement` of the same objects replaces by id (the carrier reports the ids in `replaced`), and an
+  entry the document cannot resolve comes back in `refused` with `{index, id, reason}`;
 * children may be attached to a **detached** parent: `fillfields` nests eighteen labels and controls inside
-  `site-fields` before that card is itself inserted, which is what makes composition order-free;
-* the built objects stay in the object store and are marked attached — the store is not emptied by attachment, so
-  "released again" is still an unanswered question (§7.3).
+  `site-fields` before that card is itself inserted, which is what makes composition order-free.
 
 Compile-time refusals are asserted by `/tmp/opencode/v2comprefuse.js`: 13 of 13 cases as specified, including
 `level: 4`, a missing `text`, a label without `for`, `type: "color"`, empty `options`, a missing `target` and a
@@ -91,8 +89,8 @@ through the callables its block publishes (§2).
 | block | arguments | outputs | notes |
 |---|---|---|---|
 | `board` | `objectname` (required, must be a declared output), `id?`, `label?`, `x?`, `y?`, `width?`, `height?` | `<name>` = `{id, html, element, kind: 'board', shape: 'container', place, overlap}`, `<name>id`, `<name>html` | a container of visible objects. Built detached like every element block, put into another object by `insertelement` |
-| `makecard` | `id?`, `x?`, `y?`, `overlap?`, `width?`, `height?`, `label?` | the same envelope with `kind: 'card'` | a placeable object **and** a container. `x`, `y`, `overlap` are properties of this block, not of insertion |
-| `modal` | `objectname`, `id?`, `open` (**required**), `label?`, `width?`, `height?` | the board envelope with `kind: 'modal'`, plus `<name>open`, `<name>close`, `<name>shown` (callables) and `<name>isshown` | a board that is modal. Its root carries `role="dialog"`, `aria-modal`, a backdrop and a close control; which of its own parts receives children is the object's business, not the pipeline's |
+| `makecard` | `id?`, `x?`, `y?`, `overlap?`, `width?`, `height?`, `label?` | the same envelope with `kind: 'card'` | a placeable object **and** a container. `x`, `y`, `overlap`, `width` and `height` are properties of the object, decided **at insertion**: production honours dimensions, insertion honours position (§5b) |
+| `modal` | `objectname`, `id?`, `open` (**required**), `label?`, `x?`, `y?`, `width?`, `height?` | the board envelope with `kind: 'modal'`, plus `<name>open`, `<name>close`, `<name>shown` (callables) and `<name>isshown` | a board that is modal. Its root carries `role="dialog"`, `aria-modal`, a backdrop and a close control, and it centres its plate in the viewport by kind-fixed behaviour; `x`/`y`, when given, offset the host at insertion |
 
 There is **no mount, no mount point and no `parent` argument.** A board, a modal and a card are objects produced by
 blocks; a block that wants one of them to hold children calls `insertelement`. Nothing places itself in the page, so
@@ -238,15 +236,16 @@ Rules that follow from the law:
 | arguments | `target` — a **container object** from the chain (`kind ∈ card, board, modal`), `elements` — an **array of insertable objects** (`kind ∈ card, text, title, button, label, input, select, animation, writer`) |
 | type checks | **the block compiler, and only the block compiler** (`COMPILERINSERTELEMENT` and its helpers `COMPISINSERTABLE`, `COMPENTRYBROKEN`, `COMPMOTIONISCOHERENT` in `js/actors/composition.js`): it refuses a target that is not a container, an entry that is a bare id or a non-object, an entry whose `shape` is unknown, an entry whose `kind` is not insertable, an entry with no id, an entry that was never built, and an animation entry without a coherent timeline — each naming the index, the id and the kind it got. A render-actor handler answers for the document and never judges a type |
 | outputs | one carrier object, named by the block's single declared output (or `objectname`): `{applied, targetid, inserted, replaced, refused, started}` — `inserted` in the order given, `replaced` the ids whose previous node was taken out, `refused` the entries the document could not resolve (index, id, reason), `started` the children whose animation began because of this insertion |
-| effect | one message from the block compiler to the render actor; the actor attaches and returns what it did |
+| effect | one message from the block compiler to the render actor; the actor attaches **and places** each entry (§5b: `x`/`y` honoured as explicit drawables, otherwise centred) and returns what it did |
 | refusal | from the compiler: anything about the arguments (kind, shape, id, built-ness, timeline). From the actor: the target object's node, or an entry's node, is not in the document. A second insertion of the same id is not a refusal but a replacement, so re-rendering a datum never duplicates it |
 
 Containment is uniform: a board into a board, cards into a board, cards into a modal, an element into a card.
 The only difference is what kind the target object is, and the target validates it the same way.
 
 A nested board is **one placeable unit** to its parent: the parent arranges the outer box, the inner board
-arranges its own contents. Two boards never arrange the same children, and an element belongs to exactly one
-container — re-inserting an attached object is a refusal naming the holder, not a move.
+arranges its own contents. Two boards never arrange the same children, and re-inserting an attached object is a
+replacement, not a duplicate: the actor takes the previous node out (reporting the id in `replaced`) and places
+the object where the new insertion decides.
 
 **Written objects are insertable too.** A `writer` block with `detached: true` publishes
 `{id, html, element, kind: 'writer'}` — the identical envelope. Attaching any object replaces what the document
@@ -264,7 +263,8 @@ outputs are the only carrier.
 
 ## 5 — Arrangement is not composition
 
-Cards declare `x`, `y` and `overlap`; boards and modals hold them. Nothing here implies a sheet.
+Objects carry `x`, `y`, `width`, `height` and `overlap` as their own properties; **what those mean is decided when
+the object is inserted** (§5b), never while it is detached. Nothing here implies a sheet.
 `asciilayout`, `layoutrectify` and the responsive engine act **on** composed objects as separate passes and are
 optional: a design with no `asciilayout` is a valid design. A card's contract must not mention a sheet, and no
 block in this document requires one.
@@ -275,12 +275,27 @@ block in this document requires one.
   `insertelement` with an empty array reports `applied: 0` and no refusal.
 * `x`, `y`, `width` and `height` are optional on all three. Omitted, the object fits its content and its container;
   supplied, they are honoured exactly (numbers become `px`, strings are used as given). Absence is never an error.
-* **Where the numbers are decided.** `COMPGEOATTRS` (`js/actors/composition.js`) turns the declaration into a
-  style map in the compiler and the build handler applies it — a board becomes `position: relative` so it is the
-  containing block its cards are placed against, and a card carrying `x`/`y` becomes `position: absolute` at that
-  offset. Observed on `docs/example/compose/`: a board declared `420×320` measures `420px × 320px`, a card
-  declared `x: 24, y: 24, width: 340` measures `absolute` at `24px/24px`, `340px` wide and `330.8px` tall because
-  no height was declared. `overlap` is not a style: it rides on the envelope for the arrangement passes to read.
+* **Production gives the object its size; insertion decides its place.** The two are different seams on purpose:
+  while an object is detached it has no container, and a position is a relationship — so no position question is
+  answerable, or asked, at build.
+  * *Production* (`COMPGEOATTRS` + `COMPMARKUP`, `js/actors/composition.js`): declared `width`/`height` become
+    styles on the built element, and a board becomes `position: relative` so it is the containing block its
+    children are placed against. Nothing in production reads `x`/`y`.
+  * *Insertion* (`COMPPLACEONINSERT` + `COMPCONTEXT`, same file, in the render actor): when an entry is appended,
+    its envelope's `place` is honoured against the target that now holds it. With `x` and/or `y` given the object
+    becomes the explicit drawable it was declared as — `position: absolute` at those offsets, `overlap` relevant.
+    **Without `x`/`y` the default position is centred**: `margin-left/right: auto`, sized to its content when no
+    width was declared (`fit-content`), and inline kinds made `block` so the centre takes effect. A target that is
+    not yet a positioning context is made one (`COMPCONTEXT`). A modal host is exempt from the centring case: it
+    covers the viewport and centres its plate by its own kind-fixed behaviour; `x`/`y` on a modal offset the host.
+  * Observed on `docs/example/compose/`: a board declared `420×320` measures `420px × 320px` and, having no `x`/`y`,
+    sits **centred** in `#shellroot`; a card declared `x: 24, y: 24, width: 340` measures `absolute` at `24px/24px`,
+    `340px` wide, because its coordinates say it is a drawable object; the title, labels and controls inserted into
+    the card content box carry no coordinates and are centred in the plate's flow.
+* **`overlap` belongs to the drawable case.** It is a property of embeddable/drawable objects — meaningful when the
+  object declares `x`/`y`, where it answers whether the placed object may overlap its siblings. It is not a style:
+  it rides on the envelope for the arrangement passes to read, and the richer overlap language (`'ban' | 'allow'`,
+  `overlapallow`) stays where it already lives — in `layoutrules`, whose job is relations between two rects.
 
 ## 6 — Migration of what exists
 
@@ -297,10 +312,14 @@ block in this document requires one.
 
 ## 7 — Open, and deliberately not invented here
 
-1. Partly open: a modal is viewport-level without `parent` and `position: relative` inside one with it. Its
-   centring and sizing are not yet expressed, because the content is authored rather than generated, so the surface
-   cannot measure a height before insertion.
-2. Whether `overlap` is a single 0/1 flag or takes the richer form the layout rules already carry.
+1. **Settled 2026-12-25 (user):** a modal is viewport-level and centres its plate by kind-fixed behaviour; sizing
+   is expressed by the object's own `width`/`height` (honoured at production), and placement by `x`/`y`
+   (honoured **at insertion**, §5b). There is no measure-before-insert problem because no position is decided
+   before insertion exists.
+2. **Settled 2026-12-25 (user):** `overlap` is a single 0/1 flag on the envelope and it belongs to the
+   embeddable/drawable case — it is meaningful when the object declares `x`/`y`. The richer form
+   (`'ban' | 'allow'`, `overlapallow`) stays in `layoutrules`, which is about relations between two rects;
+   putting it on the object would create a second authority for one fact.
 3. Closed by removing the problem: there is no object store. `insertelement` receives the objects themselves,
    so nothing is parked under an id waiting to be found, and a built-but-never-inserted object is simply an
    unused value that the pipeline drops. Attachment state is read from the document, not from a shadow map.
@@ -318,7 +337,7 @@ block in this document requires one.
    the object id and `<name>motionids` and refuses the rest, naming the ids the graphic does offer. Proven on
    `docs/example/compose/`: a motion aimed at `card-title` comes back `composition-motion-target`.
 
-Item 1 and 2 remain open: they are design judgements about geometry, not about the contract above.
+Items 1 and 2 are settled as recorded there; §5b is the mechanism.
 
 ## 8 — Verification plan for phase 2
 
