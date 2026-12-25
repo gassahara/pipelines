@@ -13,6 +13,246 @@ function COMPISTYPEABLE(KIND, LIST) {
   return LIST.reduce(function (HIT, ENTRY) { return HIT || ENTRY === KIND; }, false);
 }
 
+/* Motion is parsed by the framework's own motion grammar (`ANIMATIONCOMPILEMOTION`, js/factory/design.js),
+   so a composed animation accepts exactly the timelines an animation block accepted: a desugared kind, or
+   explicit states and routes. The result is an ast; the actor ticks it, never a pipeline stage. */
+function COMPMOTION(PROPS, ENV, SIG, BLOCKID, ANIMATIONID) {
+  var GIVEN = COMPOSITIONOPTION(PROPS.motion, ENV, SIG);
+  if (!GIVEN || typeof GIVEN !== 'object') {
+    throw COMPOSITIONERROR('block "' + String(BLOCKID) + '" requires motion as an object with a kind or states',
+      'composition-argument', { BLOCKID: BLOCKID, ARGUMENT: 'motion' });
+  }
+  var SPEC = GIVEN;
+  if (typeof SPEC.origin !== 'string' || SPEC.origin.length === 0) {
+    SPEC = (typeof copykeys === 'function') ? copykeys(SPEC, {}) : Object.keys(SPEC).reduce(function (ACC, KEY) {
+      ACC[KEY] = SPEC[KEY]; return ACC;
+    }, {});
+    SPEC.origin = ANIMATIONID;
+  }
+  if (typeof ANIMATIONMOTION !== 'function') {
+    throw COMPOSITIONERROR('the motion grammar is unavailable: ANIMATIONMOTION', 'composition-message', null);
+  }
+  var COMPILED = null;
+  try {
+    COMPILED = ANIMATIONMOTION({ motion: SPEC, graphic: PROPS.graphic });
+  } catch (REJECTED) {
+    throw COMPOSITIONERROR('block "' + String(BLOCKID) + '" has an invalid motion: '
+      + String((REJECTED && REJECTED.message) || REJECTED), 'composition-motion',
+      { BLOCKID: BLOCKID, DETAIL: String((REJECTED && REJECTED.message) || REJECTED) });
+  }
+  if (!COMPILED || !COMPILED.ast) {
+    throw COMPOSITIONERROR('block "' + String(BLOCKID) + '" motion did not compile to a timeline',
+      'composition-motion', { BLOCKID: BLOCKID });
+  }
+  var NUMBER = function (VALUE, FALLBACK) {
+    return (typeof VALUE === 'number' && isFinite(VALUE) && VALUE > 0) ? VALUE : FALLBACK;
+  };
+  var TIMING = function (NAME, VALUE, LOW) {
+    if (VALUE === undefined || VALUE === null) return null;
+    if (typeof VALUE !== 'number' || isFinite(VALUE) === false || VALUE < LOW) {
+      throw COMPOSITIONERROR('block "' + String(BLOCKID) + '" ' + NAME + ' must be a number of milliseconds at '
+        + (LOW === 0 ? 'or above zero' : 'or above the ' + String(LOW) + ' ms cadence'),
+        'composition-argument', { BLOCKID: BLOCKID, ARGUMENT: NAME, RECEIVED: String(VALUE) });
+    }
+    return VALUE;
+  };
+  TIMING('interval', COMPOSITIONOPTION(PROPS.interval, ENV, SIG), 16);
+  TIMING('timeout', COMPOSITIONOPTION(PROPS.timeout, ENV, SIG), 1);
+  TIMING('dwell', COMPOSITIONOPTION(PROPS.dwell, ENV, SIG), 0);
+  var NATIVE = String(SPEC.kind || '');
+  var LIST = function (NAME) {
+    var GIVEN = SPEC[NAME];
+    if (Array.isArray(GIVEN) === false || GIVEN.length < 2
+        || GIVEN.reduce(function (BAD, ITEM) { return BAD || typeof ITEM !== 'string'; }, false)) {
+      throw COMPOSITIONERROR('block "' + String(BLOCKID) + '" motion of kind ' + NATIVE + ' requires ' + NAME
+        + ' as at least two strings', 'composition-argument',
+        { BLOCKID: BLOCKID, ARGUMENT: 'motion.' + NAME, KIND: NATIVE });
+    }
+  };
+  if (NATIVE === 'colour') LIST('colors');
+  if (NATIVE === 'frames') LIST('svgs');
+  return {
+    ast: COMPILED.ast,
+    kind: (typeof SPEC.kind === 'string') ? SPEC.kind : null,
+    origin: String(SPEC.origin),
+    interval: NUMBER(COMPOSITIONOPTION(PROPS.interval, ENV, SIG), 16),
+    colors: Array.isArray(SPEC.colors) ? SPEC.colors.slice() : null,
+    svgs: Array.isArray(SPEC.svgs) ? SPEC.svgs.slice() : null,
+    every: (typeof SPEC.every === 'number' && SPEC.every > 0) ? SPEC.every : null,
+    timeout: (function () {
+      var GIVENED = COMPOSITIONOPTION(PROPS.timeout, ENV, SIG);
+      return (typeof GIVENED === 'number' && isFinite(GIVENED) && GIVENED > 0) ? GIVENED : null;
+    })(),
+    dwell: NUMBER(COMPOSITIONOPTION(PROPS.dwell, ENV, SIG), 240),
+    loop: COMPILED.ast.loop === true,
+    duration: COMPILED.ast.duration
+  };
+}
+
+function COMPCOND(PROPS, ENV, SIG, BLOCKID) {
+  if (PROPS.condition === undefined || PROPS.condition === null) return null;
+  if (typeof ANIMATIONCONDITION === 'function') {
+    var CHECKED = ANIMATIONCONDITION(PROPS.condition);
+    if (CHECKED === null) {
+      throw COMPOSITIONERROR('block "' + String(BLOCKID) + '" condition must be {fn, inputs} with a function',
+        'composition-argument', { BLOCKID: BLOCKID, ARGUMENT: 'condition' });
+    }
+    return CHECKED;
+  }
+  if (typeof PROPS.condition.fn !== 'function') {
+    throw COMPOSITIONERROR('block "' + String(BLOCKID) + '" condition.fn must be a function literal in the block',
+      'composition-argument', { BLOCKID: BLOCKID, ARGUMENT: 'condition' });
+  }
+  return { fn: PROPS.condition.fn, inputs: Array.isArray(PROPS.condition.inputs) ? PROPS.condition.inputs : [] };
+}
+
+/* The gate is polled where the pipeline env lives (the same shape ANIMATIONTICK uses), and it hands the run
+   to the actor when the predicate stops holding. A stage never drives frames; it only decides whether the
+   motion still applies. The return value says whether the run may proceed. */
+function COMPGATE(RUNID, CONDITION, ENV, INTERVAL) {
+  if (!CONDITION) return true;
+  var HOLDS = false;
+  try {
+    HOLDS = CONDITION.fn({}, ENV) === true;
+  } catch (IGNORED) {
+    HOLDS = false;
+  }
+  if (HOLDS === false) return false;
+  setTimeout(function () {
+    if (!document.getElementById(RUNID)) return;
+    var STILL = false;
+    try {
+      STILL = CONDITION.fn({}, ENV) === true;
+    } catch (IGNORED) {
+      STILL = false;
+    }
+    if (STILL === true) {
+      COMPGATE(RUNID, CONDITION, ENV, INTERVAL);
+      return;
+    }
+    if (typeof ACTORTYPEBOUND === 'function' && ACTORTYPEBOUND('RENDERACTOR', 'GRAPHICANIMATE')) {
+      sendandawait('RENDERACTOR', 'GRAPHICANIMATE', { ACTION: 'END', ANIMATIONID: RUNID },
+        mailboxresolve('mailboxwaittimeout'), 'DOMRESULT');
+    }
+  }, Math.max(Number(INTERVAL) || 16, 16));
+  return true;
+}
+
+function COMPSIGNAL(ID, SPEC, ACTION, PATCH) {
+  var PAYLOAD = { ACTION: ACTION, ANIMATIONID: String(ID) };
+  var MOTION = null;
+  if (ACTION === 'START') MOTION = { ast: SPEC.ast, kind: SPEC.kind };
+  if (ACTION === 'UPDATE' && PATCH && PATCH.motion) {
+    var REPLACEMENT = COMPMOTION({ motion: PATCH.motion, graphic: '' }, {}, { outputs: {} }, String(ID), String(ID));
+    SPEC.ast = REPLACEMENT.ast;
+    SPEC.kind = REPLACEMENT.kind;
+    SPEC.loop = REPLACEMENT.loop;
+    SPEC.duration = REPLACEMENT.duration;
+    if (typeof PATCH.interval === 'number') SPEC.interval = PATCH.interval;
+    if (PATCH.timeout !== undefined) SPEC.timeout = PATCH.timeout;
+    if (typeof PATCH.dwell === 'number') SPEC.dwell = PATCH.dwell;
+    MOTION = { ast: SPEC.ast, kind: SPEC.kind };
+  }
+  if (ACTION === 'UPDATE' && (!PATCH || typeof PATCH !== 'object')) {
+    return Promise.reject(COMPOSITIONERROR('update takes an object of motion, interval, timeout, dwell',
+      'composition-argument', { ID: ID }));
+  }
+  if (MOTION) PAYLOAD.MOTION = MOTION;
+  if (typeof SPEC.interval === 'number') PAYLOAD.INTERVAL = SPEC.interval;
+  if (SPEC.timeout !== null && typeof SPEC.timeout === 'number') PAYLOAD.TIMEOUT = SPEC.timeout;
+  if (typeof SPEC.dwell === 'number') PAYLOAD.DWELL = SPEC.dwell;
+  if (PATCH && PATCH.restart === true) PAYLOAD.RESTART = true;
+  if (typeof ACTORTYPEBOUND === 'function' && !ACTORTYPEBOUND('RENDERACTOR', 'GRAPHICANIMATE')) {
+    return Promise.reject(COMPOSITIONERROR('message type not registered: GRAPHICANIMATE', 'composition-message', null));
+  }
+  return sendandawait('RENDERACTOR', 'GRAPHICANIMATE', PAYLOAD, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT');
+}
+
+/* A block argument that is a plain string is a name only when the pipeline can resolve it: an input, a dep, or
+   a path. Anything else is a literal, and a literal cannot be a container or an array of built objects. */
+function COMPNAMESVALUE(VALUE, SIG, BLOCKID, ARGUMENT, NOUN) {
+  if (typeof VALUE !== 'string') {
+    throw COMPOSITIONERROR('block "' + String(BLOCKID) + '" ' + ARGUMENT + ' must name ' + NOUN + ': a '
+      + (typeof VALUE) + (Array.isArray(VALUE) ? ' literal' : ' value') + ' is not a name',
+      'composition-kind', { BLOCKID: BLOCKID, ARGUMENT: ARGUMENT, RECEIVED: typeof VALUE });
+  }
+  if (COMPISDYNAMIC(VALUE, SIG) === true) return;
+  var DEPS = (SIG && SIG.deps) ? SIG.deps : [];
+  if (DEPS.indexOf(VALUE) !== -1) return;
+  throw COMPOSITIONERROR('block "' + String(BLOCKID) + '" ' + ARGUMENT + ' names "' + VALUE + '" but nothing in '
+    + 'the chain produces it: ' + NOUN + ' comes from a block output', 'composition-name',
+    { BLOCKID: BLOCKID, ARGUMENT: ARGUMENT, NAME: VALUE, INPUTS: ((SIG && SIG.inputs) || []).join(', ') });
+}
+
+/* A composed animation moves its own graphic and nothing else. The ids the graphic can be moved by are the
+   object id plus the ids the actor numbered into it, so a motion that names any other id is refused here —
+   the alternative is a pose writer that silently writes to somebody else's node. */
+function COMPMOTIONTARGETS(AST) {
+  var TARGETS = [];
+  var STATES = Array.isArray(AST.states) ? AST.states : [];
+  STATES.reduce(function (IGNORE, STATE) {
+    var POSE = (STATE && Array.isArray(STATE.pose)) ? STATE.pose : [];
+    POSE.forEach(function (CMD) {
+      if (CMD && typeof CMD.target === 'string' && CMD.target.length > 0) TARGETS.push(CMD.target);
+    });
+    return null;
+  }, null);
+  return TARGETS;
+}
+
+function COMPCHECKTARGETS(MOTION, ALLOWED, BLOCKID, ANIMATIONID) {
+  if (!MOTION || !MOTION.ast) return;
+  var STRAY = COMPMOTIONTARGETS(MOTION.ast).reduce(function (ACC, TARGET) {
+    if (ALLOWED.indexOf(TARGET) !== -1) return ACC;
+    return ACC.indexOf(TARGET) === -1 ? ACC.concat([TARGET]) : ACC;
+  }, []);
+  if (STRAY.length === 0) return;
+  throw COMPOSITIONERROR('block "' + String(BLOCKID) + '" ("' + String(ANIMATIONID) + '") moves ids that are not '
+    + 'part of its graphic: ' + STRAY.join(', ') + '. The graphic offers ' + ALLOWED.join(', ')
+    + ' — motion targets stay inside the object', 'composition-motion-target',
+    { BLOCKID: BLOCKID, ID: String(ANIMATIONID), STRAY: STRAY, ALLOWED: ALLOWED });
+}
+
+/* Geometry is a value, so it is decided here: numbers become px, strings pass through, and a card that
+   declares x/y is placed inside its container. A board is the containing block for that. Nothing is
+   positioned when the author said nothing — the object then fits its content and its container. */
+function COMPGEOATTRS(PLACE, FORKIND) {
+  var STYLE = {};
+  var P = PLACE || {};
+  var NUMBER = (typeof P.x === 'number' && isFinite(P.x)) || (typeof P.y === 'number' && isFinite(P.y));
+  if (NUMBER && FORKIND === 'card') STYLE.position = 'absolute';
+  if (typeof P.x === 'number' && isFinite(P.x)) STYLE.left = String(P.x) + 'px';
+  if (typeof P.y === 'number' && isFinite(P.y)) STYLE.top = String(P.y) + 'px';
+  if (P.width !== null && P.width !== undefined) {
+    STYLE.width = (typeof P.width === 'number') ? String(P.width) + 'px' : String(P.width);
+  }
+  if (P.height !== null && P.height !== undefined) {
+    STYLE.height = (typeof P.height === 'number') ? String(P.height) + 'px' : String(P.height);
+  }
+  return STYLE;
+}
+
+function COMPREPORT(REPLY, IDS) {
+  var R = (REPLY && typeof REPLY === 'object') ? REPLY : {};
+  return {
+    animationid: String(R.ANIMATIONID || ''), phase: String(R.PHASE || 'absent'),
+    ticks: Number(R.TICKS || 0), motionids: Array.isArray(R.MOTIONIDS) ? R.MOTIONIDS : IDS,
+    error: R.ERROR !== undefined ? String(R.ERROR) : null
+  };
+}
+
+function COMPREQUIREDOUTPUTS(SIG, BLOCKID, NAME, SUFFIXES) {
+  var DECLARED = SIG && SIG.outputs ? SIG.outputs : {};
+  var MISSING = SUFFIXES.reduce(function (ACC, SUFFIX) {
+    return Object.prototype.hasOwnProperty.call(DECLARED, NAME + SUFFIX) ? ACC : ACC.concat([NAME + SUFFIX]);
+  }, []);
+  if (MISSING.length > 0) {
+    throw COMPOSITIONERROR('block "' + String(BLOCKID) + '" must declare ' + MISSING.join(', ')
+      + ' as outputs: a control surface an author cannot name is not a contract', 'composition-outputs',
+      { BLOCKID: BLOCKID, MISSING: MISSING });
+  }
+}
+
 function COMPOSITIONERROR(DETAIL, KIND, EXTRA) {
   var FAILED = new Error('[COMPOSITION] ' + DETAIL);
   FAILED.diagnostic = { KIND: KIND || 'composition', DETAIL: DETAIL, EXTRA: EXTRA || null };
@@ -81,6 +321,8 @@ function COMPSPEC(KIND, TAG, PROPS) {
       label: PROPS.label
     },
     text: (typeof PROPS.text === 'string') ? PROPS.text : '',
+    motion: null,
+    graphic: (typeof PROPS.graphic === 'string') ? PROPS.graphic : null,
     options: Array.isArray(PROPS.options) ? PROPS.options.slice() : null,
     level: (typeof PROPS.level === 'number') ? PROPS.level : null,
     place: {
@@ -129,7 +371,7 @@ function COMPELEMENTCOMPILER(KIND, TAG, SUFFIX, CHECK) {
   return function (MERGED, ID, SIG) {
     var PROPS = COMPPROPS(MERGED);
     var NAME = COMPNAME(PROPS, KIND, SIG, ID);
-    if (CHECK) CHECK(PROPS, SIG, ID);
+    if (CHECK) CHECK(PROPS, SIG, ID, NAME);
     return function (env) {
       var SPEC = COMPSPEC(KIND, TAG, PROPS);
       var FORVALUE = COMPOSITIONOPTION(PROPS.for, env, SIG);
@@ -155,28 +397,73 @@ function COMPELEMENTCOMPILER(KIND, TAG, SUFFIX, CHECK) {
       if (Array.isArray(OPTIONS)) SPEC.options = OPTIONS.slice();
       var PLACE = COMPOSITIONOPTION(PROPS.place, env, SIG);
       if (PLACE && typeof PLACE === 'object') SPEC.place = PLACE;
-      var MARKUP = COMPMARKUP(SPEC);
       var ELEMENTID = COMPID(PROPS, env, SIG, ID, SUFFIX);
+      var MOTION = null;
+      var MARKUP = null;
+      if (KIND === 'animation') {
+        MOTION = COMPMOTION(PROPS, env, SIG, ID, ELEMENTID);
+        MARKUP = String(PROPS.graphic);
+      } else {
+        MARKUP = COMPMARKUP(SPEC);
+      }
       if (typeof ACTORTYPEBOUND === 'function' && !ACTORTYPEBOUND('RENDERACTOR', 'ELEMENTBUILD')) {
         throw COMPOSITIONERROR('message type not registered: ELEMENTBUILD', 'composition-message', null);
       }
       return sendandawait('RENDERACTOR', 'ELEMENTBUILD', {
-        ID: ELEMENTID, MARKUP: MARKUP, KIND: KIND
+        ID: ELEMENTID, MARKUP: MARKUP, KIND: KIND, STYLE: COMPGEOATTRS(SPEC.place, KIND)
       }, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT').then(function (BUILT) {
         if (!BUILT || typeof BUILT !== 'object' || BUILT.ERROR !== undefined) {
           throw COMPOSITIONERROR('element build failed for "' + ELEMENTID + '": '
             + String((BUILT && BUILT.ERROR) || 'no object returned'), 'composition-build',
             { BLOCKID: ID, KIND: KIND });
         }
+        if (KIND === 'animation') {
+          COMPCHECKTARGETS(MOTION, [String(BUILT.ID)].concat(Array.isArray(BUILT.MOTIONIDS) ? BUILT.MOTIONIDS : []),
+            ID, String(BUILT.ID));
+        }
         var OBJECT = {
           id: String(BUILT.ID), html: MARKUP, element: BUILT.REF, kind: KIND,
-          shape: 'element', place: SPEC.place
+          shape: COMPSHAPES.element, place: SPEC.place,
+          overlap: (Number(SPEC.place.overlap) === 1) ? 1 : 0,
+          motion: MOTION, motionids: Array.isArray(BUILT.MOTIONIDS) ? BUILT.MOTIONIDS : [],
+          autostart: PROPS.autostart !== false
         };
         var OUT = {};
         OUT[NAME] = OBJECT;
         OUT[NAME + 'id'] = OBJECT.id;
         OUT[NAME + 'html'] = MARKUP;
-        return OUT;
+        if (KIND !== 'animation') return wrapblockresult(OUT, SIG);
+        var CONDITION = COMPCOND(PROPS, env, SIG, ID);
+        OBJECT.autostart = (PROPS.autostart !== false) && COMPGATE(OBJECT.id, CONDITION, env, MOTION.interval);
+        OUT[NAME + 'motionids'] = OBJECT.motionids;
+        OUT[NAME + 'start'] = function () {
+          if (COMPGATE(OBJECT.id, CONDITION, env, MOTION.interval) === false) {
+            return Promise.resolve({ animationid: OBJECT.id, phase: 'gated' });
+          }
+          return COMPSIGNAL(OBJECT.id, MOTION, 'START', null).then(function (REPLY) {
+            return COMPREPORT(REPLY, OBJECT.motionids);
+          });
+        };
+        var ALLOWED = ['motion', 'interval', 'timeout', 'dwell', 'restart'];
+        OUT[NAME + 'update'] = function (PATCH) {
+          var KEYS = (PATCH && typeof PATCH === 'object') ? Object.keys(PATCH) : [];
+          var UNKNOWN = KEYS.reduce(function (ACC, KEY) {
+            return (ALLOWED.indexOf(KEY) === -1) ? ACC.concat([KEY]) : ACC;
+          }, []);
+          if (UNKNOWN.length > 0) {
+            return Promise.reject(COMPOSITIONERROR('update patches ' + ALLOWED.join(', ') + ' only; this animation '
+              + 'owns no ' + UNKNOWN.join(', ') + ' — a composed animation has no surface to write into',
+              'composition-argument', { BLOCKID: ID, FIELDS: UNKNOWN }));
+          }
+          if (KEYS.length === 0) {
+            return Promise.reject(COMPOSITIONERROR('update requires at least one of ' + ALLOWED.join(', '),
+              'composition-argument', { BLOCKID: ID }));
+          }
+          return COMPSIGNAL(OBJECT.id, MOTION, 'UPDATE', PATCH).then(function (REPLY) {
+            return COMPREPORT(REPLY, OBJECT.motionids);
+          });
+        };
+        return wrapblockresult(OUT, SIG);
       });
     };
   };
@@ -221,11 +508,25 @@ var COMPILERMAKESELECT = COMPELEMENTCOMPILER('select', 'select', '-select', func
   }
 });
 var COMPILERMAKECARD = COMPELEMENTCOMPILER('card', 'div', '-card');
+var COMPILERMAKEANIMATION = COMPELEMENTCOMPILER('animation', 'svg', '-animation', function (PROPS, SIG, ID, NAME) {
+  if (typeof PROPS.graphic !== 'string' || PROPS.graphic.length === 0) {
+    throw COMPOSITIONERROR('block "' + String(ID) + '" requires graphic as the svg markup to animate',
+      'composition-argument', { BLOCKID: ID, ARGUMENT: 'graphic' });
+  }
+  if (PROPS.motion === undefined || PROPS.motion === null) {
+    throw COMPOSITIONERROR('block "' + String(ID) + '" requires motion: an animation without a timeline is a picture',
+      'composition-argument', { BLOCKID: ID, ARGUMENT: 'motion' });
+  }
+  COMPREQUIREDOUTPUTS(SIG, ID, NAME, ['start', 'update', 'motionids', 'html']);
+});
+
+
 
 var ELEMENTBUILDTYPE = messagetype('ELEMENTBUILD', {
   ID: stringtype(),
   MARKUP: stringtype(),
-  KIND: stringtype()
+  KIND: stringtype(),
+  STYLE: optionaltype(objecttype())
 });
 var ELEMENTINSERTTYPE = messagetype('ELEMENTINSERT', {
   TARGET: anytype(),
@@ -248,19 +549,27 @@ var MODALBUILDTYPE = messagetype('MODALBUILD', {
 function COMPNODEFROM(MARKUP, ID) {
   var SCRATCH = document.createElement('div');
   SCRATCH.innerHTML = String(MARKUP);
-  var NODE = (SCRATCH.children.length === 1) ? SCRATCH.children[0] : null;
-  if (NODE === null) {
-    NODE = document.createElement('div');
-    NODE.innerHTML = String(MARKUP);
-  }
+  if (SCRATCH.children.length !== 1) return null;
+  var NODE = SCRATCH.children[0];
   NODE.id = String(ID);
   return NODE;
 }
 
 function COMPRETRY(ENV, ARGS) {
+  var NODE = COMPNODEFROM(ARGS.MARKUP, ARGS.ID);
+  if (NODE === null) {
+    return { RESPONSE: { ERROR: 'the markup for "' + String(ARGS.ID)
+      + '" is not exactly one element, so no object can be built from it' } };
+  }
+  var STYLE = (ARGS.STYLE && typeof ARGS.STYLE === 'object') ? ARGS.STYLE : {};
+  Object.keys(STYLE).forEach(function (KEY) { NODE.style[KEY] = STYLE[KEY]; });
+  var IDS = [];
+  if (String(ARGS.KIND) === 'animation' && typeof ANIMATIONMOTIONIDS === 'function') {
+    IDS = ANIMATIONMOTIONIDS(NODE, String(ARGS.ID));
+  }
   var REG = ENV.RENDER && ENV.RENDER.ACTORREGISTRY;
   var REFFN = (typeof createdomref === 'function') ? createdomref : function (E) { return E; };
-  return { RESPONSE: { ID: String(ARGS.ID), REF: REFFN(COMPNODEFROM(ARGS.MARKUP, ARGS.ID), REG) } };
+  return { RESPONSE: { ID: String(ARGS.ID), REF: REFFN(NODE, REG), MOTIONIDS: IDS } };
 }
 
 function RENDERHANDLER_ELEMENTBUILD(ENV, ARGS) {
@@ -280,48 +589,54 @@ function COMPRETURN(VALUE, RAWFN) {
   return RAWFN ? RAWFN(VALUE) : null;
 }
 
+/* The actor only answers for the document: it resolves the mount point and the objects it was handed,
+   replaces what the document already holds under an id, appends, and starts the runs it was told to start.
+   Every kind, shape and coherence decision lives in the block compiler (`COMPILERINSERTELEMENT`). */
+/* Whoever takes a composed object out of the document says so: the run ends, and so does any run whose
+   motion drives that node. Without the announcement a detached run still dies on its own, but only after the
+   next tick, and the phase would read `detached` instead of `ended`. */
+function GRAPHICANNOUNCE(ID, RAWFN) {
+  if (typeof sendandawait !== 'function' || typeof ACTORTYPEBOUND !== 'function') return;
+  if (ACTORTYPEBOUND('RENDERACTOR', 'GRAPHICDETACH') === false) return;
+  sendandawait('RENDERACTOR', 'GRAPHICDETACH', { ANIMATIONID: String(ID) },
+    mailboxresolve('mailboxwaittimeout'), 'DOMRESULT');
+}
+
 function RENDERHANDLER_ELEMENTINSERT(ENV, ARGS) {
-  var RAWLOOKUP = (typeof getrawelement === 'function') ? getrawelement : null;
-  var TARGET = COMPRETURN(ARGS.TARGET, RAWLOOKUP);
-  if (!TARGET) {
-    return { RESPONSE: { ERROR: '[COMPOSITION] insert target absent: '
-      + (typeof ARGS.TARGET === 'string' ? ARGS.TARGET : 'the given object') } };
-  }
-  var TARGETID = String(TARGET.id || ARGS.TARGET);
   var RAWFN = (typeof getrawelement === 'function') ? getrawelement : null;
+  var TARGET = COMPRETURN(ARGS.TARGET, RAWFN);
+  if (!TARGET) {
+    return { RESPONSE: { ERROR: '[COMPOSITION] insert target is not in the document: '
+      + (typeof ARGS.TARGET === 'string' ? ARGS.TARGET : 'the given mount point') } };
+  }
   var INSERTED = [];
-  var REFUSED = [];
-  (Array.isArray(ARGS.ELEMENTS) ? ARGS.ELEMENTS : []).forEach(function (ITEM, INDEX) {
-    var ENTRY = (ITEM && typeof ITEM === 'object') ? ITEM : null;
-    if (ENTRY === null) {
-      REFUSED.push({ index: INDEX, id: '', reason: 'an insertable is an object, never a bare id' });
-      return;
-    }
-    var ID = String(ENTRY.id || '');
-    if (!COMPISTYPEABLE(ENTRY.kind, COMPINSERTABLE)) {
-      REFUSED.push({ index: INDEX, id: ID, reason: (ENTRY.kind ? String(ENTRY.kind) : 'untyped') + ' is not insertable' });
-      return;
-    }
-    var NODE = (ENTRY.element && typeof ENTRY.element.nodeType === 'number')
-      ? ENTRY.element : (RAWFN ? RAWFN(ENTRY.element) : null);
+  var REPLACED = [];
+  var STARTED = [];
+  var UNRESOLVED = [];
+  (Array.isArray(ARGS.ELEMENTS) ? ARGS.ELEMENTS : []).forEach(function (ENTRY, INDEX) {
+    var NODE = COMPRETURN(ENTRY && ENTRY.ELEMENT, RAWFN);
+    var ID = String((ENTRY && ENTRY.ID) || (NODE && NODE.id) || '');
     if (!NODE) {
-      REFUSED.push({ index: INDEX, id: ID, reason: 'the object carries no built node' });
-      return;
-    }
-    if (ID.length === 0 && NODE.id) { ID = String(NODE.id); }
-    if (ID.length === 0) {
-      REFUSED.push({ index: INDEX, id: '', reason: 'the object carries no id' });
+      UNRESOLVED.push({ index: INDEX, id: ID, reason: 'the object carries no node the actor can resolve' });
       return;
     }
     var PRIOR = document.getElementById(ID);
-    if (PRIOR && PRIOR !== NODE && PRIOR.parentNode) { PRIOR.parentNode.removeChild(PRIOR); }
-    if (NODE.parentNode) { NODE.parentNode.removeChild(NODE); }
+    if (PRIOR && PRIOR !== NODE) {
+      if (PRIOR.parentNode) PRIOR.parentNode.removeChild(PRIOR);
+      GRAPHICANNOUNCE(ID, RAWFN);
+      REPLACED.push(ID);
+    }
+    if (NODE.parentNode) NODE.parentNode.removeChild(NODE);
     TARGET.appendChild(NODE);
     INSERTED.push(ID);
+    if (ENTRY.RUN && typeof GRAPHICSTART === 'function') {
+      var BEGAN = GRAPHICSTART(ID, ENTRY.RUN);
+      if (BEGAN && BEGAN.ERROR === undefined) STARTED.push(ID);
+    }
   });
   return { RESPONSE: {
-    APPLIED: INSERTED.length, TARGETID: String(ARGS.TARGET), INSERTED: INSERTED,
-    REFUSED: REFUSED, STARTED: []
+    APPLIED: INSERTED.length, TARGETID: String(TARGET.id || ''), INSERTED: INSERTED,
+    REPLACED: REPLACED, STARTED: STARTED, UNRESOLVED: UNRESOLVED
   } };
 }
 
@@ -370,7 +685,11 @@ function COMPHIDE(MODALID, HIDE) {
 }
 
 function RENDERHANDLER_BOARDBUILD(ENV, ARGS) {
-  var NODE = COMPCREATE(String(ARGS.ID), 'div', ARGS.PARENT, null, ARGS.GEO || null);
+  var GEO = (ARGS.GEO && typeof ARGS.GEO === 'object') ? ARGS.GEO : {};
+  var STYLE = {};
+  Object.keys(GEO).forEach(function (KEY) { STYLE[KEY] = GEO[KEY]; });
+  if (!STYLE.position) STYLE.position = 'relative';
+  var NODE = COMPCREATE(String(ARGS.ID), 'div', ARGS.PARENT, null, STYLE);
   if (!NODE) return { RESPONSE: { ERROR: '[COMPOSITION] board parent absent: ' + String(ARGS.PARENT) } };
   if (ARGS.LABEL) NODE.setAttribute('aria-label', String(ARGS.LABEL));
   return { RESPONSE: {
@@ -451,9 +770,7 @@ function COMPCONTAINER(KIND, TYPE, SUFFIX) {
       var LABEL = COMPOSITIONOPTION(PROPS.label, env, SIG);
       if (typeof LABEL !== 'string' && typeof PROPS.title === 'string') { LABEL = PROPS.title; }
       var PLACE = COMPSPEC('place', 'div', PROPS).place;
-      var GEO = {};
-      if (PLACE.width !== null) { GEO.width = PLACE.width; }
-      if (PLACE.height !== null) { GEO.height = PLACE.height; }
+      var GEO = COMPGEOATTRS(PLACE, KIND);
       var PAYLOAD = {
         ID: SURFACEID,
         PARENT: (typeof PARENT === 'string' && PARENT.length > 0) ? PARENT : null,
@@ -472,7 +789,7 @@ function COMPCONTAINER(KIND, TYPE, SUFFIX) {
           var SURFACE = (KIND === 'modal')
             ? ((REPLY.PARTS && REPLY.PARTS.content) || REPLY.ELEMENTID) : REPLY.ELEMENTID;
           var OBJECT = {
-            id: SURFACEID, kind: KIND, shape: 'container', parts: REPLY.PARTS || {}, element: SURFACE,
+            id: SURFACEID, kind: KIND, shape: COMPSHAPES.container, parts: REPLY.PARTS || {}, element: SURFACE,
             send: COMPSENDER(SURFACEID, KIND), phase: 'live'
           };
           var OUT = {};
@@ -496,6 +813,85 @@ function COMPCONTAINER(KIND, TYPE, SUFFIX) {
 var COMPILERBOARD = COMPCONTAINER('board', 'BOARDBUILD', '-board');
 var COMPILERMODAL = COMPCONTAINER('modal', 'MODALBUILD', '-modal');
 
+/* One place decides what may be composed: this compiler. An entry that is a bare id, an unknown shape,
+   a kind outside the insertable set, or an animation without a compiled timeline is refused here, before a
+   message exists. */
+function COMPISINSERTABLE(ENTRY) {
+  return !!ENTRY && typeof ENTRY === 'object'
+    && COMPSHAPES[ENTRY.shape] !== undefined
+    && COMPISTYPEABLE(ENTRY.kind, COMPINSERTABLE);
+}
+
+function COMPISANIMATION(ENTRY) {
+  return !!ENTRY && ENTRY.kind === 'animation';
+}
+
+/* A timeline is coherent when it says what to draw: two or more states for a pose motion, or the lists a
+   native kind needs. The driver lives in the actor; this is the only place that decides whether it can run. */
+function COMPMOTIONISCOHERENT(MOTION) {
+  if (!MOTION || typeof MOTION !== 'object') return 'motion';
+  if (!MOTION.ast || typeof MOTION.ast !== 'object') return 'motion.ast';
+  if (typeof MOTION.ast.duration !== 'number' || isFinite(MOTION.ast.duration) === false
+      || MOTION.ast.duration <= 0) return 'motion.ast.duration';
+  if (typeof MOTION.interval !== 'number' || isFinite(MOTION.interval) === false || MOTION.interval < 16) {
+    return 'motion.interval';
+  }
+  if (typeof MOTION.dwell !== 'number' || isFinite(MOTION.dwell) === false || MOTION.dwell < 0) {
+    return 'motion.dwell';
+  }
+  if (MOTION.timeout !== null && (typeof MOTION.timeout !== 'number' || isFinite(MOTION.timeout) === false
+      || MOTION.timeout <= 0)) return 'motion.timeout';
+  if (MOTION.ast.native !== undefined && MOTION.ast.native !== null) {
+    if (MOTION.ast.native === 'colour' && (Array.isArray(MOTION.colors) === false || MOTION.colors.length < 2)) {
+      return 'motion.colors';
+    }
+    if (MOTION.ast.native === 'frames' && (Array.isArray(MOTION.svgs) === false || MOTION.svgs.length < 2)) {
+      return 'motion.svgs';
+    }
+    return null;
+  }
+  if (Array.isArray(MOTION.ast.states) === false || MOTION.ast.states.length < 2) return 'motion.ast.states';
+  return null;
+}
+
+function COMPENTRYBROKEN(ENTRY, INDEX, BLOCKID) {
+  if (!ENTRY || typeof ENTRY !== 'object') {
+    return COMPOSITIONERROR('block "' + String(BLOCKID) + '" elements[' + INDEX
+      + '] is ' + (typeof ENTRY) + ': objects travel as values, never as ids', 'composition-kind',
+      { BLOCKID: BLOCKID, INDEX: INDEX, RECEIVED: (ENTRY === undefined ? 'undefined' : typeof ENTRY) });
+  }
+  if (COMPSHAPES[ENTRY.shape] === undefined) {
+    return COMPOSITIONERROR('block "' + String(BLOCKID) + '" elements[' + INDEX + '] carries shape "'
+      + String(ENTRY.shape) + '": a composition object knows its shape', 'composition-shape',
+      { BLOCKID: BLOCKID, INDEX: INDEX, SHAPE: String(ENTRY.shape), EXPECTED: Object.keys(COMPSHAPES).join(', ') });
+  }
+  if (!COMPISTYPEABLE(ENTRY.kind, COMPINSERTABLE)) {
+    return COMPOSITIONERROR('block "' + String(BLOCKID) + '" elements[' + INDEX + '] is a '
+      + (ENTRY.kind ? String(ENTRY.kind) : 'kind-less object') + ': insertable kinds are '
+      + COMPINSERTABLE.join(', '), 'composition-kind',
+      { BLOCKID: BLOCKID, INDEX: INDEX, KIND: String(ENTRY.kind || ''), EXPECTED: COMPINSERTABLE.join(', ') });
+  }
+  if (typeof ENTRY.id !== 'string' || ENTRY.id.length === 0) {
+    return COMPOSITIONERROR('block "' + String(BLOCKID) + '" elements[' + INDEX
+      + '] carries no id: an unidentifiable object cannot be attached or replaced', 'composition-id',
+      { BLOCKID: BLOCKID, INDEX: INDEX, KIND: String(ENTRY.kind) });
+  }
+  if (ENTRY.element === undefined || ENTRY.element === null || ENTRY.element === '') {
+    return COMPOSITIONERROR('block "' + String(BLOCKID) + '" elements[' + INDEX + '] ("' + String(ENTRY.id)
+      + '") was never built: an object reaches the document with its node', 'composition-build',
+      { BLOCKID: BLOCKID, INDEX: INDEX, ID: String(ENTRY.id) });
+  }
+  if (COMPISANIMATION(ENTRY)) {
+    var MISSING = COMPMOTIONISCOHERENT(ENTRY.motion);
+    if (MISSING !== null) {
+      return COMPOSITIONERROR('block "' + String(BLOCKID) + '" elements[' + INDEX + '] ("' + String(ENTRY.id)
+        + '") is an animation without a coherent timeline: ' + MISSING + ' is missing', 'composition-motion',
+        { BLOCKID: BLOCKID, INDEX: INDEX, ID: String(ENTRY.id), FIELD: MISSING });
+    }
+  }
+  return null;
+}
+
 function COMPILERINSERTELEMENT(MERGED, ID, SIG) {
   var PROPS = COMPPROPS(MERGED);
   var DECLARED = Object.keys(SIG.outputs || {});
@@ -514,41 +910,49 @@ function COMPILERINSERTELEMENT(MERGED, ID, SIG) {
     throw COMPOSITIONERROR('block "' + String(ID) + '" requires elements', 'composition-argument',
       { BLOCKID: ID, ARGUMENT: 'elements' });
   }
+  if (PROPS.target !== undefined) COMPNAMESVALUE(PROPS.target, SIG, ID, 'target', 'a container object');
+  if (PROPS.elements !== undefined) COMPNAMESVALUE(PROPS.elements, SIG, ID, 'elements', 'an array of objects');
   return function (env) {
     var TARGET = COMPOSITIONOPTION(PROPS.target, env, SIG);
     if (!TARGET || typeof TARGET !== 'object') {
-      throw COMPOSITIONERROR('block "' + String(ID) + '" target must be a container object from the chain',
+      throw COMPOSITIONERROR('block "' + String(ID) + '" target resolved to '
+        + (TARGET === undefined ? 'undefined' : typeof TARGET) + ': a target is a container object from the chain',
         'composition-kind', { BLOCKID: ID, RECEIVED: (TARGET === undefined ? 'undefined' : typeof TARGET) });
+    }
+    if (TARGET.shape !== 'container' && !(TARGET.shape === 'element' && TARGET.kind === 'card')) {
+      throw COMPOSITIONERROR('block "' + String(ID) + '" target is a ' + String(TARGET.shape || 'object')
+        + ' of kind ' + String(TARGET.kind) + ': only card, board and modal objects take children',
+        'composition-shape', { BLOCKID: ID, SHAPE: String(TARGET.shape || ''), KIND: String(TARGET.kind) });
     }
     if (!COMPISTYPEABLE(TARGET.kind, COMPCONTAINERS)) {
       throw COMPOSITIONERROR('block "' + String(ID) + '" target is a ' + String(TARGET.kind)
         + ': only card, board and modal objects take children', 'composition-kind',
         { BLOCKID: ID, KIND: String(TARGET.kind), EXPECTED: COMPCONTAINERS.join(', ') });
     }
-    var MOUNT = TARGET.element || TARGET.id;
+    var MOUNT = TARGET.element || TARGET.parts && TARGET.parts.content || TARGET.id;
     if (MOUNT === undefined || MOUNT === null || MOUNT === '') {
-      throw COMPOSITIONERROR('block "' + String(ID) + '" target carries no mount point',
-        'composition-argument', { BLOCKID: ID });
+      throw COMPOSITIONERROR('block "' + String(ID) + '" target ("' + String(TARGET.id)
+        + '") carries no mount point', 'composition-build', { BLOCKID: ID, ID: String(TARGET.id) });
     }
     var TARGETID = (typeof MOUNT === 'string') ? MOUNT : String(TARGET.id || '');
     var GIVEN = COMPOSITIONOPTION(PROPS.elements, env, SIG);
     if (!Array.isArray(GIVEN)) {
-      throw COMPOSITIONERROR('block "' + String(ID) + '" elements must be an array of built objects',
+      throw COMPOSITIONERROR('block "' + String(ID) + '" elements resolved to '
+        + (GIVEN === undefined ? 'undefined' : typeof GIVEN) + ' instead of an array of built objects',
         'composition-argument', { BLOCKID: ID, ARGUMENT: 'elements' });
     }
     var ELEMENTS = GIVEN.reduce(function (ACC, ENTRY, INDEX) {
-      if (!ENTRY || typeof ENTRY !== 'object') {
-        throw COMPOSITIONERROR('block "' + String(ID) + '" elements[' + INDEX
-          + '] is not a built object: objects travel as values, never as ids', 'composition-kind',
-          { BLOCKID: ID, INDEX: INDEX });
+      var BROKEN = COMPENTRYBROKEN(ENTRY, INDEX, ID);
+      if (BROKEN) throw BROKEN;
+      var RUN = null;
+      if (COMPISANIMATION(ENTRY) && ENTRY.autostart !== false) {
+        RUN = { motion: ENTRY.motion, interval: ENTRY.motion.interval,
+          timeout: ENTRY.motion.timeout, dwell: ENTRY.motion.dwell };
       }
-      var KIND = String(ENTRY.kind || '');
-      if (!COMPISTYPEABLE(KIND, COMPINSERTABLE)) {
-        throw COMPOSITIONERROR('block "' + String(ID) + '" elements[' + INDEX + '] is a '
-          + (KIND.length > 0 ? KIND : 'object of unknown kind') + ': insertable kinds are '
-          + COMPINSERTABLE.join(', '), 'composition-kind', { BLOCKID: ID, INDEX: INDEX, KIND: KIND });
-      }
-      return ACC.concat([{ id: String(ENTRY.id || ''), kind: KIND, element: ENTRY.element }]);
+      return ACC.concat([{
+        ID: String(ENTRY.id), KIND: String(ENTRY.kind), SHAPE: String(ENTRY.shape),
+        ELEMENT: ENTRY.element, RUN: RUN
+      }]);
     }, []);
     if (typeof ACTORTYPEBOUND === 'function' && !ACTORTYPEBOUND('RENDERACTOR', 'ELEMENTINSERT')) {
       throw COMPOSITIONERROR('message type not registered: ELEMENTINSERT', 'composition-message', null);
@@ -563,7 +967,8 @@ function COMPILERINSERTELEMENT(MERGED, ID, SIG) {
           applied: Number(REPLY.APPLIED || 0),
           targetid: String(REPLY.TARGETID || TARGETID),
           inserted: Array.isArray(REPLY.INSERTED) ? REPLY.INSERTED : [],
-          refused: Array.isArray(REPLY.REFUSED) ? REPLY.REFUSED : [],
+          replaced: Array.isArray(REPLY.REPLACED) ? REPLY.REPLACED : [],
+          refused: Array.isArray(REPLY.UNRESOLVED) ? REPLY.UNRESOLVED : [],
           started: Array.isArray(REPLY.STARTED) ? REPLY.STARTED : []
         };
         return wrapblockresult(OUT, SIG);
@@ -578,6 +983,7 @@ objectblock('makelabel', [], {}, COMPILERMAKELABEL);
 objectblock('makeinput', [], {}, COMPILERMAKEINPUT);
 objectblock('makeselect', [], {}, COMPILERMAKESELECT);
 objectblock('makecard', [], {}, COMPILERMAKECARD);
+objectblock('makeanimation', [], {}, COMPILERMAKEANIMATION);
 objectblock('board', [], {}, COMPILERBOARD);
 objectblock('modal', [], {}, COMPILERMODAL);
 objectblock('insertelement', [], {}, COMPILERINSERTELEMENT);

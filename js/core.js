@@ -1,15 +1,11 @@
 function trampoline(fn) {
     return function () {
 	var result = fn.apply(null, arguments);
-	if (typeof result !== 'function') return result;
-	return trampolinestep(result);
+	while (typeof result === 'function') {
+	    result = result();
+	}
+	return result;
     };
-}
-
-function trampolinestep(fn) {
-    var next = fn();
-    if (typeof next !== 'function') return next;
-    return trampolinestep(next);
 }
 
 function copykeys(src, dst) {
@@ -56,8 +52,15 @@ function resolvepath(path, source) {
     return walk(0, source);
 }
 
-function escapehtml(str) {
-    if (typeof str !== 'string') return '';
+/* Bodies name this one (it is a registered framework block), so it never fails silently on a number. */
+function escapehtml(value) {
+    if (typeof value === 'string') return escaperun(value);
+    if (value === null || value === undefined || value === true || value === false) return '';
+    if (typeof value === 'number') return isFinite(value) ? String(value) : '';
+    return escaperun(String(value));
+}
+
+function escaperun(str) {
     return str.split('').map(function (ch) {
 	if (ch === '&') return '&amp;';
 	if (ch === '<') return '&lt;';
@@ -2869,7 +2872,11 @@ function removerawelementref(ref) {
   rawmap = rawmap.filter(function(entry) { return entry.ref !== ref; });
 }
 function createdomref(rawelement, actorregistry) {
-  if (!rawelement || (typeof HTMLElement !== 'undefined' && !(rawelement instanceof HTMLElement))) {
+  /* Any DOM node is referencable: an <svg> root is as real as a <div>, and composition builds both. */
+  var ISNODE = (typeof Node !== 'undefined')
+    ? (rawelement instanceof Node)
+    : !!(rawelement && typeof rawelement.nodeType === 'number');
+  if (!rawelement || ISNODE === false) {
     if (typeof HTMLElement !== 'undefined') {
       throw new Error('[createdomref] invalid element');
     }

@@ -1159,7 +1159,9 @@ function RENDERHANDLER_CANONICAL(ENV, ARGS) {
     return { RESPONSE: tree };
 }
 
-REGISTERACTORMESSAGE('RENDERACTOR', CANONICALTYPE, RENDERHANDLER_CANONICAL);function PANELPANEENTRY(PANEID) {
+REGISTERACTORMESSAGE('RENDERACTOR', CANONICALTYPE, RENDERHANDLER_CANONICAL);
+
+function PANELPANEENTRY(PANEID) {
   var PANE = document.getElementById(PANEID);
   if (!PANE) return null;
   var CONTENT = OBJCONTENT(PANE);
@@ -1322,6 +1324,20 @@ var PANEANIMATETYPE = messagetype('PANEANIMATE', {
 
 var ANIMATIONSURFACES = {};
 
+var GRAPHICDETACHTYPE = messagetype('GRAPHICDETACH', {
+  ANIMATIONID: stringtype()
+});
+
+var GRAPHICANIMATETYPE = messagetype('GRAPHICANIMATE', {
+  ACTION: stringtype(),
+  ANIMATIONID: stringtype(),
+  MOTION: optionaltype(objecttype()),
+  INTERVAL: optionaltype(numbertype()),
+  TIMEOUT: optionaltype(numbertype()),
+  DWELL: optionaltype(numbertype()),
+  RESTART: optionaltype(anytype())
+});
+
 function ANIMATIONREGISTRY(ENV) {
   return ANIMATIONSURFACES;
 }
@@ -1356,19 +1372,26 @@ function ANIMATIONPARENT(NAME) {
   return document.getElementById(NAME) || document.body;
 }
 
-function ANIMATIONASSIGNIDS(ROOT, ID) {
+function ANIMATIONMOTIONIDS(ROOT, ID) {
   var ALL = ROOT.getElementsByTagName('*');
+  var IDS = [];
   var INDEX = 0;
-  var COUNT = 0;
   while (INDEX < ALL.length) {
     var NODE = ALL[INDEX];
     if (!NODE.getAttribute('id')) {
-      NODE.setAttribute('id', ID + '-motion-' + COUNT);
-      COUNT = COUNT + 1;
+      var MINTED = ID + '-motion-' + String(IDS.length);
+      NODE.setAttribute('id', MINTED);
+      IDS.push(MINTED);
+    } else {
+      IDS.push(String(NODE.getAttribute('id')));
     }
     INDEX = INDEX + 1;
   }
-  return COUNT;
+  return IDS;
+}
+
+function ANIMATIONASSIGNIDS(ROOT, ID) {
+  return ANIMATIONMOTIONIDS(ROOT, ID).length;
 }
 
 function ANIMATIONLINEINTO(NODE, LINE) {
@@ -1664,6 +1687,237 @@ function ANIMATIONCOMPLETE(SURFACE, REMOVE) {
     }, DWELL);
   }
   return SURFACE;
+}
+
+var GRAPHICRUNS = {};
+
+function GRAPHICNODE(ID) {
+  return document.getElementById(String(ID));
+}
+
+function GRAPHICNUMBER(VALUE, Fallback) {
+  return (typeof VALUE === 'number' && isFinite(VALUE) && VALUE > 0) ? VALUE : Fallback;
+}
+
+/* A composed animation owns no host, panel, pane, status line or text: the object it was built into
+   is the graphic. So a run is registered against the object id, driven by the same pose writer the
+   surfaces use, and it ends by itself. */
+function GRAPHICRUNBUILD(ARGS) {
+  var ID = String(ARGS.ANIMATIONID);
+  var NODE = GRAPHICNODE(ID);
+  if (!NODE) return null;
+  var MOTION = (ARGS.MOTION && typeof ARGS.MOTION === 'object') ? ARGS.MOTION : {};
+  var PRIOR = GRAPHICRUNS[ID];
+  if (PRIOR && PRIOR.timer) clearTimeout(PRIOR.timer);
+  var RUN = {
+    id: ID,
+    graphic: ID,
+    ast: MOTION.ast || null,
+    motionkind: (typeof MOTION.kind === 'string') ? MOTION.kind : null,
+    interval: GRAPHICNUMBER(ARGS.INTERVAL, MOTIONDEFAULTS.CADENCE),
+    timeout: (typeof ARGS.TIMEOUT === 'number' && isFinite(ARGS.TIMEOUT) && ARGS.TIMEOUT > 0) ? ARGS.TIMEOUT : null,
+    dwell: GRAPHICNUMBER(ARGS.DWELL, MOTIONDEFAULTS.DWELL),
+    motionids: ANIMATIONMOTIONIDS(NODE, ID),
+    startedat: Date.now(),
+    phase: 'run',
+    poses: {},
+    frame: 0,
+    ticks: 0,
+    timer: null,
+    gone: false
+  };
+  GRAPHICRUNS[ID] = RUN;
+  return RUN;
+}
+
+function GRAPHICRESPONSE(RUN) {
+  return {
+    RESPONSE: {
+      ANIMATIONID: RUN.id,
+      PHASE: RUN.phase,
+      MOTIONKIND: RUN.motionkind,
+      MOTIONIDS: RUN.motionids,
+      TICKS: RUN.ticks,
+      INTERVAL: RUN.interval,
+      TIMEOUT: RUN.timeout,
+      DWELL: RUN.dwell
+    }
+  };
+}
+
+function GRAPHICRETIRE(RUN) {
+  RUN.gone = true;
+  RUN.phase = 'retired';
+  RUN.timer = null;
+}
+
+function GRAPHICFINISH(RUN, PHASE) {
+  if (RUN.timer) clearTimeout(RUN.timer);
+  RUN.timer = null;
+  RUN.phase = PHASE;
+  RUN.timer = setTimeout(function () { GRAPHICRETIRE(RUN); }, RUN.dwell);
+  return RUN;
+}
+
+/* The pose engine drives a states timeline; the three native kinds (pulse, colour, frames) compile to an
+   ast whose states are empty (ASTNATIVEMOTION, js/factory/design.js:1627), so they are written here from the
+   same pose writer, against the object the run was built into. */
+function GRAPHICNATIVE(RUN, ELAPSED) {
+  var AST = RUN.ast;
+  var PROPS = (AST.props && typeof AST.props === 'object') ? AST.props : {};
+  var KIND = String(AST.native);
+  var NODE = GRAPHICNODE(RUN.graphic);
+  if (!NODE || typeof AST.duration !== 'number' || AST.duration <= 0) return;
+  var AT = AST.loop === true
+    ? MOTIONMOD(ELAPSED / AST.duration, 1)
+    : MOTIONCLAMP(ELAPSED / AST.duration, 0, 1);
+  if (KIND === MOTIONKINDS.PULSE) {
+    ANIMATIONPOSEWRITE(RUN, [{ cmd: MOTIONCMDS.OPACITY, target: RUN.graphic,
+      fields: { value: 0.55 + 0.45 * Math.abs(Math.cos(AT * Math.PI)) }, every: null }]);
+    return;
+  }
+  var LIST = (KIND === MOTIONKINDS.COLOUR) ? PROPS.colors : PROPS.svgs;
+  if (Array.isArray(LIST) === false || LIST.length < 2) return;
+  if (KIND === MOTIONKINDS.COLOUR) {
+    ANIMATIONPOSEWRITE(RUN, [{ cmd: MOTIONCMDS.FILL, target: RUN.graphic,
+      fields: { value: LIST[Math.min(LIST.length - 1, Math.floor(AT * LIST.length))] }, every: null }]);
+    return;
+  }
+  ANIMATIONFRAMESWRITE(RUN, { cmd: MOTIONCMDS.FRAMES, target: null,
+    fields: { svgs: LIST, offset: 0, loop: AST.loop === true },
+    every: (typeof PROPS.every === 'number' && PROPS.every > 0) ? PROPS.every : 200 }, ELAPSED);
+}
+
+function GRAPHICPOSE(RUN) {
+  var ELAPSED = Date.now() - RUN.startedat;
+  if (RUN.ast && typeof RUN.ast.native === 'string') { GRAPHICNATIVE(RUN, ELAPSED); return; }
+  ANIMATIONFRAME(RUN);
+}
+
+function GRAPHICLOOP(RUN) {
+  if (RUN.gone === true || RUN.phase !== 'run') return;
+  if (!GRAPHICNODE(RUN.id)) {
+    RUN.phase = 'detached';
+    RUN.gone = true;
+    return;
+  }
+  GRAPHICPOSE(RUN);
+  RUN.ticks = RUN.ticks + 1;
+  var ELAPSED = Date.now() - RUN.startedat;
+  if (RUN.timeout !== null && ELAPSED >= RUN.timeout) { GRAPHICFINISH(RUN, 'timeout'); return; }
+  var DURATION = (RUN.ast && typeof RUN.ast.duration === 'number') ? RUN.ast.duration : 0;
+  var LOOPING = !!(RUN.ast && RUN.ast.loop === true);
+  if (!LOOPING && DURATION > 0 && ELAPSED >= DURATION) {
+    GRAPHICPOSE(RUN);
+    GRAPHICFINISH(RUN, 'complete');
+    return;
+  }
+  RUN.timer = setTimeout(function () { GRAPHICLOOP(RUN); }, RUN.interval);
+}
+
+function GRAPICHOLD(ID) {
+  Object.keys(GRAPHICRUNS).forEach(function (KEY) {
+    var OTHER = GRAPHICRUNS[KEY];
+    if (KEY === ID || !OTHER || !OTHER.ast) return;
+    if (COMPMOTIONTARGETS ? COMPMOTIONTARGETS(OTHER.ast).indexOf(ID) !== -1 : false) {
+      GRAPHICDISPATCH(null, { ACTION: 'END', ANIMATIONID: KEY });
+    }
+  });
+}
+
+function GRAPHICDISPATCH(ENV, ARGS) {
+  var ID = String(ARGS.ANIMATIONID);
+  var RUN = GRAPHICRUNS[ID] || null;
+  if (ARGS.ACTION === 'START') {
+    var BUILT = GRAPHICRUNBUILD(ARGS);
+    if (!BUILT) {
+      return { RESPONSE: { ERROR: '[ANIMATION] graphic run needs the object in the document: ' + ID,
+        PHASE: 'absent', ANIMATIONID: ID } };
+    }
+    GRAPHICLOOP(BUILT);
+    return GRAPHICRESPONSE(BUILT);
+  }
+  if (ARGS.ACTION === 'DETACH') {
+    if (RUN) {
+      if (RUN.timer) clearTimeout(RUN.timer);
+      RUN.timer = null;
+      RUN.phase = 'detached';
+      RUN.gone = true;
+    }
+    GRAPICHOLD(ID);
+    return { RESPONSE: { ANIMATIONID: ID, PHASE: RUN ? 'detached' : 'absent', DETACHED: RUN ? 1 : 0 } };
+  }
+  if (!RUN || RUN.gone === true) {
+    return { RESPONSE: { ERROR: '[ANIMATION] graphic run absent: ' + ID, PHASE: 'absent', ANIMATIONID: ID } };
+  }
+  if (ARGS.ACTION === 'END') {
+    if (RUN.timer) clearTimeout(RUN.timer);
+    RUN.timer = null;
+    RUN.lastphase = RUN.phase;
+    RUN.phase = 'ended';
+    RUN.timer = setTimeout(function () { GRAPHICRETIRE(RUN); }, RUN.dwell);
+    return GRAPHICRESPONSE(RUN);
+  }
+  if (ARGS.ACTION !== 'UPDATE') {
+    return { RESPONSE: { ERROR: '[ANIMATION] unknown graphic ACTION: ' + String(ARGS.ACTION),
+      PHASE: RUN.phase, ANIMATIONID: ID } };
+  }
+  if (ARGS.MOTION && typeof ARGS.MOTION === 'object') {
+    if (typeof ARGS.MOTION.svg === 'string') {
+      return { RESPONSE: { ERROR: '[ANIMATION] a graphic run does not rewrite its graphic: build a new object',
+        PHASE: RUN.phase, ANIMATIONID: ID } };
+    }
+    if (ARGS.MOTION.ast) RUN.ast = ARGS.MOTION.ast;
+    if (typeof ARGS.MOTION.kind === 'string') RUN.motionkind = ARGS.MOTION.kind;
+    RUN.poses = {};
+    RUN.frame = 0;
+    RUN.startedat = Date.now();
+  }
+  if (typeof ARGS.INTERVAL === 'number' && isFinite(ARGS.INTERVAL) && ARGS.INTERVAL > 0) RUN.interval = ARGS.INTERVAL;
+  if (typeof ARGS.TIMEOUT === 'number' && isFinite(ARGS.TIMEOUT) && ARGS.TIMEOUT > 0) RUN.timeout = ARGS.TIMEOUT;
+  if (typeof ARGS.DWELL === 'number' && isFinite(ARGS.DWELL) && ARGS.DWELL >= 0) RUN.dwell = ARGS.DWELL;
+  var RESTART = ARGS.RESTART === true || ARGS.RESTART === 'true' || RUN.phase !== 'run';
+  RUN.motionids = ANIMATIONMOTIONIDS(GRAPHICNODE(RUN.id) || document.createElement('div'), RUN.id);
+  if (RESTART) {
+    RUN.startedat = Date.now();
+    RUN.ticks = 0;
+    RUN.gone = false;
+    RUN.phase = 'run';
+    if (RUN.timer) clearTimeout(RUN.timer);
+    GRAPHICLOOP(RUN);
+  }
+  return GRAPHICRESPONSE(RUN);
+}
+
+function RENDERHANDLER_GRAPHICANIMATE(ENV, ARGS) {
+  return GRAPHICDISPATCH(ENV, ARGS);
+}
+
+REGISTERACTORMESSAGE('RENDERACTOR', GRAPHICANIMATETYPE, RENDERHANDLER_GRAPHICANIMATE);
+
+/* Removal is a document event the actor cannot observe by itself, so the code that takes a node out says so.
+   It is a render-actor primitive, not a consumer block: a pipeline stage never announces a detach. */
+function RENDERHANDLER_GRAPHICDETACH(ENV, ARGS) {
+  return GRAPHICDISPATCH(ENV, { ACTION: 'DETACH', ANIMATIONID: ARGS.ANIMATIONID });
+}
+
+REGISTERACTORMESSAGE('RENDERACTOR', GRAPHICDETACHTYPE, RENDERHANDLER_GRAPHICDETACH);
+
+function GRAPHICSTART(ANIMATIONID, SPEC) {
+  return GRAPHICDISPATCH(null, {
+    ACTION: 'START', ANIMATIONID: ANIMATIONID, MOTION: SPEC && SPEC.motion ? SPEC.motion : null,
+    INTERVAL: SPEC && SPEC.interval, TIMEOUT: SPEC && SPEC.timeout, DWELL: SPEC && SPEC.dwell
+  }).RESPONSE;
+}
+
+function GRAPHICUPDATE(ANIMATIONID, PATCH) {
+  var ARGS = { ACTION: 'UPDATE', ANIMATIONID: ANIMATIONID };
+  if (PATCH && PATCH.motion) ARGS.MOTION = PATCH.motion;
+  if (PATCH && PATCH.interval !== undefined) ARGS.INTERVAL = PATCH.interval;
+  if (PATCH && PATCH.timeout !== undefined) ARGS.TIMEOUT = PATCH.timeout;
+  if (PATCH && PATCH.dwell !== undefined) ARGS.DWELL = PATCH.dwell;
+  if (PATCH && PATCH.restart === true) ARGS.RESTART = true;
+  return GRAPHICDISPATCH(null, ARGS).RESPONSE;
 }
 
 function ANIMATIONRESPONSE(SURFACE) {

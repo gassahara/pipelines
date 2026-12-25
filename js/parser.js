@@ -355,16 +355,6 @@ function emitinitializationroster(p) {
 
 var hasown = Object.prototype.hasOwnProperty;
 
-function trampoline(fn) {
-  return function() {
-    var result = fn.apply(null, arguments);
-    while (typeof result === 'function') {
-      result = result();
-    }
-    return result;
-  };
-}
-
 function cloneobj(obj) {
   return Object.keys(obj).reduce(function(out, k) {
     if (hasown.call(obj, k)) out[k] = obj[k];
@@ -378,10 +368,6 @@ function has(obj, key) {
 
 function contains(arr, item) {
   return arr.indexOf(item) !== -1;
-}
-
-function iswhitespace(ch) {
-  return ch === ' ' || ch === '\t' || ch === '\n' || ch === '\r' || ch === '\v' || ch === '\f' || ch === '\ufeff';
 }
 
 function islineterminator(ch) {
@@ -6180,8 +6166,12 @@ function createblockcompilers(blocktypes, inheritedkeys) {
               throw DERR;
             }
             var CARRIER = {};
-            CARRIER[DNAME] = { id: String(BUILT.ID), element: BUILT.REF, kind: 'writer' };
+            CARRIER[DNAME] = {
+              id: String(BUILT.ID), html: String(result.html), element: BUILT.REF,
+              kind: 'writer', shape: 'written'
+            };
             CARRIER[DNAME + 'id'] = String(BUILT.ID);
+            CARRIER[DNAME + 'html'] = String(result.html);
             return CARRIER;
           });
         }
