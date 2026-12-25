@@ -534,18 +534,6 @@ function BUILDWRITERDOMCONTEXT(EL, APPEND) {
   };
 }
 
-function PANELREDRAWANCESTORS(EL) {
-  if (typeof PANELREDRAW !== 'function' || typeof PANELPLACEMENTS === 'undefined') return;
-  var NODE = EL;
-  while (NODE && NODE.nodeType === 1) {
-    if (NODE.id && Object.prototype.hasOwnProperty.call(PANELPLACEMENTS, NODE.id)) {
-      PANELREDRAW(NODE.id);
-      return;
-    }
-    NODE = NODE.parentNode;
-  }
-}
-
 function HYGIENEREMOVALS() {
   return ['script', 'style', 'iframe', 'object', 'embed', 'link', 'meta', 'base', 'form', 'title'];
 }
@@ -629,7 +617,6 @@ function RENDERHANDLER_HTML(ENV, ARGS) {
         var FINALMARKUP = PROOF + CLEAN;
         if (ARGS.APPEND) EL.insertAdjacentHTML('beforeend', FINALMARKUP);
         else EL.innerHTML = FINALMARKUP;
-        PANELREDRAWANCESTORS(EL);
       });
     })
     .then(function() { return { RESPONSE: true }; })
@@ -1101,218 +1088,8 @@ function FAILEDELEMENT(ID) {
   return { RESPONSE: { ERROR: 'element not found: ' + ID } };
 }
 
-function SKIPPEDELEMENT(ID) {
-  return { RESPONSE: { APPLIED: false, SKIPPED: 'element not found: ' + ID } };
-}
-function PANELPANEENTRY(PANEID) {
-  var PANE = document.getElementById(PANEID);
-  if (!PANE) return null;
-  var CONTENT = OBJCONTENT(PANE);
-  var INTRINSICW = OBJNUM(CONTENT.INTRINSIC.W, 0);
-  var INTRINSICH = OBJNUM(CONTENT.INTRINSIC.H, 0);
-  if (INTRINSICW <= 0 && INTRINSICH <= 0) return { HIDDEN: true, ID: PANEID };
-  var MINWIDTH = 0;
-  {
-    var GUESS = (OBJNUM(CONTENT.CENSUS.BUTTONS, 0) >= 1) ? 260 : INTRINSICW;
-    if (GUESS > 480) GUESS = 480;
-    if (GUESS < 200) GUESS = 200;
-    MINWIDTH = GUESS;
-  }
-  return {
-    ID: PANEID,
-    INTRINSICW: INTRINSICW,
-    INTRINSICH: INTRINSICH,
-    MINWIDTH: MINWIDTH,
-    TEXT: OBJNUM(CONTENT.CENSUS.TEXT, 0),
-    BUTTONS: OBJNUM(CONTENT.CENSUS.BUTTONS, 0),
-    IMAGES: OBJNUM(CONTENT.CENSUS.IMAGES, 0),
-    SCROLL: OBJNUM(CONTENT.CENSUS.SCROLLBOXES, 0)
-  };
-}
-
-function PANELPANESOF(PANELID) {
-  var PANES = [];
-  var HIDDEN = 0;
-  PANELCHILDOF(PANELID).forEach(function (CHILDID) {
-    var ENTRY = PANELPANEENTRY(CHILDID);
-    if (ENTRY === null) return;
-    if (ENTRY.HIDDEN === true) {
-      HIDDEN = HIDDEN + 1;
-      return;
-    }
-    PANES.push(ENTRY);
-  });
-  return { PANES: PANES, HIDDEN: HIDDEN };
-}
-
-function PANELMEASUREOF(PANELID, RESERVE) {
-  var PANEL = document.getElementById(PANELID);
-  var CTX = (typeof RELAYOUTCONTEXT === 'function') ? RELAYOUTCONTEXT(document.body || null) : {};
-  var BOX = (typeof RELAYOUTPARENTBOX === 'function' && PANEL) ? RELAYOUTPARENTBOX(PANEL) : { W: 0, H: 0 };
-  var GAP = 0;
-  var REGISTER = PANELPLACEMENTS[String(PANELID)];
-  if (REGISTER && typeof REGISTER.GAP === 'number') GAP = REGISTER.GAP;
-  else if (CTX.SPACING && typeof CTX.SPACING.gap === 'number') GAP = CTX.SPACING.gap;
-  var COLLECTED = PANELPANESOF(PANELID);
-  var PANES = COLLECTED.PANES;
-  var MINW = 0;
-  var MAXW = 0;
-  PANES.forEach(function (PANE) {
-    if (PANE.MINWIDTH > MINW) MINW = PANE.MINWIDTH;
-    if (PANE.INTRINSICW > MAXW) MAXW = PANE.INTRINSICW;
-  });
-  var CLIENT = PANEL ? OBJNUM(PANEL.clientWidth, 0) : 0;
-  var RECT = (PANEL && typeof PANEL.getBoundingClientRect === 'function') ? PANEL.getBoundingClientRect() : null;
-  var PT = RECT ? OBJNUM(RECT.top, 0) : 0;
-  var RESERVED = CLIENT;
-  if (RESERVE === true && MAXW > CLIENT && CLIENT > 0) RESERVED = Math.max(0, CLIENT - 15);
-  return {
-    W: RESERVED,
-    H: PANEL ? OBJNUM(PANEL.clientHeight, 0) : 0,
-    PT: PT,
-    PB: OBJNUM(CTX.ROOTBOTTOM, 0),
-    VW: OBJNUM(CTX.VIEWPORTWIDTH, 0),
-    VH: OBJNUM(CTX.VIEWPORTHEIGHT, 0),
-    N: PANES.length,
-    HIDDEN: COLLECTED.HIDDEN,
-    MEASURED: !(PANES.length === 0 && COLLECTED.HIDDEN > 0),
-    SP: GAP,
-    GAP: GAP,
-    MINW: MINW,
-    MAXW: MAXW,
-    PANES: PANES,
-    CHILDREN: PANELCHILDOF(PANELID),
-    PARENT: { W: OBJNUM(BOX.W, 0), H: OBJNUM(BOX.H, 0) },
-    RESERVED: (RESERVED !== CLIENT),
-    PANELID: String(PANELID)
-  };
-}
-
-function PANELLAYOUTNAMED(ENTRY, DECISION, SOURCE, FORCED) {
-  var REASON = (ENTRY.REASON === null || ENTRY.REASON === undefined) ? 'ranked' : String(ENTRY.REASON);
-  return {
-    name: ENTRY.NAME,
-    columns: ENTRY.COLS,
-    gap: DECISION.GAP,
-    height: 'auto',
-    spans: DECISION.CONTENT.SPANSUM,
-    pinned: SOURCE === 'user',
-    source: SOURCE,
-    reason: FORCED ? ('forced:' + REASON) : REASON,
-    heuristicrevision: DECISION.REVISION,
-    available: (DECISION.AVAILABLE === undefined) ? null : DECISION.AVAILABLE,
-    score: ENTRY.SCORE,
-    columnwidth: ENTRY.COLW
-  };
-}
-
-function PANELLAYOUTOF(DECISION) {
-  return PANELLAYOUTNAMED(DECISION.WINNER, DECISION, 'default', false);
-}
-
-function PANELDECISIONOF(PANELID, OPTIONS) {
-  var OPT = (OPTIONS && typeof OPTIONS === 'object') ? OPTIONS : {};
-  var MEASURE = PANELMEASUREOF(PANELID, OPT.RESERVE === true);
-  var DECISION = optimizerapply('panelorganizer', MEASURE, { panes: MEASURE.PANES, latch: OPT.LATCH || {}, memory: OPT.MEMORY || null, width: MEASURE.W, gap: MEASURE.GAP }, null);
-  DECISION.MEASURE = MEASURE;
-  return DECISION;
-}
-
-function PANELAPPLYNAMED(PANELID, DECISION, ENTRY, FORCED) {
-  var PANEL = document.getElementById(PANELID);
-  if (!PANEL || !ENTRY) return false;
-  var SHAPE = (ENTRY.NAME === 'stack') ? 'column' : 'row';
-  var COLUMNS = Math.max(1, Math.floor(OBJNUM(ENTRY.COLS, 1)));
-  var GAP = Math.max(0, OBJNUM(DECISION.GAP, 0));
-  var POLICY = null;
-  if (ENTRY.NAME === 'sidebar') {
-    POLICY = {
-      DOMINANT: (DECISION.CONTENT && DECISION.CONTENT.DOMINANT !== undefined)
-        ? String(DECISION.CONTENT.DOMINANT) : null,
-      WIDE: OBJNUM(ENTRY.COLW, 0),
-      NARROW: OBJNUM(ENTRY.NARROW, 0)
-    };
-  }
-  PANELPLACEMENTS[String(PANELID)] = { COLUMNS: COLUMNS, GAP: GAP, SHAPE: SHAPE, POLICY: POLICY };
-  return PANELREDRAW(PANELID, {
-    name: ENTRY.NAME, columns: COLUMNS, gap: GAP,
-    forced: FORCED === true, reason: ENTRY.REASON
-  });
-}
-var MODALANIMATETYPE = messagetype('MODALANIMATE', {
-  ACTION: stringtype(),
-  ANIMATIONID: stringtype(),
-  STATUS: optionaltype(objecttype()),
-  COMPLETION: optionaltype(objecttype()),
-  MOTION: optionaltype(objecttype()),
-  PANEL: optionaltype(stringtype()),
-  PARENT: optionaltype(stringtype()),
-  SPAN: optionaltype(numbertype()),
-  DWELL: optionaltype(numbertype()),
-  RESTART: optionaltype(anytype())
-});
-
-var PANEANIMATETYPE = messagetype('PANEANIMATE', {
-  ACTION: stringtype(),
-  ANIMATIONID: stringtype(),
-  STATUS: optionaltype(objecttype()),
-  COMPLETION: optionaltype(objecttype()),
-  MOTION: optionaltype(objecttype()),
-  PANEL: optionaltype(stringtype()),
-  PARENT: optionaltype(stringtype()),
-  SPAN: optionaltype(numbertype()),
-  DWELL: optionaltype(numbertype()),
-  RESTART: optionaltype(anytype())
-});
-
-var ANIMATIONSURFACES = {};
-
-var GRAPHICDETACHTYPE = messagetype('GRAPHICDETACH', {
-  ANIMATIONID: stringtype()
-});
-
-var GRAPHICANIMATETYPE = messagetype('GRAPHICANIMATE', {
-  ACTION: stringtype(),
-  ANIMATIONID: stringtype(),
-  MOTION: optionaltype(objecttype()),
-  INTERVAL: optionaltype(numbertype()),
-  TIMEOUT: optionaltype(numbertype()),
-  DWELL: optionaltype(numbertype()),
-  RESTART: optionaltype(anytype())
-});
-
-function ANIMATIONREGISTRY(ENV) {
-  return ANIMATIONSURFACES;
-}
-
-function ANIMATIONSURFACE(ENV, ID) {
-  var SURFACES = ANIMATIONREGISTRY(ENV);
-  return SURFACES[String(ID)] || null;
-}
-
 function ANIMATIONNODE(ID) {
   return document.getElementById(ID);
-}
-
-function ANIMATIONMAKENODE(TAG, ID, PARENT, STYLE, ATTRS) {
-  var NODE = document.createElement(TAG);
-  NODE.setAttribute('id', ID);
-  if (ATTRS) {
-    Object.keys(ATTRS).forEach(function (KEY) {
-      NODE.setAttribute(KEY, ATTRS[KEY]);
-    });
-  }
-  if (STYLE) {
-    Object.keys(STYLE).forEach(function (KEY) {
-      NODE.style[KEY] = STYLE[KEY];
-    });
-  }
-  if (PARENT) PARENT.appendChild(NODE);
-  return NODE;
-}
-
-function ANIMATIONPARENT(NAME) {
-  return document.getElementById(NAME) || document.body;
 }
 
 function ANIMATIONMOTIONIDS(ROOT, ID) {
@@ -1335,131 +1112,6 @@ function ANIMATIONMOTIONIDS(ROOT, ID) {
 
 function ANIMATIONASSIGNIDS(ROOT, ID) {
   return ANIMATIONMOTIONIDS(ROOT, ID).length;
-}
-
-function ANIMATIONLINEINTO(NODE, LINE) {
-  if (!NODE || !LINE) return false;
-  NODE.innerHTML = LINE.html;
-  NODE.setAttribute('role', LINE.role);
-  NODE.setAttribute('aria-live', LINE.live);
-  NODE.setAttribute('aria-atomic', LINE.atomic === true ? 'true' : 'false');
-  return true;
-}
-
-function ANIMATIONSURFACEBUILD(ENV, ARGS, KIND) {
-  var ID = ARGS.ANIMATIONID;
-  var PANELID = ARGS.PANEL || (ID + '-panel');
-  var HOSTID = ID + '-host';
-  var PANEID = ID + '-pane';
-  var STATUSID = ID + '-status';
-  var GRAPHICID = ID + '-graphic';
-  var BACKDROPID = ID + '-backdrop';
-  var TEXTID = ID + '-text';
-  var EXISTING = ANIMATIONNODE(HOSTID);
-  if (EXISTING) {
-    var PRIOR = ANIMATIONSURFACE(ENV, ID);
-    if (PRIOR) {
-      if (PRIOR.TIMER) clearTimeout(PRIOR.TIMER);
-      PRIOR.TIMER = null;
-    }
-    EXISTING.parentNode.removeChild(EXISTING);
-  }
-  var PARENT = ANIMATIONPARENT(ARGS.PARENT || 'body');
-
-  var HOSTSTYLE = (KIND === 'modal')
-    ? { position: 'fixed', top: '0', left: '0', width: '100%', height: '100%', zIndex: '900' }
-    : { position: 'relative', display: 'block', width: '100%' };
-  var HOST = ANIMATIONMAKENODE('div', HOSTID, PARENT, HOSTSTYLE, null);
-  var BACKDROP = null;
-  if (KIND === 'modal') {
-    BACKDROP = ANIMATIONMAKENODE('div', BACKDROPID, HOST, null, { 'aria-hidden': 'true' });
-  }
-  var PANEL = ANIMATIONNODE(PANELID);
-  if (!PANEL) {
-    PANEL = ANIMATIONMAKENODE('div', PANELID, HOST, (KIND === 'modal')
-      ? null
-      : { position: 'relative', width: '100%', padding: '0.5rem' },
-    (KIND === 'modal') ? { role: 'dialog', 'aria-modal': 'true' } : { role: 'region' });
-  } else if (PANEL.parentNode !== HOST) {
-    HOST.appendChild(PANEL);
-  }
-  if (typeof PANELPLACEMENTS !== 'undefined' && !PANELPLACEMENTS[String(PANELID)]) {
-    PANELPLACEMENTS[String(PANELID)] = { COLUMNS: 1, GAP: 0, SHAPE: 'column' };
-  }
-  var BUILT = null;
-  if (typeof RENDERHANDLER_PANEBUILD === 'function') {
-    BUILT = RENDERHANDLER_PANEBUILD(ENV, {
-      ID: ID,
-      PANEID: PANEID,
-      PANELID: PANELID,
-      SPAN: (typeof ARGS.SPAN === 'number' && ARGS.SPAN > 0) ? ARGS.SPAN : 1,
-      SPEC: {},
-      DISTRIBUTE: false
-    });
-  }
-  var PANE = ANIMATIONNODE(PANEID);
-  if (!PANE) {
-    PANE = ANIMATIONMAKENODE('div', PANEID, PANEL, { display: 'block' }, null);
-  }
-  var GRAPHIC = ANIMATIONMAKENODE('div', GRAPHICID, PANE, { display: 'block', pointerEvents: 'none' }, { 'aria-hidden': 'true' });
-  var STATUS = ANIMATIONMAKENODE('div', STATUSID, PANE, { display: 'block' }, { role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true' });
-  var TEXT = ANIMATIONMAKENODE('div', TEXTID, PANE, { display: 'block' }, { 'aria-hidden': 'true' });
-  ANIMATIONLINEINTO(STATUS, ARGS.STATUS);
-  var MOTION = ARGS.MOTION || null;
-  var MOTIONROOT = null;
-  var MOTIONKIND = null;
-  if (MOTION && typeof MOTION.svg === 'string') {
-    GRAPHIC.innerHTML = MOTION.svg;
-    MOTIONROOT = GRAPHIC.firstElementChild;
-    ANIMATIONASSIGNIDS(GRAPHIC, ID);
-    MOTIONKIND = (typeof MOTION.kind === 'string') ? MOTION.kind : null;
-  }
-  var SURFACE = {
-    id: ID,
-    kind: KIND,
-    host: HOSTID,
-    panel: PANELID,
-    pane: PANEID,
-    status: STATUSID,
-    graphic: GRAPHICID,
-    backdrop: KIND === 'modal' ? BACKDROPID : null,
-    text: TEXTID,
-    ast: (MOTION && MOTION.ast) ? MOTION.ast : null,
-    motionkind: MOTIONKIND,
-    statusline: ARGS.STATUS || null,
-    completionline: ARGS.COMPLETION || null,
-    span: (typeof ARGS.SPAN === 'number' && ARGS.SPAN > 0) ? ARGS.SPAN : 1,
-    dwell: (typeof ARGS.DWELL === 'number' && ARGS.DWELL >= 0) ? ARGS.DWELL : 240,
-    startedat: Date.now(),
-    phase: 'run',
-    timer: null,
-    poses: {},
-    frame: 0,
-    gone: false
-  };
-  ANIMATIONREGISTRY(ENV)[String(ID)] = SURFACE;
-  if (typeof PANELREGISTER === 'function') {
-    PANELREGISTER('animation', ID, { host: HOSTID, panel: PANELID, children: [PANEID] });
-  }
-  if (KIND === 'modal' && typeof DRAWOBJECTS === 'function') {
-    var VIEWPORT = (typeof SCREENVIEWPORT === 'function') ? SCREENVIEWPORT(null) : { WIDTH: 0, HEIGHT: 0 };
-    var PANELWIDTH = Math.min(512, Math.max(240, Math.round(VIEWPORT.WIDTH * 0.9)));
-    DRAWOBJECTS([
-      { ID: HOSTID, X: 0, Y: 0, WIDTH: VIEWPORT.WIDTH, HEIGHT: VIEWPORT.HEIGHT, Z: 900, FIXED: true },
-      { ID: BACKDROPID, PARENT: HOSTID, X: 0, Y: 0, WIDTH: VIEWPORT.WIDTH, HEIGHT: VIEWPORT.HEIGHT,
-        Z: 1, TAG: 'div', BACKGROUND: 'rgba(0,0,0,0.55)' },
-      { ID: PANELID, PARENT: HOSTID, X: 0, Y: 0, WIDTH: PANELWIDTH, HEIGHT: 0, Z: 2 }
-    ]);
-    if (typeof PANELPLACEALL === 'function') PANELPLACEALL(PANELID, 'column', 0, 1);
-    var PANELHEIGHT = OBJNUM(PANE.offsetHeight, 0);
-    DRAWOBJECTS([{
-      ID: PANELID, PARENT: HOSTID,
-      X: Math.max(0, Math.round((VIEWPORT.WIDTH - PANELWIDTH) / 2)),
-      Y: Math.max(0, Math.round((VIEWPORT.HEIGHT - PANELHEIGHT) / 2)),
-      WIDTH: PANELWIDTH, HEIGHT: PANELHEIGHT, Z: 2
-    }]);
-  }
-  return SURFACE;
 }
 
 function ANIMATIONCMDVALUE(CMD, FROM, TO, K) {
@@ -1592,44 +1244,6 @@ function ANIMATIONFRAME(SURFACE) {
     if (CMD.cmd === MOTIONCMDS.FRAMES) ANIMATIONFRAMESWRITE(SURFACE, CMD, ELAPSED);
   });
   SURFACE.lastphase = PHASE;
-}
-
-function ANIMATIONLOOP(SURFACE) {
-  if (SURFACE.gone === true || SURFACE.phase !== 'run') return;
-  ANIMATIONFRAME(SURFACE);
-  SURFACE.timer = setTimeout(function () { ANIMATIONLOOP(SURFACE); }, MOTIONDEFAULTS.CADENCE);
-}
-
-function ANIMATIONSTARTLOOP(SURFACE) {
-  SURFACE.startedat = Date.now();
-  SURFACE.phase = 'run';
-  SURFACE.poses = {};
-  if (SURFACE.timer) clearTimeout(SURFACE.timer);
-  ANIMATIONLOOP(SURFACE);
-}
-
-function ANIMATIONSTOPSURFACE(SURFACE) {
-  if (SURFACE.timer) {
-    clearTimeout(SURFACE.timer);
-    SURFACE.timer = null;
-  }
-  SURFACE.phase = 'stopped';
-  return SURFACE;
-}
-
-function ANIMATIONCOMPLETE(SURFACE, REMOVE) {
-  var STATUS = ANIMATIONNODE(SURFACE.status);
-  if (STATUS && SURFACE.completionline) ANIMATIONLINEINTO(STATUS, SURFACE.completionline);
-  SURFACE.phase = 'complete';
-  if (REMOVE === true) {
-    var HOST = ANIMATIONNODE(SURFACE.host);
-    var DWELL = SURFACE.dwell;
-    setTimeout(function () {
-      if (HOST && HOST.parentNode) HOST.parentNode.removeChild(HOST);
-      SURFACE.gone = true;
-    }, DWELL);
-  }
-  return SURFACE;
 }
 
 var GRAPHICRUNS = {};
@@ -1830,6 +1444,20 @@ function RENDERHANDLER_GRAPHICANIMATE(ENV, ARGS) {
   return GRAPHICDISPATCH(ENV, ARGS);
 }
 
+var GRAPHICDETACHTYPE = messagetype('GRAPHICDETACH', {
+  ANIMATIONID: stringtype()
+});
+
+var GRAPHICANIMATETYPE = messagetype('GRAPHICANIMATE', {
+  ACTION: stringtype(),
+  ANIMATIONID: stringtype(),
+  MOTION: optionaltype(objecttype()),
+  INTERVAL: optionaltype(numbertype()),
+  TIMEOUT: optionaltype(numbertype()),
+  DWELL: optionaltype(numbertype()),
+  RESTART: optionaltype(anytype())
+});
+
 REGISTERACTORMESSAGE('RENDERACTOR', GRAPHICANIMATETYPE, RENDERHANDLER_GRAPHICANIMATE);
 
 function RENDERHANDLER_GRAPHICDETACH(ENV, ARGS) {
@@ -1855,77 +1483,3 @@ function GRAPHICUPDATE(ANIMATIONID, PATCH) {
   return GRAPHICDISPATCH(null, ARGS).RESPONSE;
 }
 
-function ANIMATIONRESPONSE(SURFACE) {
-  return {
-    RESPONSE: {
-      PHASE: SURFACE.phase,
-      ANIMATIONID: SURFACE.id,
-      HOSTID: SURFACE.host,
-      PANEID: SURFACE.pane,
-      STATUSID: SURFACE.status,
-      GRAPHICID: SURFACE.graphic,
-      BACKDROPID: SURFACE.backdrop,
-      TEXTID: SURFACE.text,
-      MOTIONKIND: SURFACE.motionkind,
-      MOTIONROOT: SURFACE.ast ? 'graphic' : null,
-      FRAME: SURFACE.frame
-    }
-  };
-}
-
-function ANIMATIONDISPATCH(ENV, ARGS, KIND) {
-  var ID = ARGS.ANIMATIONID;
-  var SURFACE = ANIMATIONSURFACE(ENV, ID);
-  if (ARGS.ACTION === 'START') {
-    SURFACE = ANIMATIONSURFACEBUILD(ENV, ARGS, KIND);
-    ANIMATIONSTARTLOOP(SURFACE);
-    return ANIMATIONRESPONSE(SURFACE);
-  }
-  if (!SURFACE) return { RESPONSE: { ERROR: '[ANIMATION] update target absent: ' + String(ID), PHASE: 'absent' } };
-  if (ARGS.ACTION === 'UPDATE') {
-    if (ARGS.STATUS) {
-      SURFACE.statusline = ARGS.STATUS;
-      ANIMATIONLINEINTO(ANIMATIONNODE(SURFACE.status), ARGS.STATUS);
-    }
-    if (ARGS.COMPLETION) SURFACE.completionline = ARGS.COMPLETION;
-    if (ARGS.MOTION) {
-      if (typeof ARGS.MOTION.svg === 'string') {
-        var GRAPHIC = ANIMATIONNODE(SURFACE.graphic);
-        if (GRAPHIC) {
-          GRAPHIC.innerHTML = ARGS.MOTION.svg;
-          ANIMATIONASSIGNIDS(GRAPHIC, ID);
-        }
-      }
-      if (ARGS.MOTION.ast) SURFACE.ast = ARGS.MOTION.ast;
-      if (typeof ARGS.MOTION.kind === 'string') SURFACE.motionkind = ARGS.MOTION.kind;
-      SURFACE.poses = {};
-      SURFACE.written = false;
-      SURFACE.frame = 0;
-      SURFACE.startedat = Date.now();
-    }
-    if (ARGS.RESTART === true) ANIMATIONSTARTLOOP(SURFACE);
-    if (SURFACE.phase === 'stopped' || SURFACE.phase === 'complete') ANIMATIONSTARTLOOP(SURFACE);
-    return ANIMATIONRESPONSE(SURFACE);
-  }
-  if (ARGS.ACTION === 'STOP') {
-    if (ARGS.COMPLETION) SURFACE.completionline = ARGS.COMPLETION;
-    ANIMATIONSTOPSURFACE(SURFACE);
-    ANIMATIONCOMPLETE(SURFACE, KIND === 'modal');
-    return ANIMATIONRESPONSE(SURFACE);
-  }
-  return { RESPONSE: { ERROR: '[ANIMATION] unknown ACTION: ' + String(ARGS.ACTION) } };
-}
-
-function RENDERHANDLER_MODALANIMATE(ENV, ARGS) {
-  return ANIMATIONDISPATCH(ENV, ARGS, 'modal');
-}
-
-function RENDERHANDLER_PANEANIMATE(ENV, ARGS) {
-  return ANIMATIONDISPATCH(ENV, ARGS, 'pane');
-}
-
-REGISTERACTORMESSAGE('RENDERACTOR', MODALANIMATETYPE,
-  RENDERHANDLER_MODALANIMATE);
-
-REGISTERACTORMESSAGE('RENDERACTOR', PANEANIMATETYPE,
-  RENDERHANDLER_PANEANIMATE);

@@ -1854,7 +1854,6 @@ function LCCHECKSPACINGDOC(root, mingap, stylizercore) {
     function contains(arr, item) { return arr.indexOf(item) !== -1; }
     function iseligiblecontainer(EL) {
         var s = EL.style || {};
-        if (typeof PANELPLACEMENTS !== 'undefined' && EL.id && Object.prototype.hasOwnProperty.call(PANELPLACEMENTS, EL.id)) return false;
         return (s.display || '') !== 'grid';
     }
     function iseligiblechild(EL) {
