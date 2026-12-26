@@ -74,7 +74,7 @@ function DOPERSIST(ENV) {
     if (!PERSISTPENDING) return;
     PERSISTPENDING = false;
     var PAYLOAD = SELECTPERSISTENTSLICES(ENV);
-    var STOREFN = (typeof DBSTORE === 'function') ? DBSTORE : (typeof DB_STORE === 'function' ? DB_STORE : function() { return Promise.resolve(true); });
+    var STOREFN = (typeof DBSTORE === 'function') ? DBSTORE : function() { return Promise.resolve(true); };
     var RUNCALL = function() {
 	STOREFN('actor:state:env', PAYLOAD).then(function(SUCCESS) {
 	    if (SUCCESS === false) logwarn(ENV, '[WORLDMAPACTOR]', 'STATE PERSIST FAILED');
@@ -88,7 +88,7 @@ function DOPERSIST(ENV) {
 
 function RECOVERENV() {
     logdebug({}, '[WORLDMAPACTOR]', 'RECOVERENV START');
-    var RESTOREFN = (typeof DBRESTORE === 'function') ? DBRESTORE : (typeof DB_RESTORE === 'function' ? DB_RESTORE : function() { return Promise.resolve(null); });
+    var RESTOREFN = (typeof DBRESTORE === 'function') ? DBRESTORE : function() { return Promise.resolve(null); };
     return RESTOREFN('actor:state:env').then(function(SAVED) {
 	if (SAVED !== null && SAVED !== undefined) { loginfo(SAVED, '[WORLDMAPACTOR]', 'RECOVERENV RESTORED ENV'); return SAVED; }
 	loginfo({}, '[WORLDMAPACTOR]', 'RECOVERENV NO SAVED ENV, USING EMPTY OBJECT');

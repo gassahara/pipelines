@@ -4934,60 +4934,31 @@ function runnamefixpoint(theories, leaf_value, deps) {
     var total_iterations = 0;
     var iteration_trace = [];
     function process_region(region, region_idx) {
-        var max_iterations = countnodes(region) + 1;
-        var current = region;
-        var iteration = 0;
-        function loop() {
-            if (iteration >= max_iterations) return;
-            if (typeof THEORYCONSUMECHANNEL !== 'undefined' && THEORYCONSUMECHANNEL) {
-                THEORYCONSUMECHANNEL.active = true;
-                THEORYCONSUMECHANNEL.consumed = null;
-            }
-            var rr = runtheories(theories, current, deps);
-            if (typeof THEORYCONSUMECHANNEL !== 'undefined' && THEORYCONSUMECHANNEL) {
-                THEORYCONSUMECHANNEL.active = false;
-            }
-            if (!rr || rr.score === 0) {
-                iteration_trace.push({ region: region_idx, iteration: iteration, theoryid: null, score: 0, names_count: 0, consumed_count: 0 });
-                iteration = iteration + 1;
-                return;
-            }
-            if (!Array.isArray(rr.names) || rr.names.length === 0) {
-                iteration_trace.push({ region: region_idx, iteration: iteration, theoryid: rr.theoryname, score: rr.score, names_count: 0, consumed_count: 0 });
-                iteration = iteration + 1;
-                return;
-            }
-            var valid_names = rr.names.filter(function (n) { return typeof n === 'string'; });
-            if (valid_names.length === 0) {
-                iteration_trace.push({ region: region_idx, iteration: iteration, theoryid: rr.theoryname, score: rr.score, names_count: 0, consumed_count: 0 });
-                iteration = iteration + 1;
-                return;
-            }
-            var consumed = null;
-            if (typeof THEORYCONSUMECHANNEL !== 'undefined' && THEORYCONSUMECHANNEL && Array.isArray(THEORYCONSUMECHANNEL.consumed)) {
-                consumed = THEORYCONSUMECHANNEL.consumed;
-            }
-            if (!consumed || consumed.length === 0) {
-                iteration_trace.push({ region: region_idx, iteration: iteration, theoryid: rr.theoryname, score: rr.score, names_count: valid_names.length, consumed_count: 0 });
-                iteration = iteration + 1;
-                return;
-            }
-            valid_names.forEach(function (name) {
-                if (all_seen[name] !== true) {
-                    all_seen[name] = true;
-                    all_names.push(name);
-                }
-            });
-            iteration_trace.push({ region: region_idx, iteration: iteration, theoryid: rr.theoryname, score: rr.score, names_count: valid_names.length, consumed_count: consumed.length });
-            var next_current = current;
-            consumed.forEach(function (node) { next_current = removenodefromast(next_current, node); });
-            current = next_current;
-            if (countnodes(current) === 0) { iteration = iteration + 1; return; }
-            iteration = iteration + 1;
-            loop();
+        var rr = runtheories(theories, region, deps);
+        if (!rr || rr.score === 0) {
+            iteration_trace.push({ region: region_idx, iteration: 0, theoryid: null, score: 0, names_count: 0, consumed_count: 0 });
+            total_iterations = total_iterations + 1;
+            return;
         }
-        loop();
-        total_iterations = total_iterations + iteration;
+        if (!Array.isArray(rr.names) || rr.names.length === 0) {
+            iteration_trace.push({ region: region_idx, iteration: 0, theoryid: rr.theoryname, score: rr.score, names_count: 0, consumed_count: 0 });
+            total_iterations = total_iterations + 1;
+            return;
+        }
+        var valid_names = rr.names.filter(function (n) { return typeof n === 'string'; });
+        if (valid_names.length === 0) {
+            iteration_trace.push({ region: region_idx, iteration: 0, theoryid: rr.theoryname, score: rr.score, names_count: 0, consumed_count: 0 });
+            total_iterations = total_iterations + 1;
+            return;
+        }
+        valid_names.forEach(function (name) {
+            if (all_seen[name] !== true) {
+                all_seen[name] = true;
+                all_names.push(name);
+            }
+        });
+        iteration_trace.push({ region: region_idx, iteration: 0, theoryid: rr.theoryname, score: rr.score, names_count: valid_names.length, consumed_count: 0 });
+        total_iterations = total_iterations + 1;
     }
     function step(i) {
         if (i >= regions.length) return;

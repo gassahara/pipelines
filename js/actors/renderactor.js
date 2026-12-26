@@ -583,7 +583,7 @@ var RELAYOUTTYPE = messagetype('RELAYOUT', {
 
 function RENDERHANDLER_RELAYOUT(ENV, ARGS) {
   var ROOT = requireelement(ARGS.ID, function () { return null; });
-  if (!ROOT) return SKIPPEDELEMENT(ARGS.ID);
+  if (!ROOT) return { RESPONSE: { APPLIED: false, SKIPPED: 'element not found: ' + ARGS.ID } };
   var OPTS = ARGS.OPTIONS || {};
   OPTS.trigger = 'RELAYOUT';
   var PINNED = (ARGS.VIEWPORT && typeof ARGS.VIEWPORT === 'object') ? RELAYOUTCONTEXTFROMPIN(ARGS.VIEWPORT, ROOT) : null;
