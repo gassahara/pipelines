@@ -94,10 +94,19 @@ Therefore the credible sequence, each step verifiable by the existing gates:
 1. **S1 — truthful rows.** Keep sequential loading; make each row's `requires`/`provides` describe the
    file as it now is (the `core.js` row was regenerated this way, from its column-0 globals). No runtime
    change, and `checkrequirements` is the check.
-2. **S2 — wave loading.** `runpipelineboot` can group rows by dependency depth from the same
-   `requires` graph and load each wave concurrently, awaiting a wave before the next. This preserves the
-   ordering guarantee `checkrequirements` asserts, and cuts the serial waterfall (12 rows today) to the
-   number of waves. Gate: both frontend boots + flows.
+2. **S2 — wave loading. ATTEMPTED 2026-12-26 AND REVERTED; prerequisites now identified.** The parallel
+   variant (all twelve `<script>` tags appended at once, relying on the browser's dynamic-script insertion-order
+   execution) was implemented and measured on the real pages: `core.js`/`parser.js` were still streaming while
+   rows 3–12 executed — top-level `messagetype is not defined`, `OPTIMIZERHANDLERFOR is not defined`, and
+   `checkexistence` failures on every later row (compose page; hello timed out). Whatever the spec reading, the
+   loader must not rely on it empirically. Two facts from reading `bootloader.js` decide the design:
+   (a) the sequential chain does more than order execution — row N's `checkexistence` gate runs between row N's
+   load and row N+1's append;
+   (b) the manifest's `requires` lists are **incomplete** (`actors/mailactor.js` requires `[]` yet its top level
+   calls `messagetype` from `core.js`), so waves cannot be derived from the requires graph today.
+   **Prerequisites S2 must satisfy before another attempt:** complete every row's `requires` (mechanically —
+   the free-identifier set of each file against the union of earlier rows' `provides`), keep the existence gate
+   between rows, and re-prove on both example pages in Chromium, not in isolation stubs.
 3. **S3 — split the big rows by capability.** `parser.js` is ~6.4k lines holding the scanner, the
    declaration builders, `compileblock`, all compiler families, the optimizers grammar and the trigger
    compilers; the empty `blocks/ constants/ nodes/ fundamental/ renderers/ functorial/
