@@ -73,6 +73,7 @@ Start here depending on what you want to understand:
 - **Navigate every document:** [`docs/README.md`](docs/README.md)
 - **Work on the framework internals:** the `docs/DEV-*.md` documents, beginning with
   [`docs/DEV-BOOTSTRAP.md`](docs/DEV-BOOTSTRAP.md)
+- **Use Node-side framework tools:** [`docs/TOOLS.md`](docs/TOOLS.md)
 
 The detailed technical contracts intentionally live in the `DEV` and `USER` documents. This
 README is the overview and entry point.

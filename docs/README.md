@@ -37,6 +37,7 @@ no consumer application's ids, files, colours or business rules belong in it.
 | DEV-DECLARATION.md | framework developer | declaration model, manifest rows | owed audit |
 | SYSTEM-MAP.md | framework developer | layer map and row counts | owed audit — read the manifest instead |
 | FRAMEWORK-PASS.md | framework developer | consolidation/loading record, ASCIIWIRE language as landed | §1–§3 record; §2-S2/G1 loading open |
+| TOOLS.md | framework and application author | Node-only utilities in `tools/`, starting with the ASCII design validator | current |
 
 There is no `PIPELINE-FLOW.md` and no `AST-RENDERER.md`. Earlier rows in this file listed eight documents as
 "NOT PRESENT - owed remediation" that exist on disk (BLOCK-DISCIPLINE, STYLE-WALKER, PIPELINE-AUTHORING,
