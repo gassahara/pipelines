@@ -207,8 +207,12 @@ token, because ascii wins every glyph collision.
 
 ### 3.3 Reading law: facts → hull → theory → commit (F15 for the whole sheet)
 
-Nothing binds while rows stream. `asciiwireplan` first *strips* directive rows (glyph arguments blank,
-posts survive), then reads the clean grid through the drawing's own pipeline — `asciitokens`,
+Nothing binds while the sheet streams. **The sensing itself is a character stream (2026-12-26
+`WIRE-READER` task): every cell is positional information in ONE pass — a directive found at any column
+runs to the next structural character (`|`/box-drawing verticals always end it; `!`/`:` only when
+whitespace-preceded), the consumed span alone blanks, and the scan resumes AT the surviving wall — so
+N directives per row are native and the old row-unit model is gone (contract: `docs/WIRE-READER.md`).**
+Then `asciiwireplan` reads the clean grid through the drawing's own pipeline — `asciitokens`,
 `asciikindsof`, `asciihealwalls` (the measure→wall repair, extracted from `asciiplan` so both paths
 share it), `asciipartition`, `asciidepths`. `asciiwirehulls` converts the closed boxes into a TREE:
 outermost boxes = sections, nested boxes = cards/leaves, siblings in reading order — that hull is the
