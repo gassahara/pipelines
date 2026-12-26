@@ -1197,8 +1197,11 @@ function runpipelineboot(loadprogram, report, manifest) {
   var entries = list.slice();
   var loadfailures = [];
   var existencefailures = [];
+  var aggregated = false;
 
   function aggregate() {
+    if (aggregated) return;
+    aggregated = true;
     var regfailures = [];
     var vocabulary = checkvocabulary();
     vocabulary.forEach(function (row) {
@@ -1246,10 +1249,10 @@ function bootpipeline(ondone, options) {
   var mailboxapplied = false;
   function applymailbox() {
     if (mailboxapplied) return;
+    if (!(options && options.mailboxconfig && typeof options.mailboxconfig === 'object')) return;
+    if (typeof bootloadermailboxconfig !== 'function') return;
     mailboxapplied = true;
-    if (options && options.mailboxconfig && typeof options.mailboxconfig === 'object') {
-      bootloadermailboxconfig(options.mailboxconfig);
-    }
+    bootloadermailboxconfig(options.mailboxconfig);
   }
   function loadscript(entry, done) {
     var s = document.createElement('script');
