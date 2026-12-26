@@ -36,7 +36,7 @@ no consumer application's ids, files, colours or business rules belong in it.
 | DEV-ACTORS-RENDER.md | framework developer | render/styler/layout/hypervisor actors | owed audit |
 | DEV-DECLARATION.md | framework developer | declaration model, manifest rows | owed audit |
 | SYSTEM-MAP.md | framework developer | layer map and row counts | owed audit — read the manifest instead |
-| FRAMEWORK-PASS.md | framework developer | consolidation/loading plan, ASCIIWIRE proposal | proposal, not contract |
+| FRAMEWORK-PASS.md | framework developer | consolidation/loading record, ASCIIWIRE language as landed | §1–§3 record; §2-S2/G1 loading open |
 
 There is no `PIPELINE-FLOW.md` and no `AST-RENDERER.md`. Earlier rows in this file listed eight documents as
 "NOT PRESENT - owed remediation" that exist on disk (BLOCK-DISCIPLINE, STYLE-WALKER, PIPELINE-AUTHORING,

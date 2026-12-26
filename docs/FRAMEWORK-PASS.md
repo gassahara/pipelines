@@ -15,10 +15,12 @@ Previous kernel state (pushed): `53181c7` — `core.js` absorbs `support.js`, re
 
 ## 0 The contract this all hangs on (read, not inferred)
 
-`compileblock` (parser.js:3917) is the hinge. In order it: `resolveblockref` → `strictrefonly` check →
+`compileblock` (parser.js) is the hinge. In order it: `resolveblockref` → `strictrefonly` check →
 interface lookup `constants.interfaces[block.type]` → `validateblockparams` → optional `iface.analyze` →
 `iface.compile(block, id, {inputs, outputs}, inherited, options)` → `wrapcompiledfn(compiled, kind, id)`
-once (skipped when `iface.sync`).
+once (skipped when `iface.sync`). `processelement` resolves the ref **before** wrapping, so a referrer's
+signature is the merged record's (§3.5) — an unresolved ref element carries no outputs and would publish
+nothing.
 
 So a block type is only a **message-orchestration recipe**: compilers return a raw `(env)` function that
 builds a payload and routes it via `DOMAINSEND`/`sendandawait` to `ACTORFORTYPE(type)`
@@ -29,14 +31,14 @@ non-object yield no response at all (core.js:942) — which is how the earlier "
 Two facts here matter for everything below:
 
 1. **Reuse is a judgement, not a default.** `registerref`/`getref`/`makeblockref`/`makestageref`
-   (parser.js:3441-3478) save a BLOCK/STAGE by name, and `resolveblockref` (`:3999`) merges the saved value with
+   (parser.js) save a BLOCK/STAGE by name, and `resolveblockref` merges the saved value with
    the referencing block's overrides (`id`, `inputs`, `outputs`, attrs, and `behaviour` only if the referrer
-   supplies a function). An unregistered name falls back to `window[block.ref]` (`:4036`), so a ref is also a
+   supplies a function). An unregistered name falls back to `window[block.ref]`, so a ref is also a
    global lookup. `docs/PIPELINE-AUTHORING.md` asks for blocks written at their sites instead; both are legal, and
    `docs/example/` needs neither.
 2. **Inline behaviour is legal; `fn:` is not.** `strictrefonly` throws `[compileblock] P5 violation`
-   only for the legacy inline `fn:` property (3922-3928). `makeblock(id, type, behaviour, attrs)`
-   (3494) takes a behaviour function directly, and docs/BLOCK-DISCIPLINE.md documents the arms
+   only for the legacy inline `fn:` property. `makeblock(id, type, behaviour, attrs)`
+   takes a behaviour function directly, and docs/BLOCK-DISCIPLINE.md documents the arms
    (`fn`/`writer` → `(inputs, deps, properties)`; `io` → `(inputs, env)`).
 
 Requirement F9 (no factories / no dep-function bypass) follows from (1)+(2): work belongs in a block
@@ -44,15 +46,15 @@ body, and *reuse* belongs in the ref registry — not in module-global functions
 
 ## 1 What is available to emit (read from source and docs)
 
-- **Block types** (docs/BLOCK-DISCIPLINE.md, confirmed against registrations): `fn`, `io`,
-  `writer`, `domquery`, `api`, `fetch`, `wait`, `loader`, `crypto`, `captureerror`,
-  `theory`, `assertion`, `fnencapsulation`, `board`, `modal`, `makecard`, `maketext`, `maketitle`,
-  `makebutton`, `makelabel`, `makeinput`, `makeselect`, `makeanimation`, `insertelement`, `asciilayout`,
-  `layoutrectify`, `legibilityaudit`, `relayout`, plus the six triggers and the style/layout optimizers.
+- **Block types** — measured on the booted page: **45** emittable types = 14 base
+  (`createblockcompilerconstants().blocktypes`: `fn`, `api`, `fetch`, `writer`, `io`, `domquery`,
+  `crypto`, `wait`, `executionquery`, `loader`, `captureerror`, `theory`, `assertion`, `fnencapsulation`)
+  + 31 registered interfaces (`BLOCKINTERFACESBLOCK.current`): the composition objects, triggers,
+  optimizers, `asciilayout`, and the two wiring types `asciigather`/`wire`.
   The `panel`/`pane`/`modalpanel`/`modalform`/`paneanimation`/`modalanimation`/`animationupdate` kinds this
   document once listed were retired 2026-12-25 (`docs/FILEMAP.md` §3).
   - **Doc error fixed:** the spelling is **`asciilayout`** (`objectblock('asciilayout', …)`).
-- **DOMQUERYCOMMANDS** — 42 keys listed in docs/BLOCK-DISCIPLINE.md, each
+- **DOMQUERYCOMMANDS** — **42** keys measured from the table, each
   with its own `BLOCKPROPS`; a command rejects properties outside that set, and rules/axes must resolve
   to **arrays** (`[MAILACTOR] Message validation failed … KIND at RULES … expected array`).
 - **Messages are closed.** `MAILPARSE` (core.js:412-483) rejects undeclared keys at top level except
@@ -62,15 +64,20 @@ body, and *reuse* belongs in the ref registry — not in module-global functions
   [...], rules: {name: {name, scope:'root'|'tree', match, transform, path?}}}` with registry ops
   make/replace/wrap/add/remove/merge/get/set/update/reset, defaults `enclosingdiv`, `nestedlist`,
   `innerdivs`. Containers take `transformers` in the spec; writers merge with the active set.
-- **ASCII language** (js/factory/ascii.js, read as the pure layer): `ASCIIWALLS`/`ASCIIWALLFAMILIES`,
-  `asciigrid`, `asciiregion`, `asciipartition`, `asciidepths`, `asciiringof`, `asciichainof`,
-  `asciirectof`, `asciirules`, `asciibounds`, `asciiplan`, `asciiplace`, `asciiids`, plus the relations
-  grammar (`relrules`, `relbands`, `relgap`, `relwidth`, `relsamewidth`, `relordered`). Zero load-time
-  dependencies — it is a language, not an orchestrator. `compileasciilayoutblock` (parser.js:8360) is the
-  orchestration seam: subject → `ASCIICENSUSOF` → `ASCIIOBJECTS` → `asciiplan/asciiplace` → `relrelate` →
-  `ASCIILAID` → `ASCIIBIND`.
-- **Ordering rule** (docs/ASCII-LAYOUT.md:34): *"A writer product must exist before ascilayout with id:
-  (its live children are the census)."* Layout therefore always follows the writer, per ledger state.
+- **ASCII language** (js/factory/ascii.js, read as one file per §3.2): the drawing layer —
+  `ASCIIWALLS`/`ASCIIWALLFAMILIES`, `asciigrid`, `asciiregion`, `asciipartition`, `asciidepths`,
+  `asciiringof`, `asciichainof`, `asciirectof`, `asciirules`, `asciibounds`, `asciiplan`, `asciiplace`,
+  `asciiids`, the relations grammar (`relrules`, `relbands`, `relgap`, `relwidth`, `relsamewidth`,
+  `relordered`) — plus the wiring layer of §3 (`asciiwireplan`, `asciiwiregenerate`, `asciigather`,
+  `wire`). The row now genuinely requires the parser (`objectblock`, `getref`, `makeblock`,
+  `makeblockref`, `makestage`, `appendblock`, `registerref`, `compilepathaccessor`) because the wiring
+  half registers block types at load; the drawing half still has no load-time dependency.
+  `compileasciilayoutblock` (parser.js) is the orchestration seam: subject → `ASCIICENSUSOF` →
+  `ASCIIOBJECTS` → `asciiplan/asciiplace` → `relrelate` → `ASCIILAID` → `ASCIIBIND`.
+- **Ordering rule** (docs/ASCII-LAYOUT.md:62): *"A writer product must exist before asciilayout with id:
+  (its live children are the census)."* Layout therefore always follows the writer — and for wire sheets
+  the `^`/`%` passes are emitted into the `<section>polish` stage precisely so the app can run them
+  after the board mounts (§3.5, live-verified).
 
 ## 2 Loading performance, stated honestly
 
