@@ -154,53 +154,80 @@ and the block set is *completed by the framework* instead of hand-authored.
   (`registerblockcompilerextension('blocktypes'|'compilers'|'analyzers', …)`, docs/COMPILER-PIPELINE.md §
   "Adding a block type") designed for exactly this.
 
-### 3.2 Grammar sketch (proposal, to be pinned while reading parser.js)
+### 3.2 The language (LOCKED by the user 2026-12-26 — implemented, not proposed)
 
-Directive lines beside the existing label/wall vocabulary; every directive must compile to one of the
-**43 block types** (the `interfaces` table of `makecompilerconstants`: the fourteen base types plus the
-twenty-nine registered by `objectblock`/`bothblock`/`optimizerblock`/`blockinterface` — composition,
-triggers, layout, optimizers; roster in `docs/FILEMAP.md` §4) or the **42** domquery commands from §1, and
-nothing else:
+ASCIIWIRE is not a second language: it is the SAME ascii diagram, read by the same file
+(`js/factory/ascii.js`, ~2,430 lines — the ≤2k number is a goal, and the user ruled consolidation over
+splitting when one language owns the sheet). The drawing layer keeps every contested character: walls
+(`- = _ ~ | ! : + * # / \ . , ' \``), dimensions (`<40px>` width, `{20px}` height). The wire layer uses
+only the proven-free glyphs, one delimiter per semantic:
 
-| glyph line | compiles to | notes |
+| line shape | semantic | compiles to |
 |---|---|---|
-| `[place]` | region label (as today) | must match a censused element id |
-| `<- /v1/health` | `api`/`fetch` block | route + method + `mapping.payload` taken from the OpenAPI path |
-| `-> computeHouses` | `writer` (transduce) into that region | response keys → outputs; `transformers` per §1 |
-| `#on sitesubmit.click` | stage `trigger: triggerelement` | `sourceid` must equal an id a writer emitted (docs/PIPELINE-AUTHORING.md:24) |
-| `@state surface=document` | stage `trigger: triggervalue` | the **ledger permutation** gate; interval required, timeout optional |
-| `%layout` | `asciilayout` after the section's writers, then `rewritestyleattrs` | honours ASCII-LAYOUT.md:34 |
-| `~style night` | `styleoptimize`/`legibilityaudit`/`correct*` chain | rules and axes are **arrays** (§1) |
+| `"TYPE:text [key=value…]` | element STAMP (button field label title text select) | `makebutton`/`makeinput`/`makelabel`/`maketitle`/`maketext`/`makeselect` |
+| `@ name event` | portal DEFINITION at the box's level (click input change hover mouseexit) | stage control `{command:'EVENT', sourceid, event}` (native `registereventstage`) |
+| `@ name variable every ms` | variable portal (F19 slot shape) | stage control `{command:'VARIABLE', variable, interval}` |
+| `? name` | portal REFERENCE; gates the lines after it (section-wide row order, nearest definition, labels unique per section) | the portal stage `<section><name>run` |
+| `( /route [METHOD] [as name]` | api call typed by the `spec:` OpenAPI chain value | `api` block: route/method/`mapping.payload|response` from the spec's fields |
+| `) writer [from names] [on box]` | route values through an EXPORTED writer | `makeblockref` + `asciigather` + `insertelement` |
+| `$ fn (in names) (out names)` | exported fn reference; tokens checked against the export | `makeblockref` |
+| `& block [on box]` | exported block (animation/glyph/any) attach | `makeblockref` + gather + insert |
+| `^ [gap N]` | layout pass, runs after mount (F4) | domquery `panelayout {arrange, gap}` in `<section>polish` |
+| `% ruleset` | style pass; names an exported ruleset chain value | domquery `palettegenerate {ruleset}` in `<section>polish` |
 
-Each enclosed region is therefore one section = trigger + api/fetch + writer + post-writer layout +
-styler chain, and **one variant per `@state`** — which is the ledger-permutation requirement (F5) made
-structural rather than hand-wired.
+Structural laws the parser enforces with positioned defects: sections are walled boxes, **ids live
+inside the walls** (a label in a wall row punches it — flood evidence), every box carries exactly one
+`[id]`, unstamped box = card, stamped box = leaf (holds no boxes), the root box is the board,
+behaviour (fn/writer/anim/glyph/ruleset) is NEVER authored in the diagram — only referenced by
+exported name, `;` and `"` variants stay reserved, and retired shapes (`<- x`, `x ->`, `#on`,
+`@state`, `~style`, `%layout`, `+ button id …`) raise `WIRE_VOCAB` defects that name the replacement
+token, because ascii wins every glyph collision.
 
-### 3.3 OpenAPI mapping rule
+### 3.3 Reading law: facts → hull → theory → commit (F15 for the whole sheet)
 
-For a path `P` with response schema `R`: `P` names the `api` block's `route`, `R`'s field names become
-the `mapping.payload`/`mapping.query` entries, and the diagram label that claims `P` is the element the
-response is written into. Because `MAILPARSE` is closed (§1), the generated block's declared `outputs`
-must match the response shape exactly — the spec is what makes that checkable, and the mismatch is a
-compile-time refusal rather than a runtime mystery.
+Nothing binds while rows stream. `asciiwireplan` first *strips* directive rows (glyph arguments blank,
+posts survive), then reads the clean grid through the drawing's own pipeline — `asciitokens`,
+`asciikindsof`, `asciihealwalls` (the measure→wall repair, extracted from `asciiplan` so both paths
+share it), `asciipartition`, `asciidepths`. `asciiwirehulls` converts the closed boxes into a TREE:
+outermost boxes = sections, nested boxes = cards/leaves, siblings in reading order — that hull is the
+correct analysis of the visualisation, and every later decision (directive host, measure owner,
+portal scope, insert target) consults only the committed tree. Measures bind through the SAME
+propose→score→LP-arbitrate engine as the drawing (`asciiproposals → asciitheory →
+asciicommitreadings`); an unresolvable measure lands as `WIRE_MEASURE` beside every other defect
+(one throw, all positioned, via `asciidiags`). The sheet is typed (F13): `asciitype` learned
+`id route method event elementkind measurebind gapbind`, `ASCIIINTERFACES` gained
+`wirebox wirecall wireportal wirereference`, and reference conformance (`) writer` naming an `fn`,
+missing export, camelCase where the export is lowercase) is checked AT PLAN TIME against the live
+ref registry — never deferred to runtime.
 
-### 3.4 Prerequisites before writing any of it
+### 3.4 OpenAPI mapping rule
 
-1. ~~Read `parser.js` in full~~ **DONE 2026-12-26** (read end to end, 6,453 lines; §2-S3 records the five
-   families and their seams). What this settled for `wire` specifically: registration is `blockinterface`/
-   `objectblock`/`bothblock`/`optimizerblock` over an immutable `BLOCKINTERFACESBLOCK` frozen map — a new
-   type registers with `params` from `blockparams(...)`, a compile function, and optional `.sync = true`;
-   `makecompilerconstants` merges base + registered interfaces per pipeline; `compileblock` is the single
-   dispatch (ref resolve → strictrefonly → interface → `validateblockparams` → analyze → compile →
-   `wrapcompiledfn` unless sync). A `wire` block that *emits* blocks/stages has a legal home through
-   `registerref` + `makeblockref`/`makestageref` (§3.1), and generation-time refusal must use the
-   `[BLOCKDEF]`/`blockdeferror` shape (`definecheckblock` already rejects a `makeblock` whose declared
-   attributes violate its interface, before compile ever runs).
-2. Read `docs/DOMQUERY-COMMANDS.md` and `docs/BLOCK-CONTRACTS.md` Parts A-E for the exact 42 command
-   contracts and output type grammar to emit.
-3. Fix the stale doc surface discovered this pass: `ascilayout` → `asciilayout`; DEV-COMPILERS'
-   `js/factory/*.js` paths (fnblock, blockcompilersblocks, blockcompilers, blockcompilerstriggers) point
-   at files removed by `92543df` — the compilers live in `parser.js`; README's contradictory
-   "NOT PRESENT" vs "now exist" rows for the same documents.
-4. Keep the F9 rule visible: generated reuse goes through the **ref registry**, never through new
-   module-global helper functions, and new code stays loop-free and inside the ≤1000-line file limit.
+For a path `P` with operation `M`: `P M` names the `api` block's `route`/`method`; query/path/formData/
+body parameter names and the `application/json` request schema become `mapping.payload` entries with
+matching `inputs`; the 200/default response schema's fields become `mapping.response`/`outputs`.
+`MAILPARSE` is closed (§1), so declared outputs must equal the response shape — and because that shape
+comes from the spec, a mismatch is a refusal naming the route, the row, and the paths the spec DOES
+declare. A fieldless response must be carried by `as name`; `as` on a fielded response is refused.
+
+### 3.5 Live proof and one framework bug it exposed
+
+`docs/example/wire/` runs the language end to end in Chromium: a board (`[loginform]`, `<420px>`,
+`{260px}`) with a stamped button portal, a `$` fn ref, two `)` writer refs (one into a card, one with
+`on`), a variable portal that fires from the fn's `ready` output (F19), `^` arrange that answers with
+the engine's honest verdict and lands `display: grid` after mount, `%` palette from an exported
+ruleset. Gates after: hello 0/0, fwcheck 0 page errors, compilegate 21/21, waveboot T6a/T6b,
+v2requires missing 0, wire reading battery 24/24 (structure, refusals, theory-committed measures).
+
+The example also caught a genuine `parser.js` defect: `processelement` compiled the resolved block but
+built the execution wrapper from the RAW ref element — whose `outputs` are absent — so every
+`makeblockref` that executed published NOTHING to the pipeline env (side effects ran, values died).
+Fixed at the seam: `processelement` now calls `resolveblockref` first, so signature, properties and
+wrapper all see the merged record, exactly as the ref-merge contract states.
+
+### 3.6 Remaining edges
+
+- Routes are validated against a `spec:` chain value — an app without an OpenAPI document can still use
+  every other glyph; `(` lines refuse with the missing-input message.
+- `&` requires the exported block to publish an `objectname` (a reference without an object to place is
+  refused by name).
+- Astro/kitchen migration to wire-authored sections is frontend work (G3), not framework.
