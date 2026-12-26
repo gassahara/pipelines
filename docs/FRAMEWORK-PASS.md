@@ -94,7 +94,7 @@ Therefore the credible sequence, each step verifiable by the existing gates:
 1. **S1 — truthful rows.** Keep sequential loading; make each row's `requires`/`provides` describe the
    file as it now is (the `core.js` row was regenerated this way, from its column-0 globals). No runtime
    change, and `checkrequirements` is the check.
-2. **S2 — wave loading. ATTEMPTED 2026-12-26 AND REVERTED; prerequisites now identified.** The parallel
+2. **S2 — wave loading. ATTEMPTED 2026-12-26 AND REVERTED; prerequisites NOW MET.** The parallel
    variant (all twelve `<script>` tags appended at once, relying on the browser's dynamic-script insertion-order
    execution) was implemented and measured on the real pages: `core.js`/`parser.js` were still streaming while
    rows 3–12 executed — top-level `messagetype is not defined`, `OPTIMIZERHANDLERFOR is not defined`, and
@@ -102,11 +102,17 @@ Therefore the credible sequence, each step verifiable by the existing gates:
    loader must not rely on it empirically. Two facts from reading `bootloader.js` decide the design:
    (a) the sequential chain does more than order execution — row N's `checkexistence` gate runs between row N's
    load and row N+1's append;
-   (b) the manifest's `requires` lists are **incomplete** (`actors/mailactor.js` requires `[]` yet its top level
-   calls `messagetype` from `core.js`), so waves cannot be derived from the requires graph today.
-   **Prerequisites S2 must satisfy before another attempt:** complete every row's `requires` (mechanically —
-   the free-identifier set of each file against the union of earlier rows' `provides`), keep the existence gate
-   between rows, and re-prove on both example pages in Chromium, not in isolation stubs.
+   (b) the wave question needs a truthful `requires` graph — which existed only after the 2026-12-26 pass
+   (framework `db3329d`–`887c5d7`): the descent parser's four ES5 holes were closed (keyword object keys,
+   named function expressions, exponent numbers, `in`/`instanceof` inside conditions — every one of them
+   silently miscounted free variables), and each row's `requires` was then computed from the project's own
+   scope-tracking parser (`detectfreeidentifiers` over all twelve files, 12/12 parsing), cross-checked against
+   the declarations, and now closes to **zero unlisted cross-file references** (instrument:
+   `/tmp/opencode/v2requires.js`/`v2requires2.js`; `checkrequirements` enforces it at every boot).
+   **S2 remains open by choice, not by gap:** any future wave design must preserve the per-row existence gate,
+   keep the invariant that the whole manifest completes before anything runs (rows reference LATER rows'
+   globals inside function bodies — fifty-eight in `parser.js` alone — which is sound only because those
+   bodies execute after boot), and prove in Chromium on both example pages, not on stubs.
 3. **S3 — split the big rows by capability.** `parser.js` is ~6.4k lines holding the scanner, the
    declaration builders, `compileblock`, all compiler families, the optimizers grammar and the trigger
    compilers; the empty `blocks/ constants/ nodes/ fundamental/ renderers/ functorial/
