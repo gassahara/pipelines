@@ -136,6 +136,21 @@ Therefore the credible sequence, each step verifiable by the existing gates:
    rows' `requires` from the parser, not from greps.
    The empty `blocks/ constants/ nodes/ fundamental/ renderers/ functorial/ factory/definitions/` directories
    named by the old docs remain an artifact of the pre-consolidation plan (`docs/FILEMAP.md` §3).
+ 4. **G1 — measured before designing (2026-12-26).** Chromium resource timings on the wired example
+    (localhost static server): all twelve framework rows plus `bootloader.js` plus the app pipeline load in
+    **139 ms wall** — script fetch+eval totals 48 ms, the remaining ~90 ms is the per-row chain
+    (onload → `checkexistence` → next append, ~6 ms/row). Two network-side variants were implemented and
+    measured, not theorised: warming the cache by firing concurrent `fetch()` for every row URL before the
+    chain (`cache: 'default'` and `cache: 'force-cache'` variants) — **both regressed**: 27 script requests
+    instead of 14 (the chain never reuses the warmed responses under this delivery stack) and tail latency
+    190–203 ms (+38 %). Both reverted (`js/bootloader.js` at the `8b30c3c` shape). What the measurements
+    close: the boot chain is not fetch-bound locally; the sequential design costs ~90 ms of scheduling, and
+    the manifest is unconditional **by contract** — `checkvocabulary`/`checkworldmapstate`/
+    `checkrequirements` validate the whole twelve-row graph at every boot, so "load only the necessary JS
+    when necessary" would require re-cutting those gates to per-app subsets, which is a boot-contract
+    decision (user), not a loader patch. Kept ready for that day: the truthful `requires` graph
+    (`v2requires.js` re-derives it in seconds), and the row profile above for choosing what a minimal boot
+    set would be.
 
 Deferred deliberately: any claim about *which* names belong in which family. That needs
 `parser.js` read end to end, section by section (it is the next item on the reading list of the application
