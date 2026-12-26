@@ -2976,7 +2976,7 @@ function lpmatrix(TAB, COLUMNS) {
   return { index: index, width: width, rows: rows, basis: basis };
 }
 
-lpsystem = {};
+var lpsystem = {};
 
 lpsystem.cost = function (SYSTEM, GOAL, PHASE) {
   var cost = [];
