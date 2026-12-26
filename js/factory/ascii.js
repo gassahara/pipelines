@@ -1786,26 +1786,6 @@ function asciiwireparseargs(GLYPH, ARGS, ROW, DIAG) {
   return { KIND: 'style', GLYPH: GLYPH, ROW: ROW, THEME: THELOWER };
 }
 
-function asciiwiretrimwall(TEXT) {
-  var OUT = asciiwiretrim(TEXT);
-  if (OUT.length === 0) return OUT;
-  if (ASCIIWALLFAMILIES.vertical.indexOf(OUT.charAt(OUT.length - 1)) !== -1) {
-    return asciiwiretrimwall(OUT.slice(0, OUT.length - 1));
-  }
-  return OUT;
-}
-
-function asciiwirecutwall(TEXT) {
-  var KEEP = TEXT.split(' ').reduce(function (ACC, WORD) {
-    if (ACC.STOP === true) return ACC;
-    if (WORD.length > 0 && ASCIIWALLFAMILIES.vertical.indexOf(WORD.charAt(0)) !== -1) {
-      return { LIST: ACC.LIST, STOP: true };
-    }
-    return { LIST: ACC.LIST.concat([WORD]), STOP: false };
-  }, { LIST: [], STOP: false });
-  return asciiwiretrimwall(KEEP.LIST.join(' '));
-}
-
 function asciiwireretired(TEXT) {
   var HITS = [];
   function probe(SEQ, MEANING) {
@@ -1830,39 +1810,56 @@ function asciiwireretired(TEXT) {
 
 function asciiwiresplit(GRID, DIAG) {
   var LINES = [];
-  function leadof(TEXT) {
+  function postat(TEXT, FROM) {
+    function always(CH) {
+      return CH === '|' || (CH !== '!' && CH !== ':' && ASCIIWALLFAMILIES.vertical.indexOf(CH) !== -1);
+    }
+    function scan(I, SPACEBEFORE) {
+      if (I >= TEXT.length) return I;
+      var CH = TEXT.charAt(I);
+      if (always(CH) === true) return I;
+      if (SPACEBEFORE === true && ASCIIWALLFAMILIES.vertical.indexOf(CH) !== -1) return I;
+      return scan(I + 1, CH === ' ' || CH === '\t');
+    }
+    var PREV = FROM > 0 ? TEXT.charAt(FROM - 1) : ' ';
+    return scan(FROM, PREV === ' ' || PREV === '\t');
+  }
+  function blanks(N) {
+    if (N <= 0) return '';
+    return ' ' + blanks(N - 1);
+  }
+  function nextglyph(TEXT, AT) {
     function scan(I) {
       if (I >= TEXT.length) return -1;
-      var CH = TEXT.charAt(I);
-      if (ASCIIWIREGLYPHS.indexOf(CH) !== -1) return I;
-      if (CH === ' ' || CH === '\t' || ASCIIWALLFAMILIES.vertical.indexOf(CH) !== -1) return scan(I + 1);
-      return -1;
+      if (ASCIIWIREGLYPHS.indexOf(TEXT.charAt(I)) !== -1) return I;
+      return scan(I + 1);
     }
-    return scan(0);
+    return scan(AT);
   }
-  function blankfrom(TEXT, LEAD) {
-    return TEXT.split('').map(function (CH, I) {
-      if (I < LEAD) return CH;
-      return ASCIIWALLFAMILIES.vertical.indexOf(CH) !== -1 ? CH : ' ';
-    }).join('');
+  function rowscan(TEXT, R, OUT, AT) {
+    var SPAN = nextglyph(TEXT, AT);
+    if (SPAN === -1) return OUT + TEXT.slice(AT);
+    var END = postat(TEXT, SPAN + 1);
+    var GLYPH = TEXT.charAt(SPAN);
+    var REC = asciiwireparseargs(GLYPH, asciiwiretrim(TEXT.slice(SPAN + 1, END)), R, DIAG);
+    if (REC !== null) {
+      REC.COL = SPAN;
+      LINES.push(REC);
+    }
+    return rowscan(TEXT, R, OUT + TEXT.slice(AT, SPAN) + blanks(END - SPAN), END);
   }
   function walk(R) {
     if (R >= GRID.HEIGHT) return [];
     var TEXT = GRID.ROWS[R];
-    var LEAD = leadof(TEXT);
-    if (LEAD === -1) {
+    var BEFORE = LINES.length;
+    var CLEAN = rowscan(TEXT, R, '', 0);
+    if (LINES.length === BEFORE) {
       asciiwireretired(TEXT).forEach(function (HIT) {
         DIAG.ADD('WIRE_VOCAB', 'row ' + (R + 1) + ': ' + HIT, R, 0);
       });
       return [TEXT].concat(walk(R + 1));
     }
-    var GLYPH = TEXT.charAt(LEAD);
-    var REC = asciiwireparseargs(GLYPH, asciiwiretrimwall(TEXT.slice(LEAD + 1)), R, DIAG);
-    if (REC !== null) {
-      REC.COL = LEAD;
-      LINES.push(REC);
-    }
-    return [blankfrom(TEXT, LEAD)].concat(walk(R + 1));
+    return [CLEAN].concat(walk(R + 1));
   }
   var ROWS = walk(0);
   var WIDTH = ROWS.reduce(function (BEST, LINE) { return LINE.length > BEST ? LINE.length : BEST; }, 0);

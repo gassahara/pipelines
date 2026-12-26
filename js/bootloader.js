@@ -1048,8 +1048,6 @@ var pipelinesmanifest = [
       'asciiwirewords',
       'asciiwiregroup',
       'asciiwireparseargs',
-      'asciiwiretrimwall',
-      'asciiwirecutwall',
       'asciiwireretired',
       'asciiwiresplit',
       'asciiwirehulls',
