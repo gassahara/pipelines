@@ -113,12 +113,22 @@ Therefore the credible sequence, each step verifiable by the existing gates:
    keep the invariant that the whole manifest completes before anything runs (rows reference LATER rows'
    globals inside function bodies — fifty-eight in `parser.js` alone — which is sound only because those
    bodies execute after boot), and prove in Chromium on both example pages, not on stubs.
-3. **S3 — split the big rows by capability.** `parser.js` is ~6.4k lines holding the scanner, the
-   declaration builders, `compileblock`, all compiler families, the optimizers grammar and the trigger
-   compilers; the empty `blocks/ constants/ nodes/ fundamental/ renderers/ functorial/
-   factory/definitions/` directories are the scaffold the docs already name. Splitting along those seams
-   lets a pipeline load only the families it uses — but each new row must then carry a real
-   `requires`/`provides` pair or S1's own gate fails, so this must be done one family at a time.
+3. **S3 — split the big rows by capability. DELIBERATELY NOT DONE (2026-12-26, user relaxed the 2k rule;
+   decision from reading).** `parser.js` (6,453 lines) was read end to end and mapped into five families with
+   their true seam directions: (1) the free-variable language, `hasown/cloneobj` through `parsesource`
+   (`:356-1526`, depends on core only — the cleanest cut in the file); (2) the declaration language, block
+   interfaces, analyzers, `makeblock`/refs/pipeline appenders and `createpersistentelementwrapper`
+   (`:1528-2583`); (3) compile and orchestration, `compileblock`/`exchange`/stage/recovery runners (`:2590-3470`);
+   (4) core block compilers and `createblockcompilers` (`:3472-4707`); (5) triggers and the domain kind
+   compilers with the optimizer registry and all `optimizertype` registrations (`:5000-6453`).
+   Splitting now would add five rows, each re-auditing the forward references family 5 makes into
+   `ascii.js`/`design.js`/`layoutengine.js` (legal because bodies run after boot), and would change no load
+   behaviour while every row is loaded unconditionally. 2k is a goal, not law, and consolidation beats
+   fragmentation — this line-count reduction is deferred unless and until conditional loading (the actual
+   G1 goal) is scheduled. If that happens, family 1 is the first cut, and `v2requires.js` re-derives the new
+   rows' `requires` from the parser, not from greps.
+   The empty `blocks/ constants/ nodes/ fundamental/ renderers/ functorial/ factory/definitions/` directories
+   named by the old docs remain an artifact of the pre-consolidation plan (`docs/FILEMAP.md` §3).
 
 Deferred deliberately: any claim about *which* names belong in which family. That needs
 `parser.js` read end to end, section by section (it is the next item on the reading list of the application
@@ -176,8 +186,16 @@ compile-time refusal rather than a runtime mystery.
 
 ### 3.4 Prerequisites before writing any of it
 
-1. Read `parser.js` in full (scanner → declaration builders → interfaces/`blockparams` → compiler table →
-   triggers → optimizers grammar) so `wire` slots into the real registry rather than an imagined one.
+1. ~~Read `parser.js` in full~~ **DONE 2026-12-26** (read end to end, 6,453 lines; §2-S3 records the five
+   families and their seams). What this settled for `wire` specifically: registration is `blockinterface`/
+   `objectblock`/`bothblock`/`optimizerblock` over an immutable `BLOCKINTERFACESBLOCK` frozen map — a new
+   type registers with `params` from `blockparams(...)`, a compile function, and optional `.sync = true`;
+   `makecompilerconstants` merges base + registered interfaces per pipeline; `compileblock` is the single
+   dispatch (ref resolve → strictrefonly → interface → `validateblockparams` → analyze → compile →
+   `wrapcompiledfn` unless sync). A `wire` block that *emits* blocks/stages has a legal home through
+   `registerref` + `makeblockref`/`makestageref` (§3.1), and generation-time refusal must use the
+   `[BLOCKDEF]`/`blockdeferror` shape (`definecheckblock` already rejects a `makeblock` whose declared
+   attributes violate its interface, before compile ever runs).
 2. Read `docs/DOMQUERY-COMMANDS.md` and `docs/BLOCK-CONTRACTS.md` Parts A-E for the exact 42 command
    contracts and output type grammar to emit.
 3. Fix the stale doc surface discovered this pass: `ascilayout` → `asciilayout`; DEV-COMPILERS'
