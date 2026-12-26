@@ -562,7 +562,13 @@ var ASCIIINTERFACES = Object.freeze({
   measure: Object.freeze({ ROW: 'number', COL: 'number', END: 'number', VALUE: 'number', UNIT: 'string', AXIS: 'string' }),
   ownerbox: Object.freeze({ OWNS: 'boolean', SPAN: 'number', TOP: 'number', BOTTOM: 'number', LEFT: 'number', RIGHT: 'number' }),
   candidate: Object.freeze({ ID: 'string', MI: 'number', M: 'measure', READING: 'reading', FAMILY: 'number' }),
-  ownedread: Object.freeze({ MEASURE: 'measure', OWNER: 'ownerbox' })
+  ownedread: Object.freeze({ MEASURE: 'measure', OWNER: 'ownerbox' }),
+  wirebox: Object.freeze({ ID: 'string', PARENT: 'number', DEPTH: 'number', KIDS: 'list',
+    WIDTH: 'measurebind', HEIGHT: 'measurebind', LINES: 'list' }),
+  wirecall: Object.freeze({ KIND: 'string', GLYPH: 'string', ROW: 'number', COL: 'number',
+    ROUTE: 'route', METHOD: 'method' }),
+  wireportal: Object.freeze({ KIND: 'string', GLYPH: 'string', ROW: 'number', COL: 'number', NAME: 'id' }),
+  wirereference: Object.freeze({ KIND: 'string', GLYPH: 'string', ROW: 'number', COL: 'number', NAME: 'id' })
 });
 
 function asciitype(NAME, VALUE) {
@@ -572,6 +578,16 @@ function asciitype(NAME, VALUE) {
   if (NAME === 'list') return Array.isArray(VALUE);
   if (NAME === 'record') return typeof VALUE === 'object' && VALUE !== null && Array.isArray(VALUE) === false;
   if (NAME === 'reading') return ASCIIREADINGS.indexOf(VALUE) !== -1;
+  if (NAME === 'id') return typeof VALUE === 'string' && asciiwirevalidname(VALUE) === true;
+  if (NAME === 'route') return typeof VALUE === 'string' && VALUE.length > 1 && VALUE.charAt(0) === '/';
+  if (NAME === 'method') return typeof VALUE === 'string' && ASCIIWIREMETHODS.indexOf(VALUE.toLowerCase()) !== -1;
+  if (NAME === 'event') return typeof VALUE === 'string' && ASCIIWIRETRIGGERS.indexOf(VALUE) !== -1;
+  if (NAME === 'elementkind') return typeof VALUE === 'string' && ASCIIWIREELEMENTS.indexOf(VALUE) !== -1;
+  if (NAME === 'measurebind') return (typeof VALUE === 'object' && VALUE !== null && VALUE.ABSENT === true) ||
+    (typeof VALUE === 'object' && VALUE !== null && typeof VALUE.VALUE === 'number' &&
+     (VALUE.UNIT === 'px' || VALUE.UNIT === 'percent'));
+  if (NAME === 'gapbind') return (typeof VALUE === 'object' && VALUE !== null && VALUE.ABSENT === true) ||
+    (typeof VALUE === 'object' && VALUE !== null && typeof VALUE.VALUE === 'number' && VALUE.VALUE > 0);
   if (ASCIIINTERFACES[NAME] !== undefined) return asciivalidate(NAME, VALUE);
   return false;
 }
@@ -654,28 +670,7 @@ function asciiplan(TEXT, IDS, GIVENBOUNDS, GIVENRULES, VIEWPORT) {
   var KINDS = asciikindsof(GRID, FOUNDTOKENS);
   var MEASURES = asciimeasures(GRID);
 
-  MEASURES.forEach(function (M) {
-    var alongwall = M.AXIS === 'width';
-    if (M.AXIS === 'height') {
-      var LINE = GRID.ROWS[M.ROW] || '';
-      var AT = 0;
-      while (AT < LINE.length && LINE.charAt(AT) === ' ') { AT = AT + 1; }
-      var FIRST = LINE.charAt(AT);
-      if (FIRST === '+' || FIRST === '=') alongwall = true;
-      else {
-        var WALLS = 0;
-        var SCAN = 0;
-        while (SCAN < LINE.length) { if (asciiiswall(LINE.charAt(SCAN))) WALLS = WALLS + 1; SCAN = SCAN + 1; }
-        alongwall = LINE.length > 0 && WALLS > (LINE.length / 2);
-      }
-    }
-    var C = M.COL;
-    while (C < M.END) { KINDS[M.ROW + ':' + C] = 'wall'; C = C + 1; }
-    if (alongwall === false) {
-      var BACK = M.COL + 1;
-      while (BACK < M.END) { KINDS[M.ROW + ':' + BACK] = 'space'; BACK = BACK + 1; }
-    }
-  });
+  asciihealwalls(GRID, KINDS, MEASURES);
   var FRAME = asciiframe(GRID, KINDS);
   if (FRAME === null) throw asciifail('DESIGN_FRAMELESS', 'the design carries no wall character');
   var DIAG = asciidiags();
@@ -963,6 +958,32 @@ function asciimeasures(GRID) {
     ROW = ROW + 1;
   }
   return OUT;
+}
+
+function asciihealwalls(GRID, KINDS, MEASURES) {
+  MEASURES.forEach(function (M) {
+    var alongwall = M.AXIS === 'width';
+    if (M.AXIS === 'height') {
+      var LINE = GRID.ROWS[M.ROW] || '';
+      var AT = 0;
+      while (AT < LINE.length && LINE.charAt(AT) === ' ') { AT = AT + 1; }
+      var FIRST = LINE.charAt(AT);
+      if (FIRST === '+' || FIRST === '=') alongwall = true;
+      else {
+        var WALLS = 0;
+        var SCAN = 0;
+        while (SCAN < LINE.length) { if (asciiiswall(LINE.charAt(SCAN))) WALLS = WALLS + 1; SCAN = SCAN + 1; }
+        alongwall = LINE.length > 0 && WALLS > (LINE.length / 2);
+      }
+    }
+    var C = M.COL;
+    while (C < M.END) { KINDS[M.ROW + ':' + C] = 'wall'; C = C + 1; }
+    if (alongwall === false) {
+      var BACK = M.COL + 1;
+      while (BACK < M.END) { KINDS[M.ROW + ':' + BACK] = 'space'; BACK = BACK + 1; }
+    }
+  });
+  return KINDS;
 }
 
 function asciimeasuresfor(OWNED, BOX) {
@@ -1384,3 +1405,1176 @@ function relrelate(PLAN, GIVENRULES) {
     CONTAINERS: relcontainers(NODES, PLAN, RULES)
   };
 }
+
+var ASCIIWIREGLYPHS = Object.freeze(['"', '@', '?', '(', ')', '$', '&', '^', '%']);
+var ASCIIWIREELEMENTS = Object.freeze(['button', 'field', 'label', 'title', 'text', 'select']);
+var ASCIIWIRETRIGGERS = Object.freeze(['click', 'input', 'change', 'hover', 'mouseexit']);
+var ASCIIWIREMETHODS = Object.freeze(['get', 'post', 'put', 'delete']);
+var ASCIIWIREBLOCKS = Object.freeze({
+  button: 'makebutton', field: 'makeinput', label: 'makelabel',
+  title: 'maketitle', text: 'maketext', select: 'makeselect'
+});
+var ASCIIWIRESTAMPATTRS = Object.freeze({
+  button: Object.freeze([]),
+  field: Object.freeze(['type', 'name', 'value', 'placeholder', 'inputmode', 'step', 'autocomplete', 'required']),
+  label: Object.freeze(['for']),
+  title: Object.freeze(['level']),
+  text: Object.freeze([]),
+  select: Object.freeze(['options', 'name'])
+});
+var ASCIIWIRETEXTKINDS = Object.freeze(['button', 'label', 'title', 'text']);
+
+function asciiwirelower(TEXT) {
+  return String(TEXT).split('').map(function (CH) {
+    return (CH >= 'A' && CH <= 'Z') ? CH.toLowerCase() : CH;
+  }).join('');
+}
+
+function asciiwiretrim(TEXT) {
+  var HEAD = String(TEXT);
+  function leadi() {
+    var CH = HEAD.charAt(0);
+    if (HEAD.length === 0) return HEAD;
+    if (CH === ' ' || CH === '\t') { HEAD = HEAD.slice(1); return leadi(); }
+    return HEAD;
+  }
+  var TRIMMED = leadi();
+  function taili(CUR) {
+    if (CUR.length === 0) return CUR;
+    var CH = CUR.charAt(CUR.length - 1);
+    if (CH === ' ' || CH === '\t') return taili(CUR.slice(0, CUR.length - 1));
+    return CUR;
+  }
+  return taili(TRIMMED);
+}
+
+function asciiwirevalidname(TEXT) {
+  if (typeof TEXT !== 'string' || TEXT.length === 0) return false;
+  var FIRST = TEXT.charAt(0);
+  if (!(FIRST >= 'a' && FIRST <= 'z')) return false;
+  return TEXT.split('').every(function (CH) {
+    return (CH >= 'a' && CH <= 'z') || (CH >= '0' && CH <= '9');
+  });
+}
+
+function asciiwiretoken(TEXT, AT) {
+  var FROM = AT || 0;
+  function skip() {
+    if (FROM >= TEXT.length) return FROM;
+    var CH = TEXT.charAt(FROM);
+    if (CH === ' ' || CH === '\t' || CH === ',') { FROM = FROM + 1; return skip(); }
+    return FROM;
+  }
+  var START = skip();
+  var END = START;
+  function run() {
+    if (END >= TEXT.length) return END;
+    var CH = TEXT.charAt(END);
+    if (CH === ' ' || CH === '\t' || CH === ',') return END;
+    END = END + 1;
+    return run();
+  }
+  var STOP = run();
+  return { value: TEXT.slice(START, STOP), at: STOP };
+}
+
+function asciiwirewords(TEXT, AT) {
+  var TOKEN = asciiwiretoken(TEXT, AT || 0);
+  if (TOKEN.value.length === 0) return [];
+  return [TOKEN.value].concat(asciiwirewords(TEXT, TOKEN.at));
+}
+
+function asciiwiregroup(TEXT, FROM, WORD, ROW, DIAG) {
+  var OPEN = TEXT.indexOf('(', FROM);
+  if (OPEN === -1) {
+    DIAG.ADD('WIRE_GROUP', 'expected the (' + WORD + ' names) token group', ROW, FROM);
+    return { ABSENT: true };
+  }
+  var CLOSE = TEXT.indexOf(')', OPEN);
+  if (CLOSE === -1) {
+    DIAG.ADD('WIRE_GROUP', 'the (' + WORD + ' token group is never closed', ROW, OPEN);
+    return { ABSENT: true };
+  }
+  var INNER = asciiwiretrim(TEXT.slice(OPEN + 1, CLOSE));
+  var HEAD = asciiwiretoken(INNER, 0);
+  if (asciiwirelower(HEAD.value) !== WORD) {
+    DIAG.ADD('WIRE_GROUP', 'expected (' + WORD + ' names), got "(' + INNER + '"', ROW, OPEN);
+    return { ABSENT: true };
+  }
+  var NAMES = asciiwirewords(INNER, HEAD.at).map(asciiwirelower);
+  var BAD = NAMES.filter(function (N) { return asciiwirevalidname(N) !== true; });
+  if (BAD.length > 0) {
+    DIAG.ADD('WIRE_GROUP', 'the ' + WORD + ' token "' + BAD[0] + '" must be a lowercase identifier', ROW, OPEN);
+    return { ABSENT: true };
+  }
+  return { ABSENT: false, names: NAMES, at: CLOSE + 1 };
+}
+
+function asciiwireparseargs(GLYPH, ARGS, ROW, DIAG) {
+  if (GLYPH === '"') {
+    var MARK = ARGS.indexOf(':');
+    if (MARK === -1) {
+      DIAG.ADD('WIRE_STAMP', 'a stamp states TYPE:text, got "' + ARGS + '"', ROW, 0);
+      return null;
+    }
+    var ELEMENT = asciiwirelower(asciiwiretrim(ARGS.slice(0, MARK)));
+    if (ASCIIWIREELEMENTS.indexOf(ELEMENT) === -1) {
+      DIAG.ADD('WIRE_STAMP', 'unknown stamped element "' + ELEMENT + '": the sheet draws '
+        + ASCIIWIREELEMENTS.join(', '), ROW, 0);
+      return null;
+    }
+    var TAIL = ARGS.slice(MARK + 1);
+    var FACEEND = -1;
+    var ATTRS = {};
+    TAIL.split(' ').reduce(function (POS, WORD) {
+      var STEP = POS + WORD.length + 1;
+      if (WORD.length === 0) return STEP;
+      var ISATTR = WORD.indexOf('=') !== -1 || asciiwirelower(WORD) === 'required';
+      if (ISATTR && FACEEND === -1) FACEEND = POS;
+      if (FACEEND === -1) return STEP;
+      if (WORD.indexOf('=') === -1) {
+        if (asciiwirelower(WORD) === 'required') {
+          if (ASCIIWIRESTAMPATTRS[ELEMENT].indexOf('required') === -1) {
+            DIAG.ADD('WIRE_STAMP', 'the "' + ELEMENT + '" face carries no required flag', ROW, POS);
+          } else ATTRS.required = true;
+        } else DIAG.ADD('WIRE_STAMP', 'the stamp attribute "' + WORD + '" must state key=value', ROW, POS);
+        return STEP;
+      }
+      var EQ = WORD.indexOf('=');
+      var KEY = asciiwirelower(WORD.slice(0, EQ));
+      var VAL = WORD.slice(EQ + 1);
+      if (ASCIIWIRESTAMPATTRS[ELEMENT].indexOf(KEY) === -1) {
+        DIAG.ADD('WIRE_STAMP', '"' + ELEMENT + '" carries no attribute "' + KEY + '": allowed are '
+          + ASCIIWIRESTAMPATTRS[ELEMENT].join(', '), ROW, POS);
+      } else if (KEY === 'level') {
+        if (asciisdigits(VAL) !== true || !(Number(VAL) >= 1) || !(Number(VAL) <= 3)) {
+          DIAG.ADD('WIRE_STAMP', 'title level must be 1, 2 or 3, got "' + VAL + '"', ROW, POS);
+        } else ATTRS.level = Number(VAL);
+      } else if (KEY === 'required') {
+        if (VAL !== 'true') DIAG.ADD('WIRE_STAMP', 'required takes no value (write it bare), got "' + VAL + '"', ROW, POS);
+        else ATTRS.required = true;
+      } else if (VAL.length === 0) {
+        DIAG.ADD('WIRE_STAMP', 'the stamp attribute "' + KEY + '" has no value', ROW, POS);
+      } else ATTRS[KEY] = VAL;
+      return STEP;
+    }, 0);
+    var FACE = asciiwiretrim(FACEEND === -1 ? TAIL : TAIL.slice(0, FACEEND));
+    return { KIND: 'stamp', GLYPH: GLYPH, ROW: ROW, ELEMENT: ELEMENT, TEXT: FACE, ATTRS: ATTRS };
+  }
+  if (GLYPH === '@') {
+    var NAME = asciiwiretoken(ARGS, 0);
+    var LOWER = asciiwirelower(NAME.value);
+    if (asciiwirevalidname(LOWER) !== true) {
+      DIAG.ADD('WIRE_PORTAL', 'a portal name must be a lowercase identifier, got "' + NAME.value + '"', ROW, 0);
+      return null;
+    }
+    var NEXT = asciiwiretoken(ARGS, NAME.at);
+    var NEXTLOW = asciiwirelower(NEXT.value);
+    if (ASCIIWIRETRIGGERS.indexOf(NEXTLOW) !== -1) {
+      var ETAIL = asciiwiretoken(ARGS, NEXT.at);
+      if (ETAIL.value.length > 0) {
+        DIAG.ADD('WIRE_PORTAL', 'an element portal states only a name and an event, extra "' + ETAIL.value + '"', ROW, 0);
+        return null;
+      }
+      return { KIND: 'portal', GLYPH: GLYPH, ROW: ROW, FORM: 'element', NAME: LOWER, EVENT: NEXTLOW };
+    }
+    if (NEXT.value.length > 0 && asciiwirevalidname(NEXTLOW) === true) {
+      var EVERY = asciiwiretoken(ARGS, NEXT.at);
+      if (asciiwirelower(EVERY.value) !== 'every') {
+        DIAG.ADD('WIRE_PORTAL', 'a portal states an event or "<variable> every <ms>", got "' + EVERY.value + '"', ROW, 0);
+        return null;
+      }
+      var MS = asciiwiretoken(ARGS, EVERY.at);
+      if (asciisdigits(MS.value) !== true || !(Number(MS.value) > 0)) {
+        DIAG.ADD('WIRE_PORTAL', 'the portal interval must be a positive number of ms, got "' + MS.value + '"', ROW, 0);
+        return null;
+      }
+      var VTAIL = asciiwiretoken(ARGS, MS.at);
+      if (VTAIL.value.length > 0) {
+        DIAG.ADD('WIRE_PORTAL', 'a variable portal states name, variable, every and ms only', ROW, 0);
+        return null;
+      }
+      return { KIND: 'portal', GLYPH: GLYPH, ROW: ROW, FORM: 'variable', NAME: LOWER, VARIABLE: NEXTLOW, INTERVAL: Number(MS.value) };
+    }
+    DIAG.ADD('WIRE_PORTAL', 'a portal states "<name> <event>" or "<name> <variable> every <ms>", got "' + NEXT.value + '"', ROW, 0);
+    return null;
+  }
+  if (GLYPH === '?') {
+    var REFNAME = asciiwiretoken(ARGS, 0);
+    var REFLOW = asciiwirelower(REFNAME.value);
+    if (asciiwirevalidname(REFLOW) !== true) {
+      DIAG.ADD('WIRE_PORTAL', 'a portal reference states one lowercase name, got "' + REFNAME.value + '"', ROW, 0);
+      return null;
+    }
+    var RTAIL = asciiwiretoken(ARGS, REFNAME.at);
+    if (RTAIL.value.length > 0) {
+      DIAG.ADD('WIRE_PORTAL', 'a portal reference carries only the name, extra "' + RTAIL.value + '"', ROW, 0);
+      return null;
+    }
+    return { KIND: 'reference', GLYPH: GLYPH, ROW: ROW, NAME: REFLOW };
+  }
+  if (GLYPH === '(') {
+    var ROUTE = asciiwiretoken(ARGS, 0);
+    if (ROUTE.value.charAt(0) !== '/') {
+      DIAG.ADD('WIRE_CALL', 'a call wire states /route, got "' + ROUTE.value + '"', ROW, 0);
+      return null;
+    }
+    var METHOD = 'POST';
+    var RAT = ROUTE.at;
+    var MT = asciiwiretoken(ARGS, RAT);
+    var MLOW = asciiwirelower(MT.value);
+    if (ASCIIWIREMETHODS.indexOf(MLOW) !== -1) { METHOD = MLOW.toUpperCase(); RAT = MT.at; }
+    else if (MLOW !== 'as' && MLOW.length > 0) {
+      DIAG.ADD('WIRE_CALL', 'the method must be one of ' + ASCIIWIREMETHODS.join(', ') + ', got "' + MT.value + '"', ROW, 0);
+      return null;
+    }
+    var AS = '';
+    var ATOK = asciiwiretoken(ARGS, RAT);
+    if (ATOK.value.length > 0) {
+      if (asciiwirelower(ATOK.value) !== 'as') {
+        DIAG.ADD('WIRE_CALL', 'a call states /route [METHOD] [as name], got "' + ATOK.value + '"', ROW, 0);
+        return null;
+      }
+      var ANAME = asciiwiretoken(ARGS, ATOK.at);
+      AS = asciiwirelower(ANAME.value);
+      if (asciiwirevalidname(AS) !== true) {
+        DIAG.ADD('WIRE_CALL', 'the call name must be a lowercase identifier, got "' + ANAME.value + '"', ROW, 0);
+        return null;
+      }
+      var ATAIL = asciiwiretoken(ARGS, ANAME.at);
+      if (ATAIL.value.length > 0) {
+        DIAG.ADD('WIRE_CALL', 'a call wire ends at its name, extra "' + ATAIL.value + '"', ROW, 0);
+        return null;
+      }
+    }
+    return { KIND: 'call', GLYPH: GLYPH, ROW: ROW, ROUTE: ROUTE.value, METHOD: METHOD, AS: AS };
+  }
+  if (GLYPH === ')') {
+    var WNAME = asciiwiretoken(ARGS, 0);
+    var WLOW = asciiwirelower(WNAME.value);
+    if (asciiwirevalidname(WLOW) !== true) {
+      DIAG.ADD('WIRE_WRITE', 'a write wire names an exported writer, got "' + WNAME.value + '"', ROW, 0);
+      return null;
+    }
+    var WORDS = asciiwirewords(ARGS, WNAME.at).map(asciiwirelower);
+    var FROMNAMES = [];
+    var ONBOX = '';
+    var WMODE = 'tail';
+    var WWALK = function (I) {
+      if (I >= WORDS.length) return '';
+      var W = WORDS[I];
+      if (WMODE === 'tail') {
+        if (W === 'from') { WMODE = 'from'; return WWALK(I + 1); }
+        if (W === 'on') { WMODE = 'on'; return WWALK(I + 1); }
+        DIAG.ADD('WIRE_WRITE', 'the write wire takes "writer [from names] [on box]", stray "' + W + '"', ROW, 0);
+        return 'bad';
+      }
+      if (WMODE === 'from') {
+        if (W === 'on') { WMODE = 'on'; return WWALK(I + 1); }
+        if (asciiwirevalidname(W) !== true) {
+          DIAG.ADD('WIRE_WRITE', 'the from-source "' + W + '" must be a lowercase identifier', ROW, 0);
+          return 'bad';
+        }
+        FROMNAMES.push(W);
+        return WWALK(I + 1);
+      }
+      if (WMODE === 'on') {
+        if (ONBOX.length > 0) {
+          DIAG.ADD('WIRE_WRITE', 'a write wire places its product in one box only', ROW, 0);
+          return 'bad';
+        }
+        if (asciiwirevalidname(W) !== true) {
+          DIAG.ADD('WIRE_WRITE', 'the "on" target "' + W + '" must be a box id', ROW, 0);
+          return 'bad';
+        }
+        ONBOX = W;
+        WMODE = 'done';
+        return WWALK(I + 1);
+      }
+      DIAG.ADD('WIRE_WRITE', 'the write wire ends at its target, stray "' + W + '"', ROW, 0);
+      return 'bad';
+    };
+    if (WWALK(0) === 'bad') return null;
+    return { KIND: 'write', GLYPH: GLYPH, ROW: ROW, NAME: WLOW, FOUND: WNAME.value, FROM: FROMNAMES, ON: ONBOX };
+  }
+  if (GLYPH === '$') {
+    var FNAME = asciiwiretoken(ARGS, 0);
+    var FLOW = asciiwirelower(FNAME.value);
+    if (asciiwirevalidname(FLOW) !== true) {
+      DIAG.ADD('WIRE_FN', 'a function wire names an exported fn block, got "' + FNAME.value + '"', ROW, 0);
+      return null;
+    }
+    var ING = asciiwiregroup(ARGS, FNAME.at, 'in', ROW, DIAG);
+    if (ING.ABSENT === true) return null;
+    var OUTG = asciiwiregroup(ARGS, ING.at, 'out', ROW, DIAG);
+    if (OUTG.ABSENT === true) return null;
+    var FTAIL = asciiwiretoken(ARGS, OUTG.at);
+    if (FTAIL.value.length > 0) {
+      DIAG.ADD('WIRE_FN', 'the function wire ends after its (out names) group, extra "' + FTAIL.value + '"', ROW, 0);
+      return null;
+    }
+    if (ING.names.length === 0) {
+      DIAG.ADD('WIRE_FN', 'the (in names) group of "' + FLOW + '" names no token', ROW, 0);
+      return null;
+    }
+    return { KIND: 'fn', GLYPH: GLYPH, ROW: ROW, NAME: FLOW, FOUND: FNAME.value, INPUTS: ING.names, OUTPUTS: OUTG.names };
+  }
+  if (GLYPH === '&') {
+    var ANAME = asciiwiretoken(ARGS, 0);
+    var ALow = asciiwirelower(ANAME.value);
+    if (asciiwirevalidname(ALow) !== true) {
+      DIAG.ADD('WIRE_ATTACH', 'an attach wire names an exported block, got "' + ANAME.value + '"', ROW, 0);
+      return null;
+    }
+    var AWALK = asciiwirewords(ARGS, ANAME.at).map(asciiwirelower);
+    var AON = '';
+    var ABAD = AWALK.reduce(function (ISBAD, W) {
+      if (ISBAD) return ISBAD;
+      if (AON.length === 0 && W === 'on') { AON = 'wait'; return false; }
+      if (AON === 'wait') {
+        if (asciiwirevalidname(W) !== true) {
+          DIAG.ADD('WIRE_ATTACH', 'the "on" target "' + W + '" must be a box id', ROW, 0);
+          return true;
+        }
+        AON = W;
+        return false;
+      }
+      DIAG.ADD('WIRE_ATTACH', 'the attach wire takes "block [on box]", stray "' + W + '"', ROW, 0);
+      return true;
+    }, false);
+    if (ABAD === true) return null;
+    return { KIND: 'attach', GLYPH: GLYPH, ROW: ROW, NAME: ALow, FOUND: ANAME.value, ON: AON === 'wait' ? '' : AON };
+  }
+  if (GLYPH === '^') {
+    var LT = asciiwiretoken(ARGS, 0);
+    if (LT.value.length === 0) return { KIND: 'layout', GLYPH: GLYPH, ROW: ROW, GAP: { ABSENT: true } };
+    if (asciiwirelower(LT.value) === 'gap') {
+      var GN = asciiwiretoken(ARGS, LT.at);
+      if (asciisdigits(GN.value) !== true || !(Number(GN.value) > 0)) {
+        DIAG.ADD('WIRE_LAYOUT', 'the arrangement gap must be a positive number of px, got "' + GN.value + '"', ROW, 0);
+        return null;
+      }
+      var GTAIL = asciiwiretoken(ARGS, GN.at);
+      if (GTAIL.value.length > 0) {
+        DIAG.ADD('WIRE_LAYOUT', 'the layout pass states only an optional gap', ROW, 0);
+        return null;
+      }
+      return { KIND: 'layout', GLYPH: GLYPH, ROW: ROW, GAP: { ABSENT: false, VALUE: Number(GN.value) } };
+    }
+    if (asciisdigits(LT.value) === true && Number(LT.value) > 0) {
+      var DT = asciiwiretoken(ARGS, LT.at);
+      if (DT.value.length > 0) {
+        DIAG.ADD('WIRE_LAYOUT', 'the layout pass states only an optional gap', ROW, 0);
+        return null;
+      }
+      return { KIND: 'layout', GLYPH: GLYPH, ROW: ROW, GAP: { ABSENT: false, VALUE: Number(LT.value) } };
+    }
+    DIAG.ADD('WIRE_LAYOUT', 'the layout pass takes an optional gap in px, got "' + LT.value + '"', ROW, 0);
+    return null;
+  }
+  var THEME = asciiwiretoken(ARGS, 0);
+  var THELOWER = asciiwirelower(THEME.value);
+  if (asciiwirevalidname(THELOWER) !== true) {
+    DIAG.ADD('WIRE_STYLE', 'the style pass names an exported ruleset, got "' + THEME.value + '"', ROW, 0);
+    return null;
+  }
+  var THTAIL = asciiwiretoken(ARGS, THEME.at);
+  if (THTAIL.value.length > 0) {
+    DIAG.ADD('WIRE_STYLE', 'the style pass names one ruleset only', ROW, 0);
+    return null;
+  }
+  return { KIND: 'style', GLYPH: GLYPH, ROW: ROW, THEME: THELOWER };
+}
+
+function asciiwiretrimwall(TEXT) {
+  var OUT = asciiwiretrim(TEXT);
+  if (OUT.length === 0) return OUT;
+  if (ASCIIWALLFAMILIES.vertical.indexOf(OUT.charAt(OUT.length - 1)) !== -1) {
+    return asciiwiretrimwall(OUT.slice(0, OUT.length - 1));
+  }
+  return OUT;
+}
+
+function asciiwirecutwall(TEXT) {
+  var KEEP = TEXT.split(' ').reduce(function (ACC, WORD) {
+    if (ACC.STOP === true) return ACC;
+    if (WORD.length > 0 && ASCIIWALLFAMILIES.vertical.indexOf(WORD.charAt(0)) !== -1) {
+      return { LIST: ACC.LIST, STOP: true };
+    }
+    return { LIST: ACC.LIST.concat([WORD]), STOP: false };
+  }, { LIST: [], STOP: false });
+  return asciiwiretrimwall(KEEP.LIST.join(' '));
+}
+
+function asciiwireretired(TEXT) {
+  var HITS = [];
+  function probe(SEQ, MEANING) {
+    if (TEXT.indexOf(SEQ) === -1) return;
+    HITS.push('"' + SEQ + '" is not this language: ' + MEANING);
+  }
+  probe('-> ', 'writes route through a ) line naming an exported writer');
+  probe('<- ', 'calls wire through a ( line stating /route');
+  probe('#on ', 'behaviour opens from an @ portal and is bound by a ? reference');
+  probe('~style', 'the style pass is % ruleset');
+  probe('%layout', 'the layout pass is ^');
+  probe('@state', 'a watched variable is a portal: @ name variable every ms');
+  probe('+ button ', 'a button is its own [id] box stamped "button:Face');
+  probe('+ field ', 'a field is its own [id] box stamped "field:Placeholder');
+  probe('+ card ', 'a card is its own [id] box between walls');
+  probe('+ board ', 'the board is the section box itself');
+  probe('+ label ', 'a label is its own [id] box stamped "label:Text for=boxid');
+  probe('+ title ', 'a title is its own [id] box stamped "title:Heading level=2');
+  probe('+ text ', 'a text is its own [id] box stamped "text:Prose');
+  return HITS;
+}
+
+function asciiwiresplit(GRID, DIAG) {
+  var LINES = [];
+  function leadof(TEXT) {
+    function scan(I) {
+      if (I >= TEXT.length) return -1;
+      var CH = TEXT.charAt(I);
+      if (ASCIIWIREGLYPHS.indexOf(CH) !== -1) return I;
+      if (CH === ' ' || CH === '\t' || ASCIIWALLFAMILIES.vertical.indexOf(CH) !== -1) return scan(I + 1);
+      return -1;
+    }
+    return scan(0);
+  }
+  function blankfrom(TEXT, LEAD) {
+    return TEXT.split('').map(function (CH, I) {
+      if (I < LEAD) return CH;
+      return ASCIIWALLFAMILIES.vertical.indexOf(CH) !== -1 ? CH : ' ';
+    }).join('');
+  }
+  function walk(R) {
+    if (R >= GRID.HEIGHT) return [];
+    var TEXT = GRID.ROWS[R];
+    var LEAD = leadof(TEXT);
+    if (LEAD === -1) {
+      asciiwireretired(TEXT).forEach(function (HIT) {
+        DIAG.ADD('WIRE_VOCAB', 'row ' + (R + 1) + ': ' + HIT, R, 0);
+      });
+      return [TEXT].concat(walk(R + 1));
+    }
+    var GLYPH = TEXT.charAt(LEAD);
+    var REC = asciiwireparseargs(GLYPH, asciiwiretrimwall(TEXT.slice(LEAD + 1)), R, DIAG);
+    if (REC !== null) {
+      REC.COL = LEAD;
+      LINES.push(REC);
+    }
+    return [blankfrom(TEXT, LEAD)].concat(walk(R + 1));
+  }
+  var ROWS = walk(0);
+  var WIDTH = ROWS.reduce(function (BEST, LINE) { return LINE.length > BEST ? LINE.length : BEST; }, 0);
+  var PADDED = ROWS.map(function (LINE) {
+    var OUT = LINE;
+    function fill() {
+      if (OUT.length >= WIDTH) return OUT;
+      OUT = OUT + ' ';
+      return fill();
+    }
+    return fill();
+  });
+  return { GRID: { ROWS: PADDED, WIDTH: WIDTH, HEIGHT: PADDED.length }, LINES: LINES };
+}
+
+function asciiwirehulls(GRID) {
+  var TOKENS = asciitokens(GRID);
+  var KINDS = asciikindsof(GRID, TOKENS);
+  var MEASURES = asciimeasures(GRID);
+  asciihealwalls(GRID, KINDS, MEASURES);
+  var RULES = asciirules({});
+  var PART = asciipartition(GRID, KINDS, RULES);
+  var REGIONS = asciidepths(PART.REGIONS);
+  var CLOSED = REGIONS.filter(function (REGION) { return REGION.CLOSED === true; });
+  var BOXES = CLOSED.map(function (REGION) {
+    return {
+      INDEX: REGION.INDEX,
+      CELL: { TOP: REGION.TOP, BOTTOM: REGION.BOTTOM, LEFT: REGION.LEFT, RIGHT: REGION.RIGHT },
+      DEPTH: REGION.DEPTH, LABELS: [], WORDS: [], PARENT: -1, CHILDREN: [],
+      WIDTH: { ABSENT: true }, HEIGHT: { ABSENT: true }, LINES: []
+    };
+  });
+  var BYINDEX = {};
+  BOXES.forEach(function (B) { BYINDEX[B.INDEX] = B; });
+  TOKENS.forEach(function (TOKEN) {
+    var OWNER = BYINDEX[PART.REGIONOF[TOKEN.ROW + ':' + TOKEN.COL]];
+    if (OWNER === undefined) return;
+    if (TOKEN.BRACKETED === true) OWNER.LABELS.push(TOKEN);
+    else OWNER.WORDS.push(TOKEN);
+  });
+  var FRAME = asciiframe(GRID, KINDS);
+  var ORPHANS = [];
+  var OWNED = [];
+  if (FRAME !== null && MEASURES.length > 0) {
+    var CHOSEN = asciitheory(asciiproposals(MEASURES, asciifactsof(GRID, FRAME, MEASURES), FRAME, CLOSED));
+    OWNED = asciicommitreadings(CHOSEN, MEASURES).OWNED;
+    ORPHANS = CHOSEN.CHOSEN.filter(function (C) { return C.READING === 'unbound'; })
+      .map(function (C) { return C.M; });
+  }
+  OWNED.forEach(function (ENTRY) {
+    var M = ENTRY.MEASURE;
+    var O = ENTRY.OWNER;
+    var HIT = BOXES.filter(function (B) {
+      var C = B.CELL;
+      return C.TOP === O.TOP && C.BOTTOM === O.BOTTOM && C.LEFT === O.LEFT && C.RIGHT === O.RIGHT;
+    })[0];
+    if (HIT === undefined) return;
+    if (M.AXIS === 'width' && HIT.WIDTH.ABSENT === true) HIT.WIDTH = { ABSENT: false, VALUE: M.VALUE, UNIT: M.UNIT };
+    if (M.AXIS === 'height' && HIT.HEIGHT.ABSENT === true) HIT.HEIGHT = { ABSENT: false, VALUE: M.VALUE, UNIT: M.UNIT };
+  });
+  function insideof(A, B) {
+    return B.CELL.TOP > A.CELL.TOP && B.CELL.BOTTOM < A.CELL.BOTTOM &&
+      B.CELL.LEFT > A.CELL.LEFT && B.CELL.RIGHT < A.CELL.RIGHT;
+  }
+  function areaof(B) {
+    return (B.CELL.BOTTOM - B.CELL.TOP) * (B.CELL.RIGHT - B.CELL.LEFT);
+  }
+  BOXES.forEach(function (B) {
+    var BEST = null;
+    BOXES.forEach(function (A) {
+      if (A === B || insideof(A, B) !== true) return;
+      if (BEST === null || areaof(A) < areaof(BEST)) BEST = A;
+    });
+    B.PARENT = BEST === null ? -1 : BEST.INDEX;
+  });
+  BOXES.forEach(function (B) {
+    if (B.PARENT !== -1) BYINDEX[B.PARENT].CHILDREN.push(B.INDEX);
+  });
+  BOXES.forEach(function (B) {
+    B.CHILDREN = B.CHILDREN.map(function (I) { return BYINDEX[I]; }).sort(function (X, Y) {
+      if (X.CELL.TOP !== Y.CELL.TOP) return X.CELL.TOP - Y.CELL.TOP;
+      return X.CELL.LEFT - Y.CELL.LEFT;
+    }).map(function (C) { return C.INDEX; });
+  });
+  function boxat(ROW, COL) { return BYINDEX[PART.REGIONOF[ROW + ':' + COL]]; }
+  return { GRID: GRID, PART: PART, BOXES: BOXES, BYINDEX: BYINDEX, boxat: boxat,
+    insideof: insideof, ORPHANS: ORPHANS };
+}
+
+function asciiwirebind(SHEET, LINES, DIAG) {
+  SHEET.ORPHANS.forEach(function (M) {
+    DIAG.ADD('WIRE_MEASURE', 'the measure ' + M.VALUE + (M.UNIT === 'px' ? 'px' : '%') + ' on the ' + M.AXIS
+      + ' has no consistent reading after the last row: it binds no wall, band or box', M.ROW, M.COL);
+  });
+  var BYID = {};
+  SHEET.BOXES.forEach(function (B) {
+    B.ID = '';
+    B.STAMP = { ABSENT: true };
+    if (B.LABELS.length !== 1) {
+      DIAG.ADD('WIRE_ID', 'the box at row ' + (B.CELL.TOP + 1) + ' carries ' + B.LABELS.length
+        + ' bracketed ids: every closed box is exactly one object named [id]', B.CELL.TOP, B.CELL.LEFT);
+      return;
+    }
+    var ID = asciiwirelower(asciiwiretrim(B.LABELS[0].TEXT));
+    if (asciiwirevalidname(ID) !== true) {
+      DIAG.ADD('WIRE_ID', 'the id "' + B.LABELS[0].TEXT + '" must be lowercase letters and digits',
+        B.LABELS[0].ROW, B.LABELS[0].COL);
+      return;
+    }
+    if (BYID[ID] !== undefined) {
+      DIAG.ADD('WIRE_DUP', 'the id "' + ID + '" names two boxes: a sheet draws an object once',
+        B.LABELS[0].ROW, B.LABELS[0].COL);
+      return;
+    }
+    BYID[ID] = B;
+    B.ID = ID;
+  });
+  function rootof(B) {
+    var WALK = B;
+    function up() {
+      if (WALK.PARENT === -1) return WALK;
+      WALK = SHEET.BYINDEX[WALK.PARENT];
+      return up();
+    }
+    return up();
+  }
+  SHEET.BOXES.forEach(function (B) {
+    B.ROOT = rootof(B);
+    B.KIDS = B.CHILDREN.map(function (I) { return SHEET.BYINDEX[I]; })
+      .filter(function (C) { return C.ID.length > 0; })
+      .map(function (C) { return C.ID; });
+    B.LINES = B.LINES.slice().sort(function (X, Y) { return X.ROW - Y.ROW; });
+  });
+  LINES.forEach(function (REC) {
+    var HOST = SHEET.boxat(REC.ROW, REC.COL);
+    if (HOST === undefined) {
+      DIAG.ADD('WIRE_ORPHAN', 'the ' + REC.GLYPH + ' directive on row ' + (REC.ROW + 1)
+        + ' sits inside no closed box: walls establish the level a directive belongs to', REC.ROW, REC.COL);
+      return;
+    }
+    REC.HOST = HOST;
+    HOST.LINES.push(REC);
+  });
+  var PORTALS = {};
+  SHEET.BOXES.forEach(function (B) {
+    if (B.PARENT === -1 && B.ID.length > 0) PORTALS[B.ID] = {};
+  });
+  SHEET.BOXES.forEach(function (B) {
+    if (B.ID.length === 0) return;
+    B.LINES.forEach(function (REC) {
+      if (REC.KIND !== 'stamp') return;
+      if (B.PARENT === -1) {
+        DIAG.ADD('WIRE_STAMP', 'the section box "' + B.ID + '" is the board: stamps belong inside it', REC.ROW, REC.COL);
+        return;
+      }
+      if (B.STAMP.ABSENT !== true) {
+        DIAG.ADD('WIRE_STAMP', 'the box "' + B.ID + '" is stamped twice', REC.ROW, REC.COL);
+        return;
+      }
+      if (B.KIDS.length > 0) {
+        DIAG.ADD('WIRE_STAMP', 'the box "' + B.ID + '" is stamped "' + REC.ELEMENT + '" yet holds boxes: a stamp makes a leaf, only cards hold objects', REC.ROW, REC.COL);
+        return;
+      }
+      if (ASCIIWIRETEXTKINDS.indexOf(REC.ELEMENT) !== -1 && REC.TEXT.length === 0) {
+        DIAG.ADD('WIRE_STAMP', 'the stamped "' + REC.ELEMENT + '" box "' + B.ID + '" states no face text', REC.ROW, REC.COL);
+      }
+      if (REC.ELEMENT === 'label' && REC.ATTRS.for === undefined) {
+        DIAG.ADD('WIRE_STAMP', 'the stamped "label" box "' + B.ID + '" must state for=boxid', REC.ROW, REC.COL);
+      }
+      if (REC.ELEMENT === 'select' && REC.ATTRS.options === undefined) {
+        DIAG.ADD('WIRE_STAMP', 'the stamped "select" box "' + B.ID + '" must state options=chainname', REC.ROW, REC.COL);
+      }
+      B.STAMP = REC;
+    });
+  });
+  SHEET.BOXES.forEach(function (B) {
+    if (B.ID.length === 0) return;
+    B.LINES.forEach(function (REC) {
+      if (REC.KIND === 'portal') {
+        var MAP = PORTALS[B.ROOT.ID];
+        if (MAP === undefined) return;
+        if (MAP[REC.NAME] !== undefined) {
+          DIAG.ADD('WIRE_PORTAL', 'the portal "' + REC.NAME + '" is established twice in section "' + B.ROOT.ID + '"', REC.ROW, REC.COL);
+          return;
+        }
+        if (REC.FORM === 'element') {
+          if (B.PARENT === -1) {
+            DIAG.ADD('WIRE_PORTAL', 'the portal "' + REC.NAME + '" cannot open on the section box itself', REC.ROW, REC.COL);
+            return;
+          }
+          if (B.STAMP.ABSENT === true) {
+            DIAG.ADD('WIRE_PORTAL', 'the portal "' + REC.NAME + '" opens on events of the card "' + B.ID + '": events belong to stamped elements', REC.ROW, REC.COL);
+          }
+          if ((REC.EVENT === 'input' || REC.EVENT === 'change')
+              && (B.STAMP.ABSENT === true || (B.STAMP.ELEMENT !== 'field' && B.STAMP.ELEMENT !== 'select'))) {
+            DIAG.ADD('WIRE_PORTAL', 'the portal "' + REC.NAME + '" opens on "' + REC.EVENT + '" which only a field or select fires', REC.ROW, REC.COL);
+          }
+        }
+        MAP[REC.NAME] = { BOXID: B.ID, REC: REC };
+      }
+    });
+  });
+  SHEET.BOXES.forEach(function (B) {
+    if (B.ID.length === 0) return;
+    B.LINES.forEach(function (REC) {
+      if (REC.KIND === 'stamp' || REC.KIND === 'portal' || REC.KIND === 'reference') return;
+      asciiwiretypecheck(REC, DIAG);
+    });
+  });
+  SHEET.BOXES.forEach(function (B) {
+    if (B.STAMP.ABSENT !== true && B.STAMP.ATTRS.for !== undefined) {
+      var FORTARGET = BYID[asciiwirelower(B.STAMP.ATTRS.for)];
+      if (FORTARGET === undefined) {
+        DIAG.ADD('WIRE_STAMP', 'the label "' + B.ID + '" points for=' + B.STAMP.ATTRS.for + ' which no box names', B.STAMP.ROW, B.STAMP.COL);
+      } else if (FORTARGET.STAMP.ABSENT === true || (FORTARGET.STAMP.ELEMENT !== 'field' && FORTARGET.STAMP.ELEMENT !== 'select')) {
+        DIAG.ADD('WIRE_STAMP', 'the label "' + B.ID + '" must point for a field or select box', B.STAMP.ROW, B.STAMP.COL);
+      } else if (FORTARGET.ROOT !== B.ROOT) {
+        DIAG.ADD('WIRE_STAMP', 'the label "' + B.ID + '" points outside its section', B.STAMP.ROW, B.STAMP.COL);
+      }
+    }
+  });
+  var SECTIONS = SHEET.BOXES.filter(function (B) {
+    return B.PARENT === -1;
+  }).sort(function (X, Y) {
+    if (X.CELL.TOP !== Y.CELL.TOP) return X.CELL.TOP - Y.CELL.TOP;
+    return X.CELL.LEFT - Y.CELL.LEFT;
+  });
+  function subtree(B, ACC) {
+    ACC.push(B);
+    B.CHILDREN.forEach(function (CI) { subtree(SHEET.BYINDEX[CI], ACC); });
+    return ACC;
+  }
+  SECTIONS.forEach(function (SECTION) {
+    if (SECTION.ID.length === 0) return;
+    var MAP = PORTALS[SECTION.ID];
+    var GATE = 'boot';
+    subtree(SECTION, [])
+      .reduce(function (ACC, B) {
+        return ACC.concat(B.LINES.filter(function (REC) {
+          return REC.KIND !== 'stamp' && REC.KIND !== 'portal';
+        }));
+      }, [])
+      .sort(function (X, Y) { return X.ROW - Y.ROW || X.COL - Y.COL; })
+      .forEach(function (REC) {
+        if (REC.KIND === 'reference') {
+          if (MAP[REC.NAME] === undefined) {
+            DIAG.ADD('WIRE_PORTAL', 'row ' + (REC.ROW + 1) + ' references the portal "' + REC.NAME
+              + '" which no box in section "' + SECTION.ID + '" establishes', REC.ROW, REC.COL);
+            return;
+          }
+          GATE = REC.NAME;
+          return;
+        }
+        REC.GATE = GATE;
+        if (REC.KIND === 'layout' || REC.KIND === 'style') {
+          if (REC.HOST !== SECTION) {
+            DIAG.ADD('WIRE_LEVEL', 'the ' + REC.KIND
+              + ' pass belongs to the section box, not inside "' + REC.HOST.ID + '"', REC.ROW, REC.COL);
+          }
+          return;
+        }
+        if (REC.KIND === 'write' || REC.KIND === 'attach') {
+          var TARGETID = REC.ON.length > 0 ? REC.ON : REC.HOST.ID;
+          var TARGET = BYID[TARGETID];
+          if (TARGET === undefined) {
+            DIAG.ADD('WIRE_TARGET', 'the ' + REC.GLYPH + ' wire on row ' + (REC.ROW + 1) + ' places into "'
+              + TARGETID + '" which no box names', REC.ROW, REC.COL);
+          } else if (TARGET.ROOT !== SECTION) {
+            DIAG.ADD('WIRE_TARGET', 'the wire on row ' + (REC.ROW + 1) + ' places into another section', REC.ROW, REC.COL);
+          } else if (TARGET.PARENT !== -1 && TARGET.STAMP.ABSENT !== true) {
+            DIAG.ADD('WIRE_TARGET', 'the wire on row ' + (REC.ROW + 1) + ' places into the stamped leaf "'
+              + TARGET.ID + '": objects enter cards and the board, not faces', REC.ROW, REC.COL);
+          }
+        }
+      });
+  });
+  SECTIONS.forEach(function (SECTION) {
+    if (SECTION.ID.length === 0) return;
+    var MAP = PORTALS[SECTION.ID];
+    var USED = {};
+    function marklines(B) {
+      B.LINES.forEach(function (REC) { if (REC.KIND === 'reference') USED[REC.NAME] = true; });
+      B.CHILDREN.forEach(function (CI) { marklines(SHEET.BYINDEX[CI]); });
+    }
+    marklines(SECTION);
+    Object.keys(MAP).forEach(function (NAME) {
+      if (USED[NAME] !== true) {
+        DIAG.ADD('WIRE_PORTAL', 'the portal "' + NAME + '" is established and never referenced: behaviour needs its ? marker',
+          MAP[NAME].REC.ROW, MAP[NAME].REC.COL);
+      }
+    });
+  });
+  var NAMED = SECTIONS.filter(function (B) { return B.ID.length > 0; });
+  if (NAMED.length === 0) {
+    DIAG.ADD('WIRE_SHEET', 'the diagram closes no named section box: a wire sheet draws at least one [id] between walls', 0, 0);
+  }
+  SHEET.BOXES.filter(function (B) { return B.ID.length > 0; }).forEach(function (B) {
+    var TYPED = { ID: B.ID, PARENT: B.PARENT, DEPTH: B.DEPTH, KIDS: B.KIDS,
+      WIDTH: B.WIDTH, HEIGHT: B.HEIGHT, LINES: B.LINES };
+    try {
+      asciivalidate('wirebox', TYPED);
+    } catch (E) {
+      DIAG.ADD('WIRE_BOX', 'the box "' + B.ID + '" is not a well-typed section member: ' + E.message,
+        B.CELL.TOP, B.CELL.LEFT);
+    }
+  });
+  return { BYID: BYID, BYINDEX: SHEET.BYINDEX, BOXES: SHEET.BOXES,
+    SECTIONS: NAMED.map(function (B) { return B.ID; }), PORTALS: PORTALS };
+}
+
+function asciiwireenvelope(NAME) {
+  var OUT = {};
+  OUT[NAME] = 'object';
+  OUT[NAME + 'id'] = 'string';
+  OUT[NAME + 'html'] = 'string';
+  return OUT;
+}
+
+function asciiwireonly(NAME, TYPE) {
+  var OUT = {};
+  OUT[NAME] = TYPE;
+  return OUT;
+}
+
+function asciiwirerefobjname(REFD) {
+  var NAME = (REFD.command && REFD.command.properties && typeof REFD.command.properties.objectname === 'string')
+    ? REFD.command.properties.objectname
+    : (typeof REFD.objectname === 'string' ? REFD.objectname : '');
+  return NAME;
+}
+
+function asciiwirematchref(REFD, REC) {
+  var REFIN = (Array.isArray(REFD.inputs) ? REFD.inputs : []).map(asciiwirelower);
+  var REFOUT = Object.keys(REFD.outputs || {}).map(asciiwirelower);
+  var MISSINGIN = REC.INPUTS.filter(function (N) { return REFIN.indexOf(N) === -1; })
+    .map(function (N) { return 'input ' + N; });
+  var MISSINGOUT = REC.OUTPUTS.filter(function (N) { return REFOUT.indexOf(N) === -1; })
+    .map(function (N) { return 'output ' + N; });
+  return { MISSING: MISSINGIN.concat(MISSINGOUT), FOUNDIN: REFIN, FOUNDOUT: REFOUT };
+}
+
+function asciiwiretypecheck(REC, DIAG) {
+  if (REC.KIND === 'call') {
+    if (asciitype('route', REC.ROUTE) !== true) {
+      DIAG.ADD('WIRE_TYPE', 'row ' + (REC.ROW + 1) + ' states a call to "' + REC.ROUTE
+        + '": a route is /path, owned by the spec= input', REC.ROW, REC.COL);
+    }
+    if (asciitype('method', asciiwirelower(REC.METHOD)) !== true) {
+      DIAG.ADD('WIRE_TYPE', 'row ' + (REC.ROW + 1) + ' calls with method "' + REC.METHOD
+        + '": the language knows ' + ASCIIWIREMETHODS.join(', '), REC.ROW, REC.COL);
+    }
+    return;
+  }
+  if (REC.KIND === 'portal' && REC.FORM === 'element' && asciitype('event', REC.EVENT) !== true) {
+    DIAG.ADD('WIRE_TYPE', 'the portal "' + REC.NAME + '" opens on "' + REC.EVENT
+      + '": elements fire ' + ASCIIWIRETRIGGERS.join(', '), REC.ROW, REC.COL);
+  }
+  if (REC.KIND === 'stamp' && asciitype('elementkind', REC.ELEMENT) !== true) {
+    DIAG.ADD('WIRE_TYPE', 'the box at row ' + (REC.ROW + 1) + ' stamps "' + REC.ELEMENT
+      + '": the sheet draws ' + ASCIIWIREELEMENTS.join(', '), REC.ROW, REC.COL);
+  }
+  function refword(REC) {
+    if (REC.FOUND === undefined || REC.FOUND === REC.NAME) return '"' + REC.NAME + '"';
+    return '"' + REC.NAME + '" (the sheet writes "' + REC.FOUND + '" but exports are lowercase)';
+  }
+  if (REC.KIND === 'write') {
+    var WREF = getref(REC.NAME);
+    if (!WREF || WREF.element !== 'BLOCK') {
+      DIAG.ADD('WIRE_REF', 'row ' + (REC.ROW + 1) + ' routes through ' + refword(REC)
+        + ' but no block is exported under that name: registerref it before the wire block compiles',
+        REC.ROW, REC.COL);
+      return;
+    }
+    if (WREF.type !== 'writer') {
+      DIAG.ADD('WIRE_REF', 'row ' + (REC.ROW + 1) + ' routes through ' + refword(REC)
+        + ': ) needs a writer block, the export is a ' + String(WREF.type) + ' block', REC.ROW, REC.COL);
+      return;
+    }
+    REC.OBJNAME = asciiwirerefobjname(WREF);
+    if (REC.OBJNAME.length === 0) {
+      DIAG.ADD('WIRE_REF', 'the writer "' + REC.NAME + '" publishes no objectname: wire places only objects '
+        + 'a block declares as an output', REC.ROW, REC.COL);
+    }
+    return;
+  }
+  if (REC.KIND === 'fn') {
+    var REFD = getref(REC.NAME);
+    if (!REFD || REFD.element !== 'BLOCK') {
+      DIAG.ADD('WIRE_REF', 'row ' + (REC.ROW + 1) + ' invokes ' + refword(REC)
+        + ' but no block is exported under that name: registerref it before the wire block compiles',
+        REC.ROW, REC.COL);
+      return;
+    }
+    if (REFD.type !== 'fn') {
+      DIAG.ADD('WIRE_REF', 'row ' + (REC.ROW + 1) + ' invokes ' + refword(REC)
+        + ': $ needs an fn block, the export is a ' + String(REFD.type) + ' block', REC.ROW, REC.COL);
+      return;
+    }
+    var CHECK = asciiwirematchref(REFD, REC);
+    if (CHECK.MISSING.length > 0) {
+      DIAG.ADD('WIRE_INTERFACE', 'row ' + (REC.ROW + 1) + ' tokens for "' + REC.NAME + '" miss the exported '
+        + 'block: ' + CHECK.MISSING.join(', ') + ' (block inputs ' + (CHECK.FOUNDIN.join(', ') || 'none')
+        + ', outputs ' + (CHECK.FOUNDOUT.join(', ') || 'none') + ')', REC.ROW, REC.COL);
+    }
+    return;
+  }
+  if (REC.KIND === 'attach') {
+    var AREF = getref(REC.NAME);
+    if (!AREF || AREF.element !== 'BLOCK') {
+      DIAG.ADD('WIRE_REF', 'row ' + (REC.ROW + 1) + ' attaches ' + refword(REC)
+        + ' but no block is exported under that name: registerref it before the wire block compiles',
+        REC.ROW, REC.COL);
+      return;
+    }
+    REC.OBJNAME = asciiwirerefobjname(AREF);
+    if (REC.OBJNAME.length === 0) {
+      DIAG.ADD('WIRE_REF', 'the ' + String(AREF.type) + ' block "' + REC.NAME
+        + '" publishes no objectname: attach places only objects a block declares as an output',
+        REC.ROW, REC.COL);
+    }
+  }
+}
+
+function asciiwireroutefields(SPEC, REC, SECTIONID) {
+  var WHERE = 'section "' + SECTIONID + '" wires ' + REC.GLYPH + ' ' + REC.ROUTE + ' on row ' + (REC.ROW + 1);
+  if (!SPEC || typeof SPEC !== 'object' || !SPEC.paths || typeof SPEC.paths !== 'object') {
+    throw asciifail('WIRE_SPEC', WHERE + ': routes are typed by the api document and the wire block carries '
+      + 'no spec= input (spec: the name of a chain value holding the openapi record)');
+  }
+  var PATHSPEC = SPEC.paths[REC.ROUTE];
+  if (!PATHSPEC || typeof PATHSPEC !== 'object') {
+    var KNOWN = Object.keys(SPEC.paths).slice(0, 8).join(', ');
+    throw asciifail('WIRE_SPEC', WHERE + ': the spec declares no path "' + REC.ROUTE + '"; it knows '
+      + KNOWN + (Object.keys(SPEC.paths).length > 8 ? ', ...' : ''));
+  }
+  var OPSPEC = PATHSPEC[asciiwirelower(REC.METHOD)];
+  if (!OPSPEC || typeof OPSPEC !== 'object') {
+    throw asciifail('WIRE_SPEC', WHERE + ': the path declares no ' + asciiwirelower(REC.METHOD)
+      + ' operation; it offers ' + Object.keys(PATHSPEC).join(', '));
+  }
+  function props(NODE) {
+    if (!NODE || typeof NODE !== 'object' || !NODE.schema || !NODE.schema.properties ||
+        typeof NODE.schema.properties !== 'object') return [];
+    return Object.keys(NODE.schema.properties).map(asciiwirelower).filter(function (F) {
+      return asciiwirevalidname(F) === true;
+    });
+  }
+  var REQUEST = [];
+  var PARAMS = Array.isArray(OPSPEC.parameters) ? OPSPEC.parameters : [];
+  PARAMS.forEach(function (P) {
+    if (P && typeof P.name === 'string' &&
+        (P.in === 'query' || P.in === 'path' || P.in === 'formData' || P.in === 'body')) {
+      var FIELD = asciiwirelower(P.name);
+      if (asciiwirevalidname(FIELD) === true && REQUEST.indexOf(FIELD) === -1) REQUEST.push(FIELD);
+    }
+  });
+  if (OPSPEC.requestBody && OPSPEC.requestBody.content) {
+    props(OPSPEC.requestBody.content['application/json']).forEach(function (F) {
+      if (REQUEST.indexOf(F) === -1) REQUEST.push(F);
+    });
+  }
+  var RESPONSES = OPSPEC.responses && typeof OPSPEC.responses === 'object' ? OPSPEC.responses : {};
+  var KEY = RESPONSES['200'] !== undefined ? '200' : (RESPONSES.default !== undefined ? 'default' : '');
+  var RESPONSE = KEY.length === 0 ? [] : props((RESPONSES[KEY] || {}).content
+    ? RESPONSES[KEY].content['application/json'] : null);
+  return { REQUEST: REQUEST, RESPONSE: RESPONSE };
+}
+
+function asciiwiregenerate(COMMIT, SECTIONID, SPEC) {
+  var ROOT = COMMIT.BYID[SECTIONID];
+  var BOARD = SECTIONID + 'board';
+  var BLOCKS = [];
+  function objname(ID) { return ID === SECTIONID ? BOARD : ID + 'object'; }
+  function placevalues(B) {
+    var PLACE = {};
+    if (B.WIDTH.ABSENT !== true) PLACE.width = B.WIDTH.UNIT === 'percent' ? String(B.WIDTH.VALUE) + '%' : B.WIDTH.VALUE;
+    if (B.HEIGHT.ABSENT !== true) PLACE.height = B.HEIGHT.UNIT === 'percent' ? String(B.HEIGHT.VALUE) + '%' : B.HEIGHT.VALUE;
+    return PLACE;
+  }
+  function buildbox(B) {
+    var PROPS = { objectname: objname(B.ID), id: B.ID };
+    var INPUTS = [];
+    var TYPE = 'makecard';
+    if (B.PARENT === -1) TYPE = 'board';
+    if (B.PARENT !== -1 && B.STAMP.ABSENT !== true) {
+      var STAMP = B.STAMP;
+      TYPE = ASCIIWIREBLOCKS[STAMP.ELEMENT];
+      if (STAMP.TEXT.length > 0) PROPS.text = STAMP.TEXT;
+      Object.keys(STAMP.ATTRS).forEach(function (KEY) {
+        if (KEY === 'for') {
+          PROPS.for = objname(asciiwirelower(STAMP.ATTRS.for));
+          INPUTS.push(PROPS.for);
+        } else if (KEY === 'options') {
+          PROPS.options = STAMP.ATTRS.options;
+          INPUTS.push(STAMP.ATTRS.options);
+        } else PROPS[KEY] = STAMP.ATTRS[KEY];
+      });
+    }
+    var PLACE = placevalues(B);
+    if (Object.keys(PLACE).length > 0) PROPS.place = PLACE;
+    BLOCKS.push(makeblock(B.ID + 'build', TYPE, null, {
+      command: { properties: PROPS }, inputs: INPUTS, outputs: asciiwireenvelope(objname(B.ID))
+    }));
+    B.CHILDREN.forEach(function (CI) { buildbox(COMMIT.BYINDEX[CI]); });
+  }
+  function placebox(B) {
+    B.CHILDREN.forEach(function (CI) { placebox(COMMIT.BYINDEX[CI]); });
+    var NAMES = B.KIDS.map(function (ID) { return objname(ID); });
+    if (NAMES.length === 0) return;
+    var LISTOUT = B.ID + 'children';
+    BLOCKS.push(makeblock(B.ID + 'gather', 'asciigather', null, {
+      items: NAMES, objectname: LISTOUT, inputs: NAMES, outputs: asciiwireonly(LISTOUT, 'array')
+    }));
+    BLOCKS.push(makeblock(B.ID + 'attach', 'insertelement', null, {
+      command: { properties: { objectname: B.ID + 'insert', target: objname(B.ID), elements: LISTOUT } },
+      inputs: [objname(B.ID), LISTOUT], outputs: asciiwireonly(B.ID + 'insert', 'object')
+    }));
+  }
+  buildbox(ROOT);
+  placebox(ROOT);
+  var LINESET = [];
+  function collectlines(B) {
+    B.LINES.forEach(function (REC) { LINESET.push(REC); });
+    B.CHILDREN.forEach(function (CI) { collectlines(COMMIT.BYINDEX[CI]); });
+  }
+  collectlines(ROOT);
+  LINESET = LINESET.filter(function (REC) { return REC.GATE !== undefined; })
+    .sort(function (X, Y) { return X.ROW - Y.ROW; });
+  function emitcall(REC, GROUP) {
+    var FIELDS = asciiwireroutefields(SPEC, REC, SECTIONID);
+    var RESP = FIELDS.RESPONSE;
+    var MAPIN = {};
+    FIELDS.REQUEST.forEach(function (F) { MAPIN[F] = { from: F }; });
+    var MAPOUT = {};
+    RESP.forEach(function (F) { MAPOUT[F] = { from: F }; });
+    var OUTMAP = {};
+    var WHERE = 'section "' + SECTIONID + '" calls ' + REC.ROUTE + ' on row ' + (REC.ROW + 1);
+    if (REC.AS.length > 0) {
+      if (RESP.length > 0) {
+        throw asciifail('WIRE_SPEC', WHERE + ': the response already names ' + RESP.join(', ')
+          + ' — "as" carries a fieldless response');
+      }
+      OUTMAP[REC.AS] = 'any';
+    } else if (RESP.length === 0) {
+      throw asciifail('WIRE_SPEC', WHERE + ': the response declares no fields — state "as <name>" to carry the whole result');
+    } else {
+      RESP.forEach(function (F) { OUTMAP[F] = 'any'; });
+    }
+    GROUP.push(makeblock((REC.AS.length > 0 ? REC.AS : RESP[0]) + 'call' + REC.ROW, 'api', null, {
+      route: REC.ROUTE, method: REC.METHOD,
+      mapping: { payload: MAPIN, response: MAPOUT },
+      inputs: FIELDS.REQUEST.slice(), outputs: OUTMAP, allowundefinedinputs: true
+    }));
+    return { fields: REC.AS.length > 0 ? [REC.AS] : RESP };
+  }
+  function emitplace(REC, GROUP, WOBJ, VERB) {
+    var TARGET = REC.ON.length > 0 ? COMMIT.BYID[REC.ON] : REC.HOST;
+    var LISTOUT = REC.NAME + VERB + REC.ROW + 'list';
+    GROUP.push(makeblock(REC.NAME + VERB + REC.ROW, 'asciigather', null, {
+      items: [WOBJ], objectname: LISTOUT, inputs: [WOBJ], outputs: asciiwireonly(LISTOUT, 'array')
+    }));
+    GROUP.push(makeblock(REC.NAME + VERB + REC.ROW + 'put', 'insertelement', null, {
+      command: { properties: { objectname: LISTOUT + 'inserted', target: objname(TARGET.ID), elements: LISTOUT } },
+      inputs: [objname(TARGET.ID), LISTOUT], outputs: asciiwireonly(LISTOUT + 'inserted', 'object')
+    }));
+  }
+  function emitwrite(REC, GROUP, STATE) {
+    var SOURCE = REC.FROM.length > 0 ? REC.FROM : (STATE.last === null ? [] : STATE.last.fields);
+    GROUP.push(makeblockref(REC.NAME + 'run' + REC.ROW, REC.NAME, { inputs: SOURCE, allowundefinedinputs: true }));
+    emitplace(REC, GROUP, REC.OBJNAME, 'write');
+  }
+  function emitattach(REC, GROUP) {
+    GROUP.push(makeblockref(REC.NAME + 'add' + REC.ROW, REC.NAME));
+    emitplace(REC, GROUP, REC.OBJNAME, 'attach');
+  }
+  function emitfn(REC, GROUP) {
+    GROUP.push(makeblockref(REC.NAME + 'use' + REC.ROW, REC.NAME));
+  }
+  function emitrec(REC, GROUP, STATE) {
+    if (REC.KIND === 'call') { STATE.last = emitcall(REC, GROUP); return; }
+    if (REC.KIND === 'write') { emitwrite(REC, GROUP, STATE); return; }
+    if (REC.KIND === 'attach') { emitattach(REC, GROUP); return; }
+    if (REC.KIND === 'fn') { emitfn(REC, GROUP); return; }
+  }
+  var STATE = { last: null };
+  LINESET.filter(function (REC) { return REC.GATE === 'boot'; }).forEach(function (REC) {
+    emitrec(REC, BLOCKS, STATE);
+  });
+  var POLISH = [];
+  LINESET.filter(function (REC) { return REC.KIND === 'layout'; }).forEach(function (REC) {
+    var PROPS = { id: SECTIONID, arrange: true };
+    if (REC.GAP.ABSENT !== true) PROPS.gap = REC.GAP.VALUE;
+    POLISH.push(makeblock(SECTIONID + 'order', 'domquery', null, {
+      command: { COMMAND: 'panelayout', properties: PROPS },
+      inputs: [], outputs: asciiwireonly(SECTIONID + 'arranged', 'object')
+    }));
+  });
+  LINESET.filter(function (REC) { return REC.KIND === 'style'; }).forEach(function (REC) {
+    POLISH.push(makeblock(SECTIONID + 'palette', 'domquery', null, {
+      command: { COMMAND: 'palettegenerate', properties: { id: SECTIONID, ruleset: REC.THEME } },
+      inputs: [REC.THEME], outputs: asciiwireonly(SECTIONID + 'tuned', 'object')
+    }));
+  });
+  var STAGE = makestage(SECTIONID, { command: 'BOOT' }, {});
+  BLOCKS.forEach(function (BLK) { STAGE = appendblock(STAGE, BLK); });
+  registerref(SECTIONID, STAGE);
+  var POLISHID = SECTIONID + 'polish';
+  if (POLISH.length > 0) {
+    var PSTAGE = makestage(POLISHID, { command: 'BOOT' }, {});
+    POLISH.forEach(function (BLK) { PSTAGE = appendblock(PSTAGE, BLK); });
+    registerref(POLISHID, PSTAGE);
+  }
+  var PORTALMAP = COMMIT.PORTALS[SECTIONID] || {};
+  var PORTALRUNS = Object.keys(PORTALMAP).filter(function (NAME) {
+    return LINESET.some(function (REC) { return REC.GATE === NAME; });
+  }).sort();
+  PORTALRUNS.forEach(function (NAME) {
+    var DEF = PORTALMAP[NAME];
+    var CONTROL = DEF.REC.FORM === 'element'
+      ? { command: 'EVENT', sourceid: DEF.BOXID, event: DEF.REC.EVENT }
+      : { command: 'VARIABLE', variable: DEF.REC.VARIABLE, interval: DEF.REC.INTERVAL };
+    var GROUP = [];
+    var PSTATE = { last: null };
+    LINESET.filter(function (REC) { return REC.GATE === NAME; }).forEach(function (REC) {
+      emitrec(REC, GROUP, PSTATE);
+    });
+    var PSTAGE = makestage(SECTIONID + NAME + 'run', CONTROL, {});
+    GROUP.forEach(function (BLK) { PSTAGE = appendblock(PSTAGE, BLK); });
+    registerref(SECTIONID + NAME + 'run', PSTAGE);
+  });
+  return { section: SECTIONID, board: BOARD, polish: POLISHID, haspolish: POLISH.length > 0,
+    portals: PORTALRUNS.map(function (N) { return SECTIONID + N + 'run'; }) };
+}
+
+function asciiwireplan(TEXT) {
+  if (typeof TEXT !== 'string' || TEXT.length === 0) {
+    throw asciifail('WIRE_SHEET', 'a wire diagram is a literal drawing of rows');
+  }
+  var GRID = asciigrid(TEXT);
+  var DIAG = asciidiags();
+  var SPLIT = asciiwiresplit(GRID, DIAG);
+  var SHEET;
+  try {
+    SHEET = asciiwirehulls(SPLIT.GRID);
+  } catch (E) {
+    DIAG.ADD('WIRE_READ', E && E.message ? E.message : String(E), 0, 0);
+    DIAG.THROWIFANY();
+    throw E;
+  }
+  var COMMIT = asciiwirebind(SHEET, SPLIT.LINES, DIAG);
+  DIAG.THROWIFANY();
+  return COMMIT;
+}
+
+function compileasciigatherblock(MERGED, ID, SIG) {
+  var ITEMS = Array.isArray(MERGED.items) ? MERGED.items : [];
+  var OUTNAME = typeof MERGED.objectname === 'string' && MERGED.objectname.length > 0
+    ? MERGED.objectname : (String(ID) + 'list');
+  if (ITEMS.length === 0) {
+    throw asciifail('GATHER_EMPTY', 'gather block "' + String(ID) + '" must name items');
+  }
+  if (ITEMS.some(function (N) { return typeof N !== 'string' || N.length === 0; })) {
+    throw asciifail('GATHER_ITEM', 'gather block "' + String(ID) + '" names every item as a chain value');
+  }
+  if (!Object.prototype.hasOwnProperty.call(SIG.outputs || {}, OUTNAME)) {
+    throw asciifail('GATHER_OUTPUT', 'gather block "' + String(ID) + '" must declare ' + OUTNAME
+      + ' as an output: the collected list has to reach the chain');
+  }
+  return function (env) {
+    var LIST = ITEMS.map(function (ITEM) { return compilepathaccessor(ITEM)(env); })
+      .filter(function (VALUE) { return VALUE !== undefined && VALUE !== null; });
+    var OUT = {};
+    OUT[OUTNAME] = LIST;
+    return OUT;
+  };
+}
+
+objectblock('asciigather', ['items', 'objectname'], { items: 'array', objectname: 'string' },
+  compileasciigatherblock);
+
+function compilewireblock(MERGED, ID, SIG) {
+  var DIAGRAM = MERGED.diagram;
+  if (typeof DIAGRAM !== 'string' || DIAGRAM.length === 0) {
+    throw asciifail('WIRE_SHEET', 'block "' + String(ID) + '" states diagram as a literal drawing, found '
+      + typeof DIAGRAM);
+  }
+  if (MERGED.spec !== undefined && typeof MERGED.spec !== 'string') {
+    throw asciifail('WIRE_SPEC', 'block "' + String(ID) + '" states spec as the name of a chain value');
+  }
+  var OUTNAME = typeof MERGED.objectname === 'string' && MERGED.objectname.length > 0
+    ? MERGED.objectname : 'wire';
+  if (!Object.prototype.hasOwnProperty.call(SIG.outputs || {}, OUTNAME)) {
+    throw asciifail('WIRE_OUTPUTS', 'block "' + String(ID) + '" must declare ' + OUTNAME
+      + ' as an output: the section roster has to reach the chain');
+  }
+  var COMMIT = asciiwireplan(DIAGRAM);
+  return function (env) {
+    var SPEC = null;
+    if (typeof MERGED.spec === 'string' && MERGED.spec.length > 0) {
+      SPEC = compilepathaccessor(MERGED.spec)(env);
+    }
+    var GENERATED = COMMIT.SECTIONS.map(function (SID) { return asciiwiregenerate(COMMIT, SID, SPEC); });
+    var OUT = {};
+    OUT[OUTNAME] = {
+      regions: GENERATED.map(function (G) { return G.section; }),
+      boards: GENERATED.map(function (G) { return G.board; }),
+      polishes: GENERATED.filter(function (G) { return G.haspolish; }).map(function (G) { return G.polish; }),
+      portals: GENERATED.reduce(function (ACC, G) { return ACC.concat(G.portals); }, [])
+    };
+    return Promise.resolve(OUT);
+  };
+}
+
+objectblock('wire', ['diagram', 'spec', 'objectname'],
+  { diagram: 'string', spec: 'string', objectname: 'string' }, compilewireblock);

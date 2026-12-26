@@ -2947,6 +2947,7 @@ function resolvenextelement(stage, index) {
 }
 
 function processelement(el, pipelinename, stagepath, inherited, constants, dnaconstants, options) {
+  el = resolveblockref(el);
   var fn = compileblock(el, inherited, constants, options);
   tagfn(fn, {
     blockmeta: { id: el.id, type: el.type, replace: el.replace, sync: el.sync || 'awaited' },
