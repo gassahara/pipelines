@@ -83,10 +83,10 @@ Pipelines is an active framework/research project. The user-facing boot contract
 philosophy are documented as current; several internal developer documents are still marked for
 audit against the source. Treat the source code as authoritative for behaviour.
 
-## Author
+## Fork / contact
 
-Created by **Gerardo José Rojas Pariata**, a senior full-stack developer and technical lead
-working across AI, SaaS, blockchain and systems engineering.
+Want to fork Pipelines? You're welcome to. Questions, ideas, or a line about the project:
+drop me a line through GitHub.
 
-- LinkedIn: https://www.linkedin.com/in/gerardorojas-966973230
-- Projects: https://www.stykalabria.site
+- Project: https://github.com/gassahara/pipelines
+- https://www.stykalabria.site/
