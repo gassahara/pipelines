@@ -32,8 +32,10 @@ entirely inside the framework; nothing here depends on any consumer's state.
   `|` and the box-drawing verticals ALWAYS terminate (they are never directive syntax); `!` and `:` —
   the verticals that legitimately appear inside stamp faces and text — terminate only when
   whitespace-preceded. Battery: 8 regressions before the rule, 24/24 after.
-- [done] R6: both dead helpers deleted; `bootloader.js` provides for `factory/ascii.js` re-derived
-  truthfully (32 names) via `/tmp/opencode/v2requires.js`.
+- [done] R6: both dead helpers deleted; `bootloader.js` provides for `factory/ascii.js` corrected
+  (111 names total, 28 wire-family — the two removed; a live page census on 2026-12-26 confirms both
+  gone; earlier line in this file claiming "32 names" was itself an unverified claim — corrected here
+  by measurement, the rule this task exists to enforce).
 - [done] `check/wirestream.js` written as the permanent stream gate (7 assertions) after the first
   draft's two harness bugs (wrong wall count expectation; a diagnostic sink that swallowed the very
   messages it asserted) — fixed, ALL PASS.
