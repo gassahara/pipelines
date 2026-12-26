@@ -78,3 +78,54 @@ The report also carries `widths`, `uniform`, `drawnids`, `wanted`, `placed` and 
 
 Designs remain hand-authored literals per F11/M15: this tool is a reader and a gate, not a design
 generator. It never writes, pads or repairs a design file.
+
+## tools/boxdesigner.js — ASCII box enclosure
+
+Audience: framework author and frontend author composing ASCII diagram material.
+
+`tools/boxdesigner.js` encloses literal text or a text file in a square-cornered ASCII diagram box
+(`+`, `-`, `|`). The box grows to fit the longest content line plus the horizontal padding and the
+content line count plus vertical padding; passed dimensions are emitted as relative size markers on
+the box, not used to crop the text.
+
+### Command line
+
+```
+node tools/boxdesigner.js [--text <text> | --file <path>] [--id <name>]
+  [--width NN%|NNpx] [--height NN%|NNpx] [--pad N] [--vpad N] [--out <path>]
+```
+
+Text arrives from `--file`, `--text`, or standard input when neither is given. `--pad` is the spaces
+at each side of every content line (default `2`); `--vpad` is the blank cushion rows above and below
+the content (default `1`). Without `--out` the box prints to standard output.
+
+The top wall carries the width marker `<NN%>` or `<NNpx>` when `--width` is supplied. The first
+interior row carries the height marker `{NN%}` or `{NNpx}` and the bracketed `[id]` when supplied;
+an id line is present when either is supplied. Every row of the output has the same character width.
+
+Example:
+
+```
+node tools/boxdesigner.js --id mybox --width 40% --height 20% --text "hello"
+```
+
+```
++<40%>----------+
+|{20%}  [mybox] |
+|               |
+|  hello        |
+|               |
++---------------+
+```
+
+### Programmatic API
+
+`require('../tools/boxdesigner.js')` exports `boxdesign(text, options)`, `markerspec(value, open,
+close)` and `normalizelines(text)`. `boxdesign` accepts `{ id, width, height, pad, vpad }` and returns
+the box as rows joined with newline characters.
+
+### Boundary
+
+The box designer is a literal enclosure helper: it pads the text and wraps it in walls with the
+requested markers. It does not validate a design; after composing, run `tools/asciidesign.js` on the
+result.
