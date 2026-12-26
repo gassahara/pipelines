@@ -567,7 +567,14 @@ function scannumber(source, start) {
   }
   var result = trampoline(loop)(start, '');
   if (result.value.length === 0) return null;
-  return result;
+  var mark = source.charAt(result.end);
+  if (mark !== 'e' && mark !== 'E') return result;
+  var sign = source.charAt(result.end + 1);
+  var head = (sign === '+' || sign === '-') ? result.end + 2 : result.end + 1;
+  if (!isdigit(source.charAt(head))) return result;
+  var exp = scannumber(source, head);
+  if (!exp) return result;
+  return { value: result.value + mark + (sign === '+' || sign === '-' ? sign : '') + exp.value, end: exp.end };
 }
 
 function maketoken(type, value, kind, extra) {
@@ -1020,8 +1027,9 @@ function parsefunctiondeclaration(state) {
   return assertparserstate(parsefunctionbody(state), 'parsefunctiondeclaration.parsefunctionbody', state && state.index);
 }
 
-function parsefunctionbody(state) {
+function parsefunctionbody(state, NAME) {
   state = pushscope(state);
+  if (typeof NAME === 'string' && NAME.length > 0) state = declare(state, NAME);
   if (nextis(state, 'punctuator', '(')) {
     state = advance(state);
     function done(s) { return nextis(s, 'punctuator', ')') || nextis(s, 'eof'); }
@@ -1077,7 +1085,7 @@ function parseforstatement(state) {
   if (nextis(state, 'keyword', 'var') || nextis(state, 'keyword', 'let') || nextis(state, 'keyword', 'const')) {
     state = parsevariabledeclaration(state);
   } else {
-    if (!nextis(state, 'punctuator', ';')) state = assertparserstate(parseexpression(state, [';']), 'parseforstatement.init.parseexpression', state && state.index);
+    if (!nextis(state, 'punctuator', ';')) state = assertparserstate(parseexpression(state, [';', 'in', 'of']), 'parseforstatement.init.parseexpression', state && state.index);
     if (nextis(state, 'keyword', 'in') || nextis(state, 'keyword', 'of')) {
       state = advance(state);
       state = assertparserstate(parseexpression(state, [')']), 'parseforstatement.inof.parseexpression', state && state.index);
@@ -1263,8 +1271,9 @@ function parsebinaryexpression(state, stoptokens) {
   function done(s) {
     var t = peek(s);
     if (t.type === 'eof') return true;
-    if (t.type !== 'punctuator') return true;
     if (contains(stoptokens, t.value)) return true;
+    if (t.type === 'keyword' && (t.value === 'instanceof' || t.value === 'in')) return false;
+    if (t.type !== 'punctuator') return true;
     if (t.kind !== 'binary' && t.kind !== 'assignment' && t.kind !== 'conditional' &&
         t.kind !== 'colon' && t.kind !== 'binaryorprefix') return true;
     return false;
@@ -1314,7 +1323,9 @@ function parseprimaryandmemberandcall(state) {
     return state;
   } else if (t.type === 'keyword' && t.value === 'function') {
     state = advance(state);
-    state = assertparserstate(parsefunctionbody(state), 'parseprimaryandmemberandcall.function', state && state.index);
+    var FNEXPRNAME = peek(state).type === 'identifier' ? peek(state).value : null;
+    if (FNEXPRNAME !== null) state = advance(state);
+    state = assertparserstate(parsefunctionbody(state, FNEXPRNAME), 'parseprimaryandmemberandcall.function', state && state.index);
   } else if (t.type === 'keyword' && t.value === 'new') {
     state = advance(state);
     state = assertparserstate(parseprimaryandmemberandcall(state), 'parseprimaryandmemberandcall.new', state && state.index);
@@ -1386,15 +1397,15 @@ function parseobjectliteral(state) {
   function step(s) {
     var t = peek(s);
     var nextstate = s;
-    if (t.type === 'identifier' || t.type === 'stringliteral' || t.type === 'numericliteral') {
-      var lookahead = s.tokens[s.index + 1];
-      if (lookahead && lookahead.type === 'punctuator' && lookahead.value === ':') {
-        nextstate = advance(s);
-        nextstate = expectpunctuator(nextstate, ':');
-        nextstate = assertparserstate(parseexpression(nextstate, [',', '}']), 'parseobjectliteral.value', nextstate && nextstate.index);
-      } else {
-        nextstate = assertparserstate(parseprimaryandmemberandcall(s), 'parseobjectliteral.shorthand', s && s.index);
-      }
+    var lookahead = s.tokens[s.index + 1];
+    var iskeypair = !!lookahead && lookahead.type === 'punctuator' && lookahead.value === ':';
+    if (iskeypair && (t.type === 'identifier' || t.type === 'keyword' || t.type === 'stringliteral' ||
+        t.type === 'numericliteral')) {
+      nextstate = advance(s);
+      nextstate = expectpunctuator(nextstate, ':');
+      nextstate = assertparserstate(parseexpression(nextstate, [',', '}']), 'parseobjectliteral.value', nextstate && nextstate.index);
+    } else if (t.type === 'identifier' || t.type === 'stringliteral' || t.type === 'numericliteral') {
+      nextstate = assertparserstate(parseprimaryandmemberandcall(s), 'parseobjectliteral.shorthand', s && s.index);
     } else if (t.type === 'punctuator' && t.value === '[') {
       nextstate = advance(s);
       nextstate = assertparserstate(parseexpression(nextstate, [']']), 'parseobjectliteral.computedkey', nextstate && nextstate.index);
