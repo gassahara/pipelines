@@ -91,7 +91,15 @@ var pipelinesmanifest = [
       
     ] },
   { src: 'parser.js',
-    requires: [],
+    requires: [
+      'trampoline', 'iswhitespace', 'frameworkblockids', 'callwithstack',
+      'logdebug', 'logwarn', 'loginfo', 'logerror', 'logblockdebug', 'createverbosityconstants',
+      'GETMESSAGETYPE', 'GETRESPONSETYPES', 'MESSAGEENVELOPEKEYS',
+      'REGISTERCCCHANDLER', 'UNREGISTERCCCHANDLER',
+      'getwritertransformerset', 'mergewritertransformers',
+      'ltableau', 'ltobject', 'ltcandidate', 'ltall', 'ltprefer', 'ltsolve',
+      'legibilityprofile', 'legibilityrows'
+    ],
     provides: [
       'MAILBOXCONFIG',
       'MAILBOXCONFIGFIELDORDER',
@@ -400,7 +408,13 @@ var pipelinesmanifest = [
     ] },
   { src: 'actors/mailactor.js',
     requires: [
-
+      'messagetype', 'stringtype', 'objecttype', 'arraytype', 'anytype',
+      'optionaltype', 'REGISTERMESSAGETYPE', 'REGISTERRESPONSETYPE', 'MAILPARSE', 'GETMESSAGETYPE',
+      'MESSAGETYPEEXISTS', 'MESSAGEENVELOPEKEYS', 'copykeys',
+      'GETACTORSTATE', 'SETACTORSTATE', 'ENSUREENVSLICE', 'GETACTORCONSUMER',
+      'createverbosityconstants', 'verbositylevel', 'logwarn', 'logdebug',
+      'REGISTERDISPATCH', 'DISPATCHTOACTOR', 'DISPATCHAFTERHOOKS', 'INFERDISPATCHSTRATEGY', 'ENQUEUEBATCH',
+      'SETWORLDMAPVERBOSITY', 'mailboxresolve'
     ],
     provides: [
       'DBBEHAVIOR',
@@ -428,11 +442,19 @@ var pipelinesmanifest = [
       'MAILACTORVALIDATE',
       'MAILACTORINTERFACES',
       'MAILACTORENVELOPEKEYS',
-      'MAILACTORBUILD'
+      'MAILACTORBUILD',
+      'PINGTYPE'
     ] },
   { src: 'actors/runtimeactors.js',
     requires: [
-
+      'messagetype', 'stringtype', 'numbertype', 'booleantype', 'objecttype', 'arraytype', 'anytype',
+      'optionaltype', 'functiontype', 'REGISTERMESSAGETYPE', 'REGISTERRESPONSETYPE',
+      'createverbosityconstants', 'verbositylevel', 'logwarn', 'logdebug', 'loginfo', 'logerror',
+      'GETACTORSTATE', 'SETACTORSTATE', 'REGISTERACTORSTATE', 'ENSUREENVSLICE', 'MERGEWORLDMAP',
+      'REGISTERDISPATCH', 'DISPATCHTOACTOR', 'SETWORLDMAPVERBOSITY', 'SETBATCHWINDOW',
+      'apidebugenabled', 'createapiconstants', 'formatdebugtrace', 'trampoline', 'makebehaviour',
+      'DBSTORE', 'DBRESTORE', 'REGISTERACTORMESSAGE', 'GENERATETAG', 'SENDINSTRUCTION', 'SENDRESPONSE',
+      'ACTORTYPEBOUND', 'INVOKEHANDLER', 'PINGTYPE'
     ],
     provides: [
       'WORLDMAPBEHAVIOR',
@@ -464,10 +486,21 @@ var pipelinesmanifest = [
       'ENQUEUEEXECUTIONRECOVER',
       'ENQUEUEEXECUTIONPING',
       'STARTEXECUTIONACTOR',
-      'EXECUTIONACTORSUBMISSIONTYPES'
+      'EXECUTIONACTORSUBMISSIONTYPES',
+      'GETENVTYPE',
+      'RECOVERTYPE',
+      'REGISTERPIPELINETYPE'
     ] },
   { src: 'actors/renderactors.js',
-    requires: [ 'wcagcontrastfloor', 'wcagfacts'],
+    requires: [ 'wcagcontrastfloor', 'wcagfacts',
+      'messagetype', 'stringtype', 'objecttype', 'arraytype', 'optionaltype', 'anytype',
+      'REGISTERMESSAGETYPE', 'REGISTERRESPONSETYPE', 'REGISTERACTORMESSAGE', 'GENERATETAG', 'SENDINSTRUCTION',
+      'ENSUREENVSLICE', 'CREATETRIGGERREGISTRY', 'GETTRIGGERMAP', 'REGISTERTRIGGER', 'UNREGISTERTRIGGER',
+      'CREATEGARBAGECOLLECTOR', 'COLLECTENDED', 'LISTOBJECTS', 'INCREMENTSENT',
+      'loginfo', 'makebehaviour', 'REGISTERDISPATCH',
+      'ishexdigit', 'colorcoreof', 'colorcontrast', 'colorharmony', 'trampoline',
+      'TRIGGERLISTCONTAINS', 'exchange'
+    ],
     provides: [
       'DOMQUERYCOMMANDS',
       'EVENTLISTENERREGISTEREDTYPE',
@@ -530,6 +563,16 @@ var pipelinesmanifest = [
       'LCCORRECTOVERFLOWDOC',
       'WAITFORDOMREADY',
       'WITHELEMENTRETRY',
+      'WITHELEMENT',
+      'REINJECTSCRIPTTAGS',
+      'SUDETECTVIEWPORTWIDTH',
+      'SUDETECTVIEWPORTHEIGHT',
+      'sukindof',
+      'SUGETEFFECTIVEBACKGROUND',
+      'SUGETRGBHEX',
+      'SUREWRITESTYLEATTRS',
+      'SUOPTIMIZECONTRAST',
+      'SUCHECKFOCUSVISIBILITY',
       ] },
   { src: 'actors/renderactorhandlers.js',
     requires: [
@@ -541,8 +584,15 @@ var pipelinesmanifest = [
       'arraytype',
       'anytype',
       'optionaltype',
+      'functiontype',
       'REGISTERMESSAGETYPE',
-      'REGISTERACTORMESSAGE', 'wcagcontrastfloor', 'wcagfacts', 'wcagtargetfloor', 'wcpairtheory'],
+      'REGISTERACTORMESSAGE', 'wcagcontrastfloor', 'wcagfacts', 'wcagtargetfloor', 'wcpairtheory',
+      'createdomref', 'colorcore', 'colorcontrast', 'getwritertransformerset', 'applywritertransformers',
+      'stylizercore', 'GETSCRIPTLOADTIMEOUT', 'OPTIMIZERHANDLERFOR',
+      'DBRESTORE', 'SENDINSTRUCTION', 'GENERATETAG', 'PINGTYPE', 'RECOVERTYPE',
+      'WITHELEMENT', 'WAITFORDOMREADY', 'WITHELEMENTRETRY', 'STYLETABLERECORD', 'LAYOUTTABLERECORD',
+      'SUREWRITESTYLEATTRS', 'SCHEDULEGCCYCLE', 'REINJECTSCRIPTTAGS'
+    ],
     provides: [
       'GETHTMLTYPE',
       'GETVALUETYPE',
@@ -705,7 +755,15 @@ var pipelinesmanifest = [
       'anytype',
       'optionaltype',
       'REGISTERMESSAGETYPE',
-      'REGISTERACTORMESSAGE'
+      'REGISTERACTORMESSAGE',
+      'colorcoreof', 'colorcontrast', 'colorharmony',
+      'legibilityrowtype', 'legibilityrow', 'legibilityrows', 'legibilityprofile', 'parselegibilityprofile',
+      'legibilityfamilystate',
+      'OPTIMIZERHANDLERFOR', 'optimizerapply', 'optimizercheck',
+      'LAYOUTTABLERECORD', 'SUDETECTVIEWPORTWIDTH', 'SUDETECTVIEWPORTHEIGHT', 'SUGETEFFECTIVEBACKGROUND',
+      'SUGETRGBHEX', 'sukindof', 'LCLAYERSAME', 'LCGAPPIX',
+      'LCCHECKSPACINGDOC', 'LCCHECKOVERLAPDOC', 'LCCHECKCONTROLLEDOVERLAYDOC', 'LCCHECKOVERFLOWDOC',
+      'requireelement', 'getstylizercore', 'FAILEDELEMENT'
     ],
     provides: [
       'LAYOUTRECTIFYTYPE',
@@ -772,6 +830,14 @@ var pipelinesmanifest = [
     ] },
   { src: 'actors/renderactor.js',
     requires: [
+      'messagetype', 'stringtype', 'objecttype', 'optionaltype',
+      'REGISTERMESSAGETYPE', 'REGISTERRESPONSETYPE', 'REGISTERACTORMESSAGE', 'GENERATETAG', 'SENDINSTRUCTION',
+      'makebehaviour', 'REGISTERDISPATCH', 'REGISTERACTORAFTERHOOK',
+      'GETACTORSTATE', 'DISPATCHTOACTOR', 'SETWORLDMAPVERBOSITY', 'createdomref',
+      'getstylizercore', 'requireelement',
+      'LCCHECKOVERFLOWDOC', 'LCCHECKOVERLAPDOC', 'LCCHECKSPACINGDOC',
+      'LCCORRECTOVERFLOWDOC', 'LCCORRECTSPACINGDOC', 'LCCORRECTOVERLAPDOC', 'LCCORRECTSCROLLABILITYDOC',
+      'LCCORRECTCONTROLLEDOVERLAYDOC', 'SUOPTIMIZECONTRAST', 'SUCHECKFOCUSVISIBILITY'
     ],
     provides: [
       'RELAYOUTSTATE',
@@ -904,6 +970,8 @@ var pipelinesmanifest = [
     ] },
   { src: 'factory/ascii.js',
     requires: [
+      'lpproblem', 'lpvariable', 'lprule', 'lpgoal', 'lpsolve',
+      'sendandawait', 'mailboxresolve'
     ],
     provides: [
       'ASCIIWALLFAMILIES',
@@ -1000,7 +1068,11 @@ var pipelinesmanifest = [
       'optionaltype',
       'REGISTERMESSAGETYPE',
       'REGISTERACTORMESSAGE',
-      'DRAWWALK'
+      'DRAWWALK',
+      'ENSUREENVSLICE', 'logwarn', 'REGISTERDISPATCH', 'verbositylevel', 'SETWORLDMAPVERBOSITY',
+      'GETACTORSTATE', 'DISPATCHTOACTOR', 'orchestratestage',
+      'DBRESTORE', 'SENDINSTRUCTION', 'GENERATETAG', 'PINGTYPE', 'INVOKEHANDLER',
+      'SENDWORLDMAPPATCH', 'GETENVTYPE', 'REGISTERPIPELINETYPE', 'RECOVERTYPE'
     ],
     provides: [
       'DRAWOBJECTS',
@@ -1051,7 +1123,11 @@ var pipelinesmanifest = [
       'ANIMATIONMOTIONIDS',
       'GRAPHICSTART',
       'GRAPHICUPDATE',
-      'WRITEHYGIENE'
+      'WRITEHYGIENE',
+      'objecttype',
+      'createdomref',
+      'getrawelement',
+      'containspathaccessorchars'
     ],
     provides: [
       'COMPSHAPES',
