@@ -27,6 +27,16 @@ allowundefinedinputs, targetlabel, replace, command, ...). Property keys are low
 - container / animation / ascii / layout / legibility / fnencapsulation / api / fetch: own
   compilers and output contracts (see docs/PIPELINE-AUTHORING.md).
 
+## Strings are data, not source (user ruling, 2026-12-27)
+
+Behaviour bodies are scanned as raw text: `[REVIVABILITY] uses "this"` (and the free-identifier
+scan) read `fn.toString()` whole — the scans stay string-blind BY DESIGN and must not be relaxed.
+Prose therefore lives in `command.properties` (compiler data, outside the parsed behaviour), and
+fn/writer bodies read it through their third arm: `properties.<name>`. Where a string must sit in
+a body at all, it never uses the word `this`. The anims masters' status lines ("… at this instant")
+were the case that forced the ruling: their bytes are preserved verbatim in properties, never
+inlined in a block.
+
 ## Block type is not a command
 
 Block types, as registered (union of `createblockcompilerconstants` and the
