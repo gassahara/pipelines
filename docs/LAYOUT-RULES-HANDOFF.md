@@ -10,6 +10,19 @@ Built on top of `07ac6f4` (CARD actor + mailbox-only messaging). The rules store
 validation, and LAYOUTACTOR messages are new; every consumer was threaded through declared
 arguments, never ambient reads.
 
+### Fit push (added after the live astro board audit)
+
+The browser dump (compare-p5-landscape) showed flow-model cards with runaway relative offsets
+(tops > 12000px, negative lefts, board grown to 14154px): refit monitors were pushing siblings in
+a flex board where flow ALREADY repositions neighbours, and every pass compounded. Fixed as
+language, not new code paths: `fit` gained `push: 'siblings' | 'flow'` (default `siblings` —
+nothing changes until declared). `RELAYOUTFITPASS` resolves fit rules PER TARGET via
+`LAYOUTRULESfor`, and `FITREFIT` with `push:'flow'` grows its own box and answers
+`SIBLINGS:'flow'` without ever writing sibling top/left/width. The astro shell now declares
+`{kind:'fit', push:'flow'}` on boardroot with `LAYOUTSETRULES` in its BOOT stage.
+boardpositionprobe covers both branches (13/13); reportprobe confirms the default is
+byte-identical to the old behaviour.
+
 ## What exists now
 
 ### The language (`js/actors/layoutrules.js`)

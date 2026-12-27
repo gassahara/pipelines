@@ -497,12 +497,14 @@ function FITREFIT(EL, CTX, FITSNAP, FITRULES) {
   var C = FITCONTENT(EL);
   var BESIDE = (FITRULES && FITRULES.beside) ? FITRULES.beside : 'adaptive';
   var REFLOWGAP = (FITRULES && typeof FITRULES.reflowgap === 'number') ? FITRULES.reflowgap : 8;
+  var PUSH = (FITRULES && FITRULES.push === 'flow') ? 'flow' : 'siblings';
   var growH = Math.max(0, Math.round(C.H - C.CURH));
   var growW = Math.max(0, Math.round(C.W - C.CURW));
   var ACTIONS = [];
   if (growH <= 0 && growW <= 0) return { ORDER: 'refit', ELEMENT: EL.id, KEPT: false, REASON: 'content-fits', ACTIONS: ACTIONS };
   if (growH > 0) { EL.style.height = C.H + 'px'; ACTIONS.push('grow-height:' + C.H); }
   if (growW > 0) { EL.style.width = C.W + 'px'; ACTIONS.push('grow-width:' + C.W); }
+  if (PUSH === 'flow') return { ORDER: 'refit', ELEMENT: EL.id, KEPT: ACTIONS.length > 0, GROWH: growH, GROWW: growW, ACTIONS: ACTIONS, SIBLINGS: 'flow' };
   var newBottom = C.TOP + C.H;
   var SIBS = FITSIBLINGS(EL);
   for (var i = 0; i < SIBS.length; i += 1) {
@@ -535,7 +537,7 @@ function FITREFIT(EL, CTX, FITSNAP, FITRULES) {
   return { ORDER: 'refit', ELEMENT: EL.id, KEPT: ACTIONS.length > 0, GROWH: growH, GROWW: growW, ACTIONS: ACTIONS };
 }
 
-function RELAYOUTFITPASS(CTX, FITLIST, FITRULES) {
+function RELAYOUTFITPASS(CTX, FITLIST) {
   var OUT = [];
   var ENTRIES = Array.isArray(FITLIST) ? FITLIST : [];
   var FITSNAP = {};
@@ -544,8 +546,9 @@ function RELAYOUTFITPASS(CTX, FITLIST, FITRULES) {
     var ENTRY = ENTRIES[i];
     var EL = (typeof document !== 'undefined' && document.getElementById) ? document.getElementById(ENTRY.ID) : null;
     if (!EL || EL.nodeType !== 1) { OUT.push({ ORDER: ENTRY.ORDER, ELEMENT: ENTRY.ID, KEPT: false, REASON: 'element-absent' }); continue; }
-    if (ENTRY.ORDER === 'autofit') OUT.push(FITAUTOFIT(EL, ENTRY.AXIS, CTX, FITRULES));
-    else OUT.push(FITREFIT(EL, CTX, FITSNAP, FITRULES));
+    var FRULES = LAYOUTRULESfor(EL, 'fit');
+    if (ENTRY.ORDER === 'autofit') OUT.push(FITAUTOFIT(EL, ENTRY.AXIS, CTX, FRULES));
+    else OUT.push(FITREFIT(EL, CTX, FITSNAP, FRULES));
   }
   return OUT;
 }
@@ -678,7 +681,7 @@ function RELAYOUTRUN(ROOTORID, OPTS, CTXPIN, DRAWN, START) {
     }
     REPORT.APPLIED = APPLIED;
     REPORT.APPLIEDTOTAL = TOTAL;
-    REPORT.MONITORFIT = RELAYOUTFITPASS(CTX, FITLIST, RULES.fit);
+    REPORT.MONITORFIT = RELAYOUTFITPASS(CTX, FITLIST);
     var REMEASURED = RELAYOUTMEASURE(ROOT, OPTS);
     REPORT.CONTEXT.UTILISATIONAFTER = REMEASURED.TOTALS.UTILISATION;
     REPORT.CONVERGED = (RELAYOUTVIOLATIONCOUNT(ROOT, SC, OPTS) === 0);

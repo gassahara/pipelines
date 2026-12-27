@@ -41,7 +41,11 @@ constitution in `docs/CARDACTOR-REQUIREMENTS.md`; this document binds the rules 
 
 - relayout: the pass resolves `ladder`/`budget` for its root and threads them into
   `RELAYOUTRUN`/`PASSOPTS`; per-element `veto`/`guard` decide skips and keep-rules at proposal and
-  apply time; `fit` governs autofit clamping and refit reflow gap and beside policy.
+  apply time; `fit` governs autofit clamping, refit reflow gap, beside policy, and `push` —
+  `siblings` (default: today's behaviour — a grown box pushes/reflows its siblings) or `flow`
+  (grown boxes only size themselves; the CSS flow keeps neighbours in place, the right declaration
+  for flow-model boards). Fit rules resolve PER TARGET inside the monitor pass, so a card may push
+  and its board may not, or the reverse.
 - boardlayout arrange: `arrange` rules (order, gap, narrowcap, sticky, edges, bases) enter
   `BOARDDECIDE` as one declared `RULES` argument — the scoring functions never reach for globals.
 - asciilayout: when a block omits `cells`/`relations`, the compiler QUERYs the subject's effective

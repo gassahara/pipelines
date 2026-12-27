@@ -44,7 +44,8 @@ var LAYOUTRULESPEC = Object.freeze({
   fit: Object.freeze({
     reflowgap: Object.freeze({ kind: 'number', min: 0, dflt: 8 }),
     clampviewport: Object.freeze({ kind: 'boolean', dflt: true }),
-    beside: Object.freeze({ kind: 'enum', values: Object.freeze(['adaptive', 'reflow', 'shrink']), dflt: 'adaptive' })
+    beside: Object.freeze({ kind: 'enum', values: Object.freeze(['adaptive', 'reflow', 'shrink']), dflt: 'adaptive' }),
+    push: Object.freeze({ kind: 'enum', values: Object.freeze(['siblings', 'flow']), dflt: 'siblings' })
   }),
   arrange: Object.freeze({
     order: Object.freeze({ kind: 'enumlist', values: LAYOUTRULESSHAPES, dflt: LAYOUTRULESSHAPES.slice() }),
