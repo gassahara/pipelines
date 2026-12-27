@@ -374,6 +374,7 @@ function DRAWWRITE(EL, RECORD) {
   if (WIDTH !== null) EL.style.width = String(WIDTH) + 'px';
   if (HEIGHT !== null) EL.style.height = String(HEIGHT) + 'px';
   EL.style.zIndex = String(Z);
+  if (EL.id) LAYOUTRULESHIERCLASH(EL.id, ['left', 'top', 'width', 'height', 'z'], 'draw');
   if (Object.prototype.hasOwnProperty.call(RECORD, 'BACKGROUND')) {
     EL.style.background = (typeof RECORD.BACKGROUND === 'string') ? RECORD.BACKGROUND : '';
   }

@@ -1,4 +1,6 @@
-var LAYOUTRULESKINDS = Object.freeze(['read', 'reading', 'relation', 'ladder', 'budget', 'veto', 'guard', 'fit', 'arrange']);
+var LAYOUTRULESKINDS = Object.freeze(['read', 'reading', 'relation', 'ladder', 'budget', 'veto', 'guard', 'fit', 'arrange', 'cascade']);
+
+var LAYOUTRULESORIGINS = Object.freeze(['draw', 'fit', 'fixers', 'proposals', 'arrange']);
 
 var LAYOUTRULESLADDER = Object.freeze(['overflow', 'overlay', 'overlap', 'spacing', 'scrollability', 'legibility', 'focus']);
 var LAYOUTRULESSHAPES = Object.freeze(['stack', 'split', 'grid-2', 'grid-3', 'sidebar']);
@@ -55,6 +57,10 @@ var LAYOUTRULESPEC = Object.freeze({
     widthedges: Object.freeze({ kind: 'numberlist', min: 2, dflt: Object.freeze([520, 880]) }),
     heightedges: Object.freeze({ kind: 'numberlist', min: 2, dflt: Object.freeze([480, 800]) }),
     bases: Object.freeze({ kind: 'shapeweights', dflt: null })
+  }),
+  cascade: Object.freeze({
+    order: Object.freeze({ kind: 'enumlist', values: LAYOUTRULESORIGINS, dflt: LAYOUTRULESORIGINS.slice() }),
+    mode: Object.freeze({ kind: 'enum', values: Object.freeze(['observe', 'enforce']), dflt: 'observe' })
   })
 });
 
@@ -217,6 +223,78 @@ function LAYOUTRULESfor(TARGET, KIND) {
   if (LAYOUTRULESKINDS.indexOf(KIND) === -1) return {};
   var MERGED = LAYOUTRULESmerge(TARGET);
   return MERGED[KIND] || {};
+}
+
+var LAYOUTRULESHIERARCHY = (function () {
+  var CLAIMS = {};
+  var CLASHES = [];
+  var SEQ = 0;
+  return {
+    claimget: function (ID, PROP) { var E = CLAIMS[ID]; return (E && E[PROP] !== undefined) ? E[PROP] : null; },
+    claimset: function (ID, PROP, ORIGIN) { if (!CLAIMS[ID]) CLAIMS[ID] = {}; CLAIMS[ID][PROP] = ORIGIN; },
+    claimrelease: function (ID, ORIGIN) {
+      var E = CLAIMS[ID];
+      if (!E) return 0;
+      var N = 0;
+      Object.keys(E).forEach(function (P) { if (E[P] === ORIGIN) { delete E[P]; N += 1; } });
+      return N;
+    },
+    claimclear: function () { CLAIMS = {}; },
+    clashpush: function (ENTRY) { CLASHES.push(ENTRY); if (CLASHES.length > 400) CLASHES = CLASHES.slice(-200); },
+    clashlist: function () { return CLASHES.slice(); },
+    clashclear: function () { CLASHES = []; },
+    nextseq: function () { SEQ += 1; return SEQ; }
+  };
+})();
+
+function LAYOUTRULESHIERSELF(ID) {
+  var ELX = LAYOUTRULESelement(ID);
+  if (ELX && ELX.id) return String(ELX.id);
+  if (typeof ID === 'string' && ID.length > 0) return ID;
+  return '';
+}
+
+function LAYOUTRULESHIERSEED(ID) {
+  var SELF = LAYOUTRULESHIERSELF(ID);
+  if (SELF.length === 0) return;
+  ['left', 'top', 'width', 'height', 'z'].forEach(function (P) { LAYOUTRULESHIERARCHY.claimset(SELF, P, 'draw'); });
+}
+
+function LAYOUTRULESHIERRESET() { LAYOUTRULESHIERARCHY.clashclear(); }
+function LAYOUTRULESHIERCLASHES() { return LAYOUTRULESHIERARCHY.clashlist(); }
+function LAYOUTRULESHIERCLAIMCLEAR() { LAYOUTRULESHIERARCHY.claimclear(); LAYOUTRULESHIERARCHY.clashclear(); }
+
+function LAYOUTRULESHIERCLASH(ID, PROPS, ORIGIN) {
+  var SELF = LAYOUTRULESHIERSELF(ID);
+  var CASCADE = LAYOUTRULESfor(SELF.length > 0 ? SELF : ID, 'cascade');
+  var ORDER = (Array.isArray(CASCADE.order) && CASCADE.order.length > 0) ? CASCADE.order : LAYOUTRULESORIGINS.slice();
+  var MODE = (CASCADE.mode === 'enforce') ? 'enforce' : 'observe';
+  function RANK(O) { var I = ORDER.indexOf(O); return I === -1 ? ORDER.length : I; }
+  var ALLOWED = [];
+  var DENIED = [];
+  var CLASHED = [];
+  (Array.isArray(PROPS) ? PROPS : []).forEach(function (PROP) {
+    var HELD = SELF.length > 0 ? LAYOUTRULESHIERARCHY.claimget(SELF, PROP) : null;
+    if (HELD === null) {
+      if (SELF.length > 0) LAYOUTRULESHIERARCHY.claimset(SELF, PROP, ORIGIN);
+      ALLOWED.push(PROP);
+      return;
+    }
+    if (HELD === ORIGIN) { ALLOWED.push(PROP); return; }
+    CLASHED.push({ PROPERTY: PROP, HELDBY: HELD, WANTS: ORIGIN });
+    if (RANK(ORIGIN) <= RANK(HELD)) { LAYOUTRULESHIERARCHY.claimset(SELF, PROP, ORIGIN); ALLOWED.push(PROP); }
+    else if (MODE === 'observe') ALLOWED.push(PROP);
+    else DENIED.push(PROP);
+  });
+  if (CLASHED.length > 0) {
+    LAYOUTRULESHIERARCHY.clashpush({ ELEMENT: SELF, ORIGIN: ORIGIN, MODE: MODE, PROPS: CLASHED,
+      APPLIED: ALLOWED.slice(), DENIED: DENIED.slice(), SEQ: LAYOUTRULESHIERARCHY.nextseq() });
+  }
+  return { ALLOWED: ALLOWED, DENIED: DENIED, CLASHED: CLASHED, MODE: MODE };
+}
+
+function LAYOUTRULESHIERRELEASE(ID, ORIGIN) {
+  return LAYOUTRULESHIERARCHY.claimrelease(LAYOUTRULESHIERSELF(ID), ORIGIN);
 }
 
 function LAYOUTRULESasciiview(EFFECTIVE) {

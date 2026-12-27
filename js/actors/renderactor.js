@@ -22,7 +22,7 @@ var LAYOUTSTATE = (function () {
 
 function RELAYOUTRECORDENTRIES() { return LAYOUTSTATE.entries(); }
 function RELAYOUTRECORDPUSH(ENTRY) { return LAYOUTSTATE.push(ENTRY); }
-function RELAYOUTRECORDCLEAR() { LAYOUTSTATE.clear(); }
+function RELAYOUTRECORDCLEAR() { LAYOUTSTATE.clear(); LAYOUTRULESHIERCLAIMCLEAR(); }
 var RELAYOUTTRIGGERTYPES = Object.freeze({
   RENDER: 1, CLEAR: 1, HTML: 1, REMOVE: 1, SETSTYLES: 1, SETATTR: 1, TOGGLECLASS: 1,
   CREATEELEMENT: 1, CREATEDIV: 1, CREATEFROMHTML: 1, SETHTML: 1, SETPOSITION: 1,
@@ -405,6 +405,12 @@ function RELAYOUTAPPLYFIT(PROP, OPTS, SC, ROOT, CTX, DRAWN) {
     return { KIND: PROP.KIND, ELEMENT: R.ELEMENT, FROM: PROP.FROM, TO: PROP.FROM, GAIN: 0, KEPT: false, REASON: 'drawn-geometry' };
   }
 
+  var PROPCLAIM = LAYOUTRULESHIERCLASH(EL.id, [PROPERTY], 'proposals');
+  if (PROPCLAIM.DENIED.indexOf(PROPERTY) !== -1) {
+    var HOLDER = PROPCLAIM.CLASHED.length > 0 ? PROPCLAIM.CLASHED[0].HELDBY : 'unknown';
+    return { KIND: PROP.KIND, ELEMENT: R.ELEMENT, FROM: PROP.FROM, TO: PROP.FROM, GAIN: 0, KEPT: false, REASON: 'cascade-held:' + HOLDER };
+  }
+
   if (PROP.KIND === 'stretch') {
     EL.style.width = (PROP.TO > 0) ? PROP.TO + 'px' : '100%';
   } else if (PROP.KIND === 'extend') {
@@ -422,6 +428,7 @@ function RELAYOUTAPPLYFIT(PROP, OPTS, SC, ROOT, CTX, DRAWN) {
   if (PROP.KIND === 'shrink') KEEP = (VIOLAFTER <= VIOLBEFORE);
   if (!KEEP) {
     RELAYOUTRESTORE(EL, SNAPSHOT);
+    LAYOUTRULESHIERRELEASE(EL.id, 'proposals');
     return { KIND: PROP.KIND, ELEMENT: R.ELEMENT, FROM: PROP.FROM, TO: PROP.TO, GAIN: GAIN, KEPT: false, REASON: (GAIN < RELAYOUTNUM(OPTS.mingain, 200)) ? 'below-mingain' : 'new-violation' };
   }
   RELAYOUTRECORDWRITE(EL.id, PROPERTY, RELAYOUTSNAPSHOT(EL));
@@ -466,17 +473,28 @@ function FITAUTOFIT(EL, AXIS, CTX, FITRULES) {
   var availW = Math.max(0, VW - Math.max(0, C.LEFT));
   var CLAMP = !FITRULES || FITRULES.clampviewport !== false;
   var WRITTEN = [];
+  var DENIED = [];
   if (AXIS === 'horizontal' || AXIS === 'both') {
-    var W = Math.max(1, (CLAMP && availW > 0) ? Math.min(C.W, availW) : C.W);
-    EL.style.width = W + 'px';
-    WRITTEN.push('width:' + W);
+    var WCLAIM = LAYOUTRULESHIERCLASH(EL.id, ['width'], 'fit');
+    if (WCLAIM.DENIED.indexOf('width') !== -1) DENIED.push('width');
+    else {
+      var W = Math.max(1, (CLAMP && availW > 0) ? Math.min(C.W, availW) : C.W);
+      EL.style.width = W + 'px';
+      WRITTEN.push('width:' + W);
+    }
   }
   if (AXIS === 'vertical' || AXIS === 'both') {
-    var H = Math.max(1, C.H);
-    EL.style.height = H + 'px';
-    WRITTEN.push('height:' + H);
+    var HCLAIM = LAYOUTRULESHIERCLASH(EL.id, ['height'], 'fit');
+    if (HCLAIM.DENIED.indexOf('height') !== -1) DENIED.push('height');
+    else {
+      var H = Math.max(1, C.H);
+      EL.style.height = H + 'px';
+      WRITTEN.push('height:' + H);
+    }
   }
-  return { ORDER: 'autofit', ELEMENT: EL.id, AXIS: AXIS, CONTENTW: C.W, CONTENTH: C.H, WRITTEN: WRITTEN, KEPT: WRITTEN.length > 0 };
+  var FITRESULT = { ORDER: 'autofit', ELEMENT: EL.id, AXIS: AXIS, CONTENTW: C.W, CONTENTH: C.H, WRITTEN: WRITTEN, KEPT: WRITTEN.length > 0 };
+  if (DENIED.length > 0) FITRESULT.DENIED = DENIED;
+  return FITRESULT;
 }
 
 function FITSIBLINGS(EL) {
@@ -502,8 +520,9 @@ function FITREFIT(EL, CTX, FITSNAP, FITRULES) {
   var growW = Math.max(0, Math.round(C.W - C.CURW));
   var ACTIONS = [];
   if (growH <= 0 && growW <= 0) return { ORDER: 'refit', ELEMENT: EL.id, KEPT: false, REASON: 'content-fits', ACTIONS: ACTIONS };
-  if (growH > 0) { EL.style.height = C.H + 'px'; ACTIONS.push('grow-height:' + C.H); }
-  if (growW > 0) { EL.style.width = C.W + 'px'; ACTIONS.push('grow-width:' + C.W); }
+  var SELFCLAIM = LAYOUTRULESHIERCLASH(EL.id, growH > 0 && growW > 0 ? ['height', 'width'] : (growH > 0 ? ['height'] : ['width']), 'fit');
+  if (growH > 0 && SELFCLAIM.ALLOWED.indexOf('height') !== -1) { EL.style.height = C.H + 'px'; ACTIONS.push('grow-height:' + C.H); }
+  if (growW > 0 && SELFCLAIM.ALLOWED.indexOf('width') !== -1) { EL.style.width = C.W + 'px'; ACTIONS.push('grow-width:' + C.W); }
   if (PUSH === 'flow') return { ORDER: 'refit', ELEMENT: EL.id, KEPT: ACTIONS.length > 0, GROWH: growH, GROWW: growW, ACTIONS: ACTIONS, SIBLINGS: 'flow' };
   var newBottom = C.TOP + C.H;
   var SIBS = FITSIBLINGS(EL);
@@ -516,8 +535,11 @@ function FITREFIT(EL, CTX, FITSNAP, FITRULES) {
     var CURT = RELAYOUTNUM(parseFloat(SEL.style.top), 0);
     var CURL = RELAYOUTNUM(parseFloat(SEL.style.left), 0);
     if (below && horizOverlap && growH > 0) {
-      SEL.style.top = Math.round(CURT + growH) + 'px';
-      ACTIONS.push('push-down:' + SEL.id + ':' + SEL.style.top);
+      var PUSHCLAIM = LAYOUTRULESHIERCLASH(SEL.id, ['top'], 'fit');
+      if (PUSHCLAIM.DENIED.indexOf('top') === -1) {
+        SEL.style.top = Math.round(CURT + growH) + 'px';
+        ACTIONS.push('push-down:' + SEL.id + ':' + SEL.style.top);
+      } else ACTIONS.push('push-denied:' + SEL.id);
       continue;
     }
     if (beside && growW > 0) {
@@ -525,12 +547,16 @@ function FITREFIT(EL, CTX, FITSNAP, FITRULES) {
       var availW = Math.max(0, RELAYOUTNUM(CTX.VIEWPORTWIDTH, 0) - SR.left);
       var REFLOW = (BESIDE === 'reflow') || (BESIDE === 'shrink' ? false : (bothRefit === true || availW < 1));
       if (REFLOW === true) {
-        SEL.style.top = Math.round(CURT + (newBottom + REFLOWGAP - SR.top)) + 'px';
-        SEL.style.left = Math.round(CURL + (C.LEFT - SR.left)) + 'px';
+        var MOVCLAIM = LAYOUTRULESHIERCLASH(SEL.id, ['top', 'left'], 'fit');
+        if (MOVCLAIM.DENIED.indexOf('top') === -1) SEL.style.top = Math.round(CURT + (newBottom + REFLOWGAP - SR.top)) + 'px';
+        if (MOVCLAIM.DENIED.indexOf('left') === -1) SEL.style.left = Math.round(CURL + (C.LEFT - SR.left)) + 'px';
         ACTIONS.push('reflow-below:' + SEL.id);
       } else {
-        SEL.style.width = Math.max(1, Math.round(availW)) + 'px';
-        ACTIONS.push('resize-beside:' + SEL.id + ':' + Math.max(1, Math.round(availW)));
+        var SZCLAIM = LAYOUTRULESHIERCLASH(SEL.id, ['width'], 'fit');
+        if (SZCLAIM.DENIED.indexOf('width') === -1) {
+          SEL.style.width = Math.max(1, Math.round(availW)) + 'px';
+          ACTIONS.push('resize-beside:' + SEL.id + ':' + Math.max(1, Math.round(availW)));
+        } else ACTIONS.push('resize-denied:' + SEL.id);
       }
     }
   }
@@ -582,7 +608,7 @@ function RELAYOUTEMPTYREPORT(ROOTLABEL, TRIGGER) {
     FIT: [], FITKEPT: 0, FITROLLEDBACK: 0, FITWITHDRAWN: 0,
     STAGES: [], APPLIED: { overflow: 0, overlay: 0, overlap: 0, spacing: 0, scrollability: 0, legibility: 0, focus: 0 },
     APPLIEDTOTAL: 0, CONVERGED: false, ITERATIONS: 0,
-    WRITTEN: [], WRITTENTOTAL: 0,
+    WRITTEN: [], WRITTENTOTAL: 0, COLLISIONS: [],
     REMAINING: [], REMAININGTOTAL: 0, WARNINGS: []
   };
 }
@@ -615,6 +641,8 @@ function RELAYOUTRUN(ROOTORID, OPTS, CTXPIN, DRAWN, START) {
     }
     LAYOUTSTATE.lastroot(ROOT);
     var RULES = LAYOUTRULESmerge(ROOT);
+    LAYOUTRULESHIERRESET();
+    Object.keys(DRAWN).forEach(function (DID) { LAYOUTRULESHIERSEED(DID); });
     var BUDGET = RULES.budget;
     var PASSOPTS = {};
     Object.keys(OPTS).forEach(function (K) { PASSOPTS[K] = OPTS[K]; });
@@ -693,6 +721,7 @@ function RELAYOUTRUN(ROOTORID, OPTS, CTXPIN, DRAWN, START) {
       WCOUNT += 1;
     }
     REPORT.WRITTENTOTAL = WCOUNT;
+    REPORT.COLLISIONS = LAYOUTRULESHIERCLASHES();
     if (!REPORT.CONVERGED) {
       REPORT.REMAINING = [{ KIND: 'violations', ELEMENT: REPORT.ROOT, DETAIL: 'guard reports violations after the pass' }];
       REPORT.REMAININGTOTAL = 1;

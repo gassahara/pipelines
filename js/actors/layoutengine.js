@@ -183,19 +183,21 @@ function BOARDLAYOUTCARDSOF(PARENT, DRAWN) {
 }
 
 function BOARDLAYOUTGRID(EL, WINNER, GAP, EDGE) {
-  EL.style.display = 'grid';
-  EL.style.gap = String(GAP) + 'px';
+  var CLAIM = EL.id ? LAYOUTRULESHIERCLASH(EL.id, ['display', 'gap', 'grid-template-columns'], 'arrange') : { DENIED: [] };
+  function MAYBE(PROP, WRITE) { if (CLAIM.DENIED.indexOf(PROP) === -1) WRITE(); }
+  MAYBE('display', function () { EL.style.display = 'grid'; });
+  MAYBE('gap', function () { EL.style.gap = String(GAP) + 'px'; });
   if (WINNER.NAME === 'stack') {
-    EL.style.gridTemplateColumns = 'minmax(0, 1fr)';
+    MAYBE('grid-template-columns', function () { EL.style.gridTemplateColumns = 'minmax(0, 1fr)'; });
   } else if (WINNER.NAME === 'sidebar') {
     var NARROW = String(Math.max(120, Math.round(BOARDLAYOUTNUM(WINNER.NARROW, 200)))) + 'px';
-    EL.style.gridTemplateColumns = (EDGE === 'last') ? NARROW + ' minmax(0, 1fr)' : 'minmax(0, 1fr) ' + NARROW;
+    MAYBE('grid-template-columns', function () { EL.style.gridTemplateColumns = (EDGE === 'last') ? NARROW + ' minmax(0, 1fr)' : 'minmax(0, 1fr) ' + NARROW; });
   } else {
     var COLS = Math.max(1, Math.round(BOARDLAYOUTNUM(WINNER.COLS, 2)));
     var TRACKS = [];
     var INDEX = 0;
     while (INDEX < COLS) { TRACKS.push('minmax(0, 1fr)'); INDEX = INDEX + 1; }
-    EL.style.gridTemplateColumns = TRACKS.join(' ');
+    MAYBE('grid-template-columns', function () { EL.style.gridTemplateColumns = TRACKS.join(' '); });
   }
 }
 
