@@ -151,7 +151,7 @@ function BOARDLAYOUTPOSITIONOF(EL) {
   return '';
 }
 
-function BOARDLAYOUTCARDSOF(PARENT) {
+function BOARDLAYOUTCARDSOF(PARENT, DRAWN) {
   var CARDS = [];
   var HIDDEN = 0;
   var KIDS = Array.prototype.slice.call(PARENT.children || []);
@@ -159,7 +159,7 @@ function BOARDLAYOUTCARDSOF(PARENT) {
     if (!CHILD || CHILD.nodeType !== 1 || !CHILD.id) return;
     var POS = BOARDLAYOUTPOSITIONOF(CHILD);
     if (POS === 'absolute' || POS === 'fixed') return;
-    if (typeof DRAWHONOURS === 'function' && DRAWHONOURS(String(CHILD.id)) !== null) return;
+    if (DRAWN && DRAWN[String(CHILD.id)]) return;
     var INT = RELAYOUTINTRINSIC(CHILD, null);
     var CENSUS = RELAYOUTCENSUS(CHILD);
     var IW = BOARDLAYOUTNUM(INT.W, 0);
@@ -204,8 +204,16 @@ function RENDERHANDLER_BOARDLAYOUTARRANGE(ENV, ARGS, EL) {
       || typeof RELAYOUTCENSUS !== 'function') {
     return { RESPONSE: { ERROR: '[BOARDLAYOUT] measurement primitives unavailable: RELAYOUTCONTEXT/RELAYOUTINTRINSIC/RELAYOUTCENSUS' } };
   }
+  return sendandawait('CARDACTOR', 'CARDLIST', {}, 2000, 'RESPONSE').then(function (CARDREPLY) {
+    var DRAWNSET = {};
+    ((CARDREPLY && CARDREPLY.CARDS) || []).forEach(function (C) { if (C && C.ID) DRAWNSET[String(C.ID)] = C; });
+    return RENDERHANDLER_BOARDLAYOUTARRACED(ARGS, EL, DRAWNSET);
+  });
+}
+
+function RENDERHANDLER_BOARDLAYOUTARRACED(ARGS, EL, DRAWNSET) {
   var CTX = RELAYOUTCONTEXT(document.body || null);
-  var COLLECTED = BOARDLAYOUTCARDSOF(EL);
+  var COLLECTED = BOARDLAYOUTCARDSOF(EL, DRAWNSET);
   var GAP = (typeof ARGS.GAP === 'number' && isFinite(ARGS.GAP) && ARGS.GAP >= 0)
     ? ARGS.GAP
     : ((CTX.SPACING && typeof CTX.SPACING.gap === 'number') ? CTX.SPACING.gap : 16);

@@ -6251,6 +6251,13 @@ function OPTIMIZERCOMMANDHANDLER(COMMAND) {
     var SC = (typeof getstylizercore === 'function') ? getstylizercore() : null;
     var OARGS = OPTIMIZERARGS(ARGS);
     var OUT = LOOKUP.op === 'check' ? LOOKUP.optimizer.check(ROOT, OARGS, SC) : LOOKUP.optimizer.apply(ROOT, OARGS, SC);
+    if (OUT && typeof OUT.then === 'function') {
+      return OUT.then(function (VAL) {
+        if (LOOKUP.op === 'check') return { RESPONSE: Array.isArray(VAL) ? { VIOLATIONS: VAL } : VAL };
+        if (VAL && typeof VAL === 'object') return { RESPONSE: VAL };
+        return { RESPONSE: { APPLIED: VAL } };
+      });
+    }
     if (LOOKUP.op === 'check') {
       if (Array.isArray(OUT)) return { RESPONSE: { VIOLATIONS: OUT } };
       return { RESPONSE: OUT };
@@ -6329,6 +6336,18 @@ function LAYOUTCORRECTIONRESULT(RESULT) {
   return { APPLIED: RESULT.applied, CONVERGED: RESULT.converged };
 }
 
+function LAYOUTCORRECTSNAPS() {
+  return Promise.all([
+    sendandawait('CARDACTOR', 'CARDLIST', {}, 2000, 'RESPONSE'),
+    sendandawait('LAYOUTACTOR', 'FITLIST', {}, 2000, 'RESPONSE')
+  ]).then(function (REPLIES) {
+    var OUT = { DRAWN: {}, FITTED: {} };
+    ((REPLIES[0] && REPLIES[0].CARDS) || []).forEach(function (C) { if (C && C.ID) OUT.DRAWN[String(C.ID)] = C; });
+    ((REPLIES[1] && REPLIES[1].CARDS) || []).forEach(function (F) { if (F && F.ID) OUT.FITTED[String(F.ID)] = F; });
+    return OUT;
+  });
+}
+
 optimizertype('layoutoverflow', {
   domain: 'layout', actor: 'LAYOUTACTOR', commands: { check: 'checkoverflow', apply: 'correctoverflow' },
   params: blockparams('object', ['id', 'options'], { id: 'string', options: 'object' }),
@@ -6342,7 +6361,9 @@ optimizertype('layoutoverflow', {
     if (!sc) return { ERROR: 'stylizercore unavailable' };
     var VP = LAYOUTOPTIONSVIEWPORT(args.options || {});
     if (!VP) return { SKIPPED: 'viewport-undetectable' };
-    return LAYOUTCORRECTIONRESULT(LCCORRECTOVERFLOWDOC(root, VP.VW, VP.CW, sc));
+    return LAYOUTCORRECTSNAPS().then(function (SNAPS) {
+      return LAYOUTCORRECTIONRESULT(LCCORRECTOVERFLOWDOC(root, VP.VW, VP.CW, sc, SNAPS.FITTED));
+    });
   }
 });
 
@@ -6358,7 +6379,9 @@ optimizertype('layoutspacing', {
   },
   apply: function (root, args, sc) {
     if (!sc) return { ERROR: 'stylizercore unavailable' };
-    return LAYOUTCORRECTIONRESULT(LCCORRECTSPACINGDOC(root, LAYOUTOPTIONSMINGAP(args.options || {}), sc));
+    return LAYOUTCORRECTSNAPS().then(function (SNAPS) {
+      return LAYOUTCORRECTIONRESULT(LCCORRECTSPACINGDOC(root, LAYOUTOPTIONSMINGAP(args.options || {}), sc, undefined, SNAPS.DRAWN));
+    });
   }
 });
 
@@ -6366,7 +6389,7 @@ optimizertype('layoutoverlap', {
   domain: 'layout', actor: 'LAYOUTACTOR', commands: { check: 'checkoverlap', apply: 'correctoverlap' },
   params: blockparams('object', ['id', 'options'], { id: 'string', options: 'object' }),
   check: function (root, args, sc) { return LCCHECKOVERLAPDOC(root); },
-  apply: function (root, args, sc) { return LAYOUTCORRECTIONRESULT(LCCORRECTOVERLAPDOC(root)); }
+  apply: function (root, args, sc) { return LAYOUTCORRECTSNAPS().then(function (SNAPS) { return LAYOUTCORRECTIONRESULT(LCCORRECTOVERLAPDOC(root, undefined, SNAPS.DRAWN)); }); },
 });
 
 optimizertype('layoutscrollability', {

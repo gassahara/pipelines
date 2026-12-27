@@ -1,6 +1,28 @@
-var RELAYOUTSTATE = { PASS: 0, SCHEDULED: null, INPASS: false, WATCHED: false, LAST: null, LASTROOT: null };
-var RELAYOUTRECORD = { ENTRIES: [] };
+var LAYOUTSTATE = (function () {
+  var STATE = { PASS: 0, SCHEDULED: null, INPASS: false, WATCHED: false, LAST: null, LASTROOT: null };
+  var RECORD = { ENTRIES: [] };
+  var FIT = {};
+  return {
+    pass: function () { return STATE.PASS; },
+    bump: function () { STATE.PASS += 1; return STATE.PASS; },
+    scheduled: function (V) { if (arguments.length === 0) return STATE.SCHEDULED; STATE.SCHEDULED = V; return STATE.SCHEDULED; },
+    inpass: function (V) { var OLD = STATE.INPASS; if (arguments.length > 0) STATE.INPASS = V; return OLD; },
+    watched: function (V) { var OLD = STATE.WATCHED; if (arguments.length > 0) STATE.WATCHED = V; return OLD; },
+    last: function (V) { if (arguments.length === 0) return STATE.LAST; STATE.LAST = V; return STATE.LAST; },
+    lastroot: function (V) { if (arguments.length === 0) return STATE.LASTROOT; STATE.LASTROOT = V; return STATE.LASTROOT; },
+    entries: function () { return RECORD.ENTRIES; },
+    push: function (ENTRY) { RECORD.ENTRIES.push(ENTRY); if (RECORD.ENTRIES.length > 4000) RECORD.ENTRIES = RECORD.ENTRIES.slice(-2000); return RECORD.ENTRIES; },
+    clear: function () { RECORD.ENTRIES = []; },
+    fitset: function (ID, ENTRY) { FIT[ID] = ENTRY; return ENTRY; },
+    fitget: function (ID) { return Object.prototype.hasOwnProperty.call(FIT, ID) ? FIT[ID] : null; },
+    fitdrop: function (ID) { var HAD = Object.prototype.hasOwnProperty.call(FIT, ID); delete FIT[ID]; return HAD; },
+    fitlist: function () { return Object.keys(FIT).map(function (K) { return FIT[K]; }); }
+  };
+})();
 
+function RELAYOUTRECORDENTRIES() { return LAYOUTSTATE.entries(); }
+function RELAYOUTRECORDPUSH(ENTRY) { return LAYOUTSTATE.push(ENTRY); }
+function RELAYOUTRECORDCLEAR() { LAYOUTSTATE.clear(); }
 var RELAYOUTTRIGGERTYPES = Object.freeze({
   RENDER: 1, CLEAR: 1, HTML: 1, REMOVE: 1, SETSTYLES: 1, SETATTR: 1, TOGGLECLASS: 1,
   CREATEELEMENT: 1, CREATEDIV: 1, CREATEFROMHTML: 1, SETHTML: 1, SETPOSITION: 1,
@@ -64,7 +86,7 @@ function RELAYOUTRESTORE(EL, SNAPSHOT) {
 }
 
 function RELAYOUTRECORDED(ELEMENTID, PROPERTY) {
-  var LIST = RELAYOUTRECORD.ENTRIES;
+  var LIST = LAYOUTSTATE.entries();
   for (var i = LIST.length - 1; i >= 0; i -= 1) {
     if (LIST[i].ELEMENTID === ELEMENTID && LIST[i].PROPERTY === PROPERTY) return LIST[i];
   }
@@ -73,8 +95,7 @@ function RELAYOUTRECORDED(ELEMENTID, PROPERTY) {
 
 function RELAYOUTRECORDWRITE(ELEMENTID, PROPERTY, WRITTEN) {
   if (!ELEMENTID) return null;
-  RELAYOUTRECORD.ENTRIES.push({ ELEMENTID: ELEMENTID, PROPERTY: PROPERTY, WRITTEN: WRITTEN, PASS: RELAYOUTSTATE.PASS });
-  if (RELAYOUTRECORD.ENTRIES.length > 4000) RELAYOUTRECORD.ENTRIES = RELAYOUTRECORD.ENTRIES.slice(-2000);
+  RELAYOUTRECORDPUSH({ ELEMENTID: ELEMENTID, PROPERTY: PROPERTY, WRITTEN: WRITTEN, PASS: LAYOUTSTATE.pass() });
   return true;
 }
 
@@ -273,24 +294,24 @@ function RELAYOUTLADDER() {
   return ROWS;
 }
 
-function RELAYOUTAPPLYROW(NAME, ROOT, CTX, OPTS, SC) {
+function RELAYOUTAPPLYROW(NAME, ROOT, CTX, OPTS, SC, DRAWN, FITTED) {
   var VP = { WIDTH: CTX.VIEWPORTWIDTH, HEIGHT: CTX.VIEWPORTHEIGHT };
   if (NAME === 'overflow') {
     if (!CTX.SPACING) return { NAME: NAME, APPLIED: 0, CONVERGED: false, ITERATIONS: 0, SKIPPED: 'spacing-model-unavailable' };
     var OF;
-    try { OF = LCCORRECTOVERFLOWDOC(ROOT, VP, {}, SC); }
+    try { OF = LCCORRECTOVERFLOWDOC(ROOT, VP, {}, SC, FITTED); }
     catch (E) { return { NAME: NAME, APPLIED: 0, CONVERGED: false, ITERATIONS: 0, SKIPPED: 'stage-error:' + (E && E.message ? E.message : String(E)) }; }
     return { NAME: NAME, APPLIED: RELAYOUTNUM(OF && OF.applied, 0), CONVERGED: !!(OF && OF.converged), ITERATIONS: 1 };
   }
   if (NAME === 'spacing') {
     var SP;
-    try { SP = LCCORRECTSPACINGDOC(ROOT, RELAYOUTNUM(OPTS.mingap, 12), SC, VP); }
+    try { SP = LCCORRECTSPACINGDOC(ROOT, RELAYOUTNUM(OPTS.mingap, 12), SC, VP, DRAWN); }
     catch (E) { return { NAME: NAME, APPLIED: 0, CONVERGED: false, ITERATIONS: 0, SKIPPED: 'stage-error:' + (E && E.message ? E.message : String(E)) }; }
     return { NAME: NAME, APPLIED: RELAYOUTNUM(SP && SP.applied, 0), CONVERGED: !!(SP && SP.converged), ITERATIONS: 1 };
   }
   if (NAME === 'overlap') {
     var OV;
-    try { OV = LCCORRECTOVERLAPDOC(ROOT, VP); }
+    try { OV = LCCORRECTOVERLAPDOC(ROOT, VP, DRAWN); }
     catch (E) { return { NAME: NAME, APPLIED: 0, CONVERGED: false, ITERATIONS: 0, SKIPPED: 'stage-error:' + (E && E.message ? E.message : String(E)) }; }
     return { NAME: NAME, APPLIED: RELAYOUTNUM(OV && OV.applied, 0), CONVERGED: !!(OV && OV.converged), ITERATIONS: 1 };
   }
@@ -329,18 +350,18 @@ function RELAYOUTVIOLATIONCOUNT(ROOT, SC, OPTS, CTXPIN) {
   return N;
 }
 
-function RELAYOUTPROPOSALS(MEASURED, OPTS) {
+function RELAYOUTPROPOSALS(MEASURED, OPTS, FITTED) {
   var OUT = [];
   var ROWS = MEASURED.ROWS;
   for (var i = 0; i < ROWS.length; i += 1) {
     var R = ROWS[i];
     if (!R.EL || !R.EL.id) { continue; }
-    if (Object.prototype.hasOwnProperty.call(FITMONITOR, R.EL.id)) continue;
+    if (FITTED && FITTED[R.EL.id]) continue;
     if (R.FIXED || R.STRETCHABLE === false) continue;
     if (R.HEADROOMX > 0 && R.HEADROOMY > 0) { OUT.push({ KIND: 'extend', ROW: R, FROM: R.HEIGHT, TO: Math.min(R.PARENTHEIGHT, R.MINHEIGHT + RELAYOUTNUM(OPTS.slack, 24)) }); }
     if (R.HEADROOMX > 0) { OUT.push({ KIND: 'stretch', ROW: R, FROM: R.WIDTH, TO: R.PARENTWIDTH }); }
   }
-  var ENTRIES = RELAYOUTRECORD.ENTRIES;
+  var ENTRIES = LAYOUTSTATE.entries();
   for (var j = ENTRIES.length - 1; j >= 0; j -= 1) {
     var E = ENTRIES[j];
     if (!E.ELEMENTID) continue;
@@ -357,7 +378,7 @@ function RELAYOUTPROPOSALS(MEASURED, OPTS) {
   return OUT;
 }
 
-function RELAYOUTAPPLYFIT(PROP, OPTS, SC, ROOT, CTX) {
+function RELAYOUTAPPLYFIT(PROP, OPTS, SC, ROOT, CTX, DRAWN) {
   var R = PROP.ROW;
   var EL = R.EL;
   if (!EL || !EL.style) return { KIND: PROP.KIND, ELEMENT: R.ELEMENT, FROM: PROP.FROM, TO: PROP.TO, GAIN: 0, KEPT: false, REASON: 'element-absent' };
@@ -369,7 +390,7 @@ function RELAYOUTAPPLYFIT(PROP, OPTS, SC, ROOT, CTX) {
   if (PROP.KIND === 'shrink') { PROPERTY = 'width'; }
   if (PROP.KIND === 'reflow') { PROPERTY = 'width'; }
 
-  if (typeof DRAWHONOURS === 'function' && DRAWHONOURS(EL.id) !== null) {
+  if (DRAWN && DRAWN[EL.id]) {
     return { KIND: PROP.KIND, ELEMENT: R.ELEMENT, FROM: PROP.FROM, TO: PROP.FROM, GAIN: 0, KEPT: false, REASON: 'drawn-geometry' };
   }
 
@@ -393,7 +414,6 @@ function RELAYOUTAPPLYFIT(PROP, OPTS, SC, ROOT, CTX) {
   return { KIND: PROP.KIND, ELEMENT: R.ELEMENT, FROM: PROP.FROM, TO: PROP.TO, GAIN: GAIN, KEPT: true, ORDER: null };
 }
 
-var FITMONITOR = {};
 var FITAXES = Object.freeze(['horizontal', 'vertical', 'both']);
 
 function FITREGISTER(ID, ORDER, AXIS) {
@@ -401,13 +421,12 @@ function FITREGISTER(ID, ORDER, AXIS) {
   if (ORDER !== 'autofit' && ORDER !== 'refit') return { APPLIED: false, REASON: 'order-unknown' };
   var AX = (typeof AXIS === 'string' && AXIS.length > 0) ? AXIS : 'both';
   if (ORDER === 'autofit' && FITAXES.indexOf(AX) === -1) return { APPLIED: false, REASON: 'axis-unknown' };
-  FITMONITOR[ID] = { ID: ID, ORDER: ORDER, AXIS: ORDER === 'autofit' ? AX : '' };
-  return { APPLIED: true, ID: ID, ORDER: ORDER, AXIS: FITMONITOR[ID].AXIS };
+  var ENTRY = LAYOUTSTATE.fitset(ID, { ID: ID, ORDER: ORDER, AXIS: ORDER === 'autofit' ? AX : '' });
+  return { APPLIED: true, ID: ENTRY.ID, ORDER: ENTRY.ORDER, AXIS: ENTRY.AXIS };
 }
 
 function FITUNREGISTER(ID) {
-  if (Object.prototype.hasOwnProperty.call(FITMONITOR, String(ID))) { delete FITMONITOR[String(ID)]; return true; }
-  return false;
+  return LAYOUTSTATE.fitdrop(String(ID));
 }
 
 function FITCONTENT(EL) {
@@ -459,7 +478,7 @@ function FITSIBLINGS(EL) {
   return OUT;
 }
 
-function FITREFIT(EL, CTX) {
+function FITREFIT(EL, CTX, FITSNAP) {
   var C = FITCONTENT(EL);
   var growH = Math.max(0, Math.round(C.H - C.CURH));
   var growW = Math.max(0, Math.round(C.W - C.CURW));
@@ -483,7 +502,7 @@ function FITREFIT(EL, CTX) {
       continue;
     }
     if (beside && growW > 0) {
-      var bothRefit = FITMONITOR[SEL.id] && FITMONITOR[SEL.id].ORDER === 'refit';
+      var bothRefit = FITSNAP && FITSNAP[SEL.id] && FITSNAP[SEL.id].ORDER === 'refit';
       var availW = Math.max(0, RELAYOUTNUM(CTX.VIEWPORTWIDTH, 0) - SR.left);
       if (bothRefit === true || availW < 1) {
         SEL.style.top = Math.round(CURT + (newBottom + 8 - SR.top)) + 'px';
@@ -498,11 +517,11 @@ function FITREFIT(EL, CTX) {
   return { ORDER: 'refit', ELEMENT: EL.id, KEPT: ACTIONS.length > 0, GROWH: growH, GROWW: growW, ACTIONS: ACTIONS };
 }
 
-function RELAYOUTFITPASS(CTX) {
+function RELAYOUTFITPASS(CTX, FITLIST) {
   var OUT = [];
-  var IDS = Object.keys(FITMONITOR);
-  for (var i = 0; i < IDS.length; i += 1) {
-    var ENTRY = FITMONITOR[IDS[i]];
+  var ENTRIES = Array.isArray(FITLIST) ? FITLIST : [];
+  for (var i = 0; i < ENTRIES.length; i += 1) {
+    var ENTRY = ENTRIES[i];
     var EL = (typeof document !== 'undefined' && document.getElementById) ? document.getElementById(ENTRY.ID) : null;
     if (!EL || EL.nodeType !== 1) { OUT.push({ ORDER: ENTRY.ORDER, ELEMENT: ENTRY.ID, KEPT: false, REASON: 'element-absent' }); continue; }
     if (ENTRY.ORDER === 'autofit') OUT.push(FITAUTOFIT(EL, ENTRY.AXIS, CTX));
@@ -522,11 +541,18 @@ function RENDERHANDLER_FITMONITOR(ENV, ARGS) {
   return { RESPONSE: R };
 }
 
+var FITLISTTYPE = messagetype('FITLIST', {});
+
+function RENDERHANDLER_FITLIST(ENV, ARGS) {
+  return { RESPONSE: { CARDS: LAYOUTSTATE.fitlist(), COUNT: LAYOUTSTATE.fitlist().length } };
+}
+
 REGISTERACTORMESSAGE('LAYOUTACTOR', FITMONITORTYPE, RENDERHANDLER_FITMONITOR);
+REGISTERACTORMESSAGE('LAYOUTACTOR', FITLISTTYPE, RENDERHANDLER_FITLIST);
 
 function RELAYOUTEMPTYREPORT(ROOTLABEL, TRIGGER) {
   return {
-    PASS: RELAYOUTSTATE.PASS, ROOT: ROOTLABEL, TRIGGER: TRIGGER, DURATIONMS: 0,
+    PASS: LAYOUTSTATE.pass(), ROOT: ROOTLABEL, TRIGGER: TRIGGER, DURATIONMS: 0,
     CONTEXT: { UTILISATIONBEFORE: 0, UTILISATIONAFTER: 0 },
     CENSUS: { ELEMENTS: 0, POSITIONED: 0, BUTTONS: 0, TEXT: 0, SCROLLBOXES: 0, IMAGES: 0, DUPLICATEIDS: [], DUPLICATEIDSTOTAL: 0 },
     MONITORFIT: [],
@@ -553,32 +579,23 @@ function RELAYOUTCONTEXTFROMPIN(PIN, ROOT) {
   };
 }
 
-function RELAYOUTPASS(ROOTORID, OPTIONS, CTXPIN) {
-  var OPTS = OPTIONS || {};
-  var START = RELAYOUTNOW();
-  if (RELAYOUTSTATE.INPASS === true) {
-    var R0 = RELAYOUTEMPTYREPORT(String(ROOTORID || ''), String(OPTS.trigger || 'direct'));
-    R0.REMAINING = [{ KIND: 'reentry', ELEMENT: String(ROOTORID || ''), DETAIL: 'reentry refused' }];
-    R0.REMAININGTOTAL = 1;
-    R0.WARNINGS = ['reentry refused'];
-    return R0;
-  }
-  RELAYOUTSTATE.INPASS = true;
-  RELAYOUTSTATE.PASS += 1;
-  try {
+function RELAYOUTRUN(ROOTORID, OPTS, CTXPIN, DRAWN, START) {
     var ROOT = RELAYOUTROOT(ROOTORID);
     var REPORT = RELAYOUTEMPTYREPORT((typeof ROOTORID === 'string') ? ROOTORID : 'body', String(OPTS.trigger || 'direct'));
-    REPORT.PASS = RELAYOUTSTATE.PASS;
+    REPORT.PASS = LAYOUTSTATE.pass();
     if (!ROOT) {
       REPORT.REMAINING = [{ KIND: 'root-absent', ELEMENT: String(ROOTORID || ''), DETAIL: 'no element' }];
       REPORT.REMAININGTOTAL = 1;
       REPORT.DURATIONMS = RELAYOUTNOW() - START;
-      RELAYOUTSTATE.LAST = REPORT;
+      LAYOUTSTATE.last(REPORT);
       return REPORT;
     }
-    RELAYOUTSTATE.LASTROOT = ROOT;
+    LAYOUTSTATE.lastroot(ROOT);
     var SC = (typeof getstylizercore === 'function') ? getstylizercore() : null;
     var CTX = CTXPIN || RELAYOUTCONTEXT(ROOT);
+    var FITLIST = LAYOUTSTATE.fitlist();
+    var FITTED = {};
+    FITLIST.forEach(function (F) { FITTED[String(F.ID)] = F; });
     var CENSUS = RELAYOUTCENSUS(ROOT);
     var MEASURED = RELAYOUTMEASURE(ROOT, OPTS);
     var UB = MEASURED.TOTALS.UTILISATION;
@@ -597,10 +614,10 @@ function RELAYOUTPASS(ROOTORID, OPTIONS, CTXPIN) {
     if (!CTX.SPACING) REPORT.WARNINGS.push('spacing-model-unavailable');
     var KINDS = (Object.prototype.toString.call(OPTS.kinds) === '[object Array]') ? OPTS.kinds : null;
     if (OPTS.correct !== false) {
-      var PROPOSALS = RELAYOUTPROPOSALS(MEASURED, OPTS);
+      var PROPOSALS = RELAYOUTPROPOSALS(MEASURED, OPTS, FITTED);
       for (var p = 0; p < PROPOSALS.length; p += 1) {
         if (KINDS !== null && KINDS.indexOf(PROPOSALS[p].KIND) === -1) continue;
-        var RESULT = RELAYOUTAPPLYFIT(PROPOSALS[p], OPTS, SC, ROOT, CTX);
+        var RESULT = RELAYOUTAPPLYFIT(PROPOSALS[p], OPTS, SC, ROOT, CTX, DRAWN);
         REPORT.FIT.push(RESULT);
         if (RESULT.KEPT) REPORT.FITKEPT += 1; else REPORT.FITROLLEDBACK += 1;
       }
@@ -613,8 +630,8 @@ function RELAYOUTPASS(ROOTORID, OPTIONS, CTXPIN) {
       for (var l = 0; l < LADDER.length; l += 1) {
         var ROW = LADDER[l];
         if (KINDS !== null && KINDS.indexOf(ROW.NAME) === -1) continue;
-        if (ROW.CORRECT === null) { REPORT.STAGES.push(RELAYOUTAPPLYROW(ROW.NAME, ROOT, CTX, OPTS, SC)); continue; }
-        var STAGE = RELAYOUTAPPLYROW(ROW.NAME, ROOT, CTX, OPTS, SC);
+        if (ROW.CORRECT === null) { REPORT.STAGES.push(RELAYOUTAPPLYROW(ROW.NAME, ROOT, CTX, OPTS, SC, DRAWN, FITTED)); continue; }
+        var STAGE = RELAYOUTAPPLYROW(ROW.NAME, ROOT, CTX, OPTS, SC, DRAWN, FITTED);
         REPORT.STAGES.push(STAGE);
         ANYAPPLIED += STAGE.APPLIED;
       }
@@ -633,14 +650,14 @@ function RELAYOUTPASS(ROOTORID, OPTIONS, CTXPIN) {
     }
     REPORT.APPLIED = APPLIED;
     REPORT.APPLIEDTOTAL = TOTAL;
-    REPORT.MONITORFIT = RELAYOUTFITPASS(CTX);
+    REPORT.MONITORFIT = RELAYOUTFITPASS(CTX, FITLIST);
     var REMEASURED = RELAYOUTMEASURE(ROOT, OPTS);
     REPORT.CONTEXT.UTILISATIONAFTER = REMEASURED.TOTALS.UTILISATION;
     REPORT.CONVERGED = (RELAYOUTVIOLATIONCOUNT(ROOT, SC, OPTS) === 0);
     var WCOUNT = 0;
-    for (var w = 0; w < RELAYOUTRECORD.ENTRIES.length; w += 1) {
-      var REC = RELAYOUTRECORD.ENTRIES[w];
-      if (REC.PASS !== RELAYOUTSTATE.PASS) continue;
+    for (var w = 0; w < RELAYOUTRECORDENTRIES().length; w += 1) {
+      var REC = RELAYOUTRECORDENTRIES()[w];
+      if (REC.PASS !== LAYOUTSTATE.pass()) continue;
       if (REPORT.WRITTEN.length < 200) REPORT.WRITTEN.push({ ELEMENT: REC.ELEMENTID, PROPERTY: REC.PROPERTY, VALUE: REC.WRITTEN });
       WCOUNT += 1;
     }
@@ -650,24 +667,44 @@ function RELAYOUTPASS(ROOTORID, OPTIONS, CTXPIN) {
       REPORT.REMAININGTOTAL = 1;
     }
     REPORT.DURATIONMS = RELAYOUTNOW() - START;
-    RELAYOUTSTATE.LAST = REPORT;
+    LAYOUTSTATE.last(REPORT);
     return REPORT;
-  } finally {
-    RELAYOUTSTATE.INPASS = false;
+}
+
+function RELAYOUTPASS(ROOTORID, OPTIONS, CTXPIN) {
+  var OPTS = OPTIONS || {};
+  var START = RELAYOUTNOW();
+  if (LAYOUTSTATE.inpass() === true) {
+    var R0 = RELAYOUTEMPTYREPORT(String(ROOTORID || ''), String(OPTS.trigger || 'direct'));
+    R0.REMAINING = [{ KIND: 'reentry', ELEMENT: String(ROOTORID || ''), DETAIL: 'reentry refused' }];
+    R0.REMAININGTOTAL = 1;
+    R0.WARNINGS = ['reentry refused'];
+    return Promise.resolve(R0);
   }
+  LAYOUTSTATE.inpass(true);
+  LAYOUTSTATE.bump();
+  return sendandawait('CARDACTOR', 'CARDLIST', {}, 2000, 'RESPONSE')
+    .then(function (REPLY) {
+      var DRAWN = {};
+      ((REPLY && REPLY.CARDS) || []).forEach(function (C) { if (C && C.ID) DRAWN[String(C.ID)] = C; });
+      return RELAYOUTRUN(ROOTORID, OPTS, CTXPIN, DRAWN, START);
+    })
+    .then(function (REPORT) { LAYOUTSTATE.inpass(false); return REPORT; },
+          function (ERR) { LAYOUTSTATE.inpass(false); throw ERR; });
 }
 
 function RELAYOUTSCHEDULE(ROOTORID, OPTIONS) {
   var OPTS = OPTIONS || {};
-  if (RELAYOUTSTATE.SCHEDULED !== null) return RELAYOUTSTATE.SCHEDULED;
-  var TOKEN = 'relayout-' + RELAYOUTSTATE.PASS + '-' + RELAYOUTNOW();
-  RELAYOUTSTATE.SCHEDULED = TOKEN;
+  if (LAYOUTSTATE.scheduled() !== null) return LAYOUTSTATE.scheduled();
+  var TOKEN = 'relayout-' + LAYOUTSTATE.pass() + '-' + RELAYOUTNOW();
+  LAYOUTSTATE.scheduled(TOKEN);
   var TARGET = ROOTORID;
+  var FAIL = function (E) { LAYOUTSTATE.last({ PASS: LAYOUTSTATE.pass(), ROOT: String(TARGET), ERROR: String(E && E.message ? E.message : E) }); };
   var RUN = function () {
-    if (RELAYOUTSTATE.SCHEDULED !== TOKEN) return;
-    RELAYOUTSTATE.SCHEDULED = null;
-    try { RELAYOUTPASS(TARGET, OPTS); }
-    catch (E) { RELAYOUTSTATE.LAST = { PASS: RELAYOUTSTATE.PASS, ROOT: String(TARGET), ERROR: String(E && E.message ? E.message : E) }; }
+    if (LAYOUTSTATE.scheduled() !== TOKEN) return;
+    LAYOUTSTATE.scheduled(null);
+    try { Promise.resolve(RELAYOUTPASS(TARGET, OPTS)).catch(FAIL); }
+    catch (E) { FAIL(E); }
   };
   if (typeof requestAnimationFrame === 'function') requestAnimationFrame(RUN);
   else setTimeout(RUN, 0);
@@ -680,7 +717,7 @@ function RENDERRELAYOUTAFTER(ENV, MESSAGE, OUT) {
   if (RELAYOUTTRIGGERTYPES[TYPE] !== 1) return ENV;
   if (MESSAGE.RELAYOUT === 'off') return ENV;
   var REPLACESROOT = { HTML: 1, SETHTML: 1, RESTOREBODYHTML: 1, CLEAR: 1, REMOVE: 1 };
-  if (REPLACESROOT[TYPE] === 1) RELAYOUTRECORD.ENTRIES = [];
+  if (REPLACESROOT[TYPE] === 1) RELAYOUTRECORDCLEAR();
   if (typeof document !== 'undefined' && document && document.readyState === 'loading') return ENV;
   var OPTS = { trigger: TYPE };
   if (MESSAGE.RELAYOUTOPTIONS && typeof MESSAGE.RELAYOUTOPTIONS === 'object') OPTS = MESSAGE.RELAYOUTOPTIONS;
@@ -694,15 +731,15 @@ function RENDERRELAYOUTAFTER(ENV, MESSAGE, OUT) {
 }
 
 function RENDERRELAYOUTWATCH() {
-  if (RELAYOUTSTATE.WATCHED === true) return true;
+  if (LAYOUTSTATE.watched() === true) return true;
   if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return false;
-  RELAYOUTSTATE.WATCHED = true;
+  LAYOUTSTATE.watched(true);
   var LASTW = RELAYOUTVIEWPORT().VIEWPORTWIDTH;
   var ONCHANGE = function () {
     var NOWW = RELAYOUTVIEWPORT().VIEWPORTWIDTH;
     if (Math.abs(NOWW - LASTW) < 8) return;
     LASTW = NOWW;
-    RELAYOUTSCHEDULE(RELAYOUTSTATE.LASTROOT || 'body', { trigger: 'viewport' });
+    RELAYOUTSCHEDULE(LAYOUTSTATE.lastroot() || "body", { trigger: 'viewport' });
   };
   window.addEventListener('resize', ONCHANGE);
   window.addEventListener('orientationchange', ONCHANGE);
@@ -721,13 +758,12 @@ function RENDERHANDLER_RELAYOUT(ENV, ARGS) {
   var OPTS = ARGS.OPTIONS || {};
   OPTS.trigger = 'RELAYOUT';
   var PINNED = (ARGS.VIEWPORT && typeof ARGS.VIEWPORT === 'object') ? RELAYOUTCONTEXTFROMPIN(ARGS.VIEWPORT, ROOT) : null;
-  var R = RELAYOUTPASS(ROOT, OPTS, PINNED);
-  return { RESPONSE: {
+  return RELAYOUTPASS(ROOT, OPTS, PINNED).then(function (R) { return { RESPONSE: {
     APPLIED: R.APPLIEDTOTAL, CONVERGED: R.CONVERGED, ITERATIONS: R.ITERATIONS,
     CONTEXT: R.CONTEXT, CENSUS: R.CENSUS, STAGES: R.STAGES, FIT: R.FIT, MONITORFIT: R.MONITORFIT,
     REMAINING: R.REMAINING, REMAININGTOTAL: R.REMAININGTOTAL,
     WRITTENTOTAL: R.WRITTENTOTAL, WARNINGS: R.WARNINGS
-  } };
+  } }; });
 }
 
 REGISTERACTORMESSAGE('LAYOUTACTOR', RELAYOUTTYPE, RENDERHANDLER_RELAYOUT);

@@ -1897,7 +1897,7 @@ function LCCHECKSPACINGDOC(root, mingap, stylizercore) {
     return walk(root, []);
 }
 
-function LCCORRECTSPACINGDOC(ROOT, MINGAP, STYLIZERCORE, VIEWPORT) {
+function LCCORRECTSPACINGDOC(ROOT, MINGAP, STYLIZERCORE, VIEWPORT, DRAWN) {
     if (MINGAP === undefined) MINGAP = 12;
     return convergeloop(ROOT,
         function(R) { return LCCHECKSPACINGDOC(R, MINGAP, STYLIZERCORE); },
@@ -1908,7 +1908,7 @@ function LCCORRECTSPACINGDOC(ROOT, MINGAP, STYLIZERCORE, VIEWPORT) {
             var POSITION = String(B.style.position || '');
             if (POSITION !== 'absolute' && POSITION !== 'fixed') return false;
 
-            if (typeof DRAWHONOURS === 'function' && DRAWHONOURS(B.id) !== null) return false;
+            if (DRAWN && DRAWN[B.id]) return false;
             var SHIFT = MINGAP - V.gap;
             if (!(SHIFT > 0)) return false;
             var TOP = parseFloat(B.style.top);
@@ -1936,13 +1936,13 @@ function LCCHECKOVERLAPDOC(root) {
     }, []);
 }
 
-function LCCORRECTOVERLAPDOC(ROOT, VIEWPORT) {
+function LCCORRECTOVERLAPDOC(ROOT, VIEWPORT, DRAWN) {
     return convergeloop(ROOT,
         function(R) { return LCCHECKOVERLAPDOC(R); },
         function(V) { return V.elementbref; },
         function(V) { var EL = V.elementbref; if (!EL) return false;
 
-            if (typeof DRAWHONOURS === 'function' && DRAWHONOURS(EL.id) !== null) return false;
+            if (DRAWN && DRAWN[EL.id]) return false;
             EL.style.position = 'relative'; return true; });
 }
 
@@ -1995,13 +1995,13 @@ function LCCHECKOVERFLOWDOC(root, viewport, containerwidths, stylizercore) {
         });
 }
 
-function LCCORRECTOVERFLOWDOC(ROOT, VIEWPORT, BOXWIDTHS, STYLIZERCORE) {
+function LCCORRECTOVERFLOWDOC(ROOT, VIEWPORT, BOXWIDTHS, STYLIZERCORE, FITTED) {
     return convergeloop(ROOT,
         function(R) { return LCCHECKOVERFLOWDOC(R, VIEWPORT, BOXWIDTHS, STYLIZERCORE); },
         function(EL) { return EL; },
         function(EL) {
             if (LCISINTENTIONALCLIP(EL)) return false;
-            if (typeof FITMONITOR !== 'undefined' && EL.id && Object.prototype.hasOwnProperty.call(FITMONITOR, EL.id)) return false;
+            if (FITTED && EL.id && FITTED[EL.id]) return false;
             var wrapper = document.createElement('div');
             wrapper.style.width = '80%';
             wrapper.style.overflow = 'scroll';

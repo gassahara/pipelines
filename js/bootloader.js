@@ -746,6 +746,7 @@ var pipelinesmanifest = [
     ] },
   { src: 'actors/layoutengine.js',
     requires: [
+      'sendandawait',
       'messagetype',
       'stringtype',
       'numbertype',
@@ -830,6 +831,7 @@ var pipelinesmanifest = [
     ] },
   { src: 'actors/renderactor.js',
     requires: [
+      'sendandawait',
       'messagetype', 'stringtype', 'objecttype', 'optionaltype',
       'REGISTERMESSAGETYPE', 'REGISTERRESPONSETYPE', 'REGISTERACTORMESSAGE', 'GENERATETAG', 'SENDINSTRUCTION',
       'makebehaviour', 'REGISTERDISPATCH', 'REGISTERACTORAFTERHOOK',
@@ -840,8 +842,10 @@ var pipelinesmanifest = [
       'LCCORRECTCONTROLLEDOVERLAYDOC', 'SUOPTIMIZECONTRAST', 'SUCHECKFOCUSVISIBILITY'
     ],
     provides: [
-      'RELAYOUTSTATE',
-      'RELAYOUTRECORD',
+      'LAYOUTSTATE',
+      'RELAYOUTRECORDENTRIES',
+      'RELAYOUTRECORDPUSH',
+      'RELAYOUTRECORDCLEAR',
       'RELAYOUTTRIGGERTYPES',
       'RELAYOUTCONTEXT',
       'RELAYOUTCENSUS',
@@ -1107,10 +1111,13 @@ var pipelinesmanifest = [
     ],
     provides: [
       'DRAWOBJECTS',
-      'DRAWNGEOMETRY',
-      'DRAWREGISTER',
-      'DRAWHONOURS',
-      'DRAWRELEASE',
+      'CARDSSTATE',
+      'CARDBUILDTYPE',
+      'CARDASKTYPE',
+      'CARDLISTTYPE',
+      'CARDRELEASETYPE',
+      'CARDBEHAVIOR',
+      'STARTCARDACTOR',
       'HYPERVISORBEHAVIOR',
       'ENQUEUEHYPERVISORLOAD',
       'ENQUEUEHYPERVISORSAVE',

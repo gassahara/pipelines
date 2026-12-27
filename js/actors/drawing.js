@@ -1,54 +1,103 @@
+var CARDSSTATE = (function () {
+  var TABLE = {};
+  return {
+    get: function (KEY) { return Object.prototype.hasOwnProperty.call(TABLE, KEY) ? TABLE[KEY] : null; },
+    set: function (KEY, RECORD) { TABLE[KEY] = RECORD; },
+    del: function (KEY) { var HAD = Object.prototype.hasOwnProperty.call(TABLE, KEY); delete TABLE[KEY]; return HAD; },
+    list: function (BOARD) {
+      var OUT = [];
+      Object.keys(TABLE).forEach(function (KEY) {
+        var RECORD = TABLE[KEY];
+        if (BOARD !== undefined && BOARD !== null && BOARD !== '' && RECORD.PARENT !== null && String(RECORD.PARENT) !== String(BOARD)) return;
+        OUT.push(RECORD);
+      });
+      return OUT;
+    }
+  };
+})();
+
+var CARDBUILDTYPE = messagetype('CARDBUILD', {
+  DRAWN: arraytype(),
+  OBJECTS: optionaltype(arraytype()),
+  DECLARED: optionaltype(booleantype())
+});
+var CARDASKTYPE = messagetype('CARDASK', { ID: stringtype(), BOARD: optionaltype(stringtype()) });
+var CARDLISTTYPE = messagetype('CARDLIST', { BOARD: optionaltype(stringtype()) });
+var CARDRELEASETYPE = messagetype('CARDRELEASE', { ID: stringtype() });
+
+function CARDACTORBUILD(ENV, ARGS) {
+  var BYID = {};
+  (Array.isArray(ARGS.OBJECTS) ? ARGS.OBJECTS : []).forEach(function (RECORD) {
+    if (RECORD && RECORD.ID !== undefined && RECORD.ID !== null) BYID[String(RECORD.ID)] = RECORD;
+  });
+  var DECLARED = ARGS.DECLARED === true;
+  var DRAWNLIST = Array.isArray(ARGS.DRAWN) ? ARGS.DRAWN : [];
+  var APPLIED = 0;
+  for (var I = 0; I < DRAWNLIST.length; I += 1) {
+    var ENTRY = DRAWNLIST[I];
+    if (!ENTRY || !ENTRY.ID) continue;
+    var KEY = String(ENTRY.ID);
+    var GIVEN = BYID[KEY] || {};
+    var PRIOR = CARDSSTATE.get(KEY);
+    if (PRIOR !== null && PRIOR.DECLARED === true && DECLARED !== true) continue;
+    CARDSSTATE.set(KEY, {
+      ID: KEY, X: ENTRY.X, Y: ENTRY.Y,
+      WIDTH: ENTRY.WIDTH, HEIGHT: ENTRY.HEIGHT, Z: ENTRY.Z,
+      PARENT: (typeof GIVEN.PARENT === 'string' && GIVEN.PARENT.length > 0) ? GIVEN.PARENT : null,
+      DECLARED: DECLARED === true
+    });
+    APPLIED += 1;
+  }
+  return { RESPONSE: { APPLIED: APPLIED, CARDS: CARDSSTATE.list(null).length } };
+}
+
+function CARDACTORASK(ENV, ARGS) {
+  var RECORD = CARDSSTATE.get(String(ARGS.ID));
+  if (RECORD === null) return { RESPONSE: { FOUND: false } };
+  if (ARGS.BOARD !== undefined && ARGS.BOARD !== null && ARGS.BOARD !== ''
+      && RECORD.PARENT !== null && String(RECORD.PARENT) !== String(ARGS.BOARD)) return { RESPONSE: { FOUND: false } };
+  return { RESPONSE: { FOUND: true, ID: RECORD.ID, X: RECORD.X, Y: RECORD.Y, WIDTH: RECORD.WIDTH, HEIGHT: RECORD.HEIGHT, Z: RECORD.Z, BOARD: RECORD.PARENT, DECLARED: RECORD.DECLARED } };
+}
+
+function CARDACTORLIST(ENV, ARGS) {
+  var FOUND = CARDSSTATE.list(ARGS.BOARD);
+  return { RESPONSE: { CARDS: FOUND, COUNT: FOUND.length } };
+}
+
+function CARDACTORRELEASE(ENV, ARGS) {
+  return { RESPONSE: { APPLIED: CARDSSTATE.del(String(ARGS.ID)) } };
+}
+
+REGISTERACTORMESSAGE('CARDACTOR', CARDBUILDTYPE, CARDACTORBUILD);
+REGISTERACTORMESSAGE('CARDACTOR', CARDASKTYPE, CARDACTORASK);
+REGISTERACTORMESSAGE('CARDACTOR', CARDLISTTYPE, CARDACTORLIST);
+REGISTERACTORMESSAGE('CARDACTOR', CARDRELEASETYPE, CARDACTORRELEASE);
+
+function CARDBEHAVIOR(ENV, MESSAGE) {
+  var OUT = INVOKEHANDLER('CARDACTOR', ENV, MESSAGE);
+  if (OUT.matched !== true) return ENV;
+  return OUT.result;
+}
+
+REGISTERDISPATCH('CARDACTOR', CARDBEHAVIOR);
+
+function STARTCARDACTOR(OPTIONS) {
+  if (OPTIONS !== undefined) {
+    var LVL = verbositylevel(OPTIONS);
+    if (LVL !== undefined) { SETWORLDMAPVERBOSITY(LVL); }
+  }
+  return {
+    GETSTATE: function () { return CARDSSTATE.list(null); },
+    DISPATCH: function (MESSAGE) { return DISPATCHTOACTOR('CARDACTOR', CARDBEHAVIOR, MESSAGE); }
+  };
+}
+
 function DRAWOBJECTS(RECORDS) {
   if (typeof document === 'undefined' || !document.body) return [];
   if (typeof DRAWWALK !== 'function') return [];
-
-  return DRAWREGISTER(RECORDS, DRAWWALK(RECORDS, 0, document.body, []), false);
-}
-
-var DRAWNGEOMETRY = {};
-
-function DRAWREGISTER(RECORDS, DRAWN, DECLARED) {
-  var BYID = {};
-  (Array.isArray(RECORDS) ? RECORDS : []).forEach(function (RECORD) {
-    if (RECORD && RECORD.ID !== undefined && RECORD.ID !== null) BYID[String(RECORD.ID)] = RECORD;
-  });
-  var INDEX = 0;
-  while (INDEX < DRAWN.length) {
-    var ENTRY = DRAWN[INDEX];
-    if (ENTRY && ENTRY.ID) {
-      var KEY = String(ENTRY.ID);
-      var GIVEN = BYID[KEY] || {};
-
-      var PRIOR = Object.prototype.hasOwnProperty.call(DRAWNGEOMETRY, KEY) ? DRAWNGEOMETRY[KEY] : null;
-      if (PRIOR !== null && PRIOR.DECLARED === true && DECLARED !== true) {
-        INDEX += 1;
-        continue;
-      }
-      DRAWNGEOMETRY[KEY] = {
-        ID: KEY, X: ENTRY.X, Y: ENTRY.Y,
-        WIDTH: ENTRY.WIDTH, HEIGHT: ENTRY.HEIGHT, Z: ENTRY.Z,
-        PARENT: (typeof GIVEN.PARENT === 'string' && GIVEN.PARENT.length > 0) ? GIVEN.PARENT : null,
-        DECLARED: DECLARED === true
-      };
-    }
-    INDEX += 1;
-  }
+  var DRAWN = DRAWWALK(RECORDS, 0, document.body, []);
+  SENDINSTRUCTION('CARDACTOR', CARDBUILDTYPE, { DRAWN: DRAWN, OBJECTS: (Array.isArray(RECORDS) ? RECORDS : []), DECLARED: false }, GENERATETAG(), 'RENDERACTOR');
   return DRAWN;
-}
-
-function DRAWHONOURS(ID, BOARDID) {
-  if (ID === undefined || ID === null) return null;
-  if (!Object.prototype.hasOwnProperty.call(DRAWNGEOMETRY, String(ID))) return null;
-  var RECORD = DRAWNGEOMETRY[String(ID)];
-  if (BOARDID !== undefined && BOARDID !== null && RECORD.PARENT !== null && String(RECORD.PARENT) !== String(BOARDID)) return null;
-  return RECORD;
-}
-
-function DRAWRELEASE(ID) {
-  if (ID === undefined || ID === null) return false;
-  if (!Object.prototype.hasOwnProperty.call(DRAWNGEOMETRY, String(ID))) return false;
-  delete DRAWNGEOMETRY[String(ID)];
-  return true;
 }
 
 var LOADTYPE = messagetype('LOAD', {});
