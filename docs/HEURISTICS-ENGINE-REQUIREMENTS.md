@@ -1,70 +1,75 @@
 # HEURISTICS ENGINE — REQUIREMENTS
 
-The relayout engine's several optimizers will collide — several origins want the same element
-property in the same pass. Collisions are NOT the bug; undeclared winning rules are. This task
-consolidates the engine around a theory table that declares who wins, per target, at runtime.
-Follows `CARDACTOR-REQUIREMENTS.md` and `LAYOUT-RULES-REQUIREMENTS.md`.
+Relayout is not an algorithm — the algorithms already live in the actors. A relayout pass RECASTS
+INSTRUCTIONS to the CARD and BOARD actors so they renegotiate under the new dimensions, and the
+engine applies whatever wins. Collisions between objects are expected; this document binds how
+they are decided. Follows `CARDACTOR-REQUIREMENTS.md` and `LAYOUT-RULES-REQUIREMENTS.md`.
 
-## R1 — One arbitrator, one table
+## R1 — One language, four tiers, strict order
 
-- Every instrumented engine write goes through `LAYOUTRULESHIERCLASH(ID, PROPS, ORIGIN)`
-  (`js/actors/layoutrules.js`) — claims, precedence, and the clash ledger live in one closure
-  beside the rules language, not inside any single optimizer.
-- Origins: `draw` (declared design geometry), `fit` (content honesty: autofit/refit), `fixers`
-  (safety stages: overflow/overlay/overlap/spacing/scrollability), `proposals` (opportunistic
-  gain-based changes), `arrange` (board organizer container styles).
-- The theory table is the `cascade` rule kind: `{ order: [origins], mode: 'observe'|'enforce' }`
-  — ordinary LAYOUT RULES data on any target, installed by `LAYOUTSETRULES`, resolved per element
-  through containment (a card's own cascade beats its board's), closed validation, defaults
-  `order: draw → fit → fixers → proposals → arrange`, `mode: observe`.
+Every tier is the same LAYOUT RULES language (closed kinds, per-target, containment-resolved,
+live via `LAYOUTSETRULES`), applied in this order to each winning statement at apply time:
 
-## R2 — Semantics of a clash
+1. **Negotiation (signals)** — which statement wins a property.
+2. **Placement (user rules)** — what the user declared objects may take: span, gap, cap, margin.
+3. **Bounds (board envelope)** — what the board permits: growth cap, overflow policy, overlap ban.
+4. **Hard rules** — inviolable invariants (WCAG floors). NO rule can relax them: the language
+   offers no parameter that could, and the applier enforces them after every layer.
 
-- First writer claims each (element, property). A same-origin rewrite never clashes.
-- A challenger with EQUAL OR HIGHER rank (earlier in the order) takes the claim over and writes —
-  takeover is logged.
-- A lower-rank challenger: in `observe` it writes anyway and the clash is logged (today's
-  temporal behaviour, fully visible); in `enforce` the write is denied and denied in the report.
-- Every clash logs `{ELEMENT, ORIGIN, MODE, PROPS:[{PROPERTY, HELDBY, WANTS}], APPLIED, DENIED,
-  SEQ}` — drained into `REPORT.COLLISIONS` per pass.
+## R2 — Signals: objects negotiate, they are not commanded
 
-## R3 — Behavior preservation until declared
+- Registry per (object, property): `{ORIGIN, VALUE, NEED, STAMP}`. Origins:
+  `draw · fit · fixers · flowmove · proposals · arrange`. Same-origin writes refresh the object's
+  own statement (updates work by construction — a fresh ASCIILAYOUT replaces its prior statement).
+- Winner = `WEIGHT(origin) + NEED`, tie → newer statement. WEIGHTS are the `weights` kind — numbers
+  per origin per target, live; NEED is the object's honest pressure in px (overflow, drift, gain).
+- Messages carry object voice: `LAYOUTSIGNAL {origin,target,property,value,need}` posts one claim
+  and answers `{MINE, WINNER, SCORES}`; `LAYOUTSIGNALS {target}` reads the table;
+  `LAYOUTFORGET {target}` withdraws statements (CARDACTOR forgets released cards).
+- `fit` monitors POST intentions; they do not write. Sibling moves post under `flowmove` against
+  the MOVED object's id — objects move by their own policies; the board places nothing.
 
-- Default mode `observe` means adopting this consolidation changes no outcome: probes must show
-  byte-identical geometry, with the collision ledger populated as evidence.
-- `enforce` flips per target by message only. The decision of who wins is made from recorded
-  clashes, never silently in code.
-- Rollback (guard failures) releases the rolled-back origin's claims; root replacement
-  (`HTML/SETHTML/RESTOREBODYHTML/CLEAR/REMOVE`) clears the whole claim registry alongside the
-  write record. Draw claims seed from `CARDACTOR`'s drawn set at every pass start, so declared
-  geometry is protected even if claims were cleared.
+## R3 — Placement: user rules in the same language
 
-## R4 — Instrumented sites
+- `placement` kind on any container: `rules: [{tag, span, gap, cap, margin}]`, `tag` a lowercase
+  element name or `*`, closed-validated; the nearest declaring ancestor governs (first match).
+- Apply enforces, in order: span (width clamped to % of the container), cap (per-dimension px
+  ceiling), gap (a top move holds at the nearest sibling bottom + gap), margin (positions stay
+  inset within the container). Every adjustment chains into the move's `POLICY`
+  (e.g. `span-clamped+cap-clamped`).
 
-- `draw`: `DRAWWRITE` claims left/top/width/height/z at draw time.
-- `fit`: `FITAUTOFIT` and `FITREFIT` claim every property they write — own width/height, and
-  sibling top/left/width for push-down/reflow/resize (subject to `fit.push`).
-- `proposals`: `RELAYOUTAPPLYFIT` claims the property before mutating, returns
-  `REASON:'cascade-held:<origin>'` when denied, releases on rollback.
-- `arrange`: `BOARDLAYOUTGRID` claims display/gap/grid-template-columns; denied props are skipped
-  while the arrangement decision itself stays intact.
-- `fixers` are RANKED in the table but not yet instrumented (they write deep inside
-  renderactors.js helpers); their current protection remains the drawn/fixed vetoes. Instrumenting
-  them is the follow-up that `enforce` mode requires before any safety-critical ordering flip.
+## R4 — Bounds: the board's permission envelope
 
-## R5 — Honesty surfaces
+- `bounds` kind: `growcap` (0 = uncapped; else multiple of the container dimension),
+  `overflow: allow|clamp`, `overlap: allow|ban`.
+- A board may thus forbid a card growing beyond its size, or forbid any winning move that would
+  intersect siblings (the write is returned, `POLICY:'overlap-denied'`). Defaults are permissive —
+  nothing changes until declared.
 
-- `LAYOUTRULESQUERY` already answers EFFECTIVE per kind — cascade included — so an operator can
-  read the governing table before deciding.
-- The relayout report carries COLLISIONS; the fit actions name denials (`push-denied:<id>`,
-  `resize-denied:<id>`) in their own entries. Nothing is silently dropped.
+## R5 — Hard rules above everything
 
-## R6 — Gate set
+- `LAYOUTHARDRULES` (not a rule kind): minimum px, interactive target floor 44px, font minimum.
+  Apply raises width/height to these floors AFTER placement and bounds clamps; where a user span
+  cap would force an interactive target below the floor, the floor wins and the policy says so
+  (`…+hard-floor`). No message can weaken this — there is no parameter for it.
+
+## R6 — Passes are rounds to quiescence
+
+- A relayout run: recast instructions to CARDACTOR (`CARDDIMENSION` — cards reassert design with
+  drift pressure), then loop { monitors post → apply winners } up to 4 rounds until no applied
+  movement remains, then guard and report. The board measures REAL current geometry each round —
+  containers grow to their children's negotiated outcome, never to stale numbers.
+- Reports carry `MOVEMENTS` (with SCORE and POLICY chains), `COLLISIONS` (the negotiation ledger),
+  and `NEGOTIATIONROUNDS`. Root replacement clears signals with the write record.
+
+## R7 — Gate set
 
 1. `node --check` all touched files.
-2. bootprobe: cascade lifecycle over the mailbox (defaults → enforce set → effective query → drop
-   → observe) + full boot existence/vocabulary/roster aggregates.
-3. boardpositionprobe: hierarchy unit semantics — observe writes+logs, enforce denies lower rank,
-   higher-rank takeover, self-rewrite unaffected, claim clear, per-target table resolution.
-4. reportprobe: original seven outcomes byte-identical under observe, plus COLLISIONS array.
-5. layoutprobe, wireregression, astrocheck, asciidesign 36/36.
+2. bootprobe: boot aggregates + full lifecycle over messages (weights/bounds/placement set,
+   signal post/read/forget round-trip, defaults restored on drop).
+3. boardpositionprobe: negotiation semantics (pressure wins, live weights, recency ties, design
+   reclaims) AND the rule stack (span, cap chaining, gap, margin, overlap ban, hard floor over
+   every layer, closed validation of placement rules).
+4. reportprobe: monitor outcomes intact including the board growing through rounds; observe that
+   nothing regressed without signals present.
+5. layoutprobe, wireregression, astrocheck, asciidesign 36/36, roster.

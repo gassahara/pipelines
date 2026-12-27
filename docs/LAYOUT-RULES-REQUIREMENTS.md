@@ -16,7 +16,8 @@ constitution in `docs/CARDACTOR-REQUIREMENTS.md`; this document binds the rules 
 ## R2 — The table is closed
 
 - Kinds are a fixed roster: `read`, `reading`, `relation`, `ladder`, `budget`, `veto`, `guard`,
-  `fit`, `arrange`, `cascade` (the heuristics-engine theory table, `docs/HEURISTICS-ENGINE-REQUIREMENTS.md`). A rule item is `{ KIND, PARAMS }`.
+  `fit`, `arrange`, `weights`, `bounds`, `placement` (the heuristics-engine tiers —
+  `docs/HEURISTICS-ENGINE-REQUIREMENTS.md`). A rule item is `{ KIND, PARAMS }`.
 - Every kind declares its params with types, enums, bounds and defaults
   (`LAYOUTRULESPEC`); unknown kinds and unknown params are REJECTED with a reason, never thrown
   away silently and never partially applied by magic.

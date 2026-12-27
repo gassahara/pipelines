@@ -374,7 +374,13 @@ function DRAWWRITE(EL, RECORD) {
   if (WIDTH !== null) EL.style.width = String(WIDTH) + 'px';
   if (HEIGHT !== null) EL.style.height = String(HEIGHT) + 'px';
   EL.style.zIndex = String(Z);
-  if (EL.id) LAYOUTRULESHIERCLASH(EL.id, ['left', 'top', 'width', 'height', 'z'], 'draw');
+  if (EL.id) {
+    LAYOUTSIGNALCLAIM('draw', EL.id, 'left', OFFX, 0);
+    LAYOUTSIGNALCLAIM('draw', EL.id, 'top', OFFY, 0);
+    if (WIDTH !== null) LAYOUTSIGNALCLAIM('draw', EL.id, 'width', WIDTH, 0);
+    if (HEIGHT !== null) LAYOUTSIGNALCLAIM('draw', EL.id, 'height', HEIGHT, 0);
+    if (RECORD.Z !== undefined && RECORD.Z !== null) LAYOUTSIGNALCLAIM('draw', EL.id, 'z', Z, 0);
+  }
   if (Object.prototype.hasOwnProperty.call(RECORD, 'BACKGROUND')) {
     EL.style.background = (typeof RECORD.BACKGROUND === 'string') ? RECORD.BACKGROUND : '';
   }

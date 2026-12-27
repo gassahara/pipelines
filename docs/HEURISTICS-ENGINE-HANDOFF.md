@@ -1,86 +1,91 @@
 # HEURISTICS ENGINE — HANDOFF
 
-Ledger for consolidating the layout heuristics behind one theory table (who wins a collision),
-per `docs/HEURISTICS-ENGINE-REQUIREMENTS.md`. Astro frontend work stays paused until this task is
-green, pushed, and recorded.
+Ledger for consolidating the layout heuristics into one language where objects negotiate, boards
+permit, and hard rules stand above everything. Requirements: `docs/HEURISTICS-ENGINE-REQUIREMENTS.md`.
 
 ## State (2026-12-27)
 
-Complete on top of `2d606d6` (fit push rule). Engine consolidated in observe mode: behaviour and
-every probe outcome unchanged; collisions now visible and arbitrable per target.
+FINAL MODEL SHIPPED on top of `6a5711e`. The intermediate iterations of this same task — the fixed
+`observe/enforce` seniority modes and the `sequence/ranked` statement-stack modes — were REMOVED,
+not left patched-in; ranks are gone entirely. What remains is weights + signals + the rule stack.
 
-## What was built
+## Architecture
 
-### Theory table (`js/actors/layoutrules.js`)
+### layoutrules.js — the language owns the table
 
-- `LAYOUTRULESORIGINS`: draw · fit · fixers · proposals · arrange; new closed kind `cascade`
-  (`order` enumlist, `mode` observe/enforce, defaults draw-first and observe) — so the table is
-  ordinary rules data on any board/card/element, updated at runtime via `LAYOUTSETRULES`.
-- `LAYOUTRULESHIERARCHY` closure: claim registry (element → property → origin), clash ledger
-  (400-entry cap), sequence counter. Public verbs: `LAYOUTRULESHIERCLASH(ID, PROPS, ORIGIN)` →
-  `{ALLOWED, DENIED, CLASHED, MODE}`; `LAYOUTRULESHIERRELEASE`, `LAYOUTRULESHIERSEED`,
-  `LAYOUTRULESHIERRESET`, `LAYOUTRULESHIERCLASHES`, `LAYOUTRULESHIERCLAIMCLEAR`.
-- Clash resolution: unheld → claim+allow; same origin → allow; challenger rank ≤ holder → takeover
-  (logged); else allow in observe, deny in enforce. `ID` accepts element or id; the cascade used is
-  the TARGET's own EFFECTIVE (containment walk), so a card can enforce while its board observes.
-- The arbitrator lives in the rules file deliberately: it loads before every consumer (manifest
-  row 4), fixing the renderactorhandlers→renderactor back-reference a renderactor-side design
-  would have created.
+- Kinds roster: read, reading, relation, ladder, budget, veto, guard, fit, arrange, **weights**,
+  **bounds**, **placement** (`cascade` removed; `LAYOUTRULESORIGINS` removed).
+- `weights`: per-origin numbers (draw 100, fit 90, fixers 80, flowmove 70, proposals 60, arrange 50).
+- `bounds`: growcap (0 uncapped) / overflow allow|clamp / overlap allow|ban — the board envelope.
+- `placement`: `rules: [{tag, span, gap, cap, margin}]` with closed validation
+  (`placementrules` param kind: lowercase tags or `*`, span 1..100, non-negative numbers);
+  `LAYOUTPLACEMENTFOR(EL)` finds the nearest declaring ancestor's matching rule.
+- `LAYOUTHARDRULES` = {MINPX 1, TARGETPX 44, FONTMINPX 12} + `LAYOUTHARDINTERACTIVE` — NOT a rule
+  kind; unreachable by `LAYOUTSETRULES`, enforced last in the applier.
+- Signal registry (closure): per (target, property) statements {ORIGIN, VALUE, NEED, STAMP};
+  verbs LAYOUTSIGNALPOST / LAYOUTSIGNALCLAIM / LAYOUTSIGNALRESOLVE / LAYOUTSIGNALFORGET /
+  LAYOUTSIGNALVIEW / LAYOUTSIGNALIDS / LAYOUTSIGNALREPORT / LAYOUTSIGNALRESET; winner =
+  WEIGHT(origin) + NEED, tie newer. `LAYOUTRULESmerge` also reads own declarations when the target
+  element is not yet in the DOM (a board's rules exist before its mount).
+- Messages on LAYOUTACTOR: `LAYOUTSIGNAL` (post + verdict), `LAYOUTSIGNALS` (read table),
+  `LAYOUTFORGET` (withdraw). CARDACTORRELEASE now also sends LAYOUTFORGET for the released card.
 
-### Instrumented sites
+### renderactor.js — recast, negotiate rounds, apply winners
 
-- relayout (`renderactor.js`): pass start resets the ledger and seeds every CARDACTOR-drawn id
-  with draw claims; `RELAYOUTAPPLYFIT` claims its property (`cascade-held:<origin>` on denial,
-  release on rollback); `FITAUTOFIT`/`FITREFIT` claim every write including sibling
-  push-down/reflow/resize (denials appear as `push-denied:`/`resize-denied:`); `REPORT.COLLISIONS`
-  drained per pass; `RELAYOUTRECORDCLEAR` also clears claims.
-- draw (`renderactorhandlers.js`): `DRAWWRITE` claims left/top/width/height/z on the drawn element.
-- arrange (`layoutengine.js`): `BOARDLAYOUTGRID` claims display/gap/grid-template-columns; denied
-  props skipped without disturbing the decision.
+- `RELAYOUTRUN` is no longer a solver: it measures context, sends `CARDDIMENSION` to CARDACTOR
+  (cards REASSERT their design statements with drift pressure = negotiation under new dimensions),
+  then loops up to 4 { monitors POST → `RELAYOUTAPPLY` } rounds to quiescence — the board's autofit
+  therefore measures the real post-move layout (this fixed the probe failure where the board
+  measured stale children and never grew).
+- `RELAYOUTAPPLY` is the single writer for table winners. Per move: resolve → PLACEMENT (span →
+  cap, gap, margin) → BOUNDS (growcap clamp, overlap ban returns the write) → HARD floor
+  (interactive 44px raise after every layer). MOVEMENT entries carry ORIGIN, VALUE, SCORE and the
+  chained POLICY (`span-clamped+cap-clamped`, `overlap-denied`, `…+hard-floor`).
+- Monitors only post: FITAUTOFIT/FITREFIT emit `fit` claims (own box) and `flowmove` claims on
+  siblings (the moved object's own policy — the grower commands nothing; `fit.push:'flow'` still
+  suppresses sibling posts entirely). `RELAYOUTAPPLYFIT` proposals claim through the table and
+  release their signal on guard rollback. `DRAWWRITE` registers the design as draw claims.
+  `BOARDLAYOUTGRID` claims its container properties as `arrange`.
+- `RELAYOUTRECORDCLEAR` (root replacement) also forgets all signals. Reports add MOVEMENTS,
+  NEGOTIATIONROUNDS, COLLISIONS.
 
-### Load-order and roster
+### drawing.js — the card actor moves cards
 
-- Manifest still 13 rows; `actors/layoutrules.js` now provides the hierarchy verbs and
-  `LAYOUTRULESORIGINS`; renderactor requires the six verbs, renderactorhandlers and layoutengine
-  require `LAYOUTRULESHIERCLASH`. `checkrequirements` 0 failures.
+- `CARDDIMENSION {BOARDWIDTH,BOARDHEIGHT,VIEWPORTWIDTH,VIEWPORTHEIGHT}`: for every owned record
+  present in the DOM, recomputes the design's intended style-space offset and posts `draw` signals
+  with NEED = current drift px (design reclaims by pressure under new dimensions, the same-origin
+  statement refreshes). Answers {RECAST, POSTED, dims}.
 
-## Known boundaries (deliberate)
+## Removed in this consolidation (not patched over)
 
-- Fixers (`fixers` origin) are ranked but not instrumented — their style writes sit deep in the
-  LCCORRECT* helpers (renderactors.js). Observe mode's ledger currently reports draw/fit/proposals/
-  arrange clashes; wiring fixer writes through the same verb is the next increment and a
-  prerequisite before enforcing any order that ranks fixers above others.
-- Frontend styler writes (display/width from astrochain/astrocards) live outside the engine pass;
-  the collision history there was resolved by single-authority ownership (§1.129), not by this
-  table. The `cascade` kind governs the engine; the chain governs its own styler order.
-- Enforce mode is not yet declared anywhere (defaults everywhere). Astro board decisions should
-  come from its live COLLISIONS evidence once fixers are instrumented.
+- `cascade` kind, `LAYOUTRULESORIGINS`, the entire hierarchy-claim block (SEED/CLASH/RELEASE/
+  RESET/CLASHES/CLAIMCLEAR + modes sequence/ranked/observe/enforce), per-write array-claim call
+  styles in fit/proposals/arrange. `grep LAYOUTRULESHIER` → 0 hits.
 
 ## Gate results (2026-12-27)
 
-- `node --check`: layoutrules/renderactor/renderactorhandlers/layoutengine/bootloader PASS.
-- bootprobe: `BOOT OK: 13 programs, existence tests passed` + `cascade rule lifecycle PASS`
-  (defaults observed → enforce installed → EFFECTIVE query confirms order+mode → drop restores)
-  alongside the unchanged card/message chain.
-- boardpositionprobe: 19/19 including six new hierarchy checks — observe writes-and-logs, enforce
-  denies lower rank, higher rank takes over, self rewrite clean, claim-clear empties ledger,
-  per-target table resolution through the store.
-- reportprobe: seven original outcomes byte-identical (`place 0 / sky 0 / bodies 550 / craft 350 /
-  board 950`), COLLISIONS array present, runtime-reshaping rules still PASS.
-- layoutprobe exit 0 · wireregression PASS · astrocheck `29 / 574 / 78 / 60 / 38` · asciidesign
-  36/36 · roster 13 entries 0 failures.
+- boardpositionprobe 28/28: pressure-based wins, live weight flips, recency ties, design reclaims,
+  post/read/forget, ledger; plus stack checks — span+cap chained clamp of a fit winner, bounds
+  clamp to container, overlap ban returns the move, hard 44px floor over everything, uppercase
+  tag rejected by closed validation.
+- bootprobe: BOOT OK 13 programs + lifecycle — set (3 applied, 3 honestly rejected incl. placement
+  validation), effective query (weights, placement rules, bounds defaults), signal post→table→
+  forget→drop-restore.
+- reportprobe PASS: monitor outcomes intact AND the board now grows through negotiation rounds
+  (content 950 measured after children applied). layoutprobe, wireregression, astrocheck
+  `29 / 574 / 78 / 60 / 38`, asciidesign 36/36, roster 13/0.
 
 ## Files
 
 `js/actors/layoutrules.js` · `js/actors/renderactor.js` · `js/actors/renderactorhandlers.js` ·
-`js/actors/layoutengine.js` · `js/bootloader.js` · `docs/HEURISTICS-ENGINE-REQUIREMENTS.md` ·
-this document · `docs/LAYOUT-RULES-REQUIREMENTS.md` (kinds roster line).
+`js/actors/layoutengine.js` · `js/actors/drawing.js` · `js/bootloader.js` · this document ·
+`docs/HEURISTICS-ENGINE-REQUIREMENTS.md` · `docs/LAYOUT-RULES-REQUIREMENTS.md` (roster line).
 
-## Next (in order)
+## Next
 
-1. Commit + push this pass (framework `main`) — this task ends with the push.
-2. Instrument fixer writes (LCCORRECT* helpers) through `LAYOUTRULESHIERCLASH` — the last origin
-   before any board flips to enforce.
-3. Astro resume (paused): reload the live board, read `REPORT.COLLISIONS` from relayout reports,
-   then decide the boardroot/inspect-board cascade rows from evidence and set enforce where it
-   earns its keep.
+1. Commit + push (this task ends with the push).
+2. Fixer origins (`fixers`) still write un-instrumented inside LCCORRECT helpers — posting their
+   shifts through the table is the remaining voice to enroll.
+3. Astro (paused): boards can now declare `bounds {overlap:'ban', growcap:1}` and `placement`
+   rules for card families (e.g. all sections 45% span, 16 gap) — the §1.125 rail compositions may
+   be pure rule declarations; reload dumps will show MOVEMENTS POLICY chains for tuning weights.

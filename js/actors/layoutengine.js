@@ -183,21 +183,27 @@ function BOARDLAYOUTCARDSOF(PARENT, DRAWN) {
 }
 
 function BOARDLAYOUTGRID(EL, WINNER, GAP, EDGE) {
-  var CLAIM = EL.id ? LAYOUTRULESHIERCLASH(EL.id, ['display', 'gap', 'grid-template-columns'], 'arrange') : { DENIED: [] };
-  function MAYBE(PROP, WRITE) { if (CLAIM.DENIED.indexOf(PROP) === -1) WRITE(); }
-  MAYBE('display', function () { EL.style.display = 'grid'; });
-  MAYBE('gap', function () { EL.style.gap = String(GAP) + 'px'; });
+  function MAYBE(PROP, VALUE, WRITE) {
+    if (!EL.id || LAYOUTSIGNALCLAIM('arrange', EL.id, PROP, VALUE, 0).MINE === true) WRITE();
+  }
   if (WINNER.NAME === 'stack') {
-    MAYBE('grid-template-columns', function () { EL.style.gridTemplateColumns = 'minmax(0, 1fr)'; });
+    MAYBE('display', 'grid', function () { EL.style.display = 'grid'; });
+    MAYBE('gap', GAP, function () { EL.style.gap = String(GAP) + 'px'; });
+    MAYBE('grid-template-columns', 'minmax(0, 1fr)', function () { EL.style.gridTemplateColumns = 'minmax(0, 1fr)'; });
   } else if (WINNER.NAME === 'sidebar') {
     var NARROW = String(Math.max(120, Math.round(BOARDLAYOUTNUM(WINNER.NARROW, 200)))) + 'px';
-    MAYBE('grid-template-columns', function () { EL.style.gridTemplateColumns = (EDGE === 'last') ? NARROW + ' minmax(0, 1fr)' : 'minmax(0, 1fr) ' + NARROW; });
+    var SIDETEMPLATE = (EDGE === 'last') ? NARROW + ' minmax(0, 1fr)' : 'minmax(0, 1fr) ' + NARROW;
+    MAYBE('display', 'grid', function () { EL.style.display = 'grid'; });
+    MAYBE('gap', GAP, function () { EL.style.gap = String(GAP) + 'px'; });
+    MAYBE('grid-template-columns', SIDETEMPLATE, function () { EL.style.gridTemplateColumns = SIDETEMPLATE; });
   } else {
     var COLS = Math.max(1, Math.round(BOARDLAYOUTNUM(WINNER.COLS, 2)));
     var TRACKS = [];
     var INDEX = 0;
     while (INDEX < COLS) { TRACKS.push('minmax(0, 1fr)'); INDEX = INDEX + 1; }
-    MAYBE('grid-template-columns', function () { EL.style.gridTemplateColumns = TRACKS.join(' '); });
+    MAYBE('display', 'grid', function () { EL.style.display = 'grid'; });
+    MAYBE('gap', GAP, function () { EL.style.gap = String(GAP) + 'px'; });
+    MAYBE('grid-template-columns', TRACKS.join(' '), function () { EL.style.gridTemplateColumns = TRACKS.join(' '); });
   }
 }
 

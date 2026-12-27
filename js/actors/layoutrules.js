@@ -1,6 +1,21 @@
-var LAYOUTRULESKINDS = Object.freeze(['read', 'reading', 'relation', 'ladder', 'budget', 'veto', 'guard', 'fit', 'arrange', 'cascade']);
+var LAYOUTRULESKINDS = Object.freeze(['read', 'reading', 'relation', 'ladder', 'budget', 'veto', 'guard', 'fit', 'arrange', 'weights', 'bounds', 'placement']);
 
-var LAYOUTRULESORIGINS = Object.freeze(['draw', 'fit', 'fixers', 'proposals', 'arrange']);
+var LAYOUTHARDRULES = Object.freeze({
+  MINPX: 1,
+  TARGETPX: 44,
+  FONTMINPX: 12
+});
+
+var LAYOUTPLACEMENTFIELDS = Object.freeze(['tag', 'span', 'gap', 'cap', 'margin']);
+
+function LAYOUTHARDINTERACTIVE(EL) {
+  if (!EL || typeof EL !== 'object') return false;
+  var TAG = String(EL.tagName || '').toLowerCase();
+  if (TAG === 'button' || TAG === 'input' || TAG === 'select' || TAG === 'textarea') return true;
+  return typeof EL.getAttribute === 'function' && EL.getAttribute('role') === 'button';
+}
+
+var LAYOUTRULESWEIGHTKEYS = Object.freeze(['draw', 'fit', 'fixers', 'flowmove', 'proposals', 'arrange']);
 
 var LAYOUTRULESLADDER = Object.freeze(['overflow', 'overlay', 'overlap', 'spacing', 'scrollability', 'legibility', 'focus']);
 var LAYOUTRULESSHAPES = Object.freeze(['stack', 'split', 'grid-2', 'grid-3', 'sidebar']);
@@ -58,9 +73,21 @@ var LAYOUTRULESPEC = Object.freeze({
     heightedges: Object.freeze({ kind: 'numberlist', min: 2, dflt: Object.freeze([480, 800]) }),
     bases: Object.freeze({ kind: 'shapeweights', dflt: null })
   }),
-  cascade: Object.freeze({
-    order: Object.freeze({ kind: 'enumlist', values: LAYOUTRULESORIGINS, dflt: LAYOUTRULESORIGINS.slice() }),
-    mode: Object.freeze({ kind: 'enum', values: Object.freeze(['observe', 'enforce']), dflt: 'observe' })
+  weights: Object.freeze({
+    draw: Object.freeze({ kind: 'number', min: 0, dflt: 100 }),
+    fit: Object.freeze({ kind: 'number', min: 0, dflt: 90 }),
+    fixers: Object.freeze({ kind: 'number', min: 0, dflt: 80 }),
+    flowmove: Object.freeze({ kind: 'number', min: 0, dflt: 70 }),
+    proposals: Object.freeze({ kind: 'number', min: 0, dflt: 60 }),
+    arrange: Object.freeze({ kind: 'number', min: 0, dflt: 50 })
+  }),
+  bounds: Object.freeze({
+    growcap: Object.freeze({ kind: 'number', min: 0, dflt: 0 }),
+    overflow: Object.freeze({ kind: 'enum', values: Object.freeze(['allow', 'clamp']), dflt: 'allow' }),
+    overlap: Object.freeze({ kind: 'enum', values: Object.freeze(['allow', 'ban']), dflt: 'allow' })
+  }),
+  placement: Object.freeze({
+    rules: Object.freeze({ kind: 'placementrules', dflt: [] })
   })
 });
 
@@ -120,7 +147,50 @@ function layoutrulecheckparam(KIND, NAME, SPEC, VALUE) {
     if (SHAPEBAD === true) return 'a shape entry must carry integer narrow/medium/wide points';
     return null;
   }
+  if (SPEC.kind === 'placementrules') {
+    if (Array.isArray(VALUE) !== true) return 'rules must be a list';
+    var BADR = '';
+    VALUE.forEach(function (R) {
+      if (BADR !== '') return;
+      if (!R || typeof R !== 'object' || Array.isArray(R)) { BADR = 'a placement rule is not a record'; return; }
+      var RK = Object.keys(R);
+      for (var X = 0; X < RK.length; X += 1) {
+        if (LAYOUTPLACEMENTFIELDS.indexOf(RK[X]) === -1) { BADR = 'unknown placement field ' + RK[X]; return; }
+      }
+      if (R.tag === undefined) { BADR = 'a placement rule needs a tag (name or *)'; return; }
+      if (typeof R.tag !== 'string' || (R.tag !== '*' && !/^[a-z]+$/.test(R.tag))) { BADR = 'tag must be a lowercase name or *'; return; }
+      if (R.span !== undefined && (!layoutruleisnumber(R.span) || R.span <= 0 || R.span > 100)) BADR = 'span must be a percentage 1..100';
+      else if (R.gap !== undefined && (!layoutruleisnumber(R.gap) || R.gap < 0)) BADR = 'gap must be a non-negative number';
+      else if (R.cap !== undefined && (!layoutruleisnumber(R.cap) || R.cap < 0)) BADR = 'cap must be a non-negative number';
+      else if (R.margin !== undefined && (!layoutruleisnumber(R.margin) || R.margin < 0)) BADR = 'margin must be a non-negative number';
+    });
+    if (BADR !== '') return BADR;
+    return null;
+  }
   return 'kind-unknown spec ' + SPEC.kind;
+}
+
+function LAYOUTPLACEMENTFOR(EL) {
+  var CUR = EL ? EL.parentElement : null;
+  var GUARD = 0;
+  while (CUR && GUARD < 64) {
+    GUARD = GUARD + 1;
+    if (CUR.id) {
+      var OWN = LAYOUTRULESTATE.own(String(CUR.id));
+      var PL = OWN && OWN.placement ? OWN.placement : null;
+      if (PL && Array.isArray(PL.rules)) {
+        var TAG = String(EL.tagName || '').toLowerCase();
+        for (var I = 0; I < PL.rules.length; I += 1) {
+          var RULE = PL.rules[I];
+          if (RULE.tag === TAG || RULE.tag === '*') {
+            return { ABSENT: false, RULE: RULE, BOARD: String(CUR.id) };
+          }
+        }
+      }
+    }
+    CUR = CUR.parentElement;
+  }
+  return { ABSENT: true };
 }
 
 function LAYOUTRULESvalidate(RULES) {
@@ -194,6 +264,10 @@ function LAYOUTRULESelement(TARGET) {
 function LAYOUTRULESmerge(TARGET) {
   var CHAIN = [];
   var EL = LAYOUTRULESelement(TARGET);
+  if (!EL && typeof TARGET === 'string' && TARGET.length > 0) {
+    var OWN0 = LAYOUTRULESTATE.own(TARGET);
+    if (OWN0 !== null) CHAIN.push(OWN0);
+  }
   var GUARD = 0;
   while (EL && GUARD < 64) {
     GUARD = GUARD + 1;
@@ -225,77 +299,140 @@ function LAYOUTRULESfor(TARGET, KIND) {
   return MERGED[KIND] || {};
 }
 
-var LAYOUTRULESHIERARCHY = (function () {
-  var CLAIMS = {};
-  var CLASHES = [];
+var LAYOUTSIGNALSTATE = (function () {
+  var TABLE = {};
+  var LOG = [];
   var SEQ = 0;
   return {
-    claimget: function (ID, PROP) { var E = CLAIMS[ID]; return (E && E[PROP] !== undefined) ? E[PROP] : null; },
-    claimset: function (ID, PROP, ORIGIN) { if (!CLAIMS[ID]) CLAIMS[ID] = {}; CLAIMS[ID][PROP] = ORIGIN; },
-    claimrelease: function (ID, ORIGIN) {
-      var E = CLAIMS[ID];
-      if (!E) return 0;
-      var N = 0;
-      Object.keys(E).forEach(function (P) { if (E[P] === ORIGIN) { delete E[P]; N += 1; } });
-      return N;
+    post: function (TARGET, PROP, ORIGIN, VALUE, NEED) {
+      if (!TABLE[TARGET]) TABLE[TARGET] = {};
+      var LIST = TABLE[TARGET][PROP] || (TABLE[TARGET][PROP] = []);
+      for (var I = 0; I < LIST.length; I += 1) { if (LIST[I].ORIGIN === ORIGIN) { LIST.splice(I, 1); break; } }
+      SEQ += 1;
+      LIST.push({ ORIGIN: ORIGIN, VALUE: VALUE, NEED: NEED, STAMP: SEQ });
+      return SEQ;
     },
-    claimclear: function () { CLAIMS = {}; },
-    clashpush: function (ENTRY) { CLASHES.push(ENTRY); if (CLASHES.length > 400) CLASHES = CLASHES.slice(-200); },
-    clashlist: function () { return CLASHES.slice(); },
-    clashclear: function () { CLASHES = []; },
-    nextseq: function () { SEQ += 1; return SEQ; }
+    list: function (TARGET, PROP) {
+      var T = TABLE[TARGET];
+      return (T && T[PROP]) ? T[PROP] : [];
+    },
+    view: function (TARGET) { return TABLE[TARGET] || {}; },
+    ids: function () { return Object.keys(TABLE); },
+    forget: function (TARGET, PROP, ORIGIN) {
+      if (TARGET === null || TARGET === undefined || TARGET === '') { TABLE = {}; return true; }
+      var T = TABLE[TARGET];
+      if (!T) return false;
+      if (PROP === undefined || PROP === null) { delete TABLE[TARGET]; return true; }
+      var LIST = T[PROP];
+      if (!LIST) return false;
+      if (ORIGIN === undefined || ORIGIN === null) { delete T[PROP]; return true; }
+      var KEPT = LIST.filter(function (S) { return S.ORIGIN !== ORIGIN; });
+      T[PROP] = KEPT;
+      return KEPT.length !== LIST.length;
+    },
+    logpush: function (ENTRY) { LOG.push(ENTRY); if (LOG.length > 400) LOG = LOG.slice(-200); return true; },
+    loglist: function () { return LOG.slice(); },
+    logclear: function () { LOG = []; }
   };
 })();
 
-function LAYOUTRULESHIERSELF(ID) {
-  var ELX = LAYOUTRULESelement(ID);
-  if (ELX && ELX.id) return String(ELX.id);
-  if (typeof ID === 'string' && ID.length > 0) return ID;
+function LAYOUTSIGNALTARGET(TARGET) {
+  if (TARGET && typeof TARGET === 'object' && typeof TARGET.nodeType === 'number') return String(TARGET.id || '');
+  if (typeof TARGET === 'string') return TARGET;
   return '';
 }
 
-function LAYOUTRULESHIERSEED(ID) {
-  var SELF = LAYOUTRULESHIERSELF(ID);
-  if (SELF.length === 0) return;
-  ['left', 'top', 'width', 'height', 'z'].forEach(function (P) { LAYOUTRULESHIERARCHY.claimset(SELF, P, 'draw'); });
-}
-
-function LAYOUTRULESHIERRESET() { LAYOUTRULESHIERARCHY.clashclear(); }
-function LAYOUTRULESHIERCLASHES() { return LAYOUTRULESHIERARCHY.clashlist(); }
-function LAYOUTRULESHIERCLAIMCLEAR() { LAYOUTRULESHIERARCHY.claimclear(); LAYOUTRULESHIERARCHY.clashclear(); }
-
-function LAYOUTRULESHIERCLASH(ID, PROPS, ORIGIN) {
-  var SELF = LAYOUTRULESHIERSELF(ID);
-  var CASCADE = LAYOUTRULESfor(SELF.length > 0 ? SELF : ID, 'cascade');
-  var ORDER = (Array.isArray(CASCADE.order) && CASCADE.order.length > 0) ? CASCADE.order : LAYOUTRULESORIGINS.slice();
-  var MODE = (CASCADE.mode === 'enforce') ? 'enforce' : 'observe';
-  function RANK(O) { var I = ORDER.indexOf(O); return I === -1 ? ORDER.length : I; }
-  var ALLOWED = [];
-  var DENIED = [];
-  var CLASHED = [];
-  (Array.isArray(PROPS) ? PROPS : []).forEach(function (PROP) {
-    var HELD = SELF.length > 0 ? LAYOUTRULESHIERARCHY.claimget(SELF, PROP) : null;
-    if (HELD === null) {
-      if (SELF.length > 0) LAYOUTRULESHIERARCHY.claimset(SELF, PROP, ORIGIN);
-      ALLOWED.push(PROP);
-      return;
-    }
-    if (HELD === ORIGIN) { ALLOWED.push(PROP); return; }
-    CLASHED.push({ PROPERTY: PROP, HELDBY: HELD, WANTS: ORIGIN });
-    if (RANK(ORIGIN) <= RANK(HELD)) { LAYOUTRULESHIERARCHY.claimset(SELF, PROP, ORIGIN); ALLOWED.push(PROP); }
-    else if (MODE === 'observe') ALLOWED.push(PROP);
-    else DENIED.push(PROP);
+function LAYOUTSIGNALRESOLVE(TARGET, PROP) {
+  var CANDS = LAYOUTSIGNALSTATE.list(TARGET, PROP);
+  var WEIGHTS = LAYOUTRULESfor(TARGET, 'weights');
+  var SCORED = CANDS.map(function (S) {
+    var W = (WEIGHTS[S.ORIGIN] !== undefined) ? WEIGHTS[S.ORIGIN] : 50;
+    var NEED = (typeof S.NEED === 'number' && S.NEED > 0) ? S.NEED : 0;
+    return { ORIGIN: S.ORIGIN, VALUE: S.VALUE, NEED: NEED, SCORE: W + NEED, STAMP: S.STAMP };
   });
-  if (CLASHED.length > 0) {
-    LAYOUTRULESHIERARCHY.clashpush({ ELEMENT: SELF, ORIGIN: ORIGIN, MODE: MODE, PROPS: CLASHED,
-      APPLIED: ALLOWED.slice(), DENIED: DENIED.slice(), SEQ: LAYOUTRULESHIERARCHY.nextseq() });
-  }
-  return { ALLOWED: ALLOWED, DENIED: DENIED, CLASHED: CLASHED, MODE: MODE };
+  var WINNER = null;
+  SCORED.forEach(function (C) {
+    if (WINNER === null || C.SCORE > WINNER.SCORE || (C.SCORE === WINNER.SCORE && C.STAMP > WINNER.STAMP)) WINNER = C;
+  });
+  return { CANDIDATES: SCORED, WINNER: WINNER };
 }
 
-function LAYOUTRULESHIERRELEASE(ID, ORIGIN) {
-  return LAYOUTRULESHIERARCHY.claimrelease(LAYOUTRULESHIERSELF(ID), ORIGIN);
+function LAYOUTSIGNALCLAIM(ORIGIN, TARGET, PROP, VALUE, NEED) {
+  var T = LAYOUTSIGNALTARGET(TARGET);
+  LAYOUTSIGNALSTATE.post(T, PROP, ORIGIN, VALUE, (typeof NEED === 'number' && NEED > 0) ? NEED : 0);
+  var RES = LAYOUTSIGNALRESOLVE(T, PROP);
+  var MINE = RES.WINNER !== null && RES.WINNER.ORIGIN === ORIGIN;
+  if (RES.CANDIDATES.length > 1) {
+    LAYOUTSIGNALSTATE.logpush({
+      ELEMENT: T, PROPERTY: PROP, WINNER: RES.WINNER === null ? null : RES.WINNER.ORIGIN, MINE: MINE,
+      SCORES: RES.CANDIDATES.map(function (C) { return { ORIGIN: C.ORIGIN, NEED: C.NEED, SCORE: C.SCORE }; })
+    });
+  }
+  return { MINE: MINE, WINNER: RES.WINNER, CANDIDATES: RES.CANDIDATES };
 }
+
+function LAYOUTSIGNALPOST(ORIGIN, TARGET, PROP, VALUE, NEED) {
+  var T = LAYOUTSIGNALTARGET(TARGET);
+  if (T.length === 0) return false;
+  LAYOUTSIGNALSTATE.post(T, PROP, ORIGIN, VALUE, (typeof NEED === 'number' && NEED > 0) ? NEED : 0);
+  return true;
+}
+
+function LAYOUTSIGNALFORGET(TARGET, PROP, ORIGIN) {
+  return LAYOUTSIGNALSTATE.forget(LAYOUTSIGNALTARGET(TARGET), PROP, ORIGIN);
+}
+
+function LAYOUTSIGNALVIEW(TARGET) { return LAYOUTSIGNALSTATE.view(LAYOUTSIGNALTARGET(TARGET)); }
+function LAYOUTSIGNALIDS() { return LAYOUTSIGNALSTATE.ids(); }
+function LAYOUTSIGNALREPORT() { return LAYOUTSIGNALSTATE.loglist(); }
+function LAYOUTSIGNALRESET() { LAYOUTSIGNALSTATE.logclear(); }
+
+var LAYOUTSIGNALTYPE = messagetype('LAYOUTSIGNAL', {
+  ORIGIN: stringtype(),
+  TARGET: stringtype(),
+  PROPERTY: stringtype(),
+  VALUE: anytype(),
+  NEED: optionaltype(numbertype())
+});
+var LAYOUTSIGNALSTYPE = messagetype('LAYOUTSIGNALS', {
+  TARGET: stringtype()
+});
+var LAYOUTFORGETTYPE = messagetype('LAYOUTFORGET', {
+  TARGET: stringtype(),
+  PROPERTY: optionaltype(stringtype()),
+  ORIGIN: optionaltype(stringtype())
+});
+
+function LAYOUTSIGNALHANDLERPOST(ENV, ARGS) {
+  var RES = LAYOUTSIGNALCLAIM(ARGS.ORIGIN, ARGS.TARGET, ARGS.PROPERTY, ARGS.VALUE, ARGS.NEED);
+  return { RESPONSE: {
+    POSTED: true, TARGET: ARGS.TARGET, PROPERTY: ARGS.PROPERTY, MINE: RES.MINE,
+    WINNER: RES.WINNER === null ? null : RES.WINNER.ORIGIN,
+    SCORES: RES.CANDIDATES.map(function (C) { return { ORIGIN: C.ORIGIN, NEED: C.NEED, SCORE: C.SCORE }; })
+  } };
+}
+
+function LAYOUTSIGNALHANDLERVIEW(ENV, ARGS) {
+  var VIEW = LAYOUTSIGNALVIEW(ARGS.TARGET);
+  var OUT = {};
+  Object.keys(VIEW).forEach(function (PROP) {
+    var RES = LAYOUTSIGNALRESOLVE(ARGS.TARGET, PROP);
+    OUT[PROP] = {
+      WINNER: RES.WINNER === null ? null : RES.WINNER.ORIGIN,
+      VALUE: RES.WINNER === null ? null : RES.WINNER.VALUE,
+      SCORES: RES.CANDIDATES.map(function (C) { return { ORIGIN: C.ORIGIN, NEED: C.NEED, SCORE: C.SCORE }; })
+    };
+  });
+  return { RESPONSE: { TARGET: ARGS.TARGET, SIGNALS: OUT } };
+}
+
+function LAYOUTSIGNALHANDLERFORGET(ENV, ARGS) {
+  return { RESPONSE: { TARGET: ARGS.TARGET, APPLIED: LAYOUTSIGNALFORGET(ARGS.TARGET, ARGS.PROPERTY, ARGS.ORIGIN) } };
+}
+
+REGISTERACTORMESSAGE('LAYOUTACTOR', LAYOUTSIGNALTYPE, LAYOUTSIGNALHANDLERPOST);
+REGISTERACTORMESSAGE('LAYOUTACTOR', LAYOUTSIGNALSTYPE, LAYOUTSIGNALHANDLERVIEW);
+REGISTERACTORMESSAGE('LAYOUTACTOR', LAYOUTFORGETTYPE, LAYOUTSIGNALHANDLERFORGET);
 
 function LAYOUTRULESasciiview(EFFECTIVE) {
   var OUT = {};

@@ -65,13 +65,70 @@ function CARDACTORLIST(ENV, ARGS) {
 }
 
 function CARDACTORRELEASE(ENV, ARGS) {
-  return { RESPONSE: { APPLIED: CARDSSTATE.del(String(ARGS.ID)) } };
+  var HAD = CARDSSTATE.del(String(ARGS.ID));
+  if (HAD === true && typeof SENDINSTRUCTION === 'function') {
+    SENDINSTRUCTION('LAYOUTACTOR', 'LAYOUTFORGET', { TARGET: String(ARGS.ID) }, undefined, 'CARDACTOR');
+  }
+  return { RESPONSE: { APPLIED: HAD } };
+}
+
+var CARDDIMENSIONTYPE = messagetype('CARDDIMENSION', {
+  BOARDWIDTH: optionaltype(numbertype()),
+  BOARDHEIGHT: optionaltype(numbertype()),
+  VIEWPORTWIDTH: optionaltype(numbertype()),
+  VIEWPORTHEIGHT: optionaltype(numbertype())
+});
+
+function CARDACTORDIMENSION(ENV, ARGS) {
+  var RECAST = 0;
+  var POSTED = 0;
+  CARDSSTATE.list(null).forEach(function (REC) {
+    if (typeof document === 'undefined' || !document.getElementById) return;
+    var EL = document.getElementById(REC.ID);
+    if (!EL || EL.nodeType !== 1) return;
+    var R = (typeof EL.getBoundingClientRect === 'function') ? EL.getBoundingClientRect() : null;
+    if (!R) return;
+    RECAST += 1;
+    var NUM = function (V, F) { var N = Number(V); return (typeof N === 'number' && isFinite(N)) ? N : F; };
+    var ANCHOR = EL.offsetParent ? EL.offsetParent.getBoundingClientRect() : { left: 0, top: 0 };
+    var CURL = NUM(parseFloat(EL.style.left), 0);
+    var CURT = NUM(parseFloat(EL.style.top), 0);
+    var CANPOST = typeof SENDINSTRUCTION === 'function';
+    if (CANPOST && REC.X !== undefined && REC.X !== null) {
+      var OFFX = Math.round(NUM(REC.X, 0) + NUM(ANCHOR.left, 0) - (NUM(R.left, 0) - CURL));
+      SENDINSTRUCTION('LAYOUTACTOR', 'LAYOUTSIGNAL', {
+        ORIGIN: 'draw', TARGET: REC.ID, PROPERTY: 'left', VALUE: OFFX, NEED: Math.abs(OFFX - CURL)
+      }, undefined, 'CARDACTOR');
+      POSTED += 1;
+    }
+    if (CANPOST && REC.Y !== undefined && REC.Y !== null) {
+      var OFFY = Math.round(NUM(REC.Y, 0) + NUM(ANCHOR.top, 0) - (NUM(R.top, 0) - CURT));
+      SENDINSTRUCTION('LAYOUTACTOR', 'LAYOUTSIGNAL', {
+        ORIGIN: 'draw', TARGET: REC.ID, PROPERTY: 'top', VALUE: OFFY, NEED: Math.abs(OFFY - CURT)
+      }, undefined, 'CARDACTOR');
+      POSTED += 1;
+    }
+    if (CANPOST && REC.WIDTH !== undefined && REC.WIDTH !== null && NUM(REC.WIDTH, 0) > 0) {
+      SENDINSTRUCTION('LAYOUTACTOR', 'LAYOUTSIGNAL', {
+        ORIGIN: 'draw', TARGET: REC.ID, PROPERTY: 'width', VALUE: REC.WIDTH, NEED: Math.abs(NUM(R.width, 0) - NUM(REC.WIDTH, 0))
+      }, undefined, 'CARDACTOR');
+      POSTED += 1;
+    }
+    if (CANPOST && REC.HEIGHT !== undefined && REC.HEIGHT !== null && NUM(REC.HEIGHT, 0) > 0) {
+      SENDINSTRUCTION('LAYOUTACTOR', 'LAYOUTSIGNAL', {
+        ORIGIN: 'draw', TARGET: REC.ID, PROPERTY: 'height', VALUE: REC.HEIGHT, NEED: Math.abs(NUM(R.height, 0) - NUM(REC.HEIGHT, 0))
+      }, undefined, 'CARDACTOR');
+      POSTED += 1;
+    }
+  });
+  return { RESPONSE: { RECAST: RECAST, POSTED: POSTED, BOARDWIDTH: ARGS.BOARDWIDTH, BOARDHEIGHT: ARGS.BOARDHEIGHT, VIEWPORTWIDTH: ARGS.VIEWPORTWIDTH, VIEWPORTHEIGHT: ARGS.VIEWPORTHEIGHT } };
 }
 
 REGISTERACTORMESSAGE('CARDACTOR', CARDBUILDTYPE, CARDACTORBUILD);
 REGISTERACTORMESSAGE('CARDACTOR', CARDASKTYPE, CARDACTORASK);
 REGISTERACTORMESSAGE('CARDACTOR', CARDLISTTYPE, CARDACTORLIST);
 REGISTERACTORMESSAGE('CARDACTOR', CARDRELEASETYPE, CARDACTORRELEASE);
+REGISTERACTORMESSAGE('CARDACTOR', CARDDIMENSIONTYPE, CARDACTORDIMENSION);
 
 function CARDBEHAVIOR(ENV, MESSAGE) {
   var OUT = INVOKEHANDLER('CARDACTOR', ENV, MESSAGE);
