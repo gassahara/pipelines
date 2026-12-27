@@ -5789,6 +5789,21 @@ function compileasciilayoutblock(MERGED, ID, SIG, INHERITEDPROPERTIES) {
     var givenbounds = OPTIONVALUE(PROPS.bounds === undefined ? null : PROPS.bounds, env, SIG);
     var givenrules = OPTIONVALUE(PROPS.cells === undefined ? null : PROPS.cells, env, SIG);
     var givenrelrules = OPTIONVALUE(PROPS.relations === undefined ? null : PROPS.relations, env, SIG);
+    var rulestarget = (subject.FORM === 'element') ? String(subject.SUBJECT)
+      : ((typeof PROPS.id === 'string' && PROPS.id.length > 0) ? PROPS.id : '');
+    var rulesquery = (typeof sendandawait === 'function' && rulestarget.length > 0
+      && (givenrules === null || givenrelrules === null))
+      ? sendandawait('LAYOUTACTOR', 'LAYOUTRULESQUERY', { TARGET: rulestarget }, 2000, 'RESPONSE')
+      : Promise.resolve(null);
+    return rulesquery.then(function (RULESREPLY) {
+    if (RULESREPLY && RULESREPLY.EFFECTIVE) {
+      if (givenrules === null && RULESREPLY.EFFECTIVE.read) {
+        givenrules = (typeof LAYOUTRULESasciiview === 'function')
+          ? LAYOUTRULESasciiview(RULESREPLY.EFFECTIVE)
+          : RULESREPLY.EFFECTIVE.read;
+      }
+      if (givenrelrules === null && RULESREPLY.EFFECTIVE.relation) givenrelrules = RULESREPLY.EFFECTIVE.relation;
+    }
     return ASCIICENSUSOF(subject).then(function (CENSUS) {
       var objects = ASCIIOBJECTS(CENSUS, subject);
       var ids = asciiids(objects);
@@ -5845,6 +5860,7 @@ function compileasciilayoutblock(MERGED, ID, SIG, INHERITEDPROPERTIES) {
             }, cropped, SAVED), SIG);
           });
       });
+    });
     });
   };
   return innerfn;
@@ -6430,9 +6446,9 @@ optimizertype('relayoutfit', {
 
 optimizertype('boardorganizer', {
   domain: 'organizer', actor: 'LAYOUTACTOR', commands: { apply: 'boardlayout' },
-  params: blockparams('object', ['cards', 'latch', 'memory', 'width', 'gap'], { cards: 'array', latch: 'object', memory: 'object', width: 'number', gap: 'number' }),
+  params: blockparams('object', ['cards', 'latch', 'memory', 'width', 'gap', 'rules'], { cards: 'array', latch: 'object', memory: 'object', width: 'number', gap: 'number', rules: 'object' }),
   apply: function (measure, args) {
-    return BOARDDECIDE(measure, args.cards, args.latch || {}, args.memory || null, args.width, args.gap);
+    return BOARDDECIDE(measure, args.cards, args.latch || {}, args.memory || null, args.width, args.gap, args.rules || null);
   }
 });
 

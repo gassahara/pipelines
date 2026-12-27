@@ -445,6 +445,28 @@ var pipelinesmanifest = [
       'MAILACTORBUILD',
       'PINGTYPE'
     ] },
+  { src: 'actors/layoutrules.js',
+    requires: [
+      'messagetype', 'stringtype', 'arraytype', 'REGISTERACTORMESSAGE'
+    ],
+    provides: [
+      'LAYOUTRULESKINDS',
+      'LAYOUTRULESLADDER',
+      'LAYOUTRULESSHAPES',
+      'LAYOUTRULESREADINGS',
+      'LAYOUTRULESPEC',
+      'LAYOUTBASETABLE',
+      'LAYOUTRULESvalidate',
+      'LAYOUTRULESTATE',
+      'LAYOUTRULESdefaults',
+      'LAYOUTRULESelement',
+      'LAYOUTRULESmerge',
+      'LAYOUTRULESfor',
+      'LAYOUTRULESasciiview',
+      'LAYOUTSETRULESTYPE',
+      'LAYOUTDROPRULESTYPE',
+      'LAYOUTRULESQUERYTYPE'
+    ] },
   { src: 'actors/runtimeactors.js',
     requires: [
       'messagetype', 'stringtype', 'numbertype', 'booleantype', 'objecttype', 'arraytype', 'anytype',
@@ -747,6 +769,7 @@ var pipelinesmanifest = [
   { src: 'actors/layoutengine.js',
     requires: [
       'sendandawait',
+      'LAYOUTRULESfor',
       'messagetype',
       'stringtype',
       'numbertype',
@@ -832,6 +855,9 @@ var pipelinesmanifest = [
   { src: 'actors/renderactor.js',
     requires: [
       'sendandawait',
+      'LAYOUTRULESmerge',
+      'LAYOUTRULESfor',
+      'LAYOUTRULESLADDER',
       'messagetype', 'stringtype', 'objecttype', 'optionaltype',
       'REGISTERMESSAGETYPE', 'REGISTERRESPONSETYPE', 'REGISTERACTORMESSAGE', 'GENERATETAG', 'SENDINSTRUCTION',
       'makebehaviour', 'REGISTERDISPATCH', 'REGISTERACTORAFTERHOOK',

@@ -213,10 +213,11 @@ function RENDERHANDLER_BOARDLAYOUTARRANGE(ENV, ARGS, EL) {
 
 function RENDERHANDLER_BOARDLAYOUTARRACED(ARGS, EL, DRAWNSET) {
   var CTX = RELAYOUTCONTEXT(document.body || null);
+  var ARRU = LAYOUTRULESfor(EL, 'arrange');
   var COLLECTED = BOARDLAYOUTCARDSOF(EL, DRAWNSET);
   var GAP = (typeof ARGS.GAP === 'number' && isFinite(ARGS.GAP) && ARGS.GAP >= 0)
     ? ARGS.GAP
-    : ((CTX.SPACING && typeof CTX.SPACING.gap === 'number') ? CTX.SPACING.gap : 16);
+    : ((CTX.SPACING && typeof CTX.SPACING.gap === 'number') ? CTX.SPACING.gap : ARRU.gap);
   if (COLLECTED.CARDS.length === 0) {
     return { RESPONSE: { APPLIED: false, SKIPPED: 'no flow children to arrange: ' + String(ARGS.ID),
                          HIDDEN: COLLECTED.HIDDEN } };
@@ -247,7 +248,8 @@ function RENDERHANDLER_BOARDLAYOUTARRACED(ARGS, EL, DRAWNSET) {
     latch: ARGS.LATCH || {},
     memory: (ARGS.MEMORY === undefined || ARGS.MEMORY === null) ? null : ARGS.MEMORY,
     width: CLIENT,
-    gap: GAP
+    gap: GAP,
+    rules: ARRU
   }, null);
   var WINNER = DECISION.WINNER;
   if (!WINNER) {

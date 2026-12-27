@@ -26,7 +26,8 @@ var ASCIIDEFAULTS = Object.freeze({
   maxcells: 262144,
   chainlimit: 8,
   rectify: 'label',
-  requireclosed: false
+  requireclosed: false,
+  prefer: Object.freeze(['subject', 'own', 'side', 'frame', 'over'])
 });
 
 function asciicharat(GRID, ROW, COL) {
@@ -441,7 +442,16 @@ function asciihangowners(M, REGIONS) {
   return OUT;
 }
 
-function asciiproposals(MEASURES, FACTS, FRAME, REGIONS) {
+function asciiproposals(MEASURES, FACTS, FRAME, REGIONS, PREFER) {
+  var WEIGHTS = { subject: 1, own: 2, side: 3, frame: 5, over: 6, unbound: 9 };
+  if (Array.isArray(PREFER) && PREFER.length > 0) {
+    var KNOWN = ['subject', 'own', 'side', 'frame', 'over'].filter(function (N) { return PREFER.indexOf(N) !== -1; });
+    var REST = ['subject', 'own', 'side', 'frame', 'over'].filter(function (N) { return PREFER.indexOf(N) === -1; });
+    WEIGHTS = {};
+    var RANK = 1;
+    KNOWN.concat(REST).forEach(function (READING) { WEIGHTS[READING] = RANK; RANK = RANK + 1; });
+    WEIGHTS.unbound = RANK;
+  }
   var OUT = [];
   MEASURES.forEach(function (M, MI) {
     var mixed = FACTS.MIXED[M.ROW] === true;
@@ -450,18 +460,18 @@ function asciiproposals(MEASURES, FACTS, FRAME, REGIONS) {
     var subjectpossible = M.AXIS === 'width'
       ? (onframe && mixed === false)
       : ((M.ROW === FRAME.TOP || M.ROW === FRAME.BOTTOM) && mixed === false);
-    if (subjectpossible) OUT.push({ MI: MI, M: M, READING: 'subject', FAMILY: 1 });
+    if (subjectpossible) OUT.push({ MI: MI, M: M, READING: 'subject', FAMILY: WEIGHTS.subject });
     owners.forEach(function (OWNER) {
-      if (OWNER.KIND === 'own') OUT.push({ MI: MI, M: M, READING: 'own', OWNER: OWNER, FAMILY: 2 });
+      if (OWNER.KIND === 'own') OUT.push({ MI: MI, M: M, READING: 'own', OWNER: OWNER, FAMILY: WEIGHTS.own });
     });
     owners.forEach(function (OWNER) {
-      if (OWNER.KIND === 'side') OUT.push({ MI: MI, M: M, READING: 'side', OWNER: OWNER, FAMILY: 3 });
+      if (OWNER.KIND === 'side') OUT.push({ MI: MI, M: M, READING: 'side', OWNER: OWNER, FAMILY: WEIGHTS.side });
     });
     owners.forEach(function (OWNER) {
-      if (OWNER.KIND === 'over') OUT.push({ MI: MI, M: M, READING: 'over', OWNER: OWNER, FAMILY: 6 });
+      if (OWNER.KIND === 'over') OUT.push({ MI: MI, M: M, READING: 'over', OWNER: OWNER, FAMILY: WEIGHTS.over });
     });
-    if (onframe && mixed && (M.ROW === FRAME.TOP || M.ROW === FRAME.BOTTOM)) OUT.push({ MI: MI, M: M, READING: 'subject', FAMILY: 5 });
-    OUT.push({ MI: MI, M: M, READING: 'unbound', FAMILY: 9 });
+    if (onframe && mixed && (M.ROW === FRAME.TOP || M.ROW === FRAME.BOTTOM)) OUT.push({ MI: MI, M: M, READING: 'subject', FAMILY: WEIGHTS.frame });
+    OUT.push({ MI: MI, M: M, READING: 'unbound', FAMILY: WEIGHTS.unbound });
   });
   OUT.sort(function (A, B) {
     if (A.FAMILY !== B.FAMILY) return A.FAMILY - B.FAMILY;
@@ -627,6 +637,9 @@ function asciirules(GIVEN) {
   if (OUT.rectify !== 'label' && OUT.rectify !== 'container') {
     throw asciifail('RULES_INVALID', 'rectify must be "label" or "container"');
   }
+  if (Array.isArray(OUT.prefer) !== true || OUT.prefer.length === 0) {
+    throw asciifail('RULES_INVALID', 'prefer must be a non-empty reading list');
+  }
   return OUT;
 }
 
@@ -679,7 +692,7 @@ function asciiplan(TEXT, IDS, GIVENBOUNDS, GIVENRULES, VIEWPORT) {
   var REGIONS = asciidepths(PART.REGIONS);
 
   var FACTS = asciifactsof(GRID, FRAME, MEASURES);
-  var CANDIDATES = asciiproposals(MEASURES, FACTS, FRAME, REGIONS);
+  var CANDIDATES = asciiproposals(MEASURES, FACTS, FRAME, REGIONS, RULES.prefer);
   var THEORY = asciitheory(CANDIDATES);
   var READ = asciicommitreadings(THEORY, MEASURES);
   THEORY.CHOSEN.forEach(function (C) {

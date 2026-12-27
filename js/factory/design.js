@@ -58,20 +58,23 @@ function BOARDRANKS(OPTIONS) {
   return LIST;
 }
 
-function BOARDBOUNDARYWIDTH(W) {
-  if (W < 520) return 'narrow';
-  if (W < 880) return 'medium';
+function BOARDBOUNDARYWIDTH(W, EDGES) {
+  var E = (Array.isArray(EDGES) && EDGES.length >= 2) ? EDGES : [520, 880];
+  if (W < E[0]) return 'narrow';
+  if (W < E[1]) return 'medium';
   return 'wide';
 }
 
-function BOARDBOUNDARYHEIGHT(H) {
-  if (H < 480) return 'short';
-  if (H < 800) return 'medium';
+function BOARDBOUNDARYHEIGHT(H, EDGES) {
+  var E = (Array.isArray(EDGES) && EDGES.length >= 2) ? EDGES : [480, 800];
+  if (H < E[0]) return 'short';
+  if (H < E[1]) return 'medium';
   return 'tall';
 }
 
-function BOARDSPACING(SP) {
-  return (typeof SP === 'number' && isFinite(SP) && SP > 0) ? Math.floor(SP) : BOARDSPACINGDEFAULT;
+function BOARDSPACING(SP, FALLBACK) {
+  var FB = (typeof FALLBACK === 'number' && isFinite(FALLBACK) && FALLBACK > 0) ? FALLBACK : BOARDSPACINGDEFAULT;
+  return (typeof SP === 'number' && isFinite(SP) && SP > 0) ? Math.floor(SP) : FB;
 }
 
 function BOARDINBAND(VALUE, BOUNDARY, SP) {
@@ -80,35 +83,38 @@ function BOARDINBAND(VALUE, BOUNDARY, SP) {
   return Math.abs(VALUE - BOUNDARY) < BOARDSPACING(SP);
 }
 
-function BOARDBANDEDWIDTH(W, MEMORY, SP) {
-  var RAW = BOARDBOUNDARYWIDTH(typeof W === 'number' ? W : 0);
+function BOARDBANDEDWIDTH(W, MEMORY, SP, EDGES) {
+  var E = (Array.isArray(EDGES) && EDGES.length >= 2) ? EDGES : [520, 880];
+  var RAW = BOARDBOUNDARYWIDTH(typeof W === 'number' ? W : 0, E);
   var PREVIOUS = (MEMORY && typeof MEMORY.CLASS === 'string') ? MEMORY.CLASS : null;
   if (PREVIOUS === null || PREVIOUS === RAW) return RAW;
   var BOUNDARY = null;
-  if ((PREVIOUS === 'narrow' && RAW === 'medium') || (PREVIOUS === 'medium' && RAW === 'narrow')) BOUNDARY = 520;
-  if ((PREVIOUS === 'medium' && RAW === 'wide') || (PREVIOUS === 'wide' && RAW === 'medium')) BOUNDARY = 880;
+  if ((PREVIOUS === 'narrow' && RAW === 'medium') || (PREVIOUS === 'medium' && RAW === 'narrow')) BOUNDARY = E[0];
+  if ((PREVIOUS === 'medium' && RAW === 'wide') || (PREVIOUS === 'wide' && RAW === 'medium')) BOUNDARY = E[1];
   if (BOUNDARY === null) return RAW;
   return BOARDINBAND(W, BOUNDARY, SP) ? PREVIOUS : RAW;
 }
 
-function BOARDBANDEDHEIGHT(H, MEMORY, SP) {
-  var RAW = BOARDBOUNDARYHEIGHT(typeof H === 'number' ? H : 0);
+function BOARDBANDEDHEIGHT(H, MEMORY, SP, EDGES) {
+  var E = (Array.isArray(EDGES) && EDGES.length >= 2) ? EDGES : [480, 800];
+  var RAW = BOARDBOUNDARYHEIGHT(typeof H === 'number' ? H : 0, E);
   var PREVIOUS = (MEMORY && typeof MEMORY.CLASS === 'string') ? MEMORY.CLASS : null;
   if (PREVIOUS === null || PREVIOUS === RAW) return RAW;
   var BOUNDARY = null;
-  if ((PREVIOUS === 'short' && RAW === 'medium') || (PREVIOUS === 'medium' && RAW === 'short')) BOUNDARY = 480;
-  if ((PREVIOUS === 'medium' && RAW === 'tall') || (PREVIOUS === 'tall' && RAW === 'medium')) BOUNDARY = 800;
+  if ((PREVIOUS === 'short' && RAW === 'medium') || (PREVIOUS === 'medium' && RAW === 'short')) BOUNDARY = E[0];
+  if ((PREVIOUS === 'medium' && RAW === 'tall') || (PREVIOUS === 'tall' && RAW === 'medium')) BOUNDARY = E[1];
   if (BOUNDARY === null) return RAW;
   return BOARDINBAND(H, BOUNDARY, SP) ? PREVIOUS : RAW;
 }
 
-function BOARDSTEPCLASS(RAW, MEMORY, SP) {
+function BOARDSTEPCLASS(RAW, MEMORY, SP, STICKY) {
+  var NEED = (typeof STICKY === 'number' && isFinite(STICKY) && STICKY >= 1) ? STICKY : 2;
   var MEM = (MEMORY && typeof MEMORY === 'object') ? MEMORY : null;
   var PREVIOUS = (MEM && typeof MEM.CLASS === 'string') ? MEM.CLASS : null;
   var COUNT = (MEM && typeof MEM.COUNT === 'number' && isFinite(MEM.COUNT)) ? MEM.COUNT : 0;
   if (PREVIOUS === null) return { CLASS: RAW, COUNT: 0, CHANGED: true };
   if (RAW === PREVIOUS) return { CLASS: PREVIOUS, COUNT: 0, CHANGED: false };
-  if (COUNT + 1 < 2) return { CLASS: PREVIOUS, COUNT: COUNT + 1, CHANGED: false };
+  if (COUNT + 1 < NEED) return { CLASS: PREVIOUS, COUNT: COUNT + 1, CHANGED: false };
   return { CLASS: RAW, COUNT: 0, CHANGED: true };
 }
 
@@ -149,15 +155,16 @@ function BOARDPOS(NAME, CLASSES) {
   return (typeof VALUE === 'number') ? VALUE : 0;
 }
 
-function BOARDCLASSIFY(MEASURE, MEMORY) {
+function BOARDCLASSIFY(MEASURE, MEMORY, RULES) {
+  var ARRU = (RULES && typeof RULES === 'object') ? RULES : {};
   var M = (MEASURE && typeof MEASURE === 'object') ? MEASURE : {};
-  var SP = BOARDSPACING(M.SP);
+  var SP = BOARDSPACING(M.SP, ARRU.gap);
   var WIDTHMEM = MEMORY && MEMORY.WIDTH ? MEMORY.WIDTH : null;
   var HEIGHTMEM = MEMORY && MEMORY.HEIGHT ? MEMORY.HEIGHT : null;
-  var WIDTHRAW = BOARDBANDEDWIDTH(typeof M.W === 'number' ? M.W : 0, WIDTHMEM, SP);
-  var HEIGHTRAW = BOARDBANDEDHEIGHT(typeof M.H === 'number' ? M.H : 0, HEIGHTMEM, SP);
-  var WIDTH = BOARDSTEPCLASS(WIDTHRAW, WIDTHMEM, SP);
-  var HEIGHT = BOARDSTEPCLASS(HEIGHTRAW, HEIGHTMEM, SP);
+  var WIDTHRAW = BOARDBANDEDWIDTH(typeof M.W === 'number' ? M.W : 0, WIDTHMEM, SP, ARRU.widthedges);
+  var HEIGHTRAW = BOARDBANDEDHEIGHT(typeof M.H === 'number' ? M.H : 0, HEIGHTMEM, SP, ARRU.heightedges);
+  var WIDTH = BOARDSTEPCLASS(WIDTHRAW, WIDTHMEM, SP, ARRU.sticky);
+  var HEIGHT = BOARDSTEPCLASS(HEIGHTRAW, HEIGHTMEM, SP, ARRU.sticky);
   var N = (typeof M.N === 'number' && isFinite(M.N)) ? M.N : 0;
   var POSITION = BOARDPOSOF(M, MEMORY);
   return {
@@ -290,12 +297,12 @@ function BOARDCONTENT(CARDS) {
   };
 }
 
-function BOARDGEOM(NAME, W, G, CONTENT) {
+function BOARDGEOM(NAME, W, G, CONTENT, RULES) {
   var WIDTH = (typeof W === 'number' && isFinite(W)) ? W : 0;
   var GAP = (typeof G === 'number' && isFinite(G)) ? G : 0;
   var COLUMNS = BOARDCOLUMNS[NAME] || 1;
   if (NAME === 'sidebar') {
-    var CAP = Math.floor(WIDTH * 35 / 100);
+    var CAP = Math.floor(WIDTH * ((RULES && typeof RULES.narrowcap === 'number' && RULES.narrowcap >= 1 && RULES.narrowcap <= 80) ? RULES.narrowcap : 35) / 100);
     var SIDEMIN = (CONTENT && typeof CONTENT.NONDOMMIN === 'number') ? CONTENT.NONDOMMIN : 0;
     var NARROW = Math.min(CAP, SIDEMIN);
     return { COLS: 2, COLW: WIDTH - NARROW - GAP, NARROW: NARROW };
@@ -316,8 +323,16 @@ function BOARDHARD(NAME, GEOM, CONTENT, LATCH) {
   return { FEASIBLE: true, REASON: null };
 }
 
-function BOARDPRE(NAME, CLASSES, CONTENT) {
+function BOARDPRE(NAME, CLASSES, CONTENT, RULES) {
   var BASE = BOARDBASES[NAME];
+  if (RULES && RULES.bases && RULES.bases[NAME]) {
+    var GIVEN = RULES.bases[NAME];
+    BASE = {
+      narrow: (GIVEN.narrow !== undefined) ? GIVEN.narrow : BOARDBASES[NAME].narrow,
+      medium: (GIVEN.medium !== undefined) ? GIVEN.medium : BOARDBASES[NAME].medium,
+      wide: (GIVEN.wide !== undefined) ? GIVEN.wide : BOARDBASES[NAME].wide
+    };
+  }
   var WIDTHCLASS = (CLASSES && CLASSES.WIDTH) ? CLASSES.WIDTH : 'medium';
   var SCORE = BASE[WIDTHCLASS];
   var CONTRIB = [['base/' + WIDTHCLASS, SCORE]];
@@ -395,14 +410,15 @@ function BOARDRAGGED(SPANSUM, COLS) {
   return SPANSUM % COLS !== 0;
 }
 
-function BOARDRANK(CONTENT, CLASSES, LATCH, W, G) {
+function BOARDRANK(CONTENT, CLASSES, LATCH, W, G, RULES) {
   var OPTIONS = [];
   var INDEX = 0;
-  while (INDEX < BOARDORDER.length) {
-    var NAME = BOARDORDER[INDEX];
-    var GEOM = BOARDGEOM(NAME, W, G, CONTENT);
+  var ORDER = (RULES && Array.isArray(RULES.order) && RULES.order.length > 0) ? RULES.order : BOARDORDER;
+  while (INDEX < ORDER.length) {
+    var NAME = ORDER[INDEX];
+    var GEOM = BOARDGEOM(NAME, W, G, CONTENT, RULES);
     var VERDICT = BOARDHARD(NAME, GEOM, CONTENT, LATCH);
-    var PRE = BOARDPRE(NAME, CLASSES, CONTENT);
+    var PRE = BOARDPRE(NAME, CLASSES, CONTENT, RULES);
     var POST = BOARDPOST(NAME, GEOM, CONTENT);
     var SCORE = PRE.SCORE + POST.SCORE;
     OPTIONS.push({
@@ -446,12 +462,12 @@ function BOARDSIGNATURE(MEASURE) {
   return String(P.W) + '|' + String(P.H) + '|' + String(P.N) + '|' + String(P.SP) + '|' + String(P.MINW) + '|' + String(P.MAXW);
 }
 
-function BOARDDECIDE(MEASURE, CARDS, LATCH, MEMORY, W, G) {
-  var CLASSES = BOARDCLASSIFY(MEASURE, MEMORY);
+function BOARDDECIDE(MEASURE, CARDS, LATCH, MEMORY, W, G, RULES) {
+  var CLASSES = BOARDCLASSIFY(MEASURE, MEMORY, RULES);
   var CONTENT = BOARDCONTENT(CARDS);
   var WIDTH = (typeof W === 'number' && isFinite(W)) ? W : (typeof MEASURE.W === 'number' ? MEASURE.W : 0);
   var GAP = (typeof G === 'number' && isFinite(G)) ? G : CLASSES.SPACING;
-  var RANKED = BOARDRANK(CONTENT, CLASSES, LATCH, WIDTH, GAP);
+  var RANKED = BOARDRANK(CONTENT, CLASSES, LATCH, WIDTH, GAP, RULES);
   var MEASURED = !(MEASURE && MEASURE.MEASURED === false);
   return {
     REVISION: BOARDREVISION,
