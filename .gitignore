@@ -159,3 +159,6 @@ terms*
 check
 
 .fuse_hidden*
+
+# Private author verification tools (not framework deliverables)
+author-tools/

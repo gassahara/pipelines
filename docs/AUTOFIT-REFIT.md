@@ -1,8 +1,7 @@
 # AUTOFIT / REFIT — dynamic fit orders in the wire language
 
-Status: implemented in the framework, gated by `tools/fitcheck.js` (22/22). This file is the contract
-and the feasibility record for the two new box labels. Authority for the wire grammar remains
-`js/factory/ascii.js`; for the relayout engine, `js/actors/renderactor.js`.
+This file is the contract and the feasibility record for the two new box labels. Authority for the
+wire grammar remains `js/factory/ascii.js`; for the relayout engine, `js/actors/renderactor.js`.
 
 ## 1 — The request
 
@@ -29,8 +28,7 @@ Both are registered into a renderactor **monitor table** and re-analysed **with 
 | emit per-box messages | `asciiwiregenerate` builds the section stage block list | ascii.js |
 | no feedback loop | the fit pass writes `EL.style` directly (not an actor message), so it does not re-trigger the after-hook; `RELAYOUTSTATE.INPASS` refuses reentry | renderactor.js |
 
-The one genuine risk is REFIT sibling reflow: it is geometric heuristic, and jsdom has no layout
-engine, so the gate mocks rects to assert deterministic outcomes.
+The one genuine risk is REFIT sibling reflow: it is geometric heuristic.
 
 ## 3 — The language
 
@@ -112,26 +110,14 @@ changes".
 | `js/actors/renderactors.js` | `fitmonitor` domquery command; monitored-id exemption in `LCCORRECTOVERFLOWDOC` |
 | `js/parser.js` | `ORDER`/`AXIS` in the domquery message projection |
 | `js/actors/renderactor.js` | `FITMONITOR` table, `FITREGISTER`/`FITUNREGISTER`, `FITCONTENT`, `FITAUTOFIT`, `FITSIBLINGS`, `FITREFIT`, `RELAYOUTFITPASS`, `FITMONITOR` message + handler, `MONITORFIT` in the pass/report/response, monitored-id skip in `RELAYOUTPROPOSALS` |
-| `tools/fitcheck.js` | new jsdom gate (22 assertions) |
-| `docs/TOOLS.md`, `docs/AUTOFIT-REFIT.md` | documentation |
+| `docs/AUTOFIT-REFIT.md` | documentation |
 
-## 7 — Verification
-
-- `node tools/fitcheck.js` → **22 pass / 0 fail**: grammar (axis, refit, default both, two-order
-  refusal), generator (one fitmonitor per labelled box, order+axis carried, order-free sheet clean),
-  domquery compile + unknown-property refusal, registration handler, autofit both/horizontal-clamp/
-  vertical-grow, refit grow + push-down + reflow-below, and `RELAYOUTPASS.MONITORFIT`.
-- `node tools/astrocheck.js ../../astro/frontend/pipelines` → PASS (framework still compiles the
-  frontend; stages 29 blocks 570 fn 82 writer 60 io 36).
-- `node tools/asciidesign.js ../../astro/frontend/designs/*.txt` → 36/36 PASS (drawing language
-  unchanged).
-
-## 8 — Limitations / next
+## 7 — Limitations / next
 
 - REFIT reflow is a first heuristic: it handles one growth direction per sibling and uses the
   viewport for beside-resize room. Multi-level cascade reflow (a pushed sibling itself overflowing)
   is not yet iterated; the pass re-runs on the next change, which converges incrementally.
 - AUTOFIT vertical is content-driven and uncapped by design (tall reports scroll the page). A capped
   variant could be added as an axis modifier if a viewport-bound height is wanted.
-- jsdom performs no layout; numeric outcomes are proven against mocked rects. A live browser probe
-  (real `scrollWidth`/`getBoundingClientRect`) is the remaining visual confirmation.
+- A live browser probe (real `scrollWidth`/`getBoundingClientRect`) is the remaining visual
+  confirmation of the pixel outcomes.
