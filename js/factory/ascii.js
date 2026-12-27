@@ -1986,6 +1986,28 @@ function asciiwirefit(B, DIAG) {
   return { ABSENT: false, ORDER: ORDER, AXIS: ORDER === 'autofit' ? AXIS : '', ROW: TOKEN.ROW, COL: TOKEN.COL };
 }
 
+var ASCIIWIREFLOATWORD = 'float';
+
+function asciiwirefloat(B) {
+  var HIT = B.WORDS.filter(function (T) {
+    return asciiwirelower(asciiwiretrim(T.TEXT)) === ASCIIWIREFLOATWORD;
+  });
+  return HIT.length > 0 ? { ABSENT: false, ROW: HIT[0].ROW, COL: HIT[0].COL } : { ABSENT: true };
+}
+
+function asciiwireorigin(B, COMMIT) {
+  if (!B.POS || B.POS.ABSENT === true) return null;
+  if (B.PARENT === -1) return null;
+  var PC = (COMMIT.BYINDEX[B.PARENT] || {}).CELL;
+  if (!PC) return null;
+  var SW = PC.RIGHT - PC.LEFT + 1;
+  var SH = PC.BOTTOM - PC.TOP + 1;
+  if (SW <= 0 || SH <= 0) return null;
+  var X = Math.round((B.CELL.LEFT - PC.LEFT) * 1000 / SW) / 10;
+  var Y = Math.round((B.CELL.TOP - PC.TOP) * 1000 / SH) / 10;
+  return { X: (X > 0 ? X : null), Y: (Y > 0 ? Y : null) };
+}
+
 function asciiwirebind(SHEET, LINES, DIAG) {
   SHEET.ORPHANS.forEach(function (M) {
     DIAG.ADD('WIRE_MEASURE', 'the measure ' + M.VALUE + (M.UNIT === 'px' ? 'px' : '%') + ' on the ' + M.AXIS
@@ -2030,6 +2052,7 @@ function asciiwirebind(SHEET, LINES, DIAG) {
       .map(function (C) { return C.ID; });
     B.LINES = B.LINES.slice().sort(function (X, Y) { return X.ROW - Y.ROW; });
     B.FIT = B.ID.length > 0 ? asciiwirefit(B, DIAG) : { ABSENT: true };
+    B.POS = B.ID.length > 0 ? asciiwirefloat(B) : { ABSENT: true };
   });
   LINES.forEach(function (REC) {
     var HOST = SHEET.boxat(REC.ROW, REC.COL);
@@ -2375,6 +2398,9 @@ function asciiwiregenerate(COMMIT, SECTIONID, SPEC) {
     var PLACE = {};
     if (B.WIDTH.ABSENT !== true) PLACE.width = B.WIDTH.UNIT === 'percent' ? String(B.WIDTH.VALUE) + '%' : B.WIDTH.VALUE;
     if (B.HEIGHT.ABSENT !== true) PLACE.height = B.HEIGHT.UNIT === 'percent' ? String(B.HEIGHT.VALUE) + '%' : B.HEIGHT.VALUE;
+    var ORIGIN = asciiwireorigin(B, COMMIT);
+    if (ORIGIN && ORIGIN.X !== null) PLACE.x = ORIGIN.X === null ? null : String(ORIGIN.X) + '%';
+    if (ORIGIN && ORIGIN.Y !== null) PLACE.y = ORIGIN.Y === null ? null : String(ORIGIN.Y) + '%';
     return PLACE;
   }
   function buildbox(B) {

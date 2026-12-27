@@ -650,12 +650,29 @@ function COMPOFFSET(NODE, TARGETX, TARGETY) {
   return { X: Math.round(TARGETX + NUM(ANCHOR.left) - NUM(FLOW.left)), Y: Math.round(TARGETY + NUM(ANCHOR.top) - NUM(FLOW.top)) };
 }
 
+function COMPRESPCT(VALUE, SPAN) {
+  if (typeof VALUE === 'number' && isFinite(VALUE)) return VALUE;
+  var S = String(VALUE);
+  if (S.charAt(S.length - 1) === '%') {
+    var N = parseFloat(S.slice(0, S.length - 1));
+    return (isFinite(N) && SPAN > 0) ? Math.round(N * SPAN / 100) : null;
+  }
+  var P = parseFloat(S);
+  return isFinite(P) ? P : null;
+}
+
 function COMPPLACEONINSERT(NODE, PLACE, KIND) {
   var P = (PLACE && typeof PLACE === 'object') ? PLACE : {};
-  var X = (typeof P.x === 'number' && isFinite(P.x));
-  var Y = (typeof P.y === 'number' && isFinite(P.y));
-  if (X || Y) {
-    var TARGET = COMPOFFSET(NODE, X ? P.x : 0, Y ? P.y : 0);
+  var HASX = (P.x !== null && P.x !== undefined && P.x !== '');
+  var HASY = (P.y !== null && P.y !== undefined && P.y !== '');
+  if (HASX || HASY) {
+    var HOST = NODE.parentNode;
+    var RECT = (HOST && typeof HOST.getBoundingClientRect === 'function') ? HOST.getBoundingClientRect() : { width: 0, height: 0 };
+    var Xv = HASX ? COMPRESPCT(P.x, RECT.width) : 0;
+    var Yv = HASY ? COMPRESPCT(P.y, RECT.height) : 0;
+    var X = (Xv !== null && isFinite(Xv));
+    var Y = (Yv !== null && isFinite(Yv));
+    var TARGET = COMPOFFSET(NODE, X ? Xv : 0, Y ? Yv : 0);
     if (NODE.style.position !== 'fixed') NODE.style.position = 'relative';
     if (X) NODE.style.left = String(TARGET.X) + 'px';
     if (Y) NODE.style.top = String(TARGET.Y) + 'px';
