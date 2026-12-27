@@ -53,6 +53,11 @@ function RELAYOUTAPPLY() {
   LAYOUTSIGNALIDS().forEach(function (ID) {
     var EL = (typeof document !== 'undefined' && document.getElementById) ? document.getElementById(ID) : null;
     if (!EL || EL.nodeType !== 1) return;
+    var DISP = (EL.style && EL.style.display) ? String(EL.style.display) : '';
+    if (DISP === 'none') return;
+    if (DISP === '' && typeof getComputedStyle === 'function') {
+      try { if (String(getComputedStyle(EL).display) === 'none') return; } catch (IGN) { }
+    }
     var BOUNDS = LAYOUTRULESfor(EL, 'bounds');
     var PLACE = LAYOUTPLACEMENTFOR(EL);
     var RULE = PLACE.ABSENT === true ? {} : PLACE.RULE;
@@ -593,6 +598,7 @@ function FITCONTENT(EL) {
 
 function FITAUTOFIT(EL, AXIS, CTX, FITRULES) {
   var C = FITCONTENT(EL);
+  if (C.CURW <= 0 && C.CURH <= 0) return { ORDER: 'autofit', ELEMENT: EL.id, AXIS: AXIS, KEPT: false, REASON: 'element-hidden' };
   var VW = RELAYOUTNUM(CTX.VIEWPORTWIDTH, 0);
   var availW = Math.max(0, VW - Math.max(0, C.LEFT));
   var CLAMP = !FITRULES || FITRULES.clampviewport !== false;
@@ -628,6 +634,7 @@ function FITSIBLINGS(EL) {
 
 function FITREFIT(EL, CTX, FITSNAP, FITRULES) {
   var C = FITCONTENT(EL);
+  if (C.CURW <= 0 && C.CURH <= 0) return { ORDER: 'refit', ELEMENT: EL.id, KEPT: false, REASON: 'element-hidden', ACTIONS: [] };
   var BESIDE = (FITRULES && FITRULES.beside) ? FITRULES.beside : 'adaptive';
   var REFLOWGAP = (FITRULES && typeof FITRULES.reflowgap === 'number') ? FITRULES.reflowgap : 8;
   var PUSH = (FITRULES && FITRULES.push === 'flow') ? 'flow' : 'siblings';

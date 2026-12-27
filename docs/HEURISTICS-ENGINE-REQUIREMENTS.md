@@ -61,6 +61,10 @@ live via `LAYOUTSETRULES`), applied in this order to each winning statement at a
   containers grow to their children's negotiated outcome, never to stale numbers.
 - Reports carry `MOVEMENTS` (with SCORE and POLICY chains), `COLLISIONS` (the negotiation ledger),
   and `NEGOTIATIONROUNDS`. Root replacement clears signals with the write record.
+- Hidden objects have no voice: a `display:none` element (inline or computed) is skipped by the
+  applier, and a monitor measuring zero content on both axes posts `element-hidden` instead of a
+  border-only number. The design gates decide visibility; the engine never negotiates geometry
+  into the dark, so a card crushed to 2px because it was hidden cannot happen.
 
 ## R7 — Gate set
 

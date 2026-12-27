@@ -83,9 +83,28 @@ not left patched-in; ranks are gone entirely. What remains is weights + signals 
 
 ## Next
 
-1. Commit + push (this task ends with the push).
-2. Fixer origins (`fixers`) still write un-instrumented inside LCCORRECT helpers — posting their
+1. Fixer origins (`fixers`) still write un-instrumented inside LCCORRECT helpers — posting their
    shifts through the table is the remaining voice to enroll.
-3. Astro (paused): boards can now declare `bounds {overlap:'ban', growcap:1}` and `placement`
-   rules for card families (e.g. all sections 45% span, 16 gap) — the §1.125 rail compositions may
-   be pure rule declarations; reload dumps will show MOVEMENTS POLICY chains for tuning weights.
+2. Astro: boards can now declare `bounds {overlap:'ban', growcap:1}` and `placement` rules for
+   card families; reload dumps will show MOVEMENTS POLICY chains for tuning weights.
+
+## Live adoption increment — hidden objects have no voice (2026-12-27)
+
+The first live astro dump on the negotiated engine proved the engine healthy (board grew to
+1008px, no runaway offsets, design-absent card hidden correctly) but exposed that monitors and
+the applier trusted hidden elements: a `display:none` card measures a zero rect, so `FITCONTENT`
+returned border-only content (2px) and refit POSTed "width: 2" with need — which the applier
+obeyed, crushing the card. An object hidden by the design/data gates has nothing to negotiate.
+
+- `FITAUTOFIT` and `FITREFIT` now return `element-hidden` (KEPT false) when both measured
+  content dimensions are zero — no post, no claim.
+- `RELAYOUTAPPLY` skips targets whose inline or computed display is `none` — even a won signal
+  cannot write geometry into a hidden element; the claim stays in the ledger, invisible until the
+  object is shown again, when the next pass re-measures it honestly.
+- `renderactor.js` was already 1082 lines at this commit (over the 1000 limit before this
+  increment); splitting it (monitors vs negotiation loop) is framework debt, recorded here.
+
+Gates: bootprobe lifecycle · reportprobe 8/0 (board grows 600→950 through rounds) ·
+boardpositionprobe 28/0 · layoutprobe · wireregression · astrocheck `29 / 574 / 78 / 60 / 38` ·
+asciidesign 36/36 · boot --boot silent PASS.
+
