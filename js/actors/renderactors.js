@@ -44,7 +44,8 @@ var DOMQUERYCOMMANDS = Object.freeze({
   verifyharmony: domquerycmd('verifyharmony', 'getter', 'VERIFYHARMONY', ['ID','OPTIONS'], ['id','options'], false, []),
   checkfocusvisibility: domquerycmd('checkfocusvisibility', 'getter', 'CHECKFOCUSVISIBILITY', ['ID'], ['id'], false, []),
   boardof: domquerycmd('boardof', 'getter', 'BOARDOF', ['ID', 'LABEL'], ['id', 'label'], false, ['id']),
-  relayout: domquerycmd('relayout', 'message', 'RELAYOUT', ['ID','OPTIONS','VIEWPORT'], ['id','options','viewport'], false, [])
+  relayout: domquerycmd('relayout', 'message', 'RELAYOUT', ['ID','OPTIONS','VIEWPORT'], ['id','options','viewport'], false, []),
+  fitmonitor: domquerycmd('fitmonitor', 'setter', 'FITMONITOR', ['ID','ORDER','AXIS'], ['id','order','axis'], false, ['order'])
 });
 function DOMQUERYTABLEFROMCOMMANDS(FIELD) {
   var OUT = {};
@@ -2000,6 +2001,7 @@ function LCCORRECTOVERFLOWDOC(ROOT, VIEWPORT, BOXWIDTHS, STYLIZERCORE) {
         function(EL) { return EL; },
         function(EL) {
             if (LCISINTENTIONALCLIP(EL)) return false;
+            if (typeof FITMONITOR !== 'undefined' && EL.id && Object.prototype.hasOwnProperty.call(FITMONITOR, EL.id)) return false;
             var wrapper = document.createElement('div');
             wrapper.style.width = '80%';
             wrapper.style.overflow = 'scroll';

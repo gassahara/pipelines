@@ -335,6 +335,7 @@ function RELAYOUTPROPOSALS(MEASURED, OPTS) {
   for (var i = 0; i < ROWS.length; i += 1) {
     var R = ROWS[i];
     if (!R.EL || !R.EL.id) { continue; }
+    if (Object.prototype.hasOwnProperty.call(FITMONITOR, R.EL.id)) continue;
     if (R.FIXED || R.STRETCHABLE === false) continue;
     if (R.HEADROOMX > 0 && R.HEADROOMY > 0) { OUT.push({ KIND: 'extend', ROW: R, FROM: R.HEIGHT, TO: Math.min(R.PARENTHEIGHT, R.MINHEIGHT + RELAYOUTNUM(OPTS.slack, 24)) }); }
     if (R.HEADROOMX > 0) { OUT.push({ KIND: 'stretch', ROW: R, FROM: R.WIDTH, TO: R.PARENTWIDTH }); }
@@ -392,11 +393,142 @@ function RELAYOUTAPPLYFIT(PROP, OPTS, SC, ROOT, CTX) {
   return { KIND: PROP.KIND, ELEMENT: R.ELEMENT, FROM: PROP.FROM, TO: PROP.TO, GAIN: GAIN, KEPT: true, ORDER: null };
 }
 
+var FITMONITOR = {};
+var FITAXES = Object.freeze(['horizontal', 'vertical', 'both']);
+
+function FITREGISTER(ID, ORDER, AXIS) {
+  if (typeof ID !== 'string' || ID.length === 0) return { APPLIED: false, REASON: 'id-absent' };
+  if (ORDER !== 'autofit' && ORDER !== 'refit') return { APPLIED: false, REASON: 'order-unknown' };
+  var AX = (typeof AXIS === 'string' && AXIS.length > 0) ? AXIS : 'both';
+  if (ORDER === 'autofit' && FITAXES.indexOf(AX) === -1) return { APPLIED: false, REASON: 'axis-unknown' };
+  FITMONITOR[ID] = { ID: ID, ORDER: ORDER, AXIS: ORDER === 'autofit' ? AX : '' };
+  return { APPLIED: true, ID: ID, ORDER: ORDER, AXIS: FITMONITOR[ID].AXIS };
+}
+
+function FITUNREGISTER(ID) {
+  if (Object.prototype.hasOwnProperty.call(FITMONITOR, String(ID))) { delete FITMONITOR[String(ID)]; return true; }
+  return false;
+}
+
+function FITCONTENT(EL) {
+  var R = (EL.getBoundingClientRect && typeof EL.getBoundingClientRect === 'function')
+    ? EL.getBoundingClientRect() : { width: 0, height: 0, left: 0, top: 0, right: 0, bottom: 0 };
+  var SW = RELAYOUTNUM(EL.scrollWidth, R.width);
+  var SH = RELAYOUTNUM(EL.scrollHeight, R.height);
+  var S = EL.style || {};
+  var BW = RELAYOUTNUM(parseFloat(S.borderLeftWidth), 0) + RELAYOUTNUM(parseFloat(S.borderRightWidth), 0);
+  var BH = RELAYOUTNUM(parseFloat(S.borderTopWidth), 0) + RELAYOUTNUM(parseFloat(S.borderBottomWidth), 0);
+  return {
+    W: Math.ceil(Math.max(RELAYOUTNUM(R.width, 0), SW) + BW),
+    H: Math.ceil(Math.max(RELAYOUTNUM(R.height, 0), SH) + BH),
+    LEFT: RELAYOUTNUM(R.left, 0), TOP: RELAYOUTNUM(R.top, 0),
+    RIGHT: RELAYOUTNUM(R.right, 0), BOTTOM: RELAYOUTNUM(R.bottom, 0),
+    CURW: RELAYOUTNUM(R.width, 0), CURH: RELAYOUTNUM(R.height, 0)
+  };
+}
+
+function FITAUTOFIT(EL, AXIS, CTX) {
+  var C = FITCONTENT(EL);
+  var VW = RELAYOUTNUM(CTX.VIEWPORTWIDTH, 0);
+  var availW = Math.max(0, VW - Math.max(0, C.LEFT));
+  var WRITTEN = [];
+  if (AXIS === 'horizontal' || AXIS === 'both') {
+    var W = Math.max(1, Math.min(C.W, availW > 0 ? availW : C.W));
+    EL.style.width = W + 'px';
+    WRITTEN.push('width:' + W);
+  }
+  if (AXIS === 'vertical' || AXIS === 'both') {
+    var H = Math.max(1, C.H);
+    EL.style.height = H + 'px';
+    WRITTEN.push('height:' + H);
+  }
+  return { ORDER: 'autofit', ELEMENT: EL.id, AXIS: AXIS, CONTENTW: C.W, CONTENTH: C.H, WRITTEN: WRITTEN, KEPT: WRITTEN.length > 0 };
+}
+
+function FITSIBLINGS(EL) {
+  var P = EL.parentElement;
+  if (!P) return [];
+  var KIDS = RELAYOUTKIDS(P);
+  var OUT = [];
+  for (var i = 0; i < KIDS.length; i += 1) {
+    var K = KIDS[i];
+    if (K === EL || !K.id || !K.style || K.style.display === 'none') continue;
+    if (typeof K.getBoundingClientRect !== 'function') continue;
+    OUT.push({ EL: K, R: K.getBoundingClientRect() });
+  }
+  return OUT;
+}
+
+function FITREFIT(EL, CTX) {
+  var C = FITCONTENT(EL);
+  var growH = Math.max(0, Math.round(C.H - C.CURH));
+  var growW = Math.max(0, Math.round(C.W - C.CURW));
+  var ACTIONS = [];
+  if (growH <= 0 && growW <= 0) return { ORDER: 'refit', ELEMENT: EL.id, KEPT: false, REASON: 'content-fits', ACTIONS: ACTIONS };
+  if (growH > 0) { EL.style.height = C.H + 'px'; ACTIONS.push('grow-height:' + C.H); }
+  if (growW > 0) { EL.style.width = C.W + 'px'; ACTIONS.push('grow-width:' + C.W); }
+  var newBottom = C.TOP + C.H;
+  var SIBS = FITSIBLINGS(EL);
+  for (var i = 0; i < SIBS.length; i += 1) {
+    var SEL = SIBS[i].EL;
+    var SR = SIBS[i].R;
+    var below = SR.top >= C.BOTTOM - 1;
+    var beside = SR.top < C.BOTTOM - 1 && SR.left >= C.RIGHT - 1;
+    var horizOverlap = SR.left < C.RIGHT && (SR.left + SR.width) > C.LEFT;
+    if (below && horizOverlap && growH > 0) {
+      var newTop = Math.round(SR.top + growH);
+      SEL.style.top = newTop + 'px';
+      ACTIONS.push('push-down:' + SEL.id + ':' + newTop);
+      continue;
+    }
+    if (beside && growW > 0) {
+      var bothRefit = FITMONITOR[SEL.id] && FITMONITOR[SEL.id].ORDER === 'refit';
+      var availW = Math.max(0, RELAYOUTNUM(CTX.VIEWPORTWIDTH, 0) - SR.left);
+      if (bothRefit === true || availW < 1) {
+        SEL.style.top = Math.round(newBottom + 8) + 'px';
+        SEL.style.left = Math.round(C.LEFT) + 'px';
+        ACTIONS.push('reflow-below:' + SEL.id);
+      } else {
+        SEL.style.width = Math.max(1, Math.round(availW)) + 'px';
+        ACTIONS.push('resize-beside:' + SEL.id + ':' + Math.max(1, Math.round(availW)));
+      }
+    }
+  }
+  return { ORDER: 'refit', ELEMENT: EL.id, KEPT: ACTIONS.length > 0, GROWH: growH, GROWW: growW, ACTIONS: ACTIONS };
+}
+
+function RELAYOUTFITPASS(CTX) {
+  var OUT = [];
+  var IDS = Object.keys(FITMONITOR);
+  for (var i = 0; i < IDS.length; i += 1) {
+    var ENTRY = FITMONITOR[IDS[i]];
+    var EL = (typeof document !== 'undefined' && document.getElementById) ? document.getElementById(ENTRY.ID) : null;
+    if (!EL || EL.nodeType !== 1) { OUT.push({ ORDER: ENTRY.ORDER, ELEMENT: ENTRY.ID, KEPT: false, REASON: 'element-absent' }); continue; }
+    if (ENTRY.ORDER === 'autofit') OUT.push(FITAUTOFIT(EL, ENTRY.AXIS, CTX));
+    else OUT.push(FITREFIT(EL, CTX));
+  }
+  return OUT;
+}
+
+var FITMONITORTYPE = messagetype('FITMONITOR', {
+  ID: stringtype(),
+  ORDER: stringtype(),
+  AXIS: optionaltype(stringtype())
+});
+
+function RENDERHANDLER_FITMONITOR(ENV, ARGS) {
+  var R = FITREGISTER(ARGS.ID, ARGS.ORDER, ARGS.AXIS);
+  return { RESPONSE: R };
+}
+
+REGISTERACTORMESSAGE('LAYOUTACTOR', FITMONITORTYPE, RENDERHANDLER_FITMONITOR);
+
 function RELAYOUTEMPTYREPORT(ROOTLABEL, TRIGGER) {
   return {
     PASS: RELAYOUTSTATE.PASS, ROOT: ROOTLABEL, TRIGGER: TRIGGER, DURATIONMS: 0,
     CONTEXT: { UTILISATIONBEFORE: 0, UTILISATIONAFTER: 0 },
     CENSUS: { ELEMENTS: 0, POSITIONED: 0, BUTTONS: 0, TEXT: 0, SCROLLBOXES: 0, IMAGES: 0, DUPLICATEIDS: [], DUPLICATEIDSTOTAL: 0 },
+    MONITORFIT: [],
     FIT: [], FITKEPT: 0, FITROLLEDBACK: 0, FITWITHDRAWN: 0,
     STAGES: [], APPLIED: { overflow: 0, overlay: 0, overlap: 0, spacing: 0, scrollability: 0, legibility: 0, focus: 0 },
     APPLIEDTOTAL: 0, CONVERGED: false, ITERATIONS: 0,
@@ -500,6 +632,7 @@ function RELAYOUTPASS(ROOTORID, OPTIONS, CTXPIN) {
     }
     REPORT.APPLIED = APPLIED;
     REPORT.APPLIEDTOTAL = TOTAL;
+    REPORT.MONITORFIT = RELAYOUTFITPASS(CTX);
     var REMEASURED = RELAYOUTMEASURE(ROOT, OPTS);
     REPORT.CONTEXT.UTILISATIONAFTER = REMEASURED.TOTALS.UTILISATION;
     REPORT.CONVERGED = (RELAYOUTVIOLATIONCOUNT(ROOT, SC, OPTS) === 0);
@@ -590,7 +723,7 @@ function RENDERHANDLER_RELAYOUT(ENV, ARGS) {
   var R = RELAYOUTPASS(ROOT, OPTS, PINNED);
   return { RESPONSE: {
     APPLIED: R.APPLIEDTOTAL, CONVERGED: R.CONVERGED, ITERATIONS: R.ITERATIONS,
-    CONTEXT: R.CONTEXT, CENSUS: R.CENSUS, STAGES: R.STAGES, FIT: R.FIT,
+    CONTEXT: R.CONTEXT, CENSUS: R.CENSUS, STAGES: R.STAGES, FIT: R.FIT, MONITORFIT: R.MONITORFIT,
     REMAINING: R.REMAINING, REMAININGTOTAL: R.REMAININGTOTAL,
     WRITTENTOTAL: R.WRITTENTOTAL, WARNINGS: R.WARNINGS
   } };

@@ -1423,6 +1423,8 @@ var ASCIIWIRESTAMPATTRS = Object.freeze({
   select: Object.freeze(['options', 'name'])
 });
 var ASCIIWIRETEXTKINDS = Object.freeze(['button', 'label', 'title', 'text']);
+var ASCIIWIREORDERS = Object.freeze(['autofit', 'refit']);
+var ASCIIWIREAXES = Object.freeze(['horizontal', 'vertical', 'both']);
 
 function asciiwirelower(TEXT) {
   return String(TEXT).split('').map(function (CH) {
@@ -1949,6 +1951,28 @@ function asciiwirehulls(GRID) {
     insideof: insideof, ORPHANS: ORPHANS };
 }
 
+function asciiwirefit(B, DIAG) {
+  var ORDERS = B.WORDS.filter(function (T) {
+    return ASCIIWIREORDERS.indexOf(asciiwirelower(asciiwiretrim(T.TEXT))) !== -1;
+  });
+  if (ORDERS.length === 0) return { ABSENT: true };
+  if (ORDERS.length > 1) {
+    DIAG.ADD('WIRE_FIT', 'the box "' + B.ID + '" states ' + ORDERS.length
+      + ' dynamic orders: a box carries one of autofit or refit', ORDERS[1].ROW, ORDERS[1].COL);
+    return { ABSENT: true };
+  }
+  var TOKEN = ORDERS[0];
+  var ORDER = asciiwirelower(asciiwiretrim(TOKEN.TEXT));
+  var AXIS = 'both';
+  if (ORDER === 'autofit') {
+    var AX = B.WORDS.filter(function (T) {
+      return ASCIIWIREAXES.indexOf(asciiwirelower(asciiwiretrim(T.TEXT))) !== -1;
+    });
+    if (AX.length > 0) AXIS = asciiwirelower(asciiwiretrim(AX[0].TEXT));
+  }
+  return { ABSENT: false, ORDER: ORDER, AXIS: ORDER === 'autofit' ? AXIS : '', ROW: TOKEN.ROW, COL: TOKEN.COL };
+}
+
 function asciiwirebind(SHEET, LINES, DIAG) {
   SHEET.ORPHANS.forEach(function (M) {
     DIAG.ADD('WIRE_MEASURE', 'the measure ' + M.VALUE + (M.UNIT === 'px' ? 'px' : '%') + ' on the ' + M.AXIS
@@ -1992,6 +2016,7 @@ function asciiwirebind(SHEET, LINES, DIAG) {
       .filter(function (C) { return C.ID.length > 0; })
       .map(function (C) { return C.ID; });
     B.LINES = B.LINES.slice().sort(function (X, Y) { return X.ROW - Y.ROW; });
+    B.FIT = B.ID.length > 0 ? asciiwirefit(B, DIAG) : { ABSENT: true };
   });
   LINES.forEach(function (REC) {
     var HOST = SHEET.boxat(REC.ROW, REC.COL);
@@ -2380,6 +2405,16 @@ function asciiwiregenerate(COMMIT, SECTIONID, SPEC) {
   }
   buildbox(ROOT);
   placebox(ROOT);
+  COMMIT.BOXES.forEach(function (B) {
+    if (B.ID.length === 0 || !B.FIT || B.FIT.ABSENT === true) return;
+    if (B.ROOT !== ROOT) return;
+    var FITPROPS = { id: B.ID, order: B.FIT.ORDER };
+    if (B.FIT.ORDER === 'autofit') FITPROPS.axis = B.FIT.AXIS;
+    BLOCKS.push(makeblock(B.ID + 'fit', 'domquery', null, {
+      command: { COMMAND: 'fitmonitor', properties: FITPROPS },
+      inputs: [], outputs: asciiwireonly(B.ID + 'fit', 'object')
+    }));
+  });
   var LINESET = [];
   function collectlines(B) {
     B.LINES.forEach(function (REC) { LINESET.push(REC); });

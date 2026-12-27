@@ -129,3 +129,40 @@ the box as rows joined with newline characters.
 The box designer is a literal enclosure helper: it pads the text and wraps it in walls with the
 requested markers. It does not validate a design; after composing, run `tools/asciidesign.js` on the
 result.
+
+## tools/astrocheck.js — frontend pipeline compile/purity gate
+
+Audience: framework and frontend author verifying a frontend pipeline against the real framework.
+
+Loads `js/core.js`, `js/parser.js` and the ten actor/factory rows in a Node `vm` context with
+DOM/storage stubs, loads the frontend pipeline `.js` files from the given directory, builds the
+pipeline via `astroprogram({autorun:false})`, walks every stage/trigger/element block, runs
+`analyzefnblock` plus the DOM/style check on each `fn`/`writer`, and calls `compileblock` with the
+real compiler constants on every block. It reads only and exits non-zero on any violation.
+
+```
+node tools/astrocheck.js <frontend/pipelines dir>
+```
+
+Success prints `PASS <dir> stages <n> blocks <n> fn <n> writer <n> io <n>`.
+
+## tools/fitcheck.js — AUTOFIT/REFIT wire-order gate
+
+Audience: framework author verifying the `autofit`/`refit` wire orders and the renderactor fit monitor.
+
+Loads the twelve `js/` rows into a jsdom window (`runScripts: 'outside-only'`, `pretendToBeVisual`),
+then exercises the feature end to end: the wire grammar parses `autofit [horizontal|vertical|both]`
+and `refit` box labels into `BOX.FIT`; a box stating two orders is refused (`WIRE_FIT`); the wire
+generator emits one `fitmonitor` domquery block per labelled box; the `fitmonitor` command compiles,
+projects `ORDER`/`AXIS`, and rejects unknown properties; `RENDERHANDLER_FITMONITOR` registers into
+`FITMONITOR`; and `FITAUTOFIT`/`FITREFIT`/`RELAYOUTPASS` size and reflow mocked-geometry elements.
+jsdom performs no layout, so the harness mocks `getBoundingClientRect`/`scrollWidth`/`scrollHeight`
+per element to assert concrete pixel outcomes.
+
+```
+node tools/fitcheck.js
+```
+
+Requires `jsdom` (resolved from `node_modules` or `/tmp/opencode/fit-test/node_modules`). Prints one
+`PASS`/`FAIL` line per assertion and `RESULT fitcheck pass <n> fail <n>`; exit `0` only when all pass.
+See `docs/AUTOFIT-REFIT.md` for the language and mechanism contract.
