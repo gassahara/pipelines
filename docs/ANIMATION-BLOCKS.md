@@ -67,6 +67,13 @@ animation root itself. `ANIMATIONMOTIONIDS` assigns ids to graphic children in d
 (`<id>-motion-0`, `<id>-motion-1`, …) and the envelope publishes that list as `motionids`, so an author names a
 target by reading the object's output — never by reconstructing the suffix.
 
+For explicit states, `ROTATE` separates the two roles (fixed `981181a`-era live run, see below): **`target` names
+the node to move** and **`origin` names the pivot** — either `"x y"` in viewBox user units, which the writer turns
+into `transform-box: view-box; transform-origin: x px y px`, or an element id, whose bbox centre becomes the
+pivot. A `ROTATE` with no `target` keeps the legacy shape (the origin, if it is an id, is the node moved).
+Coordinate pivots are not ids and take no part in containment; id-valued targets AND id-valued origins must all
+resolve inside the graphic.
+
 Motions that target outside the graphic are refused at compile with `composition-motion-target`; a motion whose
 timeline cannot be built is `composition-motion`. Both are compiler refusals — the render actor never sees an
 animation it would have to reject at run time.

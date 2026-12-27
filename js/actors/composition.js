@@ -178,7 +178,10 @@ function COMPMOTIONTARGETS(AST) {
   STATES.reduce(function (IGNORE, STATE) {
     var POSE = (STATE && Array.isArray(STATE.pose)) ? STATE.pose : [];
     POSE.forEach(function (CMD) {
-      if (CMD && typeof CMD.target === 'string' && CMD.target.length > 0) TARGETS.push(CMD.target);
+      if (!CMD) return;
+      if (typeof CMD.target === 'string' && CMD.target.length > 0 && CMD.target.indexOf(' ') < 0) TARGETS.push(CMD.target);
+      var PIVOT = (CMD.fields && typeof CMD.fields.origin === 'string') ? CMD.fields.origin : '';
+      if (PIVOT.length > 0 && PIVOT.indexOf(' ') < 0) TARGETS.push(PIVOT);
     });
     return null;
   }, null);

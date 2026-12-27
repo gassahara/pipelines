@@ -1176,12 +1176,16 @@ function ANIMATIONPOSEWRITE(SURFACE, POSE) {
           SEEN[ID].x = BUCKET.x || 0;
           SEEN[ID].y = BUCKET.y || 0;
           SEEN[ID].deg = BUCKET.deg || 0;
+          SEEN[ID].origin = BUCKET.origin || null;
         }
         if (CMD.cmd === MOTIONCMDS.TRANSLATE) {
           SEEN[ID].x = CMD.fields.x;
           SEEN[ID].y = CMD.fields.y;
         }
-        if (CMD.cmd === MOTIONCMDS.ROTATE) SEEN[ID].deg = CMD.fields.degrees;
+        if (CMD.cmd === MOTIONCMDS.ROTATE) {
+          SEEN[ID].deg = CMD.fields.degrees;
+          if (typeof CMD.fields.origin === 'string' && CMD.fields.origin.length > 0) SEEN[ID].origin = CMD.fields.origin;
+        }
         if (CMD.cmd === MOTIONCMDS.OPACITY) NODE.style.opacity = String(CMD.fields.value);
         if (CMD.cmd === MOTIONCMDS.DASH) {
           NODE.style.strokeDashoffset = String(CMD.fields.offset);
@@ -1196,6 +1200,23 @@ function ANIMATIONPOSEWRITE(SURFACE, POSE) {
   Object.keys(SEEN).forEach(function (KEY) {
     var NODE = ANIMATIONNODE(KEY);
     if (!NODE) return;
+    var PIVOT = SEEN[KEY].origin;
+    if (typeof PIVOT === 'string' && PIVOT.length > 0) {
+      if (PIVOT.indexOf(' ') > 0) {
+        var PAIR = PIVOT.split(' ').filter(function (X) { return X.length > 0; });
+        if (PAIR.length === 2) {
+          NODE.style.transformBox = 'view-box';
+          NODE.style.transformOrigin = PAIR[0] + 'px ' + PAIR[1] + 'px';
+        }
+      } else {
+        var PIVOTNODE = ANIMATIONNODE(PIVOT);
+        if (PIVOTNODE && typeof PIVOTNODE.getBBox === 'function') {
+          var BOX = PIVOTNODE.getBBox();
+          NODE.style.transformBox = 'view-box';
+          NODE.style.transformOrigin = String(BOX.x + BOX.width / 2) + 'px ' + String(BOX.y + BOX.height / 2) + 'px';
+        }
+      }
+    }
     NODE.style.transform = 'translate(' + String(SEEN[KEY].x) + 'px,' + String(SEEN[KEY].y) + 'px) rotate(' + String(SEEN[KEY].deg) + 'deg)';
   });
 }
@@ -1250,7 +1271,8 @@ function ANIMATIONFRAME(SURFACE) {
       value: VALUE.value !== undefined ? VALUE.value : FROM.fields.value,
       offset: VALUE.offset !== undefined ? VALUE.offset : FROM.fields.offset,
       dash: FROM.fields.dash,
-      gap: FROM.fields.gap
+      gap: FROM.fields.gap,
+      origin: FROM.fields.origin
     }, every: null });
   });
   ANIMATIONPOSEWRITE(SURFACE, POSE);

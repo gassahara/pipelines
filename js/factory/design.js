@@ -970,7 +970,7 @@ function MOTIONREADCMD(ENTRY, PATH) {
     if (MOTIONREADNUMERIC(ENTRY, 'degrees') === false) return MOTIONFAIL(PATH, 'motion command ROTATE requires degrees');
     var ORIGIN = MOTIONREADORIGIN(ENTRY.origin);
     if (ORIGIN.OK === false) return ORIGIN;
-    return MOTIONPASS(ASTCMD(NAME, ORIGIN.VALUE, { degrees: ENTRY.degrees, origin: ORIGIN.VALUE }, EVERY));
+    return MOTIONPASS(ASTCMD(NAME, TARGET === null ? ORIGIN.VALUE : TARGET, { degrees: ENTRY.degrees, origin: ORIGIN.VALUE }, EVERY));
   }
   if (NAME === MOTIONCMDS.TRANSLATE) {
     if (MOTIONREADNUMERIC(ENTRY, 'x') === false || MOTIONREADNUMERIC(ENTRY, 'y') === false) {
