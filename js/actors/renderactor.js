@@ -5,7 +5,7 @@ var RELAYOUTTRIGGERTYPES = Object.freeze({
   RENDER: 1, CLEAR: 1, HTML: 1, REMOVE: 1, SETSTYLES: 1, SETATTR: 1, TOGGLECLASS: 1,
   CREATEELEMENT: 1, CREATEDIV: 1, CREATEFROMHTML: 1, SETHTML: 1, SETPOSITION: 1,
   SETSTYLE: 1, SETVALUE: 1, SETLAYOUT: 1, REWRITESTYLEATTRS: 1, CONSOLIDATESTYLES: 1,
-  PANELAYOUT: 1, SETACCENT: 1, PALETTEGENERATE: 1,
+  BOARDLAYOUT: 1, SETACCENT: 1, PALETTEGENERATE: 1,
   ELEMENTBUILD: 1, ELEMENTINSERT: 1, WRITERDETACH: 1, BOARDOF: 1, DRAW: 1,
   CORRECTOVERFLOW: 1, CORRECTSPACING: 1, CORRECTOVERLAP: 1, CORRECTSCROLLABILITY: 1,
   CORRECTCONTROLLEDOVERLAY: 1,
@@ -90,9 +90,9 @@ function RELAYOUTCONTEXT(ROOT) {
   var SC = (typeof getstylizercore === 'function') ? getstylizercore() : null;
   var SCR = (typeof window !== 'undefined' && window.screen) ? window.screen : {};
   var SPACING = null;
-  var PANEMAXWIDTH = null;
+  var CARDMAXWIDTH = null;
   if (SC && typeof SC.computebasespacing === 'function') { try { SPACING = SC.computebasespacing(VP.VIEWPORTWIDTH); } catch (E) { SPACING = null; } }
-  if (SC && typeof SC.computepanemaxwidth === 'function') { try { PANEMAXWIDTH = SC.computepanemaxwidth(VP.VIEWPORTWIDTH, 'app-shell'); } catch (E) { PANEMAXWIDTH = null; } }
+  if (SC && typeof SC.computecardmaxwidth === 'function') { try { CARDMAXWIDTH = SC.computecardmaxwidth(VP.VIEWPORTWIDTH, 'app-shell'); } catch (E) { CARDMAXWIDTH = null; } }
   var DOCEL = (typeof document !== 'undefined') ? document.documentElement : null;
   var RECT = (ROOT && typeof ROOT.getBoundingClientRect === 'function') ? ROOT.getBoundingClientRect() : { width: 0, height: 0, top: 0, bottom: 0 };
   return {
@@ -106,7 +106,7 @@ function RELAYOUTCONTEXT(ROOT) {
     DOCUMENTHEIGHT: DOCEL ? RELAYOUTNUM(DOCEL.scrollHeight, VP.VIEWPORTHEIGHT) : VP.VIEWPORTHEIGHT,
     ROOTWIDTH: RELAYOUTNUM(RECT.width, 0), ROOTHEIGHT: RELAYOUTNUM(RECT.height, 0),
     ROOTBOTTOM: RELAYOUTNUM(RECT.bottom, 0),
-    SPACING: SPACING, PANEMAXWIDTH: PANEMAXWIDTH
+    SPACING: SPACING, CARDMAXWIDTH: CARDMAXWIDTH
   };
 }
 
@@ -475,18 +475,19 @@ function FITREFIT(EL, CTX) {
     var below = SR.top >= C.BOTTOM - 1;
     var beside = SR.top < C.BOTTOM - 1 && SR.left >= C.RIGHT - 1;
     var horizOverlap = SR.left < C.RIGHT && (SR.left + SR.width) > C.LEFT;
+    var CURT = RELAYOUTNUM(parseFloat(SEL.style.top), 0);
+    var CURL = RELAYOUTNUM(parseFloat(SEL.style.left), 0);
     if (below && horizOverlap && growH > 0) {
-      var newTop = Math.round(SR.top + growH);
-      SEL.style.top = newTop + 'px';
-      ACTIONS.push('push-down:' + SEL.id + ':' + newTop);
+      SEL.style.top = Math.round(CURT + growH) + 'px';
+      ACTIONS.push('push-down:' + SEL.id + ':' + SEL.style.top);
       continue;
     }
     if (beside && growW > 0) {
       var bothRefit = FITMONITOR[SEL.id] && FITMONITOR[SEL.id].ORDER === 'refit';
       var availW = Math.max(0, RELAYOUTNUM(CTX.VIEWPORTWIDTH, 0) - SR.left);
       if (bothRefit === true || availW < 1) {
-        SEL.style.top = Math.round(newBottom + 8) + 'px';
-        SEL.style.left = Math.round(C.LEFT) + 'px';
+        SEL.style.top = Math.round(CURT + (newBottom + 8 - SR.top)) + 'px';
+        SEL.style.left = Math.round(CURL + (C.LEFT - SR.left)) + 'px';
         ACTIONS.push('reflow-below:' + SEL.id);
       } else {
         SEL.style.width = Math.max(1, Math.round(availW)) + 'px';
@@ -548,7 +549,7 @@ function RELAYOUTCONTEXTFROMPIN(PIN, ROOT) {
     DOCUMENTWIDTH: W, DOCUMENTHEIGHT: H,
     ROOTWIDTH: RELAYOUTNUM(RECT.width, 0), ROOTHEIGHT: RELAYOUTNUM(RECT.height, 0),
     ROOTBOTTOM: RELAYOUTNUM(RECT.bottom, 0),
-    SPACING: null, PANEMAXWIDTH: null, PINNED: true
+    SPACING: null, CARDMAXWIDTH: null, PINNED: true
   };
 }
 

@@ -17,8 +17,8 @@ makebutton, makelabel, makeinput, makeselect, makeanimation, insertelement, asci
 legibilityaudit, api, fetch. See docs/BLOCK-DISCIPLINE.md for invocation arms and refusal
 strings, docs/COMPOSITION.md for the element/container contract, docs/ANIMATION-BLOCKS.md,
 docs/ASCII-LAYOUT.md, docs/STYLE-WALKER.md and docs/TRANSFORMATIONS.md for the rest.
-The legacy container kinds (`panel`, `pane`, `modalpanel`, `modalform`) and animation kinds
-(`paneanimation`, `modalanimation`, `animationupdate`) were retired 2026-12-25; `board`/`modal`/
+The legacy container kinds (`board`, `card`, `modalpanel`, `modalform`) and animation kinds
+(`cardanimation`, `modalanimation`, `animationupdate`) were retired 2026-12-25; `board`/`modal`/
 `makeanimation` + `insertelement` replace them.
 
 ## Assembly direction (block-in-function inversion)
@@ -46,15 +46,15 @@ below|next-to|behind|front-of, target, gap}), axis ('x-first'|'y-first'). Others
 rect objects or id strings resolved from census relations. layoutrectify outputs: rectifiedid,
 rectifiedobject, rectifiedcontext, rectifiedrelations, rectifiedreport (conforms, passes,
 applied, violations, termination CONVERGED|STALLED|EXHAUSTED).
-panelayout properties: id, stack ('row'|'column'), viewport, rect ({height:'viewport'} or numbers),
+boardlayout properties: id, stack ('row'|'column'), viewport, rect ({height:'viewport'} or numbers),
 against, relation, force. Its viewport prop resolves from a declared input; rect is JS geometry.
 **Arrange mode** (`arrange: true`): the command measures the element's flow children (content height included,
 absolute/fixed children excluded), runs the ranking engine, applies the winner as CSS grid on the element, and
 answers the ranked options plus `memory` — which the next call passes back for hysteresis.
 
-modalform/panel/pane contracts are **gone with the kinds**: composition blocks declare `objectname` as a
+modalform/board/card contracts are **gone with the kinds**: composition blocks declare `objectname` as a
 required output and publish the envelope `{id, html, element, kind, shape}` plus `<name>id`/`<name>html`
-(docs/COMPOSITION.md §3). There are no `OBJOUT` key sets, no `-panel`/`-host` id suffixes and no reflective
+(docs/COMPOSITION.md §3). There are no `OBJOUT` key sets, no `-board`/`-host` id suffixes and no reflective
 handles any more; ids are honoured or minted by the framework and always read back from the object's outputs.
 
 ## TYPE AND CONTRACT CHECKLIST
@@ -79,25 +79,25 @@ makeblock('lay_vp', 'domquery', null, {
 rewritestyleattrs GOOD (array rules and array axes) versus BAD (layout rules object):
 ```
 makeblock('lay_apply_board', 'domquery', null, {
-  command: { COMMAND: 'rewritestyleattrs', properties: { id: 'scpanel-panel', rules: 'stylerules', axes: 'boardaxes' } },
+  command: { COMMAND: 'rewritestyleattrs', properties: { id: 'scpanel-board', rules: 'stylerules', axes: 'boardaxes' } },
   inputs: ['stylerules', 'boardaxes'],
   outputs: {}
 })
 // BAD: rules resolves to an object such as boardrules =>
 // [MAILACTOR] Message validation failed for RENDERACTOR: KIND at RULES (type REWRITESTYLEATTRS, expected array)
 ```
-panelayout with input-resolved viewport and rect at viewport height:
+boardlayout with input-resolved viewport and rect at viewport height:
 ```
 makeblock('laypanel', 'domquery', null, {
-  command: { COMMAND: 'panelayout', properties: { id: 'workbench', stack: 'column', viewport: 'currentviewport', rect: { height: 'viewport' } } },
-  inputs: ['currentviewport'], outputs: { panelayoutreport: 'object' }
+  command: { COMMAND: 'boardlayout', properties: { id: 'workbench', stack: 'column', viewport: 'currentviewport', rect: { height: 'viewport' } } },
+  inputs: ['currentviewport'], outputs: { boardlayoutreport: 'object' }
 })
 ```
 ```
-panelayout in arrange mode — measure the flow children, let the engine rank, apply the grid:
+boardlayout in arrange mode — measure the flow children, let the engine rank, apply the grid:
 ```
 makeblock('ordercells', 'domquery', null, {
-  command: { COMMAND: 'panelayout', properties: { id: 'workbench', arrange: true, gap: 16, memory: 'lastmemory' } },
+  command: { COMMAND: 'boardlayout', properties: { id: 'workbench', arrange: true, gap: 16, memory: 'lastmemory' } },
   inputs: ['lastmemory'], outputs: { arrangement: 'object' }
 })
 ```

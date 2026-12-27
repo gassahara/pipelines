@@ -881,9 +881,9 @@ var stylizercore = {
     };
   },
 
-  computepanemaxwidth: function(viewportwidth, panerole) {
+  computecardmaxwidth: function(viewportwidth, cardrole) {
     if (typeof viewportwidth !== 'number' || viewportwidth <= 0) viewportwidth = 1024;
-    if (panerole === undefined) panerole = 'reading-column';
+    if (cardrole === undefined) cardrole = 'reading-column';
 
     var tablet = 960;
     if (viewportwidth < tablet) return Math.round(viewportwidth);
@@ -897,7 +897,7 @@ var stylizercore = {
     var readingwidth = charstarget * fontsize * charfactor;
 
     var avail = viewportwidth - gutter;
-    var result = (panerole === 'app-shell') ? avail : Math.min(avail, readingwidth);
+    var result = (cardrole === 'app-shell') ? avail : Math.min(avail, readingwidth);
     return Math.round(result);
   },
 

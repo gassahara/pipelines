@@ -6405,11 +6405,11 @@ optimizertype('relayoutfit', {
   }
 });
 
-optimizertype('panelorganizer', {
-  domain: 'organizer', actor: 'LAYOUTACTOR', commands: { apply: 'panelayout' },
-  params: blockparams('object', ['panes', 'latch', 'memory', 'width', 'gap'], { panes: 'array', latch: 'object', memory: 'object', width: 'number', gap: 'number' }),
+optimizertype('boardorganizer', {
+  domain: 'organizer', actor: 'LAYOUTACTOR', commands: { apply: 'boardlayout' },
+  params: blockparams('object', ['cards', 'latch', 'memory', 'width', 'gap'], { cards: 'array', latch: 'object', memory: 'object', width: 'number', gap: 'number' }),
   apply: function (measure, args) {
-    return PANELDECIDE(measure, args.panes, args.latch || {}, args.memory || null, args.width, args.gap);
+    return BOARDDECIDE(measure, args.cards, args.latch || {}, args.memory || null, args.width, args.gap);
   }
 });
 

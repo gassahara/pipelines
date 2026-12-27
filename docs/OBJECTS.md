@@ -1,10 +1,10 @@
 # OBJECTS — surfaces, the draw write point, parentage, and what an object can do
 
-> **Rewritten 2026-12-25 after the retirement.** The bound object block types `panel`, `pane`, `modalpanel`,
-> `modalform` and the animation kinds `paneanimation`/`modalanimation`/`animationupdate` **no longer exist**, and
+> **Rewritten 2026-12-25 after the retirement.** The bound object block types `board`, `card`, `modalpanel`,
+> `modalform` and the animation kinds `cardanimation`/`modalanimation`/`animationupdate` **no longer exist**, and
 > with them went their binder (`OBJCOMPILER`/`OBJBIND`/`OBJPAYLOAD`/`OBJSEND`/`OBJOUT`/`OBJLIVE`/`OBJSENDER`),
-> their messages (`PANELBUILD`, `PANEBUILD`, `MODALPANEL`, `MODALFORM`, `PANELEDIT`, `PANELMEASURE`,
-> `MODALANIMATE`, `PANEANIMATE`), their surface records (`PANELSURFACES`, `PANELROOTS`, `PANELPLACEMENTS`,
+> their messages (`BOARDBUILD`, `CARDBUILD`, `MODALBOARD`, `MODALFORM`, `BOARDEDIT`, `BOARDMEASURE`,
+> `MODALANIMATE`, `CARDANIMATE`), their surface records (`BOARDSURFACES`, `BOARDROOTS`, `BOARDPLACEMENTS`,
 > `MODALRECORDS`), the animation-surface builder and the `REFLECTIVE*` object family. A section below that describes
 > any of them is a record of removed code, not a contract. **What exists is in `docs/COMPOSITION.md`:** element
 > blocks and writers produce objects, `insertelement` puts objects into containers, `domquery boardof` turns a page
@@ -66,9 +66,9 @@ if (Object.prototype.hasOwnProperty.call(RECORD, 'CONTENT')) {
 ```
 
 `DRAWREGISTER` stores geometry in `DRAWNGEOMETRY` with its `PARENT` (`drawing.js:199-204`), and
-`DRAWHONOURS(ID, PANELID)` reads it back (`:211-217`). That registry is what makes drawn geometry authoritative:
+`DRAWHONOURS(ID, BOARDID)` reads it back (`:211-217`). That registry is what makes drawn geometry authoritative:
 the generic fitter refuses to resize an element that has a drawn record (`renderactor.js:371-373`,
-`REASON: 'drawn-geometry'`), and the panel placer leaves honoured children alone rather than restacking them
+`REASON: 'drawn-geometry'`), and the board placer leaves honoured children alone rather than restacking them
 (`drawing.js:278-302`).
 
 ## 3 — Parentage: the shell is the sibling relation, and it is now structural
@@ -90,7 +90,7 @@ Three consequences follow exactly as before, and now fall out of the tree shape 
 * **Styles do not reach plates** unless rules are applied to the shell or the plate: inline styles inherit downward
   only, and the shell is not a descendant of `#approot`. A palette or sheet that must affect plates targets
   `#shellroot` (or the plate ids) — the styler's own targets, not the app root.
-* **Sheets do not place plates.** `asciilayout`/`panelayout` arrange children of the drawn subject; a plate is not in
+* **Sheets do not place plates.** `asciilayout`/`boardlayout` arrange children of the drawn subject; a plate is not in
   that subtree unless the sheet says so explicitly.
 * **`inert` targets the scaffold, not the overlay.** `COMPHIDE` counts open plates and sets `inert` on the element
   `COMPBODYID` resolves — `#shellroot` when it exists, `#approot` otherwise — which is only meaningful because
@@ -106,8 +106,8 @@ its derived keys into the environment, and a capability table (`design.js`) deci
 Every verb composed a message through one sender that chose only two message types. Observed rather than intended,
 and the reason the whole family is gone:
 
-* a `panel`/`pane` object was genuinely live — `insert`, `setLayout`, `reflect`, `settle` routed correctly;
-* a `modalpanel` object **advertised** `open`/`close` but the sender routed them to the pane handler, which does not
+* a `board`/`card` object was genuinely live — `insert`, `setLayout`, `reflect`, `settle` routed correctly;
+* a `modalpanel` object **advertised** `open`/`close` but the sender routed them to the card handler, which does not
   implement them, so the reply was an error rather than a state change — even though the modal handler *did*
   implement `OPEN`/`CLOSE`, including centring, layer redraw, `aria-hidden`, focus and the close event;
 * a `modalform` object was absent from the capability table, so no verb was ever allowed on it;
@@ -139,7 +139,7 @@ message clears the old surfaces — `MODALPRUNE(ID)` and `OBJCLEAR` of form/clos
 The focus trap (`:1210-1223`) and the close/backdrop/escape listeners (`:1196-1203`) die with those nodes.
 
 The refresh channels that work today are the DOM verbs (`setvalue`, `setstyle`, `setattr`, `property`,
-`sethtml`, `rewritestyleattrs`, `consolidatestyles`, `relayout`) and, for the panel family, the object verbs.
+`sethtml`, `rewritestyleattrs`, `consolidatestyles`, `relayout`) and, for the board family, the object verbs.
 `MODALCLOSE` returns its own hide list as `[{selector:'#<host>', style:{display:'none'}}, …]`
 (`drawing.js:488-492`) — note that is a **different shape** from the styler's rules (`STYLE-WALKER.md`), so it is
 not directly feedable to `rewritestyleattrs`.
@@ -150,13 +150,13 @@ not directly feedable to `rewritestyleattrs`.
    `cells` accepts `mincellwidth`, `mincellheight`, `maxcells`, `chainlimit`, `rectify: 'label' | 'container'`,
    `requireclosed` (`ascii.js:23-30`, `:611-612`); `maxcells` bounds the grid *area* (width × height of the
    drawing), not a box count (`:646-648`).
-2. **The panel engine** — `design.js` ranks `stack | split | grid-2 | grid-3 | sidebar` from measured content with
-   hysteresis, reached through the **`panelayout` command in its `arrange` mode**
-   (`DOMQUERYCOMMANDS.panelayout` → `PANELAYOUT` → `RENDERHANDLER_PANELAYOUT` → `optimizerapply('panelorganizer')`
+2. **The board engine** — `design.js` ranks `stack | split | grid-2 | grid-3 | sidebar` from measured content with
+   hysteresis, reached through the **`boardlayout` command in its `arrange` mode**
+   (`DOMQUERYCOMMANDS.boardlayout` → `BOARDLAYOUT` → `RENDERHANDLER_BOARDLAYOUT` → `optimizerapply('boardorganizer')`
    in `js/actors/layoutengine.js`). It measures an element's flow children (content height included; absolute/fixed
    children are the drawable case and stay out of the census), applies the winner as CSS grid, and answers a
    `memory` record the next call passes back. The retired surface builders and
-   `PANELPLACEALL`/`PANELREDRAW` that used to drive it are gone, and the engine survives them.
+   `BOARDPLACEALL`/`BOARDREDRAW` that used to drive it are gone, and the engine survives them.
 3. **The generic fitter** — `RELAYOUTPASS` (`js/actors/renderactor.js`), reachable as the `relayout` command with
    props `id | options | viewport`; it measures any element subtree and runs
    `overflow → overlay → overlap → spacing → scrollability → legibility → focus`, keeping a change only if utilisation
@@ -166,8 +166,8 @@ After **every** DOM-touching message the render actor schedules a pass automatic
 than trusting a count: `RELAYOUTTRIGGERTYPES` in `js/actors/renderactor.js` (`grep -n "RELAYOUTTRIGGERTYPES" -A 14
 js/actors/renderactor.js`). It covers the writer paths (`HTML`, `SETHTML`), the style and correction passes
 (`SETSTYLE`, `SETVALUE`, `REWRITESTYLEATTRS`, the `OPTIMIZE*` and `CORRECT*`), the composition paths
-(`ELEMENTBUILD`, `ELEMENTINSERT`, `WRITERDETACH`) and the draw/panel placement paths; the retired `PANELBUILD`,
-`PANEBUILD`, `MODALFORM` and `CANONICAL` entries left with their handlers. **The scheduled root is
+(`ELEMENTBUILD`, `ELEMENTINSERT`, `WRITERDETACH`) and the draw/board placement paths; the retired `BOARDBUILD`,
+`CARDBUILD`, `MODALFORM` and `CANONICAL` entries left with their handlers. **The scheduled root is
 `MESSAGE.ID || 'body'`** — so when the last message in a chain named a leaf element, the surface around
 it is never examined, and a chain that changed a whole surface should end with an explicit `relayout` on that
 surface's id. `RENDERRELAYOUTWATCH` also listens for `resize`/`orientationchange` itself with 8px hysteresis,

@@ -65,7 +65,7 @@ js/parser.js:5656).
 | correctcontrolledoverlay | setter | CORRECTCONTROLLEDOVERLAY | false | id options | none | ID OPTIONS | - |
 | rewritestyleattrs | setter | REWRITESTYLEATTRS | false | id rules axes | rules | ID RULES AXES | RULES MUST resolve to array (empty allowed); AXES array; non-array rules fails mailactor before handler |
 | consolidatestyles | setter | CONSOLIDATESTYLES | false | id safeprops | none | ID SAFEPROPS | - |
-| panelayout | setter | PANELAYOUT | false | id stack rect against relation viewport force arrange gap latch memory | none | ID STACK RECT AGAINST RELATION VIEWPORT FORCE ARRANGE GAP LATCH MEMORY | two modes. **Place** (default): stack 'row' or 'column'; viewport from getviewport object; rect explicit geometry (`height: 'viewport'` fills the viewport); against + relation (`below` | `beside` | `inside` | `over`). **Arrange** (`arrange: true`): measures the element's flow children (absolute/fixed ones are the drawable case and stay out of the census), runs the ranking engine (`PANELDECIDE` via `optimizertype('panelorganizer')`) — content height from `scrollHeight` is a measured weight — and expresses the winner as CSS grid on the container; answers `{applied, arranged, shape, columns, colw, narrow, gap, panes, kind, revision, signature, memory, options}` and `memory` feeds the next call for hysteresis; `gap`, `latch` and `memory` are optional chain values |
+| boardlayout | setter | BOARDLAYOUT | false | id stack rect against relation viewport force arrange gap latch memory | none | ID STACK RECT AGAINST RELATION VIEWPORT FORCE ARRANGE GAP LATCH MEMORY | two modes. **Place** (default): stack 'row' or 'column'; viewport from getviewport object; rect explicit geometry (`height: 'viewport'` fills the viewport); against + relation (`below` | `beside` | `inside` | `over`). **Arrange** (`arrange: true`): measures the element's flow children (absolute/fixed ones are the overlay case and stay out of the census, and so do children with a recorded draw), runs the ranking engine (`BOARDDECIDE` via `optimizertype('boardorganizer')`) — content height from `scrollHeight` is a measured weight — and expresses the winner as CSS grid on the container; answers `{applied, arranged, shape, columns, colw, narrow, gap, cards, kind, revision, signature, memory, options}` and `memory` feeds the next call for hysteresis; `gap`, `latch` and `memory` are optional chain values |
 | palettegenerate | message | PALETTEGENERATE | false | id ruleset overrides | none | ID RULESET OVERRIDES | ruleset MUST be a function or a non-empty resolveable string (gate js/parser.js:6313-6320); returns the PALETTE reply wrapped |
 | optimizecontrast | setter | OPTIMIZECONTRAST | false | id themestyles options | none | ID THEMESTYLES OPTIONS | optional members omitted |
 | optimizeharmony | setter | OPTIMIZEHARMONY | false | id themestyles options | none | ID THEMESTYLES OPTIONS | - |
@@ -202,13 +202,13 @@ makeblock('mark_ready', 'domquery', null, {
   outputs: {}
 })
 ```
-8 panelayout (input-resolved viewport, rect at viewport height) — a layout **service**: it places an element that
+8 boardlayout (input-resolved viewport, rect at viewport height) — a layout **service**: it places an element that
   already exists; it does not own a surface (the arrangement engine survives the retired containers,
   `docs/COMPOSITION.md` §1):
 ```
-makeblock('laypanel', 'domquery', null, {
-  command: { COMMAND: 'panelayout', properties: { id: 'workbench', stack: 'column', viewport: 'currentviewport', rect: { height: 'viewport' } } },
-  inputs: ['currentviewport'], outputs: { panelayoutreport: 'object' }
+makeblock('layboard', 'domquery', null, {
+  command: { COMMAND: 'boardlayout', properties: { id: 'workbench', stack: 'column', viewport: 'currentviewport', rect: { height: 'viewport' } } },
+  inputs: ['currentviewport'], outputs: { boardlayoutreport: 'object' }
 })
 ```
 9 consolidatestyles:

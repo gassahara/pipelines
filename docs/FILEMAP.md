@@ -20,12 +20,12 @@ order-check `requires`; it does not confer ownership, and it is not complete in 
 | 3 | `js/actors/mailactor.js` | the mailbox, payload validation, `REGISTERACTORMESSAGE`, `SENDINSTRUCTION`, `ACTORTYPEBOUND` |
 | 4 | `js/actors/runtimeactors.js` | the worldmap actor, execution actor, debug actor, runtime/registry actors |
 | 5 | `js/actors/renderactors.js` | `DOMQUERYCOMMANDS` (42 commands), the render queue, trigger firing and watches, the `SU*` style/legibility helpers |
-| 6 | `js/actors/renderactorhandlers.js` | the `DRAW` write point, getter/setter/style/attr handlers, the optimizer command handler, panel/pane/modal surface builders, animation *surfaces*, **graphic runs** (composed motion), and the writer write seam: `WRITEHYGIENE`, `WRITEPROOF`, `WRITERENDERSOURCE` |
+| 6 | `js/actors/renderactorhandlers.js` | the `DRAW` write point, getter/setter/style/attr handlers, the optimizer command handler, board/card/modal surface builders, animation *surfaces*, **graphic runs** (composed motion), and the writer write seam: `WRITEHYGIENE`, `WRITEPROOF`, `WRITERENDERSOURCE` |
 | 7 | `js/actors/layoutengine.js` | layout passes and rules, the relayout message and scheduling |
 | 8 | `js/actors/renderactor.js` | the render actor host, its façade, and the relayout after-hook/watch |
-| 9 | `js/factory/design.js` | panel arrangement heuristics, the motion grammar (`MOTIONKINDS`, `MOTIONDESUGAR`, `ANIMATIONCOMPILEMOTION`) |
+| 9 | `js/factory/design.js` | board arrangement heuristics, the motion grammar (`MOTIONKINDS`, `MOTIONDESUGAR`, `ANIMATIONCOMPILEMOTION`) |
 | 10 | `js/factory/ascii.js` | the ASCII grid/relation language and its store, pure, no load-time dependencies |
-| 11 | `js/actors/drawing.js` | panel/pane/modal builders, `DRAWOBJECTS`, and the hypervisor actor |
+| 11 | `js/actors/drawing.js` | board/card/modal builders, `DRAWOBJECTS`, and the hypervisor actor |
 | 12 | `js/actors/composition.js` | the composition kinds — `maketext`, `maketitle`, `makebutton`, `makelabel`, `makeinput`, `makeselect`, `makecard`, `makeanimation`, `board`, `modal`, `insertelement` — all type checking for them, and their render-actor handlers. Contract and verification: **`docs/COMPOSITION.md`** |
 
 `js/support.js` exists on disk and is **not** a manifest row: `core.js` absorbed it. Do not cite it, do not load it;
@@ -49,7 +49,7 @@ useful as *subjects*; the paths are not. The code was consolidated in `92543df` 
 | `js/actors/renderactorhandler*.js`, `js/actors/renderactorlegibility.js`, `js/actors/renderactorrelayout.js`, `js/actors/renderactorstyle.js`, `js/actors/renderactorcorrections.js`, `js/actors/renderactorhandler*.js` (animation surfaces) | `js/actors/renderactorhandlers.js` (relayout also in `js/actors/renderactor.js`, legibility in `js/actors/layoutengine.js`) |
 | `js/actors/executionactor.js`, `js/actors/apiactor.js`, `js/actors/debugactor.js`, `js/actors/worldmapactor.js` | `js/actors/runtimeactors.js` |
 | `js/actors/hypervisoractor.js` | `js/actors/drawing.js` |
-| `js/factory/panelheuristics.js`, `js/factory/reflectiveobject.js`, `js/factory/motionvocabulary.js`, `js/factory/motionlanguage.js` | `js/factory/design.js` |
+| `js/factory/design.js`, `js/factory/reflectiveobject.js`, `js/factory/motionvocabulary.js`, `js/factory/motionlanguage.js` | `js/factory/design.js` |
 | `js/factory/layoutdirectives.js`, `js/factory/legibilityprofile.js` | `js/actors/layoutengine.js` |
 | `js/nodes/txnode.js`, `js/nodes/txtransformset.js` | **nothing**: the `tx`/`canonical` converter subsystem was removed on 2026-12-25 (§3) |
 
@@ -67,17 +67,17 @@ useful as *subjects*; the paths are not. The code was consolidated in `92543df` 
   used internally by the debug overlay (`markdowntohtml` went with the `tx` family, and the writer proof builds a
   node and sets `textContent` rather than escaping), but it is not a registered framework block
   and consumer bodies must not name it: markup hygiene is enforced by the render actor at its write seam.
-* **Removed 2026-12-25 — the container and animation surface.** The block kinds `panel`, `pane`, `modalpanel`,
-  `modalform`, `paneanimation`, `modalanimation`, `animationupdate`; their messages `PANELBUILD`, `PANEBUILD`,
-  `MODALPANEL`, `MODALFORM`, `PANELEDIT`, `PANELMEASURE`, `MODALANIMATE`, `PANEANIMATE`; the object binders
+* **Removed 2026-12-25 — the container and animation surface.** The block kinds `board`, `card`, `modalpanel`,
+  `modalform`, `cardanimation`, `modalanimation`, `animationupdate`; their messages `BOARDBUILD`, `CARDBUILD`,
+  `MODALBOARD`, `MODALFORM`, `BOARDEDIT`, `BOARDMEASURE`, `MODALANIMATE`, `CARDANIMATE`; the object binders
   (`OBJCOMPILER`, `OBJBIND`, `OBJPAYLOAD`, `OBJSEND`, `OBJSENDER`, `OBJNAME`, `OBJOUT`, `OBJLIVE`, `OBJHANDLE`,
   `OBJSEED`, `OBJLAYOUTOF`) and the four container compilers in `js/parser.js`; the animation compiler family;
-  the surface records (`PANELSURFACES`, `PANELROOTS`, `PANELPLACEMENTS`, `MODALRECORDS`, `MODALLAYERRECORDS`)
-  and the animation-surface builder with its `<id>-host/-panel/-pane/-status/-backdrop` ids in
+  the surface records (`BOARDSURFACES`, `BOARDROOTS`, `BOARDPLACEMENTS`, `MODALRECORDS`, `MODALLAYERRECORDS`)
+  and the animation-surface builder with its `<id>-host/-board/-card/-status/-backdrop` ids in
   `js/actors/renderactorhandlers.js`; and the `REFLECTIVE*` family in `js/factory/design.js`. Boards, plates and
-  graphics are objects now: `docs/COMPOSITION.md`, `docs/ANIMATION-BLOCKS.md`. **Kept:** the panel *arrangement*
-  engine (`PANELDECIDE` and friends) reached by the `panelayout` command's `arrange` mode through the
-  `panelorganizer` optimizer, and the motion grammar — layout services, not surfaces.
+  graphics are objects now: `docs/COMPOSITION.md`, `docs/ANIMATION-BLOCKS.md`. **Kept:** the board *arrangement*
+  engine (`BOARDDECIDE` and friends) reached by the `boardlayout` command's `arrange` mode through the
+  `boardorganizer` optimizer, and the motion grammar — layout services, not surfaces.
 * **Never existed at those paths**: `js/frameworkblocks.js`, `js/context.js`, `js/actors/actorcore.js` (the plumbing
   is in `js/core.js`), `js/nodes/*`.
 * **Symbols documents invented**: `checkregistration`, `checkmanifesttypes`, `checkstateregistration` — boot runs
@@ -115,7 +115,7 @@ registry. A block type is **never** a `domquery` command key (`docs/DOMQUERY-COM
 ## 5 — The actors
 
 Actors are names passed to `SENDINSTRUCTION`/`REGISTERACTORMESSAGE`, not files. Counting the registrations across
-`js/` gives exactly ten: `RENDERACTOR` (the largest: getters, setters, styles, draw, panels, animation surfaces,
+`js/` gives exactly ten: `RENDERACTOR` (the largest: getters, setters, styles, draw, boards, animation surfaces,
 graphic runs, composition build/insert/board/modal), `HYPERVISORACTOR`, `STYLERACTOR`, `EXECUTIONACTOR`,
 `LAYOUTACTOR`, `DEBUGACTOR`, `WORLDMAPACTOR`, `EVENTACTOR`, `BROADCAST`, `APIACTOR`. `DBACTOR` is the persistence
 face of the mailbox, reached by `sendandawait('DBACTOR', …)` — not a separate file. Per-actor handler homes are in

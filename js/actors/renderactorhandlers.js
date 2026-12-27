@@ -361,9 +361,16 @@ function DRAWWRITE(EL, RECORD) {
     if (WIDTH !== null && WIDTH < FLOOR) { WIDTH = FLOOR; WIT.push('width:' + FLOOR); }
     if (HEIGHT !== null && HEIGHT < FLOOR) { HEIGHT = FLOOR; WIT.push('height:' + FLOOR); }
   }
-  EL.style.position = (RECORD.FIXED === true) ? 'fixed' : 'absolute';
-  EL.style.left = String(X) + 'px';
-  EL.style.top = String(Y) + 'px';
+  EL.style.position = 'relative';
+  EL.style.left = '';
+  EL.style.top = '';
+  var FLOW = (typeof EL.getBoundingClientRect === 'function') ? EL.getBoundingClientRect() : { left: 0, top: 0 };
+  var ANCHOR = EL.offsetParent ? EL.offsetParent.getBoundingClientRect() : { left: 0, top: 0 };
+  var OFFX = Math.round(X + DRAWNUMBER(ANCHOR.left, 0) - DRAWNUMBER(FLOW.left, 0));
+  var OFFY = Math.round(Y + DRAWNUMBER(ANCHOR.top, 0) - DRAWNUMBER(FLOW.top, 0));
+  EL.style.left = String(OFFX) + 'px';
+  EL.style.top = String(OFFY) + 'px';
+  if (OFFX !== 0 || OFFY !== 0) WIT.push('offset:' + OFFX + ',' + OFFY);
   if (WIDTH !== null) EL.style.width = String(WIDTH) + 'px';
   if (HEIGHT !== null) EL.style.height = String(HEIGHT) + 'px';
   EL.style.zIndex = String(Z);

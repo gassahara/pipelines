@@ -1752,9 +1752,9 @@ var stylizercore = {
 	    scale: scale
 	};
     },
-    computepanemaxwidth: function (viewportwidth, panerole) {
+    computecardmaxwidth: function (viewportwidth, cardrole) {
 	var vw = (typeof viewportwidth !== 'number' || viewportwidth <= 0) ? 1024 : viewportwidth;
-	var role = panerole === undefined ? 'reading-column' : panerole;
+	var role = cardrole === undefined ? 'reading-column' : cardrole;
 	if (vw < 960) return Math.round(vw);
 	var spacing = stylizercore.computebasespacing(vw);
 	var avail = vw - 2 * spacing.pad;

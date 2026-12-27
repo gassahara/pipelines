@@ -34,7 +34,7 @@ never implemented — see `docs/FILEMAP.md` §3.
 |---|---|---|
 | kernel | `js/core.js` | message types (`messagetype` `:250`), CCC/eval stack (`applyccc` `:637`, `callwithstack` `:666`), colour core (`colorcontrast` `:1499`, `hextorgb` `:1389`), writer transformers (`:2424`+), `READWORLDMAP` (`:828`), `createapiconstants` (`:1860`), styler constants incl. `safeprops` (`:1661`) |
 | language + compiler | `js/parser.js` | scanner, `makeblock`, `makestage`, `pipeline`, `appendstage`, `appendblock`, `run`, `compile`, `compileblock`, every block compiler, the type grammar (`MATCHESTYPES`, `mapoutputs`), the composition element/block interfaces registered through `objectblock`, optimizers (`optimizertype`), triggers, mailbox config, contracts |
-| declared vocabularies | `js/factory/design.js`, `js/factory/ascii.js` | panel arrangement + the motion grammar; the ASCII grid/relation language |
+| declared vocabularies | `js/factory/design.js`, `js/factory/ascii.js` | board arrangement + the motion grammar; the ASCII grid/relation language |
 | actors | `js/actors/*` | composition (`composition.js`: element objects, insertion, board, modal), mailactor (routing, validation), runtimeactors (worldmap, api), renderactors (DOMQUERYCOMMANDS, queues, triggers, `SU*` helpers), renderactorhandlers (draw write point, writer hygiene, boardof, graphic runs, getters/setters, style optimizer registration), layoutengine (layout passes, `LAYOUTRULEDEFAULTS`), renderactor (re-fit ladder), drawing (draw registration, hypervisor behaviour) |
 | consumer surface | the application | host page, descriptor, root program, front modules — see `docs/USER-APP-GUIDE.md` and `docs/example/` |
 

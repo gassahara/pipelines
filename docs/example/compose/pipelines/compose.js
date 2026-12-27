@@ -94,7 +94,7 @@ function composeprogram(options) {
         outputs: { cardinsert: 'object' }
     }));
     build = appendblock(build, makeblock('firstmodal', 'modal', null, {
-        command: { properties: { objectname: 'modal1', id: 'panel1', open: false, label: 'panel' } },
+        command: { properties: { objectname: 'modal1', id: 'board1', open: false, label: 'board' } },
         inputs: [],
         outputs: {
             modal1: 'object', modal1id: 'string', modal1html: 'string',
@@ -102,7 +102,7 @@ function composeprogram(options) {
         }
     }));
     build = appendblock(build, makeblock('modalhead', 'maketitle', null, {
-        command: { properties: { objectname: 'modaltitle', id: 'panel-title', level: 3, text: 'the same objects' } },
+        command: { properties: { objectname: 'modaltitle', id: 'board-title', level: 3, text: 'the same objects' } },
         inputs: [], outputs: { modaltitle: 'object', modaltitleid: 'string' }
     }));
     build = appendblock(build, makeblock('modalcontents', 'fn', function (inputs) {
@@ -264,7 +264,7 @@ function composeprogram(options) {
         return { bareids: ['placecard'] };
     }, { inputs: [], outputs: { bareids: 'array' } }));
     build = appendblock(build, makeblock('rawnode', 'domquery', null, {
-        command: { COMMAND: 'getelement', properties: { id: 'panel-title' } },
+        command: { COMMAND: 'getelement', properties: { id: 'board-title' } },
         inputs: [], outputs: { rawnode: 'object' }
     }));
     build = appendblock(build, makeblock('modalinlist', 'fn', function (inputs) {
@@ -323,7 +323,7 @@ function composeprogram(options) {
         inputs: ['board1', 'cells'], outputs: { cellsinserted: 'object' }
     }));
     build = appendblock(build, makeblock('arrangeworkbench', 'domquery', null, {
-        command: { COMMAND: 'panelayout', properties: { id: 'workbench', arrange: true, gap: 16 } },
+        command: { COMMAND: 'boardlayout', properties: { id: 'workbench', arrange: true, gap: 16 } },
         inputs: [], outputs: { arrangement: 'object' }
     }));
     p = appendstage(p, null, build);

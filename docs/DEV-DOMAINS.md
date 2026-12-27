@@ -18,7 +18,7 @@ one, `factory/reflectiveobject.js`, is a **record of code deleted 2026-12-25** a
 | `messageregistry.js` | 4 | 246 | `:357` |
 | `factory/layoutdirectives.js` | 31 | 335 | `:414` |
 | `factory/stylizerutilities.js` | 2 | 224 | `:470` |
-| `factory/panelheuristics.js` | 35 | 470 | `:526` |
+| `factory/design.js.js` | 35 | 470 | `:526` |
 | `factory/reflectiveobject.js` | — | — | **deleted 2026-12-25**, historical record |
 | `factory/motionvocabulary.js` | 30 | 309 | `:664` |
 | `factory/motionlanguage.js` | 22 | 465 | `:731` |
@@ -529,8 +529,8 @@ factor (`:116-131`). Absolute units are constants; `%`, `em` and `vw`/`vh`/`vmin
 reference size or the viewport (`:118`, `:127-130`); `rem` and `pc` both use 16 (`:120`, `:122`).
 
 `computebasespacing` (`:158-175`) scales every metric by `min(1, viewportwidth / 960)` (`:160`) and returns eight
-rounded values plus the scale. `computepanemaxwidth` (`:184-202`) returns `'100%'` below 960 px (`:189`), and above it
-subtracts a two-pad gutter and caps the reading column at `72 × 16 × 0.5 = 576` px (`:195-201`) unless the pane role is
+rounded values plus the scale. `computecardmaxwidth` (`:184-202`) returns `'100%'` below 960 px (`:189`), and above it
+subtracts a two-pad gutter and caps the reading column at `72 × 16 × 0.5 = 576` px (`:195-201`) unless the card role is
 `app-shell`, which takes the whole available width.
 
 `parseshorthandlengths` (`:204-216`) expands one to four tokens into `top/right/bottom/left` by the CSS rule
@@ -547,7 +547,7 @@ parselength(unknown unit)   → NaN                                          :15
 parseshorthandlengths(falsy or all-empty)  → null                          :205-207
 parseshorthandlengths(any non-finite side) → null                          :214
 cameltokebab / kebabcamel (non-string)     → the value, unchanged           :51, :61
-computepanemaxwidth(non-positive width)    → treated as 1024               :185
+computecardmaxwidth(non-positive width)    → treated as 1024               :185
 ```
 
 Nothing throws. The `NaN` is deliberate and visible: an unknown unit is not silently zero, so a caller that feeds
@@ -560,48 +560,48 @@ makes the failure arithmetic — `parseshorthandlengths` tests `isFinite` on all
 (`:214`) — so a bad unit costs one rectangle, not one pipeline. Defaulting to zero would have produced a plausible
 layout with a collapsed dimension, which is the failure mode that survives a check.
 
-### factory/panelheuristics.js
+### factory/design.js.js
 
 **Surface**
 
-Thirty-five declarations; thirty-two of them are advertised. Seven frozen tables: `PANELREVISION` `:1` · `PANELSPACINGDEFAULT` `:3` ·
-`PANELORDER` `:5` · `PANELCOLUMNS` `:7` · `PANELBASES` `:9` · `PANELLABELS` `:17` · `PANELALIASES` `:25`. Twenty-eight
-functions: `PANELCANONICAL` `:31` · `PANELRANKSORT` `:38` · `PANELRANKS` `:47` · `PANELBOUNDARYWIDTH` `:61` ·
-`PANELBOUNDARYHEIGHT` `:67` · `PANELSPACING` `:73` · `PANELINBAND` `:77` · `PANELBANDEDWIDTH` `:83` ·
-`PANELBANDEDHEIGHT` `:94` · `PANELSTEPCLASS` `:105` · `PANELPOSOF` `:123` · `PANELPOS` `:144` · `PANELCLASSIFY` `:152` ·
-`PANELAREA` `:177` · `PANELKINDOF` `:187` · `PANELDOMINANTID` `:198` · `PANELEDGE` `:214` · `PANELCONTENT` `:222` ·
-`PANELGEOM` `:293` · `PANELHARD` `:307` · `PANELPRE` `:319` · `PANELPOST` `:362` · `PANELRAGGED` `:392` ·
-`PANELRANK` `:398` · `PANELPROJECTION` `:432` · `PANELSIGNATURE` `:444` · `PANELDECIDE` `:449`. One is unadvertised:
-`PANELPOSWEIGHT` (`:115`).
+Thirty-five declarations; thirty-two of them are advertised. Seven frozen tables: `BOARDREVISION` `:1` · `BOARDSPACINGDEFAULT` `:3` ·
+`BOARDORDER` `:5` · `BOARDCOLUMNS` `:7` · `BOARDBASES` `:9` · `BOARDLABELS` `:17` · `BOARDALIASES` `:25`. Twenty-eight
+functions: `BOARDCANONICAL` `:31` · `BOARDRANKSORT` `:38` · `BOARDRANKS` `:47` · `BOARDBOUNDARYWIDTH` `:61` ·
+`BOARDBOUNDARYHEIGHT` `:67` · `BOARDSPACING` `:73` · `BOARDINBAND` `:77` · `BOARDBANDEDWIDTH` `:83` ·
+`BOARDBANDEDHEIGHT` `:94` · `BOARDSTEPCLASS` `:105` · `BOARDPOSOF` `:123` · `BOARDPOS` `:144` · `BOARDCLASSIFY` `:152` ·
+`BOARDAREA` `:177` · `BOARDKINDOF` `:187` · `BOARDDOMINANTID` `:198` · `BOARDEDGE` `:214` · `BOARDCONTENT` `:222` ·
+`BOARDGEOM` `:293` · `BOARDHARD` `:307` · `BOARDPRE` `:319` · `BOARDPOST` `:362` · `BOARDRAGGED` `:392` ·
+`BOARDRANK` `:398` · `BOARDPROJECTION` `:432` · `BOARDSIGNATURE` `:444` · `BOARDDECIDE` `:449`. One is unadvertised:
+`BOARDPOSWEIGHT` (`:115`).
 
 **Workings**
 
 The file is a scoring machine for five layouts — `stack`, `split`, `grid-2`, `grid-3`, `sidebar` (`:5`) — over a
-measured panel. `PANELCLASSIFY` (`:152-175`) turns a measurement into classes: a width band, a height band, a sibling
+measured board. `BOARDCLASSIFY` (`:152-175`) turns a measurement into classes: a width band, a height band, a sibling
 count band (`empty` / `few` / `many`, `:171`), a scroll position (`:123-142`) and the spacing used.
 
-Two hysteresis devices keep the classes from flapping. `PANELBANDEDWIDTH`/`HEIGHT` (`:83-103`) compare the raw band to
-the remembered one and, when a boundary is crossed within `PANELSPACING` of the cut point (`:80`, `:91`), keep the
-previous band — the cuts are 520 / 880 px (`:62-64`) and 480 / 800 px (`:68-70`). `PANELSTEPCLASS` (`:105-113`) is a
+Two hysteresis devices keep the classes from flapping. `BOARDBANDEDWIDTH`/`HEIGHT` (`:83-103`) compare the raw band to
+the remembered one and, when a boundary is crossed within `BOARDSPACING` of the cut point (`:80`, `:91`), keep the
+previous band — the cuts are 520 / 880 px (`:62-64`) and 480 / 800 px (`:68-70`). `BOARDSTEPCLASS` (`:105-113`) is a
 two-step debounce: a changed class is reported immediately only from `COUNT` 0; otherwise the previous class is kept
 with `COUNT + 1`, and a class that holds for two measurements is accepted (`:111-112`).
 
-Content is described by `PANELCONTENT` (`:222-291`): per-pane area (`PANELAREA` `:177-185`), a kind
-(`PANELKINDOF` `:187-196` — `form` if any button, `drawing` if an image and little text, `tabular` past 200 text
-units, else `prose`), shares per kind, the dominant pane and its area, the dominant pane's edge, plus sums of scroll,
+Content is described by `BOARDCONTENT` (`:222-291`): per-card area (`BOARDAREA` `:177-185`), a kind
+(`BOARDKINDOF` `:187-196` — `form` if any button, `drawing` if an image and little text, `tabular` past 200 text
+units, else `prose`), shares per kind, the dominant card and its area, the dominant card's edge, plus sums of scroll,
 span, text, buttons and images. A kind wins outright when it holds half the area (`:257`), so `KIND` is `mixed` unless
 one kind dominates.
 
-Scoring is two halves against one geometry. `PANELPRE` (`:319-360`) starts from `PANELBASES[NAME][widthclass]`
+Scoring is two halves against one geometry. `BOARDPRE` (`:319-360`) starts from `BOARDBASES[NAME][widthclass]`
 (`:10-14`) and adds named contributions per layout — `prose +2` for stack, `drawing +3` for split, `tabular +3/+4` for
-the grids, `dominant +3` for sidebar — plus the position weight from `PANELPOSWEIGHT` (`:115-121`, `:357-358`).
-`PANELPOST` (`:362-390`) scores fit: `+1` when the column clear the widest pane, `-1`/`-2`/`-3` as it gets tight
+the grids, `dominant +3` for sidebar — plus the position weight from `BOARDPOSWEIGHT` (`:115-121`, `:357-358`).
+`BOARDPOST` (`:362-390`) scores fit: `+1` when the column clear the widest card, `-1`/`-2`/`-3` as it gets tight
 (`:371-381`), `-1` for a ragged span sum on a grid (`:383-388`).
 
-`PANELHARD` (`:307-317`) is the only feasible/infeasible gate and it is checked first: sidebar needs two panes, a
+`BOARDHARD` (`:307-317`) is the only feasible/infeasible gate and it is checked first: sidebar needs two cards, a
 dominant child at an edge, and a narrow column at or above the non-dominant minimum.
 
-`PANELRANK` (`:398-430`) evaluates all five, annotates each with its label, sorts by availability then score then
+`BOARDRANK` (`:398-430`) evaluates all five, annotates each with its label, sorts by availability then score then
 column count then declaration order (`:38-45`), ranks the available ones 1…n (`:47-59`) and returns the winner.
 
 **Contract**
@@ -609,19 +609,19 @@ column count then declaration order (`:38-45`), ranks the available ones 1…n (
 Nothing throws; every function returns a record and every guard is a fallback:
 
 ```
-PANELCANONICAL(non-string or unknown)      → null                                   :32, :35
-PANELHARD infeasible                       → { FEASIBLE: false, REASON: '<code>' }   :311-316
-PANELGEOM COLW                             → 0 when the width is not a number       :294
-PANELDECIDE MEASURED === false             → AVAILABLE: null, not 0                  :455, :462
+BOARDCANONICAL(non-string or unknown)      → null                                   :32, :35
+BOARDHARD infeasible                       → { FEASIBLE: false, REASON: '<code>' }   :311-316
+BOARDGEOM COLW                             → 0 when the width is not a number       :294
+BOARDDECIDE MEASURED === false             → AVAILABLE: null, not 0                  :455, :462
 ```
 
-Four `REASON` codes are the complete infeasibility vocabulary (`:311-316`): `sidebar<two-panes`,
+Four `REASON` codes are the complete infeasibility vocabulary (`:311-316`): `sidebar<two-cards`,
 `sidebar<dominant-not-edge`, `sidebar<narrow-below-minimum`, `column-below-minimum`.
 
 **Arguments**
 
-Hysteresis is the choice, in two places (`:83-103`, `:105-113`), and it is what makes the decision usable: a panel
-whose width sits on 520 px would otherwise reclassify on every measurement, and `PANELSTEPCLASS` requires the same new
+Hysteresis is the choice, in two places (`:83-103`, `:105-113`), and it is what makes the decision usable: a board
+whose width sits on 520 px would otherwise reclassify on every measurement, and `BOARDSTEPCLASS` requires the same new
 band twice before it is adopted. The alternative — classify from the raw measurement every time — is simpler and
 produces a layout that changes under the reader at a container edge. The cost is that the first real crossing is
 reported one measurement late, which is why `CHANGED` (`:168`) exists: the record says whether the accepted class is
@@ -632,8 +632,8 @@ new, so a caller can distinguish "same layout, new measurement" from "layout ado
 > The `REFLECTIVE*` family is gone from `js/factory/design.js`; no manifest row advertises it, no binder built it,
 > and its only consumers (the object binders and container surfaces) were retired the same day. Everything below is
 > a record of removed code, kept because `docs/DECISIONS.md` cites the settle-loop as the reason composition
-> publishes callables instead of handles. The surviving "arrange by measured content" service is `PANELDECIDE`
-> (§panelheuristics), reached by the `panelayout` command's `arrange` mode through `optimizertype('panelorganizer')`.
+> publishes callables instead of handles. The surviving "arrange by measured content" service is `BOARDDECIDE`
+> (§design), reached by the `boardlayout` command's `arrange` mode through `optimizertype('boardorganizer')`.
 
 **Surface**
 
@@ -652,7 +652,7 @@ Three helpers are unadvertised: `REFLECTIVEDEADLINE` (`:136`), `REFLECTIVEWINNER
 The file is a state machine over a remote object. `REFLECTIVEOBJECT` (`:323-432`) builds the local handle: an object
 literal with `id`, `kind`, `parts`, `layout`, `options`, `settle`, `latch`, `phase`, `revision`, `lastresult` and the
 `send` function the caller supplies (`:324-338`), seeded from `SEED` (`:339-341`), then given only the verbs its kind
-admits. `REFLECTIVECAPS` (`:11-17`) is that admission table: `panel` and `pane` get ten verbs, `modalpanel` twelve
+admits. `REFLECTIVECAPS` (`:11-17`) is that admission table: `board` and `card` get ten verbs, `modalpanel` twelve
 (adding `open`/`close`, `:419-428`), `modal` and `animation` six. Every verb begins with the same guard — a handle
 whose `phase` is `'gone'` returns `{ phase: 'gone', sent: false }` and sends nothing (`:344`, `:355`, `:362`, `:371`,
 `:378`, `:386`, `:408`, `:421`, `:425`).
@@ -662,7 +662,7 @@ whose `phase` is `'gone'` returns `{ phase: 'gone', sent: false }` and sends not
 applies the reply onto the handle (`:62-75`) — phase, layout, options, content, context, settle, parts, children, and a
 revision that increments only on `OK: true` when the reply carries none (`:72-73`).
 
-`REFLECTIVECONVERGE` (`:169-294`) is the loop that makes a panel settle: measure, rank, apply, measure again. It runs
+`REFLECTIVECONVERGE` (`:169-294`) is the loop that makes a board settle: measure, rank, apply, measure again. It runs
 under three bounds — `BUDGET` rounds (default 5, `:3`), `GENERATIONS` retries (default 2, `:5`) and a deadline
 (`REFLECTIVEDEADLINE` `:136-144`, `min(600, waittimeout - 250)`, floored at 0) — and stops with one of eight
 verdicts from `judge` (`:209-220`):

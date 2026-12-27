@@ -36,11 +36,11 @@ function DRAWREGISTER(RECORDS, DRAWN, DECLARED) {
   return DRAWN;
 }
 
-function DRAWHONOURS(ID, PANELID) {
+function DRAWHONOURS(ID, BOARDID) {
   if (ID === undefined || ID === null) return null;
   if (!Object.prototype.hasOwnProperty.call(DRAWNGEOMETRY, String(ID))) return null;
   var RECORD = DRAWNGEOMETRY[String(ID)];
-  if (PANELID !== undefined && PANELID !== null && RECORD.PARENT !== null && String(RECORD.PARENT) !== String(PANELID)) return null;
+  if (BOARDID !== undefined && BOARDID !== null && RECORD.PARENT !== null && String(RECORD.PARENT) !== String(BOARDID)) return null;
   return RECORD;
 }
 

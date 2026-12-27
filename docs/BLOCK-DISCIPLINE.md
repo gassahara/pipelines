@@ -35,15 +35,15 @@ fn, io, writer, domquery, api, fetch, wait, loader, crypto, executionquery, capt
 assertion, fnencapsulation, triggerelement, triggerwindow, triggerlocation, triggerviewport, triggertime,
 triggervalue, board, modal, makecard, maketext, maketitle, makebutton, makelabel, makeinput, makeselect,
 makeanimation, insertelement, legibilityaudit, layoutrectify, styler, layout, styleoptimize, layoutoptimize,
-writerapply, asciilayout, relayout. The legacy `panel`/`pane`/`modalpanel`/`modalform` and
-`paneanimation`/`modalanimation`/`animationupdate` kinds were retired 2026-12-25 — compiling one now yields
+writerapply, asciilayout, relayout. The legacy `board`/`card`/`modalpanel`/`modalform` and
+`cardanimation`/`modalanimation`/`animationupdate` kinds were retired 2026-12-25 — compiling one now yields
 `unknown block type`.
 DOMQUERYCOMMANDS keys, all 42 (`js/actors/renderactors.js`): gethtml, getvalue, getstyle, getposition,
 getlayout, sethtml, setposition, setstyle, setvalue, setlayout, toggleclass, property, getviewport,
 getscreen, matchmedia, getelements, getelement, checkoverflow, checkspacing, checkoverlap,
 checkscrollability, checkcontrolledoverlay, correctoverflow, correctspacing, correctoverlap,
 correctscrollability, correctcontrolledoverlay, rewritestyleattrs, consolidatestyles,
-panelayout, palettegenerate, optimizecontrast, optimizeharmony, optimizetextvisibility,
+boardlayout, palettegenerate, optimizecontrast, optimizeharmony, optimizetextvisibility,
 optimizebuttonvisibility, verifycontrast, verifytextvisibility, verifybuttonvisibility,
 verifyharmony, checkfocusvisibility, boardof, relayout.
 

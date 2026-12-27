@@ -465,7 +465,7 @@ Preconditions: none enforced, and nothing throws. Postconditions: always a strin
 
 One honest caveat on the default at `:14`: `frames` is a free identifier with no declaration anywhere in `js/`. In a
 browser it resolves to `window.frames`, a `Window`, which fails the `Array.isArray` test at `:18` and yields an
-empty trace panel rather than an error; in a host without that global, calling with one argument raises a
+empty trace board rather than an error; in a host without that global, calling with one argument raises a
 `ReferenceError` at `:14`. Every call site in the tree passes the second argument (`js/actors/debugactor.js:249`),
 so the default is never exercised.
 
@@ -475,7 +475,7 @@ The choice is **produce HTML with inline styles, and make the input safe to embe
 a `style` attribute rather than a class the caller must provide (`:22-26`, `:52-58`), and the two hardening measures
 — the `'[DOM_NODE]'` replacer (`:39-42`) and the 120-character truncation (`:43`, `:46`) — exist because the formatter
 must survive whatever the first failing frame was holding, including a live DOM node, without a `JSON.stringify`
-cycle or a megabyte of panel text. The alternative refused is a structured trace object handed to some other
+cycle or a megabyte of board text. The alternative refused is a structured trace object handed to some other
 renderer: that would move the truncation policy out of the module that knows what a frame is, and the two consumers
 that exist — a fatal-overlay `innerHTML` assignment (`js/actors/debugactor.js:249`) and nothing else — would each
 have to reinvent it. The cost of the choice is that the formatter's output is not inspectable except as a string.

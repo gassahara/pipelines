@@ -47,7 +47,7 @@ var CONSOLIDATESTYLESTYPE = messagetype('CONSOLIDATESTYLES', {
   ID: stringtype(),
   SAFEPROPS: optionaltype(arraytype())
 });
-var PANELAYOUTTYPE = messagetype('PANELAYOUT', {
+var BOARDLAYOUTTYPE = messagetype('BOARDLAYOUT', {
   ID: stringtype(),
   STACK: optionaltype(stringtype()),
   RECT: optionaltype(objecttype()),
@@ -80,8 +80,8 @@ function layoutmaxwidthpx(VALUE, VIEWPORTWIDTH) {
   return (typeof N === 'number' && isFinite(N)) ? Math.round(N) : VIEWPORTWIDTH;
 }
 
-function layoutpanelrect(ARGS, VW, VH, ROLE, SC) {
-  var MAXW = layoutmaxwidthpx(SC.computepanemaxwidth(VW, ROLE), VW);
+function layoutboardrect(ARGS, VW, VH, ROLE, SC) {
+  var MAXW = layoutmaxwidthpx(SC.computecardmaxwidth(VW, ROLE), VW);
   var HEIGHT = null;
   if (ARGS.HEIGHT === 'viewport') HEIGHT = VH;
   else if (typeof ARGS.HEIGHT === 'number' && ARGS.HEIGHT > 0) HEIGHT = Math.round(ARGS.HEIGHT);
@@ -97,7 +97,7 @@ function layoutpanelrect(ARGS, VW, VH, ROLE, SC) {
 }
 
 function layoutdeclaredrect(ARGS, ID, VW, VH, ROLE, SC, GAP) {
-  var BASE = layoutpanelrect({ ID: ID }, VW, VH, ROLE, SC);
+  var BASE = layoutboardrect({ ID: ID }, VW, VH, ROLE, SC);
   function numberof(VALUE, FALLBACK) {
     var N = Number(VALUE);
     return (typeof N === 'number' && isFinite(N)) ? N : FALLBACK;
@@ -137,12 +137,12 @@ function layoutdeclaredrect(ARGS, ID, VW, VH, ROLE, SC, GAP) {
   return { ID: BASE.ID, LEFT: LEFT, TOP: TOP + OH + G, WIDTH: BASE.WIDTH, HEIGHT: 0, Z: BASE.Z, WANTEDHEIGHT: BASE.WANTEDHEIGHT };
 }
 
-function PANELAYOUTNUM(VALUE, FALLBACK) {
+function BOARDLAYOUTNUM(VALUE, FALLBACK) {
   var N = Number(VALUE);
   return (typeof N === 'number' && isFinite(N)) ? N : FALLBACK;
 }
 
-function PANELAYOUTPOSITIONOF(EL) {
+function BOARDLAYOUTPOSITIONOF(EL) {
   var INLINE = (EL.style && typeof EL.style.position === 'string') ? EL.style.position : '';
   if (INLINE !== '') return INLINE;
   if (typeof getComputedStyle === 'function') {
@@ -151,46 +151,47 @@ function PANELAYOUTPOSITIONOF(EL) {
   return '';
 }
 
-function PANELAYOUTPANESOF(PARENT) {
-  var PANES = [];
+function BOARDLAYOUTCARDSOF(PARENT) {
+  var CARDS = [];
   var HIDDEN = 0;
   var KIDS = Array.prototype.slice.call(PARENT.children || []);
   KIDS.forEach(function (CHILD) {
     if (!CHILD || CHILD.nodeType !== 1 || !CHILD.id) return;
-    var POS = PANELAYOUTPOSITIONOF(CHILD);
+    var POS = BOARDLAYOUTPOSITIONOF(CHILD);
     if (POS === 'absolute' || POS === 'fixed') return;
+    if (typeof DRAWHONOURS === 'function' && DRAWHONOURS(String(CHILD.id)) !== null) return;
     var INT = RELAYOUTINTRINSIC(CHILD, null);
     var CENSUS = RELAYOUTCENSUS(CHILD);
-    var IW = PANELAYOUTNUM(INT.W, 0);
-    var IH = PANELAYOUTNUM(INT.H, 0);
+    var IW = BOARDLAYOUTNUM(INT.W, 0);
+    var IH = BOARDLAYOUTNUM(INT.H, 0);
     if (IW <= 0 && IH <= 0) { HIDDEN = HIDDEN + 1; return; }
-    var GUESS = (PANELAYOUTNUM(CENSUS.BUTTONS, 0) >= 1) ? 260 : IW;
+    var GUESS = (BOARDLAYOUTNUM(CENSUS.BUTTONS, 0) >= 1) ? 260 : IW;
     if (GUESS > 480) GUESS = 480;
     if (GUESS < 200) GUESS = 200;
-    PANES.push({
+    CARDS.push({
       ID: String(CHILD.id),
       INTRINSICW: IW,
       INTRINSICH: IH,
       MINWIDTH: GUESS,
-      TEXT: PANELAYOUTNUM(CENSUS.TEXT, 0),
-      BUTTONS: PANELAYOUTNUM(CENSUS.BUTTONS, 0),
-      IMAGES: PANELAYOUTNUM(CENSUS.IMAGES, 0),
-      SCROLL: PANELAYOUTNUM(CENSUS.SCROLLBOXES, 0)
+      TEXT: BOARDLAYOUTNUM(CENSUS.TEXT, 0),
+      BUTTONS: BOARDLAYOUTNUM(CENSUS.BUTTONS, 0),
+      IMAGES: BOARDLAYOUTNUM(CENSUS.IMAGES, 0),
+      SCROLL: BOARDLAYOUTNUM(CENSUS.SCROLLBOXES, 0)
     });
   });
-  return { PANES: PANES, HIDDEN: HIDDEN };
+  return { CARDS: CARDS, HIDDEN: HIDDEN };
 }
 
-function PANELAYOUTGRID(EL, WINNER, GAP, EDGE) {
+function BOARDLAYOUTGRID(EL, WINNER, GAP, EDGE) {
   EL.style.display = 'grid';
   EL.style.gap = String(GAP) + 'px';
   if (WINNER.NAME === 'stack') {
     EL.style.gridTemplateColumns = 'minmax(0, 1fr)';
   } else if (WINNER.NAME === 'sidebar') {
-    var NARROW = String(Math.max(120, Math.round(PANELAYOUTNUM(WINNER.NARROW, 200)))) + 'px';
+    var NARROW = String(Math.max(120, Math.round(BOARDLAYOUTNUM(WINNER.NARROW, 200)))) + 'px';
     EL.style.gridTemplateColumns = (EDGE === 'last') ? NARROW + ' minmax(0, 1fr)' : 'minmax(0, 1fr) ' + NARROW;
   } else {
-    var COLS = Math.max(1, Math.round(PANELAYOUTNUM(WINNER.COLS, 2)));
+    var COLS = Math.max(1, Math.round(BOARDLAYOUTNUM(WINNER.COLS, 2)));
     var TRACKS = [];
     var INDEX = 0;
     while (INDEX < COLS) { TRACKS.push('minmax(0, 1fr)'); INDEX = INDEX + 1; }
@@ -198,43 +199,43 @@ function PANELAYOUTGRID(EL, WINNER, GAP, EDGE) {
   }
 }
 
-function RENDERHANDLER_PANELAYOUTARRANGE(ENV, ARGS, EL) {
+function RENDERHANDLER_BOARDLAYOUTARRANGE(ENV, ARGS, EL) {
   if (typeof RELAYOUTCONTEXT !== 'function' || typeof RELAYOUTINTRINSIC !== 'function'
       || typeof RELAYOUTCENSUS !== 'function') {
-    return { RESPONSE: { ERROR: '[PANELAYOUT] measurement primitives unavailable: RELAYOUTCONTEXT/RELAYOUTINTRINSIC/RELAYOUTCENSUS' } };
+    return { RESPONSE: { ERROR: '[BOARDLAYOUT] measurement primitives unavailable: RELAYOUTCONTEXT/RELAYOUTINTRINSIC/RELAYOUTCENSUS' } };
   }
   var CTX = RELAYOUTCONTEXT(document.body || null);
-  var COLLECTED = PANELAYOUTPANESOF(EL);
+  var COLLECTED = BOARDLAYOUTCARDSOF(EL);
   var GAP = (typeof ARGS.GAP === 'number' && isFinite(ARGS.GAP) && ARGS.GAP >= 0)
     ? ARGS.GAP
     : ((CTX.SPACING && typeof CTX.SPACING.gap === 'number') ? CTX.SPACING.gap : 16);
-  if (COLLECTED.PANES.length === 0) {
+  if (COLLECTED.CARDS.length === 0) {
     return { RESPONSE: { APPLIED: false, SKIPPED: 'no flow children to arrange: ' + String(ARGS.ID),
                          HIDDEN: COLLECTED.HIDDEN } };
   }
-  var CLIENT = PANELAYOUTNUM(EL.clientWidth, 0);
+  var CLIENT = BOARDLAYOUTNUM(EL.clientWidth, 0);
   var RECT = (typeof EL.getBoundingClientRect === 'function') ? EL.getBoundingClientRect() : null;
   var MINW = 0;
   var MAXW = 0;
-  COLLECTED.PANES.forEach(function (PANE) {
-    if (PANE.MINWIDTH > MINW) MINW = PANE.MINWIDTH;
-    if (PANE.INTRINSICW > MAXW) MAXW = PANE.INTRINSICW;
+  COLLECTED.CARDS.forEach(function (CARD) {
+    if (CARD.MINWIDTH > MINW) MINW = CARD.MINWIDTH;
+    if (CARD.INTRINSICW > MAXW) MAXW = CARD.INTRINSICW;
   });
   var MEASURE = {
     W: CLIENT,
-    H: PANELAYOUTNUM(EL.clientHeight, 0),
-    PT: RECT ? PANELAYOUTNUM(RECT.top, 0) : 0,
-    PB: PANELAYOUTNUM((CTX.ROOTBOTTOM !== undefined) ? CTX.ROOTBOTTOM : (RECT ? RECT.bottom : 0), 0),
-    VW: PANELAYOUTNUM((ARGS.VIEWPORT && ARGS.VIEWPORT.VIEWPORTWIDTH) || CTX.VIEWPORTWIDTH, 0),
-    VH: PANELAYOUTNUM((ARGS.VIEWPORT && ARGS.VIEWPORT.VIEWPORTHEIGHT) || CTX.VIEWPORTHEIGHT, 0),
-    N: COLLECTED.PANES.length,
+    H: BOARDLAYOUTNUM(EL.clientHeight, 0),
+    PT: RECT ? BOARDLAYOUTNUM(RECT.top, 0) : 0,
+    PB: BOARDLAYOUTNUM((CTX.ROOTBOTTOM !== undefined) ? CTX.ROOTBOTTOM : (RECT ? RECT.bottom : 0), 0),
+    VW: BOARDLAYOUTNUM((ARGS.VIEWPORT && ARGS.VIEWPORT.VIEWPORTWIDTH) || CTX.VIEWPORTWIDTH, 0),
+    VH: BOARDLAYOUTNUM((ARGS.VIEWPORT && ARGS.VIEWPORT.VIEWPORTHEIGHT) || CTX.VIEWPORTHEIGHT, 0),
+    N: COLLECTED.CARDS.length,
     MEASURED: true,
     SP: GAP,
     MINW: MINW,
     MAXW: MAXW
   };
-  var DECISION = optimizerapply('panelorganizer', MEASURE, {
-    panes: COLLECTED.PANES,
+  var DECISION = optimizerapply('boardorganizer', MEASURE, {
+    cards: COLLECTED.CARDS,
     latch: ARGS.LATCH || {},
     memory: (ARGS.MEMORY === undefined || ARGS.MEMORY === null) ? null : ARGS.MEMORY,
     width: CLIENT,
@@ -250,10 +251,10 @@ function RENDERHANDLER_PANELAYOUTARRANGE(ENV, ARGS, EL) {
                            return { name: ENTRY.NAME, feasible: false, reason: ENTRY.REASON };
                          }) } };
   }
-  PANELAYOUTGRID(EL, WINNER, DECISION.GAP, (DECISION.CONTENT && DECISION.CONTENT.EDGE) || 'first');
+  BOARDLAYOUTGRID(EL, WINNER, DECISION.GAP, (DECISION.CONTENT && DECISION.CONTENT.EDGE) || 'first');
   if (typeof LAYOUTTABLERECORD === 'function') {
     LAYOUTTABLERECORD(EL, {
-      KIND: 'panelayout',
+      KIND: 'boardlayout',
       PROPS: { display: EL.style.display, gap: EL.style.gap,
                gridTemplateColumns: EL.style.gridTemplateColumns }
     });
@@ -261,7 +262,7 @@ function RENDERHANDLER_PANELAYOUTARRANGE(ENV, ARGS, EL) {
   return { RESPONSE: {
     APPLIED: true, ARRANGED: true, TARGETID: String(ARGS.ID),
     SHAPE: WINNER.NAME, COLUMNS: WINNER.COLS, COLW: WINNER.COLW, NARROW: WINNER.NARROW,
-    GAP: DECISION.GAP, PANES: COLLECTED.PANES.length, HIDDEN: COLLECTED.HIDDEN,
+    GAP: DECISION.GAP, CARDS: COLLECTED.CARDS.length, HIDDEN: COLLECTED.HIDDEN,
     KIND: DECISION.CONTENT.KIND, REVISION: DECISION.REVISION,
     SIGNATURE: DECISION.SIGNATURE,
     MEMORY: { WIDTH: DECISION.CLASSES.WIDTHMEMORY, HEIGHT: DECISION.CLASSES.HEIGHTMEMORY,
@@ -273,14 +274,14 @@ function RENDERHANDLER_PANELAYOUTARRANGE(ENV, ARGS, EL) {
   } };
 }
 
-function RENDERHANDLER_PANELAYOUT(ENV, ARGS) {
+function RENDERHANDLER_BOARDLAYOUT(ENV, ARGS) {
   var EL = requireelement(ARGS.ID, function() { return null; });
   if (!EL) return { RESPONSE: { APPLIED: false, SKIPPED: 'element not found: ' + ARGS.ID } };
   if (ARGS.ARRANGE === true || ARGS.ARRANGE === 1 || ARGS.ARRANGE === 'true') {
-    return RENDERHANDLER_PANELAYOUTARRANGE(ENV, ARGS, EL);
+    return RENDERHANDLER_BOARDLAYOUTARRANGE(ENV, ARGS, EL);
   }
   var SC = getstylizercore();
-  if (!SC || typeof SC.computepanemaxwidth !== 'function') return { RESPONSE: { ERROR: 'stylizercore.computepanemaxwidth unavailable' } };
+  if (!SC || typeof SC.computecardmaxwidth !== 'function') return { RESPONSE: { ERROR: 'stylizercore.computecardmaxwidth unavailable' } };
   var VIEWPORT = ARGS.VIEWPORT || {};
   var VW = (typeof VIEWPORT.VIEWPORTWIDTH === 'number' && VIEWPORT.VIEWPORTWIDTH > 0) ? VIEWPORT.VIEWPORTWIDTH : SUDETECTVIEWPORTWIDTH();
   if (VW === null) return { RESPONSE: { SKIPPED: 'viewport-undetectable' } };
@@ -296,14 +297,18 @@ function RENDERHANDLER_PANELAYOUT(ENV, ARGS) {
   });
   var PLACED = optimizerapply('layoutrectify', SUBJECT, { normalised: NORMALISED }, null);
   var HEIGHT = (SUBJECT.WANTEDHEIGHT === null) ? null : PLACED.HEIGHT;
-  EL.style.position = 'absolute';
-  EL.style.left = String(PLACED.LEFT) + 'px';
-  EL.style.top = String(PLACED.TOP) + 'px';
+  EL.style.position = 'relative';
+  EL.style.left = '';
+  EL.style.top = '';
+  var FLOWBOX = (typeof EL.getBoundingClientRect === 'function') ? EL.getBoundingClientRect() : { left: 0, top: 0 };
+  var ANCHORBOX = EL.offsetParent ? EL.offsetParent.getBoundingClientRect() : { left: 0, top: 0 };
+  EL.style.left = String(Math.round(PLACED.LEFT + BOARDLAYOUTNUM(ANCHORBOX.left, 0) - BOARDLAYOUTNUM(FLOWBOX.left, 0))) + 'px';
+  EL.style.top = String(Math.round(PLACED.TOP + BOARDLAYOUTNUM(ANCHORBOX.top, 0) - BOARDLAYOUTNUM(FLOWBOX.top, 0))) + 'px';
   EL.style.width = String(PLACED.WIDTH) + 'px';
   if (HEIGHT !== null) EL.style.height = String(HEIGHT) + 'px';
   if (typeof LAYOUTTABLERECORD === 'function') {
     LAYOUTTABLERECORD(EL, {
-      KIND: 'panelayout',
+      KIND: 'boardlayout',
       PROPS: { position: EL.style.position, left: EL.style.left, top: EL.style.top,
                width: EL.style.width, height: EL.style.height }
     });
@@ -326,7 +331,7 @@ REGISTERLAYOUTCHECK(CHECKCONTROLLEDOVERLAYTYPE, RENDERHANDLER_CHECKCONTROLLEDOVE
 REGISTERLAYOUTCHECK(CORRECTCONTROLLEDOVERLAYTYPE, RENDERHANDLER_CORRECTCONTROLLEDOVERLAY);
 REGISTERACTORMESSAGE('STYLERACTOR', REWRITESTYLEATTRSTYPE, RENDERHANDLER_REWRITESTYLEATTRS);
 REGISTERACTORMESSAGE('STYLERACTOR', CONSOLIDATESTYLESTYPE, RENDERHANDLER_CONSOLIDATESTYLES);
-REGISTERACTORMESSAGE('LAYOUTACTOR', PANELAYOUTTYPE, RENDERHANDLER_PANELAYOUT);
+REGISTERACTORMESSAGE('LAYOUTACTOR', BOARDLAYOUTTYPE, RENDERHANDLER_BOARDLAYOUT);
 
 var LAYOUTRECTIFYTYPE = messagetype('LAYOUTRECTIFY', {
   RULES: optionaltype(objecttype()),

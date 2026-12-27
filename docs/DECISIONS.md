@@ -90,7 +90,7 @@ registration in both cases shadows the earlier consumer without a word.
 
 ## 10. Layout classes are chosen with hysteresis, in two places
 
-`js/factory/panelheuristics.js:77-81` defines a band around each boundary (`520`/`880` px wide, `:61-65`; `480`/`800`
+`js/factory/design.js:77-81` defines a band around each boundary (`520`/`880` px wide, `:61-65`; `480`/`800`
 tall, `:67-71`), `:83-103` keeps the previous band while the measurement sits inside it, and `:105-113` requires a
 changed class twice before adopting it. **Alternative** — classify from the raw measurement each time. **Cost** — the
 first real crossing is reported one measurement late, which is why the record carries `CHANGED` (`:168`).

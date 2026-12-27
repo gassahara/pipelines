@@ -1,12 +1,12 @@
-var PANELREVISION = 'h3';
+var BOARDREVISION = 'h3';
 
-var PANELSPACINGDEFAULT = 16;
+var BOARDSPACINGDEFAULT = 16;
 
-var PANELORDER = Object.freeze(['stack', 'split', 'grid-2', 'grid-3', 'sidebar']);
+var BOARDORDER = Object.freeze(['stack', 'split', 'grid-2', 'grid-3', 'sidebar']);
 
-var PANELCOLUMNS = Object.freeze({ 'stack': 1, 'split': 2, 'grid-2': 2, 'grid-3': 3, 'sidebar': 2 });
+var BOARDCOLUMNS = Object.freeze({ 'stack': 1, 'split': 2, 'grid-2': 2, 'grid-3': 3, 'sidebar': 2 });
 
-var PANELBASES = Object.freeze({
+var BOARDBASES = Object.freeze({
   'stack': Object.freeze({ narrow: 8, medium: 6, wide: 4 }),
   'split': Object.freeze({ narrow: 0, medium: 6, wide: 8 }),
   'grid-2': Object.freeze({ narrow: 0, medium: 5, wide: 7 }),
@@ -14,28 +14,28 @@ var PANELBASES = Object.freeze({
   'sidebar': Object.freeze({ narrow: 2, medium: 5, wide: 6 })
 });
 
-var PANELLABELS = Object.freeze({
-  'stack': Object.freeze({ title: 'Stack', description: 'one column; a single reading path, best below the fold and in narrow panels' }),
+var BOARDLABELS = Object.freeze({
+  'stack': Object.freeze({ title: 'Stack', description: 'one column; a single reading path, best below the fold and in narrow boards' }),
   'split': Object.freeze({ title: 'Split', description: 'two equal columns; best for drawings and short lists at medium and wide widths' }),
   'grid-2': Object.freeze({ title: 'Grid 2', description: 'two equal columns, dense; best for tabular or mixed content above the fold' }),
-  'grid-3': Object.freeze({ title: 'Grid 3', description: 'three columns; only for tabular content in a wide panel' }),
-  'sidebar': Object.freeze({ title: 'Sidebar', description: 'a dominant pane beside a narrow side column; needs the dominant child at an edge' })
+  'grid-3': Object.freeze({ title: 'Grid 3', description: 'three columns; only for tabular content in a wide board' }),
+  'sidebar': Object.freeze({ title: 'Sidebar', description: 'a dominant card beside a narrow side column; needs the dominant child at an edge' })
 });
 
-var PANELALIASES = Object.freeze({
+var BOARDALIASES = Object.freeze({
   'stack': 'stack', 'split': 'split', 'grid-2': 'grid-2', 'grid-3': 'grid-3', 'sidebar': 'sidebar',
   'grid2': 'grid-2', 'grid3': 'grid-3', 'grid 2': 'grid-2', 'grid 3': 'grid-3',
   'two-column': 'split', 'three-column': 'grid-3', 'column': 'stack', 'single': 'stack'
 });
 
-function PANELCANONICAL(NAME) {
+function BOARDCANONICAL(NAME) {
   if (typeof NAME !== 'string') return null;
   var KEY = NAME.toLowerCase().trim();
-  if (Object.prototype.hasOwnProperty.call(PANELALIASES, KEY)) return PANELALIASES[KEY];
+  if (Object.prototype.hasOwnProperty.call(BOARDALIASES, KEY)) return BOARDALIASES[KEY];
   return null;
 }
 
-function PANELRANKSORT(A, B) {
+function BOARDRANKSORT(A, B) {
   if (A.AVAILABLE !== B.AVAILABLE) return A.AVAILABLE ? -1 : 1;
   if (A.AVAILABLE === true) {
     if (B.SCORE !== A.SCORE) return B.SCORE - A.SCORE;
@@ -44,8 +44,8 @@ function PANELRANKSORT(A, B) {
   return A.ORDER - B.ORDER;
 }
 
-function PANELRANKS(OPTIONS) {
-  var LIST = Array.isArray(OPTIONS) ? OPTIONS.slice().sort(PANELRANKSORT) : [];
+function BOARDRANKS(OPTIONS) {
+  var LIST = Array.isArray(OPTIONS) ? OPTIONS.slice().sort(BOARDRANKSORT) : [];
   var SEEN = 0;
   LIST.forEach(function (ENTRY) {
     if (ENTRY.AVAILABLE === true) {
@@ -58,51 +58,51 @@ function PANELRANKS(OPTIONS) {
   return LIST;
 }
 
-function PANELBOUNDARYWIDTH(W) {
+function BOARDBOUNDARYWIDTH(W) {
   if (W < 520) return 'narrow';
   if (W < 880) return 'medium';
   return 'wide';
 }
 
-function PANELBOUNDARYHEIGHT(H) {
+function BOARDBOUNDARYHEIGHT(H) {
   if (H < 480) return 'short';
   if (H < 800) return 'medium';
   return 'tall';
 }
 
-function PANELSPACING(SP) {
-  return (typeof SP === 'number' && isFinite(SP) && SP > 0) ? Math.floor(SP) : PANELSPACINGDEFAULT;
+function BOARDSPACING(SP) {
+  return (typeof SP === 'number' && isFinite(SP) && SP > 0) ? Math.floor(SP) : BOARDSPACINGDEFAULT;
 }
 
-function PANELINBAND(VALUE, BOUNDARY, SP) {
+function BOARDINBAND(VALUE, BOUNDARY, SP) {
   if (typeof VALUE !== 'number' || isFinite(VALUE) === false) return false;
   if (typeof BOUNDARY !== 'number' || isFinite(BOUNDARY) === false) return false;
-  return Math.abs(VALUE - BOUNDARY) < PANELSPACING(SP);
+  return Math.abs(VALUE - BOUNDARY) < BOARDSPACING(SP);
 }
 
-function PANELBANDEDWIDTH(W, MEMORY, SP) {
-  var RAW = PANELBOUNDARYWIDTH(typeof W === 'number' ? W : 0);
+function BOARDBANDEDWIDTH(W, MEMORY, SP) {
+  var RAW = BOARDBOUNDARYWIDTH(typeof W === 'number' ? W : 0);
   var PREVIOUS = (MEMORY && typeof MEMORY.CLASS === 'string') ? MEMORY.CLASS : null;
   if (PREVIOUS === null || PREVIOUS === RAW) return RAW;
   var BOUNDARY = null;
   if ((PREVIOUS === 'narrow' && RAW === 'medium') || (PREVIOUS === 'medium' && RAW === 'narrow')) BOUNDARY = 520;
   if ((PREVIOUS === 'medium' && RAW === 'wide') || (PREVIOUS === 'wide' && RAW === 'medium')) BOUNDARY = 880;
   if (BOUNDARY === null) return RAW;
-  return PANELINBAND(W, BOUNDARY, SP) ? PREVIOUS : RAW;
+  return BOARDINBAND(W, BOUNDARY, SP) ? PREVIOUS : RAW;
 }
 
-function PANELBANDEDHEIGHT(H, MEMORY, SP) {
-  var RAW = PANELBOUNDARYHEIGHT(typeof H === 'number' ? H : 0);
+function BOARDBANDEDHEIGHT(H, MEMORY, SP) {
+  var RAW = BOARDBOUNDARYHEIGHT(typeof H === 'number' ? H : 0);
   var PREVIOUS = (MEMORY && typeof MEMORY.CLASS === 'string') ? MEMORY.CLASS : null;
   if (PREVIOUS === null || PREVIOUS === RAW) return RAW;
   var BOUNDARY = null;
   if ((PREVIOUS === 'short' && RAW === 'medium') || (PREVIOUS === 'medium' && RAW === 'short')) BOUNDARY = 480;
   if ((PREVIOUS === 'medium' && RAW === 'tall') || (PREVIOUS === 'tall' && RAW === 'medium')) BOUNDARY = 800;
   if (BOUNDARY === null) return RAW;
-  return PANELINBAND(H, BOUNDARY, SP) ? PREVIOUS : RAW;
+  return BOARDINBAND(H, BOUNDARY, SP) ? PREVIOUS : RAW;
 }
 
-function PANELSTEPCLASS(RAW, MEMORY, SP) {
+function BOARDSTEPCLASS(RAW, MEMORY, SP) {
   var MEM = (MEMORY && typeof MEMORY === 'object') ? MEMORY : null;
   var PREVIOUS = (MEM && typeof MEM.CLASS === 'string') ? MEM.CLASS : null;
   var COUNT = (MEM && typeof MEM.COUNT === 'number' && isFinite(MEM.COUNT)) ? MEM.COUNT : 0;
@@ -112,7 +112,7 @@ function PANELSTEPCLASS(RAW, MEMORY, SP) {
   return { CLASS: RAW, COUNT: 0, CHANGED: true };
 }
 
-var PANELPOSWEIGHT = Object.freeze({
+var BOARDPOSWEIGHT = Object.freeze({
   'stack': Object.freeze({ abovefold: -1, straddling: 0, belowfold: 1, passed: 0, unknown: 0 }),
   'split': Object.freeze({ abovefold: 0, straddling: 0, belowfold: 1, passed: 0, unknown: 0 }),
   'grid-2': Object.freeze({ abovefold: 1, straddling: 0, belowfold: -1, passed: 0, unknown: 0 }),
@@ -120,9 +120,9 @@ var PANELPOSWEIGHT = Object.freeze({
   'sidebar': Object.freeze({ abovefold: -1, straddling: 0, belowfold: 0, passed: 0, unknown: 0 })
 });
 
-function PANELPOSOF(MEASURE, MEMORY) {
+function BOARDPOSOF(MEASURE, MEMORY) {
   var M = (MEASURE && typeof MEASURE === 'object') ? MEASURE : {};
-  var SP = PANELSPACING(M.SP);
+  var SP = BOARDSPACING(M.SP);
   var VH = (typeof M.VH === 'number' && isFinite(M.VH)) ? M.VH : 0;
   var H = (typeof M.H === 'number' && isFinite(M.H)) ? M.H : 0;
   var PT = (typeof M.PT === 'number' && isFinite(M.PT)) ? M.PT : 0;
@@ -136,30 +136,30 @@ function PANELPOSOF(MEASURE, MEMORY) {
   var PREVIOUS = (MEM && typeof MEM.CLASS === 'string') ? MEM.CLASS : null;
   if (PREVIOUS !== null && PREVIOUS !== RAW) {
     var BOUNDARY = VISIBLE ? -(H / 2) : VH;
-    if (PANELINBAND(PT, BOUNDARY, SP)) RAW = PREVIOUS;
+    if (BOARDINBAND(PT, BOUNDARY, SP)) RAW = PREVIOUS;
   }
   return RAW;
 }
 
-function PANELPOS(NAME, CLASSES) {
+function BOARDPOS(NAME, CLASSES) {
   var POSITION = (CLASSES && typeof CLASSES.POSITION === 'string') ? CLASSES.POSITION : 'unknown';
-  var TABLE = PANELPOSWEIGHT[NAME];
+  var TABLE = BOARDPOSWEIGHT[NAME];
   if (!TABLE) return 0;
   var VALUE = TABLE[POSITION];
   return (typeof VALUE === 'number') ? VALUE : 0;
 }
 
-function PANELCLASSIFY(MEASURE, MEMORY) {
+function BOARDCLASSIFY(MEASURE, MEMORY) {
   var M = (MEASURE && typeof MEASURE === 'object') ? MEASURE : {};
-  var SP = PANELSPACING(M.SP);
+  var SP = BOARDSPACING(M.SP);
   var WIDTHMEM = MEMORY && MEMORY.WIDTH ? MEMORY.WIDTH : null;
   var HEIGHTMEM = MEMORY && MEMORY.HEIGHT ? MEMORY.HEIGHT : null;
-  var WIDTHRAW = PANELBANDEDWIDTH(typeof M.W === 'number' ? M.W : 0, WIDTHMEM, SP);
-  var HEIGHTRAW = PANELBANDEDHEIGHT(typeof M.H === 'number' ? M.H : 0, HEIGHTMEM, SP);
-  var WIDTH = PANELSTEPCLASS(WIDTHRAW, WIDTHMEM, SP);
-  var HEIGHT = PANELSTEPCLASS(HEIGHTRAW, HEIGHTMEM, SP);
+  var WIDTHRAW = BOARDBANDEDWIDTH(typeof M.W === 'number' ? M.W : 0, WIDTHMEM, SP);
+  var HEIGHTRAW = BOARDBANDEDHEIGHT(typeof M.H === 'number' ? M.H : 0, HEIGHTMEM, SP);
+  var WIDTH = BOARDSTEPCLASS(WIDTHRAW, WIDTHMEM, SP);
+  var HEIGHT = BOARDSTEPCLASS(HEIGHTRAW, HEIGHTMEM, SP);
   var N = (typeof M.N === 'number' && isFinite(M.N)) ? M.N : 0;
-  var POSITION = PANELPOSOF(M, MEMORY);
+  var POSITION = BOARDPOSOF(M, MEMORY);
   return {
     WIDTH: WIDTH.CLASS,
     HEIGHT: HEIGHT.CLASS,
@@ -174,8 +174,8 @@ function PANELCLASSIFY(MEASURE, MEMORY) {
   };
 }
 
-function PANELAREA(PANE) {
-  var P = (PANE && typeof PANE === 'object') ? PANE : {};
+function BOARDAREA(CARD) {
+  var P = (CARD && typeof CARD === 'object') ? CARD : {};
   var IW = (typeof P.INTRINSICW === 'number' && isFinite(P.INTRINSICW)) ? P.INTRINSICW : 0;
   var IH = (typeof P.INTRINSICH === 'number' && isFinite(P.INTRINSICH)) ? P.INTRINSICH : 0;
   var MW = (typeof P.MINWIDTH === 'number' && isFinite(P.MINWIDTH)) ? P.MINWIDTH : 0;
@@ -184,8 +184,8 @@ function PANELAREA(PANE) {
   return 0;
 }
 
-function PANELKINDOF(PANE) {
-  var P = (PANE && typeof PANE === 'object') ? PANE : {};
+function BOARDKINDOF(CARD) {
+  var P = (CARD && typeof CARD === 'object') ? CARD : {};
   var BUTTONS = (typeof P.BUTTONS === 'number' && isFinite(P.BUTTONS)) ? P.BUTTONS : 0;
   var IMAGES = (typeof P.IMAGES === 'number' && isFinite(P.IMAGES)) ? P.IMAGES : 0;
   var TEXT = (typeof P.TEXT === 'number' && isFinite(P.TEXT)) ? P.TEXT : 0;
@@ -195,13 +195,13 @@ function PANELKINDOF(PANE) {
   return 'prose';
 }
 
-function PANELDOMINANTID(PANES) {
-  var LIST = Array.isArray(PANES) ? PANES : [];
+function BOARDDOMINANTID(CARDS) {
+  var LIST = Array.isArray(CARDS) ? CARDS : [];
   var BEST = null;
   var BESTAREA = -1;
   var INDEX = 0;
   while (INDEX < LIST.length) {
-    var AREA = PANELAREA(LIST[INDEX]);
+    var AREA = BOARDAREA(LIST[INDEX]);
     if (AREA > BESTAREA) {
       BESTAREA = AREA;
       BEST = LIST[INDEX];
@@ -211,16 +211,16 @@ function PANELDOMINANTID(PANES) {
   return BEST ? String(BEST.ID) : null;
 }
 
-function PANELEDGE(PANES, ID) {
-  var LIST = Array.isArray(PANES) ? PANES : [];
+function BOARDEDGE(CARDS, ID) {
+  var LIST = Array.isArray(CARDS) ? CARDS : [];
   if (LIST.length === 0 || typeof ID !== 'string') return 'other';
   if (String(LIST[0].ID) === ID) return 'first';
   if (String(LIST[LIST.length - 1].ID) === ID) return 'last';
   return 'other';
 }
 
-function PANELCONTENT(PANES) {
-  var LIST = Array.isArray(PANES) ? PANES : [];
+function BOARDCONTENT(CARDS) {
+  var LIST = Array.isArray(CARDS) ? CARDS : [];
   var TOTAL = 0;
   var AREAS = { form: 0, drawing: 0, tabular: 0, prose: 0 };
   var MINW = 0;
@@ -232,19 +232,19 @@ function PANELCONTENT(PANES) {
   var IMAGES = 0;
   var INDEX = 0;
   while (INDEX < LIST.length) {
-    var PANE = LIST[INDEX] || {};
-    var AREA = PANELAREA(PANE);
+    var CARD = LIST[INDEX] || {};
+    var AREA = BOARDAREA(CARD);
     TOTAL = TOTAL + AREA;
-    AREAS[PANELKINDOF(PANE)] = AREAS[PANELKINDOF(PANE)] + AREA;
-    var MW = (typeof PANE.MINWIDTH === 'number' && isFinite(PANE.MINWIDTH)) ? PANE.MINWIDTH : 0;
-    var IW = (typeof PANE.INTRINSICW === 'number' && isFinite(PANE.INTRINSICW)) ? PANE.INTRINSICW : 0;
+    AREAS[BOARDKINDOF(CARD)] = AREAS[BOARDKINDOF(CARD)] + AREA;
+    var MW = (typeof CARD.MINWIDTH === 'number' && isFinite(CARD.MINWIDTH)) ? CARD.MINWIDTH : 0;
+    var IW = (typeof CARD.INTRINSICW === 'number' && isFinite(CARD.INTRINSICW)) ? CARD.INTRINSICW : 0;
     if (MW > MINW) MINW = MW;
     if (IW > MAXW) MAXW = IW;
-    SCROLL = SCROLL + ((typeof PANE.SCROLL === 'number' && isFinite(PANE.SCROLL)) ? PANE.SCROLL : 0);
-    SPANSUM = SPANSUM + ((typeof PANE.SPAN === 'number' && isFinite(PANE.SPAN) && PANE.SPAN > 0) ? Math.floor(PANE.SPAN) : 1);
-    TEXT = TEXT + ((typeof PANE.TEXT === 'number' && isFinite(PANE.TEXT)) ? PANE.TEXT : 0);
-    BUTTONS = BUTTONS + ((typeof PANE.BUTTONS === 'number' && isFinite(PANE.BUTTONS)) ? PANE.BUTTONS : 0);
-    IMAGES = IMAGES + ((typeof PANE.IMAGES === 'number' && isFinite(PANE.IMAGES)) ? PANE.IMAGES : 0);
+    SCROLL = SCROLL + ((typeof CARD.SCROLL === 'number' && isFinite(CARD.SCROLL)) ? CARD.SCROLL : 0);
+    SPANSUM = SPANSUM + ((typeof CARD.SPAN === 'number' && isFinite(CARD.SPAN) && CARD.SPAN > 0) ? Math.floor(CARD.SPAN) : 1);
+    TEXT = TEXT + ((typeof CARD.TEXT === 'number' && isFinite(CARD.TEXT)) ? CARD.TEXT : 0);
+    BUTTONS = BUTTONS + ((typeof CARD.BUTTONS === 'number' && isFinite(CARD.BUTTONS)) ? CARD.BUTTONS : 0);
+    IMAGES = IMAGES + ((typeof CARD.IMAGES === 'number' && isFinite(CARD.IMAGES)) ? CARD.IMAGES : 0);
     INDEX = INDEX + 1;
   }
   var KIND = 'mixed';
@@ -257,12 +257,12 @@ function PANELCONTENT(PANES) {
     if (TOTAL > 0 && 2 * AREAS[NAME] >= TOTAL) KIND = NAME;
     NAMEINDEX = NAMEINDEX + 1;
   }
-  var DOMINANT = PANELDOMINANTID(LIST);
+  var DOMINANT = BOARDDOMINANTID(LIST);
   var DOMINANTAREA = 0;
   var SECOND = 0;
   var SCAN = 0;
   while (SCAN < LIST.length) {
-    var CANDAREA = PANELAREA(LIST[SCAN]);
+    var CANDAREA = BOARDAREA(LIST[SCAN]);
     if (String(LIST[SCAN].ID) === DOMINANT) DOMINANTAREA = CANDAREA;
     SCAN = SCAN + 1;
   }
@@ -277,7 +277,7 @@ function PANELCONTENT(PANES) {
     SHARES: SHARES,
     DOMINANCE: TOTAL > 0 ? DOMINANTAREA / TOTAL : 0,
     DOMINANT: DOMINANT,
-    EDGE: PANELEDGE(LIST, DOMINANT),
+    EDGE: BOARDEDGE(LIST, DOMINANT),
     NONDOMMIN: SECOND,
     MINW: MINW,
     MAXW: MAXW,
@@ -290,10 +290,10 @@ function PANELCONTENT(PANES) {
   };
 }
 
-function PANELGEOM(NAME, W, G, CONTENT) {
+function BOARDGEOM(NAME, W, G, CONTENT) {
   var WIDTH = (typeof W === 'number' && isFinite(W)) ? W : 0;
   var GAP = (typeof G === 'number' && isFinite(G)) ? G : 0;
-  var COLUMNS = PANELCOLUMNS[NAME] || 1;
+  var COLUMNS = BOARDCOLUMNS[NAME] || 1;
   if (NAME === 'sidebar') {
     var CAP = Math.floor(WIDTH * 35 / 100);
     var SIDEMIN = (CONTENT && typeof CONTENT.NONDOMMIN === 'number') ? CONTENT.NONDOMMIN : 0;
@@ -304,11 +304,11 @@ function PANELGEOM(NAME, W, G, CONTENT) {
   return { COLS: COLUMNS, COLW: Math.floor((WIDTH - GAP * (COLUMNS - 1)) / COLUMNS), NARROW: null };
 }
 
-function PANELHARD(NAME, GEOM, CONTENT, LATCH) {
+function BOARDHARD(NAME, GEOM, CONTENT, LATCH) {
   if (LATCH && Object.prototype.hasOwnProperty.call(LATCH, NAME)) return LATCH[NAME];
   var MINW = (CONTENT && typeof CONTENT.MINW === 'number') ? CONTENT.MINW : 0;
   if (NAME === 'sidebar') {
-    if (CONTENT.COUNT < 2) return { FEASIBLE: false, REASON: 'sidebar<two-panes' };
+    if (CONTENT.COUNT < 2) return { FEASIBLE: false, REASON: 'sidebar<two-cards' };
     if (CONTENT.EDGE !== 'first' && CONTENT.EDGE !== 'last') return { FEASIBLE: false, REASON: 'sidebar<dominant-not-edge' };
     if (GEOM.NARROW < CONTENT.NONDOMMIN) return { FEASIBLE: false, REASON: 'sidebar<narrow-below-minimum' };
   }
@@ -316,8 +316,8 @@ function PANELHARD(NAME, GEOM, CONTENT, LATCH) {
   return { FEASIBLE: true, REASON: null };
 }
 
-function PANELPRE(NAME, CLASSES, CONTENT) {
-  var BASE = PANELBASES[NAME];
+function BOARDPRE(NAME, CLASSES, CONTENT) {
+  var BASE = BOARDBASES[NAME];
   var WIDTHCLASS = (CLASSES && CLASSES.WIDTH) ? CLASSES.WIDTH : 'medium';
   var SCORE = BASE[WIDTHCLASS];
   var CONTRIB = [['base/' + WIDTHCLASS, SCORE]];
@@ -354,12 +354,12 @@ function PANELPRE(NAME, CLASSES, CONTENT) {
     if (CONTENT.KIND === 'mixed') add('mixed', -1);
     if (CLASSES.SIBLINGS === 'many') add('many', -2);
   }
-  var POSPOINTS = PANELPOS(NAME, CLASSES);
+  var POSPOINTS = BOARDPOS(NAME, CLASSES);
   if (POSPOINTS !== 0) add('position/' + ((CLASSES && CLASSES.POSITION) ? CLASSES.POSITION : 'unknown'), POSPOINTS);
   return { SCORE: SCORE, CONTRIB: CONTRIB };
 }
 
-function PANELPOST(NAME, GEOM, CONTENT) {
+function BOARDPOST(NAME, GEOM, CONTENT) {
   var SCORE = 0;
   var CONTRIB = [];
   var MINW = CONTENT.MINW;
@@ -381,7 +381,7 @@ function PANELPOST(NAME, GEOM, CONTENT) {
     }
   }
   if (NAME === 'grid-2' || NAME === 'grid-3') {
-    if (PANELRAGGED(CONTENT.SPANSUM, GEOM.COLS) === true) {
+    if (BOARDRAGGED(CONTENT.SPANSUM, GEOM.COLS) === true) {
       SCORE = SCORE - 1;
       CONTRIB.push(['ragged', -1]);
     }
@@ -389,21 +389,21 @@ function PANELPOST(NAME, GEOM, CONTENT) {
   return { SCORE: SCORE, CONTRIB: CONTRIB };
 }
 
-function PANELRAGGED(SPANSUM, COLS) {
+function BOARDRAGGED(SPANSUM, COLS) {
   if (typeof COLS !== 'number' || COLS <= 0) return false;
   if (typeof SPANSUM !== 'number' || SPANSUM <= 0) return false;
   return SPANSUM % COLS !== 0;
 }
 
-function PANELRANK(CONTENT, CLASSES, LATCH, W, G) {
+function BOARDRANK(CONTENT, CLASSES, LATCH, W, G) {
   var OPTIONS = [];
   var INDEX = 0;
-  while (INDEX < PANELORDER.length) {
-    var NAME = PANELORDER[INDEX];
-    var GEOM = PANELGEOM(NAME, W, G, CONTENT);
-    var VERDICT = PANELHARD(NAME, GEOM, CONTENT, LATCH);
-    var PRE = PANELPRE(NAME, CLASSES, CONTENT);
-    var POST = PANELPOST(NAME, GEOM, CONTENT);
+  while (INDEX < BOARDORDER.length) {
+    var NAME = BOARDORDER[INDEX];
+    var GEOM = BOARDGEOM(NAME, W, G, CONTENT);
+    var VERDICT = BOARDHARD(NAME, GEOM, CONTENT, LATCH);
+    var PRE = BOARDPRE(NAME, CLASSES, CONTENT);
+    var POST = BOARDPOST(NAME, GEOM, CONTENT);
     var SCORE = PRE.SCORE + POST.SCORE;
     OPTIONS.push({
       NAME: NAME,
@@ -420,41 +420,41 @@ function PANELRANK(CONTENT, CLASSES, LATCH, W, G) {
   }
   var ANNOTATED = OPTIONS.map(function (ENTRY) {
     ENTRY.AVAILABLE = (ENTRY.FEASIBLE === true);
-    ENTRY.TITLE = (PANELLABELS[ENTRY.NAME]) ? PANELLABELS[ENTRY.NAME].title : ENTRY.NAME;
-    ENTRY.DESCRIPTION = (PANELLABELS[ENTRY.NAME]) ? PANELLABELS[ENTRY.NAME].description : '';
+    ENTRY.TITLE = (BOARDLABELS[ENTRY.NAME]) ? BOARDLABELS[ENTRY.NAME].title : ENTRY.NAME;
+    ENTRY.DESCRIPTION = (BOARDLABELS[ENTRY.NAME]) ? BOARDLABELS[ENTRY.NAME].description : '';
     return ENTRY;
   });
-  var SORTED = PANELRANKS(ANNOTATED);
+  var SORTED = BOARDRANKS(ANNOTATED);
   var FEASIBLE = SORTED.filter(function (ENTRY) { return ENTRY.AVAILABLE === true; });
   return { OPTIONS: SORTED, FEASIBLE: FEASIBLE, AVAILABLE: FEASIBLE.length, WINNER: FEASIBLE.length > 0 ? FEASIBLE[0] : null };
 }
 
-function PANELPROJECTION(MEASURE) {
+function BOARDPROJECTION(MEASURE) {
   var M = (MEASURE && typeof MEASURE === 'object') ? MEASURE : {};
   return {
     W: (typeof M.W === 'number') ? M.W : 0,
     H: (typeof M.H === 'number') ? M.H : 0,
     N: (typeof M.N === 'number') ? M.N : 0,
-    SP: PANELSPACING(M.SP),
+    SP: BOARDSPACING(M.SP),
     MINW: (typeof M.MINW === 'number') ? M.MINW : 0,
     MAXW: (typeof M.MAXW === 'number') ? M.MAXW : 0
   };
 }
 
-function PANELSIGNATURE(MEASURE) {
-  var P = PANELPROJECTION(MEASURE);
+function BOARDSIGNATURE(MEASURE) {
+  var P = BOARDPROJECTION(MEASURE);
   return String(P.W) + '|' + String(P.H) + '|' + String(P.N) + '|' + String(P.SP) + '|' + String(P.MINW) + '|' + String(P.MAXW);
 }
 
-function PANELDECIDE(MEASURE, PANES, LATCH, MEMORY, W, G) {
-  var CLASSES = PANELCLASSIFY(MEASURE, MEMORY);
-  var CONTENT = PANELCONTENT(PANES);
+function BOARDDECIDE(MEASURE, CARDS, LATCH, MEMORY, W, G) {
+  var CLASSES = BOARDCLASSIFY(MEASURE, MEMORY);
+  var CONTENT = BOARDCONTENT(CARDS);
   var WIDTH = (typeof W === 'number' && isFinite(W)) ? W : (typeof MEASURE.W === 'number' ? MEASURE.W : 0);
   var GAP = (typeof G === 'number' && isFinite(G)) ? G : CLASSES.SPACING;
-  var RANKED = PANELRANK(CONTENT, CLASSES, LATCH, WIDTH, GAP);
+  var RANKED = BOARDRANK(CONTENT, CLASSES, LATCH, WIDTH, GAP);
   var MEASURED = !(MEASURE && MEASURE.MEASURED === false);
   return {
-    REVISION: PANELREVISION,
+    REVISION: BOARDREVISION,
     CLASSES: CLASSES,
     CONTENT: CONTENT,
     OPTIONS: RANKED.OPTIONS,
@@ -462,8 +462,8 @@ function PANELDECIDE(MEASURE, PANES, LATCH, MEMORY, W, G) {
     AVAILABLE: MEASURED ? RANKED.AVAILABLE : null,
     MEASURED: MEASURED,
     WINNER: RANKED.WINNER,
-    SIGNATURE: PANELSIGNATURE(MEASURE),
-    PROJECTION: PANELPROJECTION(MEASURE),
+    SIGNATURE: BOARDSIGNATURE(MEASURE),
+    PROJECTION: BOARDPROJECTION(MEASURE),
     WIDTH: WIDTH,
     GAP: GAP
   };

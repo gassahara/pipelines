@@ -643,14 +643,22 @@ function COMPCONTEXT(TARGET) {
   if (TARGET.style) TARGET.style.position = 'relative';
 }
 
+function COMPOFFSET(NODE, TARGETX, TARGETY) {
+  var NUM = function (V) { var N = Number(V); return (isFinite(N)) ? N : 0; };
+  var FLOW = (typeof NODE.getBoundingClientRect === 'function') ? NODE.getBoundingClientRect() : { left: 0, top: 0 };
+  var ANCHOR = NODE.offsetParent ? NODE.offsetParent.getBoundingClientRect() : { left: 0, top: 0 };
+  return { X: Math.round(TARGETX + NUM(ANCHOR.left) - NUM(FLOW.left)), Y: Math.round(TARGETY + NUM(ANCHOR.top) - NUM(FLOW.top)) };
+}
+
 function COMPPLACEONINSERT(NODE, PLACE, KIND) {
   var P = (PLACE && typeof PLACE === 'object') ? PLACE : {};
   var X = (typeof P.x === 'number' && isFinite(P.x));
   var Y = (typeof P.y === 'number' && isFinite(P.y));
   if (X || Y) {
-    if (NODE.style.position !== 'fixed') NODE.style.position = 'absolute';
-    if (X) NODE.style.left = String(P.x) + 'px';
-    if (Y) NODE.style.top = String(P.y) + 'px';
+    var TARGET = COMPOFFSET(NODE, X ? P.x : 0, Y ? P.y : 0);
+    if (NODE.style.position !== 'fixed') NODE.style.position = 'relative';
+    if (X) NODE.style.left = String(TARGET.X) + 'px';
+    if (Y) NODE.style.top = String(TARGET.Y) + 'px';
     NODE.style.marginLeft = '';
     NODE.style.marginRight = '';
     return;

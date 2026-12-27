@@ -1,6 +1,6 @@
 # COMPOSITION — board, card, modal, and the element blocks
 
-Draft for approval, 2026-12-25. This document replaces the `panel`/`pane`/`modalform` vocabulary in
+Draft for approval, 2026-12-25. This document replaces the `board`/`card`/`modalform` vocabulary in
 `docs/OBJECTS.md`. Nothing in `js/` has been changed yet; the implementation follows only after this is agreed.
 
 ```
@@ -37,9 +37,9 @@ Verified 2026-12-25 on `docs/example/compose/` (`index.html`, `pipelines/compose
 * children may be attached to a **detached** parent: `fillfields` nests eighteen labels and controls inside
   `site-fields` before that card is itself inserted, which is what makes composition order-free.
 
-* **Arrangement is not composition** — and it has a route: the same `panelayout` command with `arrange: true`
+* **Arrangement is not composition** — and it has a route: the same `boardlayout` command with `arrange: true`
   measures flow children (content height included, the inserted drawables excluded), lets the pure
-  `PANELDECIDE` engine rank the five shapes, applies the winner as CSS grid, and answers `memory` for
+  `BOARDDECIDE` engine rank the five shapes, applies the winner as CSS grid, and answers `memory` for
   hysteresis. Observed on `docs/example/compose/`: two measured cells in the 420-wide board classify `narrow`,
   the engine answers `{arranged: true, shape: 'stack', columns: 1}`, the board carries
   `display:grid; grid-template-columns: minmax(0, 1fr)`, and `split` reports infeasible because the measured
@@ -72,25 +72,25 @@ decided by reading the call sites, not by file names.
 
 | removed | where it lives today |
 |---|---|
-| block kinds `panel`, `pane`, `modalpanel`, `modalform` | deleted from `js/parser.js` (`objectblock` registrations and their `blockparams` entries) |
-| block kinds `paneanimation`, `modalanimation`, `animationupdate` | deleted from `js/parser.js` (`compileanimationblock` family) — `makeanimation` + `insertelement` replace them |
+| block kinds `board`, `card`, `modalpanel`, `modalform` | deleted from `js/parser.js` (`objectblock` registrations and their `blockparams` entries) |
+| block kinds `cardanimation`, `modalanimation`, `animationupdate` | deleted from `js/parser.js` (`compileanimationblock` family) — `makeanimation` + `insertelement` replace them |
 | the reflective-object binders `OBJPAYLOAD`, `OBJSEND`, `OBJLAYOUTOF`, `OBJNAME`, `OBJSENDER`, `OBJSEED`, `OBJHANDLE`, `OBJOUT`, `OBJLIVE`, `OBJBIND`, `OBJCOMPILER` | deleted from `js/parser.js`; every element block now goes through `COMPELEMENTCOMPILER`, and containers are objects too (§2) |
-| messages `PANELBUILD`, `PANEBUILD`, `MODALPANEL`, `MODALFORM`, `PANELEDIT`, `PANELMEASURE` and their handlers | deleted from `js/actors/drawing.js` (the file now holds only the draw-registration helpers and the hypervisor behaviour vocabulary) |
-| messages `MODALANIMATE`, `PANEANIMATE`, the animation-surface builder and its `ANIMATIONSURFACE` registry | deleted from `js/actors/renderactorhandlers.js` — graphic runs replace them |
-| surface records `PANELSURFACES`, `PANELROOTS`, `MODALRECORDS`, `PANELROOT`, `PANELHOLDER`, `PANELGUARD`, `ROOTFORMS`, and the id suffixes `-panel -pane -host -form -close -status -field-N` | deleted from `js/actors/drawing.js`: an application never rebuilds an id by suffix, and never needs a holder to ask |
+| messages `BOARDBUILD`, `CARDBUILD`, `MODALBOARD`, `MODALFORM`, `BOARDEDIT`, `BOARDMEASURE` and their handlers | deleted from `js/actors/drawing.js` (the file now holds only the draw-registration helpers and the hypervisor behaviour vocabulary) |
+| messages `MODALANIMATE`, `CARDANIMATE`, the animation-surface builder and its `ANIMATIONSURFACE` registry | deleted from `js/actors/renderactorhandlers.js` — graphic runs replace them |
+| surface records `BOARDSURFACES`, `BOARDROOTS`, `MODALRECORDS`, `BOARDROOT`, `BOARDHOLDER`, `BOARDGUARD`, `ROOTFORMS`, and the id suffixes `-board -card -host -form -close -status -field-N` | deleted from `js/actors/drawing.js`: an application never rebuilds an id by suffix, and never needs a holder to ask |
 | the `REFLECTIVE*` family | deleted from `js/factory/design.js`: its only consumers were the binders above |
 
-**Kept deliberately, now with a live route:** the `panelayout` command (`DOMQUERYCOMMANDS.panelayout` →
-`PANELAYOUT` → `RENDERHANDLER_PANELAYOUT` in `js/actors/layoutengine.js`) places a single element in its two
+**Kept deliberately, now with a live route:** the `boardlayout` command (`DOMQUERYCOMMANDS.boardlayout` →
+`BOARDLAYOUT` → `RENDERHANDLER_BOARDLAYOUT` in `js/actors/layoutengine.js`) places a single element in its two
 explicit modes (rect / against+relation) **and arranges children in `arrange` mode** — measuring the container's
 flow children (content height included, absolute/fixed drawables excluded), running the ranking engine
-(`PANELDECIDE`, `PANELCLASSIFY`, `PANELRANKS`, `PANELORDER`, `PANELCANONICAL` in `js/factory/design.js`,
-registered as `optimizertype('panelorganizer')`), and expressing the winner as CSS grid on the container. The
+(`BOARDDECIDE`, `BOARDCLASSIFY`, `BOARDRANKS`, `BOARDORDER`, `BOARDCANONICAL` in `js/factory/design.js`,
+registered as `optimizertype('boardorganizer')`), and expressing the winner as CSS grid on the container. The
 reply's `memory` object is the hysteresis chain value for the next call (`docs/PIPELINE-AUTHORING.md`). The
 retirement initially left this engine registered but **unrouted** — the hand-written handler ignored the
 optimizer table, so the registration was an advertised capability with no path; `arrange` mode is the route,
 built from the surviving measurement primitives (`RELAYOUTINTRINSIC`/`RELAYOUTCENSUS`).
-`PANELPLACEMENTS`/`PANELREDRAW`/`PANELPLACEALL` were the *surface* side of arrangement and are gone; the command
+`BOARDPLACEMENTS`/`BOARDREDRAW`/`BOARDPLACEALL` were the *surface* side of arrangement and are gone; the command
 never needed them (it records into `LAYOUTTABLERECORD`).
 
 `OBJSENDER` was the root of the conflations this removes: it routed every verb of every kind to one handler, which is
@@ -129,7 +129,7 @@ After that conversion, `getelement` on the same id returns **the board object**,
 become a board, so the chain carries a value rather than a name. This is the only way an element the composition did
 not build enters the pipeline, and it enters as a block's output. Observed on `docs/example/compose/`: body order is
 `approot, shellroot`, `shell.kind === 'board'`, `#shellroot` carries `role="group"` and its label, and both
-insertions report `targetid: "shellroot"` — `inserted: ["workbench"]` for the root board and `inserted: ["panel1"]`
+insertions report `targetid: "shellroot"` — `inserted: ["workbench"]` for the root board and `inserted: ["board1"]`
 for the plate, as siblings in the shell.
 
 **Emptiness is valid.** A board, a card or a modal content box with no children is a correct object: it renders
@@ -213,7 +213,7 @@ The run lives in the render actor, keyed by the object id (`GRAPHICRUNS`, `js/ac
 Native kinds (`pulse`, `colour`, `frames`) compile to an ast with no states (`ASTNATIVEMOTION`,
 `js/factory/design.js`); nothing in the pose engine reads that marker, so a graphic run drives them itself
 (`GRAPHICNATIVE`, `js/actors/renderactorhandlers.js`) — opacity for `pulse`, `FILL` across `colors`, and the
-frame writer for `svgs`. The pane and modal surfaces still ignore the marker, which is one more reason those
+frame writer for `svgs`. The card and modal surfaces still ignore the marker, which is one more reason those
 kinds are being retired rather than reused.
 
 Rules that follow from the law:
@@ -296,7 +296,9 @@ block in this document requires one.
     children are placed against. Nothing in production reads `x`/`y`.
   * *Insertion* (`COMPPLACEONINSERT` + `COMPCONTEXT`, same file, in the render actor): when an entry is appended,
     its envelope's `place` is honoured against the target that now holds it. With `x` and/or `y` given the object
-    becomes the explicit drawable it was declared as — `position: absolute` at those offsets, `overlap` relevant.
+    becomes the explicit drawable it was declared as — `position: relative`, its `left`/`top` written as the offset
+    from the measured flow slot to the declared target (`overlap` relevant). Drawn objects are never `absolute`;
+    that scheme belongs to overlays (modals) alone.
     **Without `x`/`y` the default position is centred**: `margin-left/right: auto`, sized to its content when no
     width was declared (`fit-content`), and inline kinds made `block` so the centre takes effect. A target that is
     not yet a positioning context is made one (`COMPCONTEXT`). A modal host is exempt from the centring case: it
@@ -314,13 +316,13 @@ block in this document requires one.
 
 | today | becomes |
 |---|---|
-| `boardpanel` | `board` |
+| `panel` | `board` |
 | drawn card boxes written by `writer` blocks | `card` blocks, with `writer`s filling them |
 | `modalform` plates with `spec.fields` | `modal` plus `maketitle` / `makelabel` / `makeinput` / `makeselect` / `makebutton` composed and inserted |
 | `closeon: ['close']` and the application's close stages | nothing: exits are fixed, and `open`/`close` outputs do the rest |
 | the plate visibility rules (`display`, `opacity`, `pointer-events`, `aria-hidden`) and the per-plate re-fit passes | deleted; the surface owns visibility and geometry |
 | field ids written into the form by the handler | ids produced by the element blocks and chained through `insertelement` |
-| `paneanimation` / `modalanimation` building their own host, panel and pane | `makeanimation` composed by `insertelement` into a card, board or modal |
+| `cardanimation` / `modalanimation` building their own host, board and card | `makeanimation` composed by `insertelement` into a card, board or modal |
 | `animationupdate` as a block kind | the `<name>update` callable on the animation object; its patch fields become that callable's arguments, and the kind is deleted |
 
 ## 7 — Open, and deliberately not invented here

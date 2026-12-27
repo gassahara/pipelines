@@ -2488,7 +2488,7 @@ function asciiwiregenerate(COMMIT, SECTIONID, SPEC) {
     var PROPS = { id: SECTIONID, arrange: true };
     if (REC.GAP.ABSENT !== true) PROPS.gap = REC.GAP.VALUE;
     POLISH.push(makeblock(SECTIONID + 'order', 'domquery', null, {
-      command: { COMMAND: 'panelayout', properties: PROPS },
+      command: { COMMAND: 'boardlayout', properties: PROPS },
       inputs: [], outputs: asciiwireonly(SECTIONID + 'arranged', 'object')
     }));
   });

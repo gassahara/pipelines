@@ -67,8 +67,8 @@ block calls `inputs.adder.call(2,3)` and awaits `{sum:5}` (arity errors named ab
 Block types registered by extensions: board, modal, makecard, maketext, maketitle, makebutton, makelabel,
 makeinput, makeselect, makeanimation, insertelement, relayout, asciilayout, layoutrectify, legibilityaudit,
 fnencapsulation. Core types: fn, io, writer, domquery, api, fetch, wait, loader,
-crypto, captureerror, theory, assertion. The legacy container and animation kinds (`panel`, `pane`,
-`modalpanel`, `modalform`, `paneanimation`, `modalanimation`, `animationupdate`) were retired 2026-12-25 and
+crypto, captureerror, theory, assertion. The legacy container and animation kinds (`board`, `card`,
+`modalpanel`, `modalform`, `cardanimation`, `modalanimation`, `animationupdate`) were retired 2026-12-25 and
 now refuse as `unknown block type`. A domquery block selects a key of DOMQUERYCOMMANDS;
 listing a block type as COMMAND fails with
 `[DOMQUERY] block "<id>" unknown COMMAND: <cmd>`. Property keys outside the command's

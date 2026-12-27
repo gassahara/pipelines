@@ -31,7 +31,7 @@ never leaves the consumer to translate rects into style).
   the counted gap between the walls, alignment peers, equal widths, and each object's fraction of the
   frame. Siblings are objects inside the same enclosing wall; the frame interior counts as the frame.
 - **Drawn geometry is declared geometry.** A geometry that arrived from a drawing is author intent: the
-  panel arrangement leaves those objects' slots alone and works around them, and the fit passes refuse
+  board arrangement leaves those objects' slots alone and works around them, and the fit passes refuse
   to trade a drawn extent for utilisation (`drawn-geometry`). An arrangement pass may not relabel its
   own decision as a drawing.
 

@@ -300,7 +300,7 @@ The framework creates `<div id="shellroot">` after `#approot` at boot, and root 
 there — siblings of the application root, never descendants, so styles written on `#approot` do not inherit into
 them and the scaffold can be made `inert` around an open plate. There is no `parent` argument and no mount point:
 objects do not place themselves, insertion does. `docs/COMPOSITION.md` is the contract; the retired
-`panel`/`pane`/`modalpanel`/`modalform` story it replaces is recorded, marked deleted, in `docs/OBJECTS.md`.
+`board`/`card`/`modalpanel`/`modalform` story it replaces is recorded, marked deleted, in `docs/OBJECTS.md`.
 
 ## 11 API CONFIG CHANNEL
 

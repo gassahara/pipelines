@@ -51,7 +51,7 @@ body, and *reuse* belongs in the ref registry — not in module-global functions
   `crypto`, `wait`, `executionquery`, `loader`, `captureerror`, `theory`, `assertion`, `fnencapsulation`)
   + 31 registered interfaces (`BLOCKINTERFACESBLOCK.current`): the composition objects, triggers,
   optimizers, `asciilayout`, and the two wiring types `asciigather`/`wire`.
-  The `panel`/`pane`/`modalpanel`/`modalform`/`paneanimation`/`modalanimation`/`animationupdate` kinds this
+  The `panel`/`pane`/`modalpanel`/`modalform`/`cardanimation`/`modalanimation`/`animationupdate` kinds this
   document once listed were retired 2026-12-25 (`docs/FILEMAP.md` §3).
   - **Doc error fixed:** the spelling is **`asciilayout`** (`objectblock('asciilayout', …)`).
 - **DOMQUERYCOMMANDS** — **42** keys measured from the table, each
@@ -194,7 +194,7 @@ only the proven-free glyphs, one delimiter per semantic:
 | `) writer [from names] [on box]` | route values through an EXPORTED writer | `makeblockref` + `asciigather` + `insertelement` |
 | `$ fn (in names) (out names)` | exported fn reference; tokens checked against the export | `makeblockref` |
 | `& block [on box]` | exported block (animation/glyph/any) attach | `makeblockref` + gather + insert |
-| `^ [gap N]` | layout pass, runs after mount (F4) | domquery `panelayout {arrange, gap}` in `<section>polish` |
+| `^ [gap N]` | layout pass, runs after mount (F4) | domquery `boardlayout {arrange, gap}` in `<section>polish` |
 | `% ruleset` | style pass; names an exported ruleset chain value | domquery `palettegenerate {ruleset}` in `<section>polish` |
 
 Structural laws the parser enforces with positioned defects: sections are walled boxes, **ids live

@@ -132,25 +132,25 @@ var compose = makeblock('composeLabel', 'fn', function (inputs) {
 
 ## 3 AN fn BLOCK WITH AN OPTIONAL OUTPUT
 
-Put `?` on the **type spec string** (e.g., `pane: 'object?'`), not on the key name:
+Put `?` on the **type spec string** (e.g., `card: 'object?'`), not on the key name:
 
 ```js
-var maybePane = makeblock('maybePane', 'fn', function (inputs) {
+var maybeCard = makeblock('maybeCard', 'fn', function (inputs) {
   var out = { note: 'checked ' + inputs.target };
-  if (inputs.wantpane === true) {
-    out.pane = { id: inputs.target };
+  if (inputs.wantcard === true) {
+    out.card = { id: inputs.target };
   }
   return out;
 }, {
-  inputs: ['target', 'wantpane'],
-  outputs: { note: 'string', pane: 'object?' }
+  inputs: ['target', 'wantcard'],
+  outputs: { note: 'string', card: 'object?' }
 });
 ```
 
 - `[FRAMEWORK internal]` `MATCHESTYPES(VALUE, SPEC)` (`js/factory/fnblock.js`) reads `SPEC.charAt(SPEC.length - 1) === '?'`, strips `?`, and accepts `undefined` or `null` only when `?` is present.
 - `[FRAMEWORK internal]` `mapoutputs` skips an absent key only when `DECLARED !== null && MATCHESTYPES(undefined, DECLARED) === true` (i.e., at Seam B with a `?` type spec); otherwise an absent required key throws `missing required output "<key>" from block result`, and a wrong type throws `[RESPONSE-SHAPE-VIOLATION]`.
 - When an optional key is omitted, it is not bound into `env`, so downstream consumers reading it must set `allowundefinedinputs: true` or produce a default upstream.
-- **Single-output caveat at Seam A:** if a block declares *only one* output key (`outputs: { pane: 'object?' }`) and returns `{}`, Seam A wraps `{}` into `{ pane: {} }`. Declare a required companion output (like `note: 'string'`) when an output may be omitted.
+- **Single-output caveat at Seam A:** if a block declares *only one* output key (`outputs: { card: 'object?' }`) and returns `{}`, Seam A wraps `{}` into `{ card: {} }`. Declare a required companion output (like `note: 'string'`) when an output may be omitted.
 
 ---
 
@@ -301,7 +301,7 @@ All remaining consumer-facing block types (`js/factory/blockcompiler.js`, `js/fa
 - **`assertion`** (`js/factory/blockcompilersblocks.js` + `makecontract` in `js/factory/contract.js`):
   - `makeblock(id, 'assertion', null, { assertions: makecontract([{ desc, input, test, fields }]), mode?, outputs: { assert_ok: 'boolean', assert_table: 'array' } })`. Supported `fields`: `'receivedtype'`, `'isnull'`, `'isundef'`, `'isarray'`, `'length'`, `'value'`, `'path'`. Fails with `[CONTRACT_FAIL:<desc>]` unless `mode: 'data'`.
 - **`makeanimation`** (`js/actors/composition.js`):
-  - `command.properties` declares `objectname` (in `outputs`), `graphic` (exactly one element), `motion` (framework grammar), optional `id`, `condition: { inputs, fn }`, `interval` ≥16, `timeout`, `dwell`, `autostart`. Outputs the envelope plus `<name>start`, `<name>update`, `<name>motionids`. The old `paneanimation`/`modalanimation`/`animationupdate` kinds and their `startname`/`status`/`completion` contract are retired — `<name>update` replaces `animationupdate`.
+  - `command.properties` declares `objectname` (in `outputs`), `graphic` (exactly one element), `motion` (framework grammar), optional `id`, `condition: { inputs, fn }`, `interval` ≥16, `timeout`, `dwell`, `autostart`. Outputs the envelope plus `<name>start`, `<name>update`, `<name>motionids`. The old `cardanimation`/`modalanimation`/`animationupdate` kinds and their `startname`/`status`/`completion` contract are retired — `<name>update` replaces `animationupdate`.
 - **`legibilityaudit`** (`js/factory/blockcompilerslegibility.js`):
   - `command.properties` takes one of `id:`, `value:`, `fn:`, plus `options: { profile: 'aa' | 'aaa' | 'compound' }` and `correct`. Outputs `auditid`, `auditobject`, `auditreport`.
 - **`layoutrectify`** (`js/factory/blockcompilerslayout.js`):
@@ -455,7 +455,7 @@ self-containment of a condition is on the author, so write it as a literal funct
 expression in the trigger block, exactly like the one below.
 
 ```js
-// the pane draws when ledger.site changes (fires on the edge, not on every sample)
+// the card draws when ledger.site changes (fires on the edge, not on every sample)
 var placeview = makestage('placeview', {
   command: 'EVENT', name: 'placeview', substages: ['watch', 'draw'],
   trigger: makeblock('placeviewtrigger', 'triggervalue', null, {
@@ -476,14 +476,14 @@ placeview = appendblock(placeview, makeblock('placeviewstamp', 'fn', function (i
   try { drawn = JSON.stringify(l.site === undefined ? null : l.site); } catch (e) { drawn = ''; }
   return { placestamp: drawn };
 }, { inputs: ['ledger'], outputs: { placestamp: 'string' }, allowundefinedinputs: true }));
-placeview = appendblock(placeview, makeblock('placeviewdraw', 'writer', panewriter, {
-  targetlabel: 'place', replace: true, panetarget: 'place',
+placeview = appendblock(placeview, makeblock('placeviewdraw', 'writer', cardwriter, {
+  targetlabel: 'place', replace: true, cardtarget: 'place',
   inputs: ['ledger'], outputs: {}, allowundefinedinputs: true
 }));
 ```
 
 One region, one monitor, one stamp key. Two regions watching the same variable (for
-example `ledger.site` feeding both a place pane and a coordinates pane) are two stages
+example `ledger.site` feeding both a place card and a coordinates card) are two stages
 with two stamp keys; their walks are independent, each sees the other's stamp through
 the shared env, and a redraw is idempotent so a colliding settle costs one extra draw,
 never a lost one.
@@ -582,7 +582,7 @@ Invocation signatures by block type:
 **Render-actor / domain blocks**
 - `[DOMQUERY] requires COMMAND`, `[DOMQUERY] block "<id>" unknown COMMAND: <cmd>`, `[DOMQUERY] block "<id>" command "<cmd>" rejects property "<prop>"...`, `[DOMQUERY] <cmd> failed for id "<id>": <error>` (`js/factory/blockcompilersblocks.js`), and `DOMQUERY: block "<id>" <error>` (`js/typesystem.js`)
 - `[WRITER] Block "<id>" returned invalid result`, `[WRITER-WRITE-PROOF-FAILED] writer "<id>" reported success but the sentinel was not found in #<target>` (`js/factory/blockcompilersblocks.js`)
-- `[PANEL] block "<id>" must declare objectname as a non-empty string`, `[PANEL] block "<id>" declares objectname "<name>" but its outputs do not`, `[PANEL] objectname "<name>" already bound in this pipeline` (`js/factory/parser.js`)
+- `[BOARD] block "<id>" must declare objectname as a non-empty string`, `[BOARD] block "<id>" declares objectname "<name>" but its outputs do not`, `[BOARD] objectname "<name>" already bound in this pipeline` (`js/factory/parser.js`)
 - `[CONTRACT_FAIL:<desc>]` (`js/factory/blockcompilersblocks.js`)
 
 **Stages & triggers**
@@ -599,7 +599,7 @@ Six things that fail silently or late:
 
 1. **A misspelt `control.command`, or a `hover`/`mouseexit` trigger whose target is not yet in the DOM.** `runstage` treats an unknown `control.command` as a plain stage. `click`/`input`/`change` use document capture delegation, whereas `hover`/`mouseexit` bind directly to `document.getElementById(sourceid)` at registration time and fail if the element is not rendered yet (`js/actors/renderactors.js:510-542`).
 2. **The two-argument `appendstage`.** `appendstage(stage, child)` nests a stage inside a stage; nothing enters the pipeline. Use `appendstage(p, parentref, stage)` to attach to a pipeline.
-3. **Keys you did not declare, or `?` on the key instead of the type spec.** Put `?` on the *type* (`pane: 'object?'`), never on the key (`pane?`), and remember an absent optional key surfaces downstream as `[BLOCK_INPUT_UNDEFINED]`. (`pane` here is just a key name — the `pane` block kind was retired 2026-12-25; pick a key like `plate` in new work.)
+3. **Keys you did not declare, or `?` on the key instead of the type spec.** Put `?` on the *type* (`card: 'object?'`), never on the key (`card?`), and remember an absent optional key surfaces downstream as `[BLOCK_INPUT_UNDEFINED]`. (`card` here is just a key name — the `card` block kind was retired 2026-12-25; pick a key like `plate` in new work.)
 4. **A writer without `replace: true`.** Omitting `replace: true` appends markup on every run while the sentinel proof keeps passing.
 5. **An `fn` block returning a bare value, or containing a comment mentioning `document.` / `.style`.** `callwithstack` throws `[CCC:TYPEVIOLATION]` on any non-object `fn` return, and `createblockanalyzers` scans the raw function string.
 6. **A host that skips `window.pipelinesbase` or the APPINIT probe witnesses.** `pipelinesbase` defaults to `"js/"` (`js/bootloader.js:603`); a front module missing its `testname` function or a root program missing `initname`/`probename` is refused by APPINIT (`docs/USER-APP-GUIDE.md` §4, §6).
@@ -669,7 +669,7 @@ Use an fnencapsulation block to wrap a function under a contract {name, id, type
 
 ## Style and layout feature map
 
-Styles use rewritestyleattrs with rules or axes paths and transforms (style, stylefn, tag, attrs, wrap, unwrap, text, children, replace); selectors use id, tag or category predicate including attribute state. Palette changes use palettegenerate with a function ruleset returning a palette object. Optimizers and verifiers are optimizecontrast, optimizeharmony, verifycontrast (minratio), verifyharmony and checkfocusvisibility; legibilityaudit reports contrast profiles; layoutrectify applies layoutrules (minwidth, gap, overlap); panel creates a panel id from block id plus -panel; asciilayout requires a walled ASCII design with bracketed alnum labels matching object ids.
+Styles use rewritestyleattrs with rules or axes paths and transforms (style, stylefn, tag, attrs, wrap, unwrap, text, children, replace); selectors use id, tag or category predicate including attribute state. Palette changes use palettegenerate with a function ruleset returning a palette object. Optimizers and verifiers are optimizecontrast, optimizeharmony, verifycontrast (minratio), verifyharmony and checkfocusvisibility; legibilityaudit reports contrast profiles; layoutrectify applies layoutrules (minwidth, gap, overlap); board creates a board id from block id plus -board; asciilayout requires a walled ASCII design with bracketed alnum labels matching object ids.
 
 ## Trigger vocabulary gap
 

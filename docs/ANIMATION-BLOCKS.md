@@ -1,8 +1,8 @@
 # ANIMATION-BLOCKS — `makeanimation` is the only animation block
 
-> **Rewritten 2026-12-25 after the retirement.** The block kinds `paneanimation`, `modalanimation` and
+> **Rewritten 2026-12-25 after the retirement.** The block kinds `cardanimation`, `modalanimation` and
 > `animationupdate` **no longer exist**, and with them the animation-surface machinery they drove:
-> `MODALANIMATETYPE`/`PANEANIMATETYPE`, `ANIMATIONSURFACEBUILD` and its `<id>-host/-panel/-pane/-status/-backdrop`
+> `MODALANIMATETYPE`/`CARDANIMATETYPE`, `ANIMATIONSURFACEBUILD` and its `<id>-host/-board/-card/-status/-backdrop`
 > id family, the `ANIMATIONSURFACES` registry, and the start-loop/frame-tick pair that rebuilt a host on every run.
 > `docs/COMPOSITION.md` §5 is the contract; this file covers the motion grammar and the lifecycle that survived.
 
