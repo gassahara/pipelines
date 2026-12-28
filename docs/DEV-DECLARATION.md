@@ -443,7 +443,7 @@ rather than capturing the compiled function.
 **Surface.** Five advertised names (`js/bootloader.js:303-306`): `buildtheoriesdebug`, `removenodefromast`,
 `countnodes`, `runregionfixpoint`, `runnamefixpoint`.
 
-**Workings.** *`buildtheoriesdebug(block, leafast, deps)`* (`:1-126`) is a read-only report over a theory block
+**Workings.** *`buildtheoriesdebug(block, leafast)`* (`:1-126`) is a read-only report over a theory block
 value. It refuses a non-block with a *returned* object, not a throw:
 `{ schema: 'theoriesdebug.v1', error: 'invalid-theory-block', received_type: <typeof block> }` (`:2-8`). Each
 witness is evaluated once (`:28-47`), a witness whose `theoryfunction.fn` is not callable is recorded as
@@ -467,7 +467,7 @@ string `tag` and an array `children` (`:183-185`). Siblings iterate via `step` (
 **computed, not a constant**: `max_iterations = countnodes(initial_ast) + 1` (`:201`), which is exactly the
 number of removals that can occur, plus one for the terminal pass. One iteration (`:206-232`):
 
-1. `runtheories(theories, current, deps)` (`:208`);
+1. `runtheories(theories, current)` (`:208`);
 2. stop when the pass scored nothing — `!rr || rr.score === 0` (`:209-213`), or projected no names (`:214-218`),
    or projected a region that is neither a tagged nor a text node (`:220-225`) — each writes a terminal trace row
    and returns;
@@ -686,7 +686,8 @@ Every refusal is one literal and one diagnostic: `failtheorycontract(kind, detai
 `[theory] <kind>` with `err.diagnostic = { KIND: kind, DETAILS: details }` (`:70-74`). Both adders are
 copy-on-append (`:141-144`, `:156-159`), so a block value is never mutated.
 
-*`runtheories(block, leafast, deps)`* (`:162-197`) is the only execution in the file: it refuses a non-block
+*`runtheories(block, leafast)`* (`:162-197`) is the only execution in the file: witnesses and the winning extractor
+are called with the leaf alone — theory functions are bound by value, never resolved from a `deps` map — and it refuses a non-block
 (`invalid-block`, `:163-166`) and an empty theory list (`no-theories`, `:167-169`), scores every theory by summing
 the weights of the witnesses that fire (`:171-179`), picks the first maximum (`:181-190`, strict `>`), runs the
 winner's extractor on the leaf (`:191`) and returns `{ theoryname, score, names }` (`:192-196`). The extractor's
@@ -697,7 +698,14 @@ up (`js/factory/blockcompilerstheory.js:214`, `:272`).
 `addtheory` (`:157`) — and read by nothing. Scoring reads `theories` only (`:187-189`), so the function list on a
 block is a registry that no consumer in this tree consults.
 
-**Contract.** The vocabulary is consumed in exactly three places: the four `theory` block commands build values
+**Contract.** Theory functions reach the block **as values**: `addtheoryfunction` reads
+`command.properties.fn`, `addtheory` reads `command.properties.witnesses[].fn` and
+`command.properties.extractorfn`. There is no name-to-`deps` resolution in the theory block compiler, and the
+theory block declares no `deps` of its own — a missing or non-function value refuses through the makers
+(`invalid-theory-function` / `invalid-witness` / `invalid-theory`), never as an unresolved global. At execution
+`runtheories` calls each witness and the winning extractor with the leaf AST alone.
+
+The vocabulary is consumed in exactly three places: the four `theory` block commands build values
 with these makers (`js/factory/blockcompilersblocks.js:459`, `:476-488`), the debug report reads the shapes
 directly (`js/factory/blockcompilerstheory.js:35-41`, `:84-86`), and the two fixpoint passes call `runtheories`
 (`js/factory/blockcompilerstheory.js:208`, `:263`). Nothing else in the tree names these symbols.

@@ -220,7 +220,7 @@ function addtheory(block, theory) {
     };
 }
 
-function runtheories(block, leafast, deps) {
+function runtheories(block, leafast) {
     if (!isvalidtheoryblock(block)) {
         failtheorycontract('invalid-block',
             { FIELD: 'block', RECEIVED_TYPE: typeof block });
@@ -231,7 +231,7 @@ function runtheories(block, leafast, deps) {
 
     function scoretheory(theory) {
         return theory.witnesses.reduce(function (acc, witness) {
-            var fired = witness.theoryfunction.fn(leafast, deps);
+            var fired = witness.theoryfunction.fn(leafast);
             if (fired) {
                 return acc + witness.weight;
             }
@@ -249,7 +249,7 @@ function runtheories(block, leafast, deps) {
         return { theory: theory, score: scoretheory(theory) };
     });
     var winner = scored.reduce(pickbetter, null);
-    var names = winner.theory.extractor.fn(leafast, deps);
+    var names = winner.theory.extractor.fn(leafast);
     return {
         theoryname: winner.theory.theoryid,
         score: winner.score,
@@ -3940,12 +3940,12 @@ function compileloaderblock(merged, id, sig) {
   return innerfn;
 }
 
-function buildtheoriesdebug_full(theories_block, original_input, deps, mode, fixpoint_result) {
+function buildtheoriesdebug_full(theories_block, original_input, mode, fixpoint_result) {
     var snapshot_input = original_input;
     if (mode === 'name' && Array.isArray(original_input) && original_input.length > 0 && Array.isArray(original_input[0])) {
         snapshot_input = original_input[0];
     }
-    var snapshot = buildtheoriesdebug(theories_block, snapshot_input, deps);
+    var snapshot = buildtheoriesdebug(theories_block, snapshot_input);
     if (!snapshot || typeof snapshot !== 'object') return snapshot;
     snapshot.mode = mode;
     snapshot.iterations = (fixpoint_result && typeof fixpoint_result.iterations === 'number') ? fixpoint_result.iterations : 0;
@@ -4495,7 +4495,6 @@ function createblockcompilers(blocktypes, inheritedkeys) {
       var inheritedproperties = {};
       var blockprops = buildblockproperties(merged, inheritedproperties, sig, env);
       var inputs = blockprops.inputs || {};
-      var deps = blockprops.deps || {};
       var inputnames = sig.inputs || [];
       var outputnames = Object.keys(sig.outputs || {});
 
@@ -4523,8 +4522,7 @@ function createblockcompilers(blocktypes, inheritedkeys) {
         var state1 = inputs[statekey1];
 
         if (cmd === 'addtheoryfunction') {
-          var fnval = deps[props.fnname];
-          var tf1 = maketheoryfunction(props.name, fnval);
+          var tf1 = maketheoryfunction(props.name, props.fn);
           var newstate1 = addtheoryfunction(state1, tf1);
           var out1 = {};
           out1[statekey1] = newstate1;
@@ -4532,10 +4530,9 @@ function createblockcompilers(blocktypes, inheritedkeys) {
         }
 
         var witnessvalues = (props.witnesses || []).map(function (w) {
-          var wtf = maketheoryfunction(w.name, deps[w.fnname]);
-          return makewitness(w.name, w.weight, wtf);
+          return makewitness(w.name, w.weight, maketheoryfunction(w.name, w.fn));
         });
-        var extractor = maketheoryfunction(props.extractorname, deps[props.extractorfnname]);
+        var extractor = maketheoryfunction(props.extractorname, props.extractorfn);
         var theory = maketheory(props.theoryid, witnessvalues, extractor);
         var newstate2 = addtheory(state1, theory);
         var out2 = {};
@@ -4595,14 +4592,14 @@ function createblockcompilers(blocktypes, inheritedkeys) {
         var fixpoint_result;
         var out;
         if (mode === 'region') {
-            fixpoint_result = runregionfixpoint(theories_accumulator, leaf_value, deps);
+            fixpoint_result = runregionfixpoint(theories_accumulator, leaf_value);
             out = { ingredientregions: fixpoint_result.regions, regions_count: fixpoint_result.regions.length };
         } else {
-            fixpoint_result = runnamefixpoint(theories_accumulator, leaf_value, deps);
+            fixpoint_result = runnamefixpoint(theories_accumulator, leaf_value);
             out = { ingredientnames: fixpoint_result.names, ingredientcount: fixpoint_result.names.length };
         }
         if (props.debug === true) {
-            var report = buildtheoriesdebug_full(theories_accumulator, leaf_value, deps, mode, fixpoint_result);
+            var report = buildtheoriesdebug_full(theories_accumulator, leaf_value, mode, fixpoint_result);
             if (has_debug_output) {
                 out.theoriesdebug = report;
             }
@@ -4709,7 +4706,7 @@ function createblockcompilerconstants() {
   };
 }
 
-function buildtheoriesdebug(block, leafast, deps) {
+function buildtheoriesdebug(block, leafast) {
     if (!block || !Array.isArray(block.theories)) {
         return {
             schema: 'theoriesdebug.v1',
@@ -4749,7 +4746,7 @@ function buildtheoriesdebug(block, leafast, deps) {
             return entry;
         }
         try {
-            entry.fired = !!w.theoryfunction.fn(leafast, deps);
+            entry.fired = !!w.theoryfunction.fn(leafast);
         } catch (e) {
             entry.threw = true;
             entry.error_message = (e && e.message) ? e.message : String(e);
@@ -4794,7 +4791,7 @@ function buildtheoriesdebug(block, leafast, deps) {
         var wt = block.theories[winner_idx];
         if (wt && wt.extractor && typeof wt.extractor.fn === 'function') {
             try {
-                var names = wt.extractor.fn(leafast, deps);
+                var names = wt.extractor.fn(leafast);
                 tentries[winner_idx].extractor_ran = true;
                 tentries[winner_idx].extractor_result_type = Array.isArray(names) ? 'array' : typeof names;
                 if (Array.isArray(names)) {
@@ -4884,7 +4881,7 @@ function countnodes(ast) {
     return step(0, 0);
 }
 
-function runregionfixpoint(theories, initial_ast, deps) {
+function runregionfixpoint(theories, initial_ast) {
     if (!Array.isArray(initial_ast)) {
         return { regions: [], iterations: 0, iteration_trace: [] };
     }
@@ -4895,7 +4892,7 @@ function runregionfixpoint(theories, initial_ast, deps) {
     var iteration = 0;
     function loop() {
         if (iteration >= max_iterations) return;
-        var rr = runtheories(theories, current, deps);
+        var rr = runtheories(theories, current);
         if (!rr || rr.score === 0) {
             iteration_trace.push({ iteration: iteration, theoryid: null, score: 0, region_count: 0 });
             iteration = iteration + 1;
@@ -4924,7 +4921,7 @@ function runregionfixpoint(theories, initial_ast, deps) {
     return { regions: accumulator, iterations: iteration, iteration_trace: iteration_trace };
 }
 
-function runnamefixpoint(theories, leaf_value, deps) {
+function runnamefixpoint(theories, leaf_value) {
     var regions = [];
     if (Array.isArray(leaf_value)) {
         if (leaf_value.length === 0) { regions = []; }
@@ -4936,7 +4933,7 @@ function runnamefixpoint(theories, leaf_value, deps) {
     var total_iterations = 0;
     var iteration_trace = [];
     function process_region(region, region_idx) {
-        var rr = runtheories(theories, region, deps);
+        var rr = runtheories(theories, region);
         if (!rr || rr.score === 0) {
             iteration_trace.push({ region: region_idx, iteration: 0, theoryid: null, score: 0, names_count: 0, consumed_count: 0 });
             total_iterations = total_iterations + 1;
