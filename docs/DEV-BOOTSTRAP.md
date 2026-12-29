@@ -3,30 +3,37 @@
 This document describes the boot contract as it stands in `js/bootloader.js` (`bootapplication`,
 `bootpipeline`), the host descriptor, and the trigger block vocabulary in `js/parser.js`.
 
-Authority: `js/bootloader.js` (`frameworkschedule`, `runframeworkboot`, `checkschedule`, `bootpipeline`, gates
-`checkexistence` / `checkvocabulary` / `checkworldmapstate` / `checkrequirements`, the script-attach family,
-`boot`/`bootapplication`) and `tools/dependencymap.js` (the map the schedule is generated from) and `js/parser.js`
-(six trigger block types). Source symbols are authoritative.
+Authority: `js/bootloader.js` (`frameworkdependencies`, `runframeworkboot`, `dependencybatches`,
+`runtableboot`, `loadwithwitness`, `bootpipeline`, gates `checkexistence` / `checkvocabulary` /
+`checkworldmapstate` / `checkrequirements`, the wrappers `loadscripts` / `loadframeworklibs` /
+`loadfrontendprograms`, `boot`/`bootapplication`) and `tools/dependencymap.js` (the map embedded as
+`frameworkdependencies`) and `js/parser.js` (six trigger block types). Source symbols are authoritative.
 
-## 1 SCHEDULE AND BOOT GATES
+## 1 THE DEPENDENCY MAP AND THE BOOT GATES
 
-`js/bootloader.js` carries `frameworkschedule` (thirteen entries `{src, wave, after, provides}`, generated from
-`tools/dependencymap.js`) before the gates and boot block. `bootpipeline(ondone, options)` calls
-`runframeworkboot`: `checkschedule` first (edge order + name ownership against
-`FRAMEWORKKNOWNEXCEPTIONS`); then every entry is appended as one `defer`-flagged script tag in schedule order —
-the browser fetches them concurrently and executes them in insertion order. At each script's `load` event the
-loader runs `checkexistence` synchronously on that entry's `provides` (a load event also fires when top-level
-execution threw, which is why the check is here and not merely a timeout) and attributes `window.onerror`
-deltas to the file. At the barrier `aggregate()` runs the remaining gates: `checkvocabulary` (every
-`REGISTERACTORMESSAGE` binding strongly typed with an `iface` and — except broadcast types — a handler),
-`checkworldmapstate` (`WORLDMAPACTOR` state registered); `checkrequirements` validates frontend
-`dependencies`-map rows. `runpipelineboot(loadprogram, report, manifest)` remains as the harness seam. `checkregistration`,
+`js/bootloader.js` carries `frameworkdependencies` (thirteen files `{require, provide, after}`, generated
+from `tools/dependencymap.js`) at the file's head. `bootpipeline(ondone, options)` calls
+`runframeworkboot`: `dependencybatches` first — it consolidates provide→file and require→file (plus
+`after` edges) into rows `{file, witness, concurrentWith}` and refuses a map with an unowned `require`
+name, a duplicated provide outside `FRAMEWORKKNOWNEXCEPTIONS`, an unknown `after` edge, or a cycle. Then
+the rows are walked IN ORDER, one awaited `loadwithwitness` call per row: the call appends the row's
+script tags together (slot files download concurrently; no ordering attribute is set or trusted —
+dynamically inserted scripts execute in completion order, which is exactly what the 2026-12-29 boot
+broke) and resolves only when a `setInterval` poll finds every witness of every file in the slot on the
+global object (`checkexistence`; a fetch error rejects at once). A file whose top-level execution threw
+leaves its witness set incomplete, so the same poll — not a load event — certifies a finished slot.
+`runtableboot` is the shared row walker (the frontend `dependencies` path uses it too). At the barrier
+`aggregate()` runs the remaining gates: `checkvocabulary` (every `REGISTERACTORMESSAGE` binding strongly
+typed with an `iface` and — except broadcast types — a handler), `checkworldmapstate` (`WORLDMAPACTOR`
+state registered); `checkrequirements` validates frontend `dependencies`-map rows.
+`runpipelineboot(loadprogram, report, manifest)` remains as the harness seam — it exists so a jsdom
+harness can boot with an injected loader, and is not part of the browser attach path. `checkregistration`,
 `checkmanifesttypes` and `checkstateregistration` are **not present in the source** and must not be cited
 as gates. `bootpipeline` returns `{ok, failures, loaded, manifestdrift}`; **`manifestdrift` is currently
 produced as an empty list.**
 
-The manifest no longer declares actor ownership — the live vocabulary built by `REGISTERACTORMESSAGE` is
-the source of truth — so `provides` exists to feed `checkexistence` and `checkrequirements` only.
+The map no longer declares actor ownership — the live vocabulary built by `REGISTERACTORMESSAGE` is
+the source of truth — so `provide` exists to feed `checkexistence` and `checkrequirements` only.
 
 Since the single-foundation-module consolidation, the first manifest row is `core.js` alone: it absorbs
 what `support.js` used to carry (worldmap, dispatch, triggers, GC, batch, ccc, response types, verbosity

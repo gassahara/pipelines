@@ -1,29 +1,31 @@
 # SYSTEM-MAP — the real layer map
 
 Source of truth: `tools/dependencymap.js` — the framework dependency map built by full reads of every `js/`
-file (per file: `provides` = top-level declarations, `after` = load-time edges, `uses` = load-time vs deferred
-references). `js/bootloader.js` embeds the resulting static plan as `frameworkschedule`: **thirteen entries**
-across five waves (regenerate schedule and map together when files change). No entry names an actor or a
-message type: those belong to the code and to `REGISTERACTORMESSAGE`. Do not restate a count here without
-counting it in the same edit cycle; do not copy a count from another document.
+file (per file: `provide` = top-level declarations = witness set, `require` = load-time names read from other
+files, `after` = pure ordering constraints, `uses` = load-time vs runtime references). `js/bootloader.js`
+embeds the result as `frameworkdependencies`: **thirteen files** (regenerate the embedding and the map
+together when files change; the loading table is computed from it at boot, never hand-kept). No entry names
+an actor or a message type: those belong to the code and to `REGISTERACTORMESSAGE`. Do not restate a count
+here without counting it in the same edit cycle; do not copy a count from another document.
 
 ## Pre-boot entry
 
 `bootapplication(config, ondone)` in `js/bootloader.js` (aliased at the file's foot) is the only framework global
-that must exist before a scheduled file has loaded: the page calls it, and it attaches the schedule as one
-deferred chain (`runframeworkboot`). Its helpers are closures inside the same IIFE; `bootpipeline` and the
-test seam `runpipelineboot(loadprogram, report, manifest)` stay separate so a page can boot the framework
-without an application. A frontend descriptor either names witnesses (legacy keys) or declares a
-`dependencies` map with a single `entry` row — no witnesses required on the map path.
+that must exist before a map file has loaded: the page calls it, and it walks the loading table
+(`runframeworkboot` → `dependencybatches` → `runtableboot` → `loadwithwitness`). Its helpers are closures inside
+the same IIFE; `bootpipeline` and the test seam `runpipelineboot(loadprogram, report, manifest)` stay separate so
+a page (or harness) can boot with an injected loader instead of the browser primitive. A frontend descriptor
+either names witnesses (legacy keys) or declares a `dependencies` map with a single `entry` row — no witnesses
+required on the map path.
 
 ## Boot gates
 
-Four, produced by `aggregate()` (`js/bootloader.js:1241-1257`):
+The slot gate plus three checks, produced by `aggregate()` in `runframeworkboot` (`js/bootloader.js`):
 
 | gate | what it proves |
 |---|---|
-| `checkschedule` | the embedded plan is sound before any attach: every `after` edge is earlier, no name is provided twice outside `FRAMEWORKKNOWNEXCEPTIONS` |
-| `checkexistence` | at each file's load event, every `provides` name really exists (synchronous — load fires even when top-level execution threw) |
+| `dependencybatches` | the plan is sound before any attach: every `after` edge names a file in the map, every `require` name has an owner, no name is provided twice outside `FRAMEWORKKNOWNEXCEPTIONS`, no cycle |
+| `checkexistence` | the witness test every `loadwithwitness` poll runs: a slot resolves only once all its files' `provide` names exist on the global object |
 | `checkvocabulary` | every actor message type registered is strongly typed with an iface and handler |
 | `checkworldmapstate` | the worldmap slice exists |
 | `checkrequirements` | every frontend dependency-map `requires` name is provided by an earlier row and is not a host global |

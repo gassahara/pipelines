@@ -47,23 +47,28 @@ compiler has no adapter in its compile path (`js/factory/fnblock.js:618` returns
 return the declared keys. **Cost** — the most common authoring error in this tree is an `fn` block returning a scalar
 where it declared `{ value: "string" }`.
 
-## 5. The dependency map declares the framework; the bootloader embeds its schedule
+## 5. The dependency map declares the framework; the bootloader loads its table
 
 `tools/dependencymap.js` is the framework's declaration: per file, `provide` = top-level declarations extracted
-from source, `require` = names it references, and the `after` edges = only those references that execute at load
-time. `js/bootloader.js` embeds the derived static plan (`frameworkschedule`, thirteen entries, five waves) and
-attaches it as one deferred chain (`runframeworkboot`): the browser fetches concurrently and executes in schedule
-order; each file's `provides` is verified synchronously at its own load event, top-level throws are attributed via
-`window.onerror` deltas, and `checkschedule` refuses a plan whose edges are wrong or whose name ownership is
-ambiguous (`FRAMEWORKKNOWNEXCEPTIONS` is the explicit, exhaustive exception list — `select` is the one current
-entry). A file that exists and is not in the schedule is not part of the system (`js/support.js` is exactly that
-case); a scheduled file that fails to load or to complete is a boot failure at its own src, not a later mystery.
-**Cost** — the schedule is generated, not hand-kept: changing a file's load-time surface means regenerating the
-map and the embedded schedule together, and `defer` execution order is relied upon (dynamically inserted deferred
-classic scripts run in insertion order; load events still fire for scripts that threw, which is exactly why the
-synchronous provides verification stays). The pre-2026-12-29 design was a hand-maintained `pipelinesmanifest`
-with witness rosters polled by `waitforwitness`, loading strictly sequentially; it was replaced because the
-rosters drifted from the code and the chain serialized every fetch.
+from source, `require` = names it references at load time, and the `after` edges = pure ordering constraints the
+name graph cannot express (load-time `var`/`function` collisions). `js/bootloader.js` embeds that map
+(`frameworkdependencies`, thirteen files) and boots it through ONE mechanism (`runframeworkboot`):
+`dependencybatches` consolidates provide→file and require→file into a loading table of rows
+`{file, witness, concurrentWith}`, and the rows are walked in order, each an awaited `loadwithwitness` call that
+attaches the row's files together and polls their witnesses on an interval until the whole slot is present. The
+row sequence IS the dependency order: a file's execution is certified by its witnesses, never by an ordering
+attribute. `dependencybatches` refuses a plan whose edges are wrong or whose name ownership is ambiguous
+(`FRAMEWORKKNOWNEXCEPTIONS` is the explicit, exhaustive exception list — `select` is the one current entry; its
+runtimeactors→renderactors `after` edge is what makes renderactors' function declaration win the global). A file
+that exists and is not in the map is not part of the system (`js/support.js` is exactly that case); a mapped file
+that fails to fetch or whose witness set never completes is a boot failure at its own src, not a later mystery.
+**Cost** — the map is generated, not hand-kept: changing a file's load-time surface means regenerating the map
+and the embedding together. The 2026-12-29 morning design attached all thirteen tags up-front as one `defer`-
+flagged chain; it broke in production because **dynamically appended script tags ignore `defer`** — execution
+followed download completion, and wave-4 files ran before their dependencies (`messagetype is not defined`). The
+pre-2026-12-29 design was a hand-maintained `pipelinesmanifest` with witness rosters polled by `waitforwitness`,
+loading strictly sequentially; it was replaced because the rosters drifted from the code and the chain serialized
+every fetch. Polling stayed, the hand-keeping did not: witnesses are the map's own `provide` arrays.
 
 ## 6. Registrations are checked per `(owner, type)` at boot
 

@@ -2899,17 +2899,6 @@ function sendandawait(recipient, type, payload, timeout, responsetype, context) 
 }
 
 
-// dependencybatches consolidates a map { file: { provide: [names], require: [names] } } into
-// name-owner index, then resolves each file's require names to OWNER FILES and layers files into
-// batches: batch N+1 only contains files whose owner dependencies are all in batches 1..N. Files
-// inside one batch are mutually independent (no require path between them) — that is exactly the
-// "concurrent with" set, computed, never hand-written. Problems (unknown require names, cycles,
-// bad shapes) return as rows; no load is attempted on an invalid map.
-
-// loadscriptsbymap executes the plan: one concurrent loadscriptwithwitness batch at a time, each
-// awaited in full before the next starts — dependency order with maximum concurrency.
-
-
 function wrapcompiledfn(innerfn, kind, id, blockkind) {
   var blockfn = function(env) {
     return callwithstack(null, kind + ':' + id, 'async-await',

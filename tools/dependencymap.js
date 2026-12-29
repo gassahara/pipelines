@@ -1,11 +1,8 @@
-// dependencymap.js — THE FRAMEWORK DEPENDENCY MAP (build-time artifact; never loaded by the browser)
-// provides = top-level declarations extracted from current source; after = load-time edges;
-// js/bootloader.js embeds frameworkschedule generated from this map; regenerate both together.
 var frameworkDependencyMap = {
   "version": 1,
   "derived": "2026-12-29",
-  "loadscheme": "one deferred chain: append ALL framework script tags up-front with defer=true in the exact order given below (deferred classic scripts execute in insertion order once the document is parsed \u2014 the browser provides the sequencing; no onload chaining, no serial fetching). Each tag still carries its own load/error handler: at a tag's load event the loader SYNCHRONOUSLY verifies every name in that entry's provides against the global object; uncaught top-level throws are additionally counted via window.onerror between append and load. All tags resolved = barrier; then gates run (vocabulary, worldmap).",
-  "whyverification": "a classic script fires load even when its top-level execution threw \u2014 load proves fetch+attempt, not completion; without the synchronous provides check a half-initialized global set cascades into later files (the support.js-consolidation incident). defer orders execution; verification certifies it; they answer different failures. The old waitforwitness polling dies: the check runs inside load, synchronously, from the map. The old hand-kept witness lists die: the provides arrays below are generated from the declarations themselves.",
+  "loadscheme": "one loading table, one attaching primitive: the map below (file -> require/provide/after) is consolidated provide->file and require->file into rows {file, witness, concurrentWith}; js/bootloader.js runs ONE awaited loadwithwitness call per row, IN ROW ORDER. A call attaches the row's file together with its concurrentWith files (they share the slot and download concurrently) and resolves only when an interval re-check finds every witness name of every file in the slot present on the global object; a fetch error rejects immediately. The sequence of awaited rows IS the dependency order — no defer/async attribute and no load event is trusted for ordering.",
+  "whyverification": "witness polling on an interval, not the script ordering attributes: a dynamically appended classic script ignores defer, and download completion order is nondeterministic (the 2026-12-29 renderactor/messagetype incident: wave-4 files executed before their dependencies because the browser executed whichever tag downloaded first). A file whose top-level execution threw never completes its witness set, so the interval check — not the load event — is what certifies a slot finished; without that certification a half-initialized global set cascades into later files (the support.js-consolidation incident). The old hand-kept witness lists die: the provide arrays below are generated from the declarations themselves and double as the witness sets.",
   "collisions": [
     {
       "name": "select",
@@ -13,7 +10,7 @@ var frameworkDependencyMap = {
         "actors/runtimeactors.js",
         "actors/renderactors.js"
       ],
-      "rule": "runtimeactors defines an unused var alias; renderactors defines the real selector. The files array order above (runtimeactors before renderactors) MUST be preserved when appending the deferred tags: the later function declaration wins the global, so renderactors own users get the correct implementation; reordering these two silently breaks SU* axis selection."
+      "rule": "runtimeactors defines an unused var alias; renderactors defines the real selector. renderactors.js carries an explicit after edge on actors/runtimeactors.js: renderactors must execute in a LATER awaited slot, so the real selector wins the global. Putting both files in one slot (or reordering the rows) lets download order decide the global and silently breaks SU* axis selection."
     }
   ],
   "dynamic": {
@@ -25,6 +22,7 @@ var frameworkDependencyMap = {
       "src": "core.js",
       "wave": 1,
       "after": [],
+      "require": [],
       "provides": [
         "trampoline",
         "copykeys",
@@ -289,6 +287,7 @@ var frameworkDependencyMap = {
       "src": "factory/design.js",
       "wave": 1,
       "after": [],
+      "require": [],
       "provides": [
         "BOARDREVISION",
         "BOARDSPACINGDEFAULT",
@@ -388,6 +387,9 @@ var frameworkDependencyMap = {
       "wave": 2,
       "after": [
         "core.js"
+      ],
+      "require": [
+        "createverbosityconstants"
       ],
       "provides": [
         "MAILBOXCONFIG",
@@ -721,7 +723,7 @@ var frameworkDependencyMap = {
         "LAYOUTCORRECTIONRESULT",
         "LAYOUTCORRECTSNAPS"
       ],
-      "uses": "loadtime: core createverbosityconstants (var blockcompilerstate). deferred: mailactor GENERATETAG/SENDINSTRUCTION/WAITFORMAILBOX/ACTORTYPEBOUND; ascii asciiplan/asciiplace/asciiorders/asciiname/asciistore*/ASCIISTOREPREFIX/relrelate/asciicropreport/asciiids/asciidrawcells; renderactors DOMQUERYCOMMANDS/DOMQUERYMESSAGEFIELDS/DOMQUERYBLOCKPROPERTIES/SU*/DOMEVENTALLOWED/LEGIBILITYBINDREPORT; renderactorhandlers requireelement/FAILEDELEMENT/getstylizercore; layoutengine LC*/layoutviolationsof/layoutpassonce; layoutrules LAYOUTRULESvalidate/LAYOUTRULESasciiview (guarded); design BOARDDECIDE; renderactor RELAYOUTSCHEDULE (guarded); runtimeactors EXECUTIONACTORSUBMISSIONTYPES; bootloader.js (loadscriptwithwitness/loadscripts family \u2014 moved out of parser 2026-12-29); core legibilityprofile/legibilityrows/GETMESSAGETYPE/REGISTERCCCHANDLER (guarded); NOTE: script-attach family (waitforwitness, loadscriptwithwitness, dependencybatches, loadscriptsbymap, loadscripts, loadscriptssequentially, normalizeentries, loadframeworklibs, loadfrontendprograms) is OWNED by js/bootloader.js and referenced by parser at runtime",
+      "uses": "loadtime: core createverbosityconstants (var blockcompilerstate). runtime-only: mailactor GENERATETAG/SENDINSTRUCTION/WAITFORMAILBOX/ACTORTYPEBOUND; ascii asciiplan/asciiplace/asciiorders/asciiname/asciistore*/ASCIISTOREPREFIX/relrelate/asciicropreport/asciiids/asciidrawcells; renderactors DOMQUERYCOMMANDS/DOMQUERYMESSAGEFIELDS/DOMQUERYBLOCKPROPERTIES/SU*/DOMEVENTALLOWED/LEGIBILITYBINDREPORT; renderactorhandlers requireelement/FAILEDELEMENT/getstylizercore; layoutengine LC*/layoutviolationsof/layoutpassonce; layoutrules LAYOUTRULESvalidate/LAYOUTRULESasciiview (guarded); design BOARDDECIDE; renderactor RELAYOUTSCHEDULE (guarded); runtimeactors EXECUTIONACTORSUBMISSIONTYPES; core legibilityprofile/legibilityrows/GETMESSAGETYPE/REGISTERCCCHANDLER (guarded); NOTE: the script loading mechanism (the dependency table + loadwithwitness) is OWNED by js/bootloader.js; parser only calls the loadframeworklibs/loadfrontendprograms wrappers at runtime",
       "role": "scanner+parser, block interfaces, every block compiler, mailbox config, contracts, theories, triggers"
     },
     {
@@ -729,6 +731,20 @@ var frameworkDependencyMap = {
       "wave": 3,
       "after": [
         "parser.js"
+      ],
+      "require": [
+        "messagetype",
+        "REGISTERMESSAGETYPE",
+        "makebehaviour",
+        "INFERDISPATCHSTRATEGY",
+        "ENQUEUEBATCH",
+        "copykeys",
+        "logwarn",
+        "logdebug",
+        "verbositylevel",
+        "SETWORLDMAPVERBOSITY",
+        "MESSAGEENVELOPEKEYS",
+        "mailboxresolve"
       ],
       "provides": [
         "STORETYPE",
@@ -833,6 +849,9 @@ var frameworkDependencyMap = {
       "wave": 3,
       "after": [
         "parser.js"
+      ],
+      "require": [
+        "objectblock"
       ],
       "provides": [
         "ASCIIWALLFAMILIES",
@@ -963,6 +982,11 @@ var frameworkDependencyMap = {
       "after": [
         "actors/mailactor.js"
       ],
+      "require": [
+        "messagetype",
+        "REGISTERMESSAGETYPE",
+        "REGISTERACTORMESSAGE"
+      ],
       "provides": [
         "LAYOUTRULESKINDS",
         "LAYOUTHARDRULES",
@@ -1015,6 +1039,13 @@ var frameworkDependencyMap = {
       "wave": 4,
       "after": [
         "actors/mailactor.js"
+      ],
+      "require": [
+        "messagetype",
+        "REGISTERMESSAGETYPE",
+        "REGISTERACTORMESSAGE",
+        "PINGTYPE",
+        "EXPECTATIONS"
       ],
       "provides": [
         "UPDATETYPE",
@@ -1171,7 +1202,16 @@ var frameworkDependencyMap = {
       "src": "actors/renderactors.js",
       "wave": 4,
       "after": [
-        "actors/mailactor.js"
+        "actors/mailactor.js",
+        "actors/runtimeactors.js"
+      ],
+      "require": [
+        "messagetype",
+        "REGISTERMESSAGETYPE",
+        "RESPONSETYPE",
+        "makebehaviour",
+        "REGISTERDISPATCH",
+        "REGISTERACTORMESSAGE"
       ],
       "provides": [
         "domquerycmd",
@@ -1331,6 +1371,12 @@ var frameworkDependencyMap = {
       "after": [
         "parser.js"
       ],
+      "require": [
+        "messagetype",
+        "REGISTERMESSAGETYPE",
+        "REGISTERACTORMESSAGE",
+        "OPTIMIZERHANDLERFOR"
+      ],
       "provides": [
         "CHECKOVERFLOWTYPE",
         "CORRECTOVERFLOWTYPE",
@@ -1446,6 +1492,15 @@ var frameworkDependencyMap = {
       "after": [
         "actors/mailactor.js"
       ],
+      "require": [
+        "messagetype",
+        "makebehaviour",
+        "REGISTERDISPATCH",
+        "REGISTERACTORAFTERHOOK",
+        "REGISTERACTORMESSAGE",
+        "GENERATETAG",
+        "SENDRESPONSE"
+      ],
       "provides": [
         "LAYOUTSTATE",
         "RELAYOUTRECORDENTRIES",
@@ -1545,6 +1600,12 @@ var frameworkDependencyMap = {
       "after": [
         "parser.js"
       ],
+      "require": [
+        "messagetype",
+        "REGISTERMESSAGETYPE",
+        "REGISTERACTORMESSAGE",
+        "objectblock"
+      ],
       "provides": [
         "COMPSHAPES",
         "COMPCONTAINERS",
@@ -1627,6 +1688,14 @@ var frameworkDependencyMap = {
       "wave": 5,
       "after": [
         "actors/runtimeactors.js"
+      ],
+      "require": [
+        "messagetype",
+        "REGISTERMESSAGETYPE",
+        "REGISTERACTORMESSAGE",
+        "PINGTYPE",
+        "RECOVERTYPE",
+        "OPTIMIZERHANDLERFOR"
       ],
       "provides": [
         "GETHTMLTYPE",
@@ -1799,6 +1868,14 @@ var frameworkDependencyMap = {
       "wave": 5,
       "after": [
         "actors/runtimeactors.js"
+      ],
+      "require": [
+        "messagetype",
+        "REGISTERDISPATCH",
+        "REGISTERACTORMESSAGE",
+        "PINGTYPE",
+        "GETENVTYPE",
+        "REGISTERPIPELINETYPE"
       ],
       "provides": [
         "CARDSSTATE",

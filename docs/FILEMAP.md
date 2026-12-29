@@ -6,16 +6,18 @@ exactly the failure this project keeps hitting. So this document now states only
 what** — and the procedure for verifying a claim. If any document, including this one, disagrees with `js/`, the
 document is wrong: fix the document.
 
-## 1 — The real tree (the schedule is the load order, not an ownership claim)
+## 1 — The real tree (the map is the load order, not an ownership claim)
 
-`js/bootloader.js` declares `frameworkschedule` — **thirteen entries** generated from `tools/dependencymap.js`
-(the dependency map built by full reads of every file) — and nothing else is loaded. Each entry's `provides`
-lists the names `checkexistence` verifies synchronously at that file's load event; `after` records the load-time
-edges the wave order satisfies. `js/bootloader.js` also owns the script-attach family (`waitforwitness`,
-`loadscriptwithwitness`, `dependencybatches`, `loadscriptsbymap`, `loadscripts`, `loadscriptssequentially`,
-`normalizeentries`, `loadframeworklibs`, `loadfrontendprograms`) — moved out of `js/parser.js` on 2026-12-29 so
-loading lives in one file. `provides` does not confer ownership, and it is not complete in either direction (see
-`docs/DEV-ACTORS-RENDER.md`'s note on the render rows).
+`js/bootloader.js` declares `frameworkdependencies` — **thirteen files** `{require, provide, after}` generated
+from `tools/dependencymap.js` (the dependency map built by full reads of every file) — and nothing else is
+loaded. Each file's `provide` is its witness set: `loadwithwitness` resolves a slot only once every name exists
+on the global object (`checkexistence`, interval-polled); `after` records the pure ordering edges the name graph
+cannot express. `js/bootloader.js` also owns the whole loading mechanism (`loadwithwitness`, `dependencybatches`,
+`runtableboot`, plus the sequential wrappers `loadscripts`, `loadframeworklibs`, `loadfrontendprograms`) — the
+old attach family (`waitforwitness`, `loadscriptwithwitness`, `loadscriptsbymap`, `loadscriptssequentially`,
+`normalizeentries`) was removed on 2026-12-29, loading lives in one file with one primitive. `provide` does not
+confer ownership, and it is not complete in either direction (see `docs/DEV-ACTORS-RENDER.md`'s note on the
+render rows).
 
 | row | file | what lives there |
 |---|---|---|

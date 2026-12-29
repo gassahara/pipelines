@@ -61,25 +61,34 @@ rows. Both halves are replaced by the table above, which was produced by listing
 ## Current contract
 
 * **Boot.** `bootapplication` is `boot(config, ondone)` (`js/bootloader.js`, aliased at the file's foot);
-  one call per page. The framework loads by STATIC SCHEDULE: `frameworkschedule` (13 entries,
-  `{src, wave, after, provides}`), generated from `tools/dependencymap.js`, is appended as one chain of
-  `defer`-flagged script tags — the browser fetches concurrently and executes in schedule order; each
-  file's `provides` is verified synchronously at its own load event, and top-level throws are attributed
-  by `window.onerror` deltas (`runframeworkboot`, `checkschedule`). The old `pipelinesmanifest` and the
-  hand-kept witness roster are gone (2026-12-29). The script-attach family (`waitforwitness`,
-  `loadscriptwithwitness`, `dependencybatches`, `loadscriptsbymap`, `loadscripts*`,
-  `loadframeworklibs`, `loadfrontendprograms`) lives in the bootloader, not the parser. A descriptor may
-  replace the frontend witness keys with a `dependencies` map — rows `{src, provides, requires, entry?}`,
-  exactly one `entry` row; batches are computed from the map (provide→owner, require→owner) and loaded
-  through `loadscriptsbymap`: concurrent inside a batch, awaited between batches. Result
+  one call per page. The framework loads by the DEPENDENCY MAP: `frameworkdependencies` (13 files,
+  `{require, provide, after}` per file), generated from `tools/dependencymap.js`, is consolidated by
+  `dependencybatches` into a LOADING TABLE — rows `{file, witness, concurrentWith}` where files in one
+  row are mutually independent. `runframeworkboot` walks the rows IN ORDER, awaiting one
+  `loadwithwitness` call per row: the call attaches the row's files together (they download
+  concurrently) and resolves only when a `setInterval` re-check finds every witness of every file in
+  that slot on the global object; a fetch error rejects at once. The awaited row sequence IS the
+  dependency order — script ordering attributes are not used: a dynamically appended `<script>` ignores
+  `defer` and executes in whichever download order the browser picks, which is what broke the 2026-12-29
+  boot (`messagetype is not defined`). Witnesses double as the verification set, so a file whose
+  top-level execution threw never clears its slot. `pipelinesmanifest`, the hand-kept witness roster and
+  the old attach family (`waitforwitness`, `loadscriptwithwitness`, `loadscriptsbymap`,
+  `loadscriptssequentially`, `normalizeentries`) are gone (2026-12-29); what remains is
+  `loadwithwitness` (one primitive), `dependencybatches` (the consolidator), `runtableboot` (the row
+  walker), plus `loadscripts` / `loadframeworklibs` / `loadfrontendprograms` as sequential wrappers used
+  by pipeline `libs`/`programs`. A descriptor may replace the frontend witness keys with a
+  `dependencies` map — rows `{src, provides, requires, entry?}`, exactly one `entry` row; the same
+  consolidator and the same row walker load them. Result
   `{ok, phase, failures, loaded, manifestdrift, appresult, error}`, phases
   `framework | worldmap | frontmodules | rootprogram | invoke | complete`. `manifestdrift` is always `[]`.
   Boot also creates the shell (§ below).
-* **Gates.** `checkschedule` validates the embedded plan before any attach (edges, duplicates against
-  `FRAMEWORKKNOWNEXCEPTIONS`); `checkexistence` verifies each file's `provides` at its load event;
-  `checkvocabulary` and `checkworldmapstate` run at the barrier; `checkrequirements` validates frontend
-  dependency-map rows (`aggregate()`). `checkregistration`, `checkmanifesttypes` and
-  `checkstateregistration` never existed (`docs/FILEMAP.md` §3).
+* **Gates.** `dependencybatches` refuses a plan that cannot be walked (a `provide` that is not an array,
+  a `require` name no file provides, a name provided twice outside `FRAMEWORKKNOWNEXCEPTIONS`, an
+  `after` edge to an unknown file, or a cycle) — no load is attempted on an invalid map;
+  `checkexistence` is the witness test every `loadwithwitness` poll runs; `checkvocabulary` and
+  `checkworldmapstate` run at the barrier; `checkrequirements` validates frontend dependency-map rows.
+  `checkregistration`, `checkmanifesttypes` and `checkstateregistration` never existed
+  (`docs/FILEMAP.md` §3).
 * **Mailbox defaults** `20000 / 100 / 25000 / 5000 / 20000`
   (`expectationtimeout, pollinterval, mailboxwaittimeout, scriptwitnesstimeout, storewaittimeout`), layered
   defaults → legacy global → explicit `options.mailboxconfig`, applied once on the first manifest row.

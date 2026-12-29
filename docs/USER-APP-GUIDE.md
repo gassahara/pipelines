@@ -24,9 +24,10 @@ example is what the code does, and this page was corrected.
 A descriptor either names **global function witnesses** (legacy keys: `rootpipelineinitname`,
 `rootpipelineprobename`, one `testname` per front module — still accepted) or declares a **`dependencies` map**:
 rows of `{src, provides, requires?, entry?}` with exactly one row carrying `entry`, the function the bootloader
-invokes once the map completes. On the map path there are no witness keys: each row's `provides` names are
-verified at its own load event, and rows are loaded in **batches computed from the map** (provide→owner,
-require→owner) — concurrent inside a batch, awaited between batches (`dependencybatches` → `loadscriptsbymap`,
+invokes once the map completes. On the map path there are no witness keys: the map is consolidated into a
+loading table (provide→owner, require→owner) and its rows are walked in order, one awaited `loadwithwitness`
+call per row — files sharing a row download concurrently and the row resolves only when an interval poll finds
+every `provides` name of every file in it on the global object (`dependencybatches` → `runtableboot`,
 `js/bootloader.js`). Blocks, stages and behaviours stay inside those files either way; an inline behaviour
 creates no global at all.
 
