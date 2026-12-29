@@ -1,15 +1,7 @@
 # PIPELINE-AUTHORING
 
-
-> **Path note (2026-12-25).** This document cites a source layout this checkout does not have:
-> `js/factory/blockcompilers*.js`, `js/factory/fnblock.js`, `js/factory/pipeline*.js`, `js/typesystem.js`,
-> `js/evalstack.js`, `js/actors/renderactorprimitives.js`, `js/utils.js`. The code was consolidated into
-> `js/parser.js`, `js/core.js`, `js/factory/design.js`, `js/factory/ascii.js` and `js/actors/*`.
-> Use **`docs/FILEMAP.md`** §2 for the current home of any symbol cited below; §3 lists the names that were
-> never implemented. Actor names are cited as files in the DEV-ACTORS-* documents
-> (`js/actors/actorcore.js`, `executionactor.js`, `worldmapactor.js`, `renderactorhandlerio.js`, …): those
-> files do not exist either — the ten actors are mapped in **`docs/FILEMAP.md` §2b**. Symbol names in this
-> document are trustworthy, paths and line numbers are not.
+Authority: `js/parser.js` (`makeblock`, `makestage`, `appendblock`, `appendstage`, `pipeline`, `compile`, `run`),
+`js/actors/composition.js`, and `docs/BLOCK-CONTRACTS.md`. See `docs/FILEMAP.md` for the full file map.
 ## Block catalogue (type -> purpose)
 
 fn, io, writer, domquery, fnencapsulation, board, modal, makecard, maketext, maketitle,
@@ -34,7 +26,7 @@ testnames).
 
 st = makestage('name', null) for boot stages; makestage('name', {trigger:
 makeblock('id', 'triggerelement' | 'triggertime' | 'triggerwindow' | 'triggerlocation' |
-'triggerviewport', null, {...})}) for event/timer stages. triggerelement sourceid must equal
+'triggerviewport' | 'triggervalue', null, {...})}) for event/timer/value stages. triggerelement sourceid must equal
 an element id emitted by a writer (exact id match). triggertime delay must be a finite number
 > 0; repeat optional. Stage ids must be unique.
 

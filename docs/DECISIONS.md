@@ -1,30 +1,29 @@
 # DECISIONS — the twenty-two choices that shape this system
 
 One entry per decision that a reader cannot recover from the code alone: what was chosen, where it is written, what
-the alternative was, and what the choice costs. Every citation is a line in this tree. No entry is a summary of a
-document; each names the line that decides it.
+the alternative was, and what the choice costs. No entry is a summary of a document; each names the symbol and file
+that decide it.
 
 ---
 
+> **Consolidation note.** Earlier revisions of this document cited pre-consolidation file paths
+> (`js/factory/blockcompilers*.js`, `js/factory/fnblock.js`, `js/factory/pipeline*.js`, `js/typesystem.js`,
+> `js/evalstack.js`, `js/messagetypes.js`, `js/messageregistry.js`, `js/factory/colorutils.js`,
+> `js/factory/stylizerutilities.js`, `js/factory/layoutdirectives.js`, `js/factory/legibilityprofile.js`,
+> `js/factory/motionvocabulary.js`, `js/factory/motionlanguage.js`, `js/factory/reflectiveobject.js`,
+> `js/actors/renderactorprimitives.js`). Those files were consolidated into `js/core.js`, `js/parser.js`,
+> `js/factory/design.js`, `js/factory/ascii.js`, and `js/actors/*` (see **`docs/FILEMAP.md`** §2).
+> Symbol names are authoritative; **`docs/FILEMAP.md`** §3 lists what was removed (`tx`/`canonical`,
+> `REFLECTIVE*`, etc.).
 
-> **Path note (2026-12-25).** This document cites a source layout this checkout does not have:
-> `js/factory/blockcompilers*.js`, `js/factory/fnblock.js`, `js/factory/pipeline*.js`, `js/typesystem.js`,
-> `js/evalstack.js`, `js/actors/renderactorprimitives.js`, `js/utils.js`. The code was consolidated into
-> `js/parser.js`, `js/core.js`, `js/factory/design.js`, `js/factory/ascii.js` and `js/actors/*`.
-> Use **`docs/FILEMAP.md` §2** for the current home of any symbol cited below; **§3** lists what was removed (the
-> whole `tx`/`canonical` subsystem, §21 below) and the names that were never implemented. Actor names are cited as
-> files in the DEV-ACTORS-* documents (`js/actors/actorcore.js`, `executionactor.js`, `worldmapactor.js`,
-> `renderactorhandlerio.js`, …): those files do not exist either — the ten actors are mapped in
-> **`docs/FILEMAP.md` §5**. Symbol names in this document are trustworthy, **paths and line numbers are not, and no
-> document here is an authority over `js/`** (§22 below).
 ## 1. Outputs are projected twice, by two different operations
 
-An element's outputs are mapped onto the environment by `mapoutputs` at the seam (`js/factory/pipelinecompilers.js:403-410`)
-after the carrier is validated (`:390-402`). A compiler that returns a single value does not project anything itself —
-it calls `wrapblockresult`, which turns zero outputs into `{}` (`js/factory/blockcompilers.js:132`), exactly one into
-`{ key: response }` (`:133-137`), and two or more into the response unchanged (`:138`).
+An element's outputs are mapped onto the environment by `mapoutputs` at the seam (`js/parser.js`)
+after the carrier is validated. A compiler that returns a single value does not project anything itself —
+it calls `wrapblockresult`, which turns zero outputs into `{}`, exactly one into
+`{ key: response }`, and two or more into the response unchanged.
 **Alternative** — let each compiler project. **Cost** — two operations that coincide only for one-output blocks, and
-seven compilers that call the adapter against seven that do not (`fn`, `writer`, `loader`, `canonical`, `captureerror`,
+compilers that call the adapter against those that do not (`fn`, `writer`, `loader`, `captureerror`,
 `theory`, `assertion`).
 
 ## 2. A missing declared output fails at the seam, not at the producer
@@ -50,15 +49,15 @@ where it declared `{ value: "string" }`.
 
 ## 5. The manifest is the declaration of the whole framework
 
-`js/bootloader.js:1-1159` is one table of **eleven** rows (`pipelinesmanifest`, `:1`), each with `src`,
-`requires`, `provides`. Loading is driven by it (`bootpipeline` `:1285`, `loadnext`/`loadprogram`), so a file that
+`js/bootloader.js` is one table of **thirteen** rows (`pipelinesmanifest`), each with `src`,
+`requires`, `provides`. Loading is driven by it (`bootpipeline`, `loadnext`/`loadprogram`), so a file that
 exists and is not in the manifest is not part of the system (`js/support.js` is exactly that case), and a manifest
 row whose file is missing is a boot failure rather than a lazy gap. **Cost** — the manifest must be edited by hand
 whenever a file arrives, and every `requires` name must have been `provides`-declared by an *earlier* row
-(`checkrequirements`, `:1216`), which is what makes the load order strictly sequential and keeps `core.js` first.
+(`checkrequirements`), which is what makes the load order strictly sequential and keeps `core.js` first.
 An earlier revision of this section claimed 74 rows, a duplicated `GETLAYOUT` row, three empty-`provides` rows and
-a row-less `js/context.js`; none of that is in the file — the table has 11 rows, no `types` key at all, no empty
-`provides` list, and no `js/context.js` exists (`docs/FILEMAP.md` §3).
+a row-less `js/context.js`; none of that is in the file — the table has 13 rows (after `actors/layoutrules.js` was
+added), no `types` key at all, no empty `provides` list, and no `js/context.js` exists (`docs/FILEMAP.md` §3).
 
 ## 6. Registrations are checked per `(owner, type)` at boot
 
@@ -153,16 +152,15 @@ indistinguishable from success.
 
 ## 19. Declarations are the documentation; a parser is the declaration's enforcement
 
-The type value with its `iface` (`js/messagetypes.js`), the single command table `DOMQUERYCOMMANDS`
-(`js/actors/renderactorprimitives.js:1`), the legibility row type `LEGIBILITYROWTYPE`
-(`js/factory/legibilityprofile.js:143`) and the motion type `MOTIONTYPES` (`js/factory/motionvocabulary.js:98`) are
-written as data and read by both the validators and this documentation; the parsers `MAILPARSE`
-(`js/messagetypes.js:444`), `PARSEMOTIONVALUE` (`js/factory/motionvocabulary.js:175`) and
-`PARSELEGIBILITYPROFILE` (`js/factory/legibilityprofile.js:197`) are the declarations' enforcement, and
-`checkmanifesttypes` (`js/bootloader.js:496`) reports registry-vs-manifest drift instead of letting name strings
-drift silently. **Alternative** — keep contracts in prose and let each sender build its union bag, which produced
-`undeclared fields: OPTIONS`. **Cost** — every new field, command or row must be declared in the table and in the
-documentation that cites it, or a testable defect exists.
+The type value with its `iface` (`js/core.js`), the single command table `DOMQUERYCOMMANDS`
+(`js/actors/renderactors.js`), the legibility row type `legibilityrowtype`
+(`js/core.js`) and the motion grammar (`MOTIONKINDS`, `js/factory/design.js`) are
+written as data and read by both the validators and this documentation; `MAILPARSE` (`js/core.js`),
+`ANIMATIONCOMPILEMOTION` (`js/factory/design.js`) and `parselegibilityprofile` (`js/core.js`) are the
+declarations' enforcement, and `checkvocabulary` (`js/bootloader.js`) checks every `REGISTERACTORMESSAGE`
+binding at boot instead of letting name strings drift silently. **Alternative** — keep contracts in prose and let
+each sender build its union bag, which produced `undeclared fields: OPTIONS`. **Cost** — every new field, command
+or row must be declared in the table and in the documentation that cites it, or a testable defect exists.
 
 ## 20. Markup hygiene belongs to the render actor, not to the body
 

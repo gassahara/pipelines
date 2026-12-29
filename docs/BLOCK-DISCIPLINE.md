@@ -1,15 +1,8 @@
 # BLOCK-DISCIPLINE
 
-
-> **Path note (2026-12-25).** This document cites a source layout this checkout does not have:
-> `js/factory/blockcompilers*.js`, `js/factory/fnblock.js`, `js/factory/pipeline*.js`, `js/typesystem.js`,
-> `js/evalstack.js`, `js/actors/renderactorprimitives.js`, `js/utils.js`. The code was consolidated into
-> `js/parser.js`, `js/core.js`, `js/factory/design.js`, `js/factory/ascii.js` and `js/actors/*`.
-> Use **`docs/FILEMAP.md`** §2 for the current home of any symbol cited below; §3 lists the names that were
-> never implemented. Actor names are cited as files in the DEV-ACTORS-* documents
-> (`js/actors/actorcore.js`, `executionactor.js`, `worldmapactor.js`, `renderactorhandlerio.js`, …): those
-> files do not exist either — the ten actors are mapped in **`docs/FILEMAP.md` §2b**. Symbol names in this
-> document are trustworthy, paths and line numbers are not.
+Authority: `js/parser.js` (block compilers, `makeblock`, `analyzefnblock`, `blockinterface`), `js/core.js`
+(`applyccc`, `callwithstack`), `js/actors/renderactors.js` (`DOMQUERYCOMMANDS`), and `js/actors/composition.js`.
+See `docs/FILEMAP.md` for the full file and symbol index.
 ## makeblock
 
 `makeblock(id, type, behaviour, attrs)`; `attrs` are the block attrs (inputs, outputs,
@@ -40,25 +33,25 @@ inlined in a block.
 ## Block type is not a command
 
 Block types, as registered (union of `createblockcompilerconstants` and the
-`blockinterface`/`objectblock`/`bothblock`/`optimizerblock` calls — full list in `docs/FILEMAP.md` §4):
+`blockinterface`/`objectblock`/`bothblock`/`optimizerblock` calls — full 45-interface list in `docs/FILEMAP.md` §4):
 fn, io, writer, domquery, api, fetch, wait, loader, crypto, executionquery, captureerror, theory,
 assertion, fnencapsulation, triggerelement, triggerwindow, triggerlocation, triggerviewport, triggertime,
 triggervalue, board, modal, makecard, maketext, maketitle, makebutton, makelabel, makeinput, makeselect,
 makeanimation, insertelement, legibilityaudit, layoutrectify, styler, layout, styleoptimize, layoutoptimize,
-writerapply, asciilayout, relayout. The legacy `board`/`card`/`modalpanel`/`modalform` and
-`cardanimation`/`modalanimation`/`animationupdate` kinds were retired 2026-12-25 — compiling one now yields
-`unknown block type`.
-DOMQUERYCOMMANDS keys, all 42 (`js/actors/renderactors.js`): gethtml, getvalue, getstyle, getposition,
+optimizecontrast, optimizeharmony, optimizetextvisibility, writerapply, asciilayout, asciigather, wire, relayout.
+The legacy `board`/`card`/`modalpanel`/`modalform` and `cardanimation`/`modalanimation`/`animationupdate` kinds
+were retired 2026-12-25 — compiling one now yields `unknown block type`.
+DOMQUERYCOMMANDS keys, all 43 (`js/actors/renderactors.js`): gethtml, getvalue, getstyle, getposition,
 getlayout, sethtml, setposition, setstyle, setvalue, setlayout, toggleclass, property, getviewport,
 getscreen, matchmedia, getelements, getelement, checkoverflow, checkspacing, checkoverlap,
 checkscrollability, checkcontrolledoverlay, correctoverflow, correctspacing, correctoverlap,
 correctscrollability, correctcontrolledoverlay, rewritestyleattrs, consolidatestyles,
 boardlayout, palettegenerate, optimizecontrast, optimizeharmony, optimizetextvisibility,
 optimizebuttonvisibility, verifycontrast, verifytextvisibility, verifybuttonvisibility,
-verifyharmony, checkfocusvisibility, boardof, relayout.
+verifyharmony, checkfocusvisibility, boardof, relayout, fitmonitor.
 
 Note the two name collisions: `relayout` is both a command (element re-fit, `js/actors/renderactor.js`)
-and a block type (ASCII sheet replay, `js/actors/composition.js`); `asciilayout` is a block type and has no
+and a block type (ASCII design replay, `js/actors/composition.js`); `asciilayout` is a block type and has no
 command of the same name.
 
 Refusals: `[DOMQUERY] block "<id>" unknown COMMAND: <cmd>`;
@@ -94,6 +87,6 @@ Resolved command properties are validated by the message type before the handler
 For rewritestyleattrs, RULES must resolve to an array of styler rules (empty array allowed)
 and AXES to an array of axis rules; passing the layout rules object as rules fails with
 [MAILACTOR] Message validation failed for RENDERACTOR: KIND at RULES (type REWRITESTYLEATTRS,
-expected array) (mailactor.js:642) and the handler is never reached. Full 40-command table,
+expected array) (`js/actors/mailactor.js`) and the handler is never reached. Full 43-command table,
 contracts, layer separation (framework internals vs consumer accessors) and cookbook examples:
 docs/DOMQUERY-COMMANDS.md.

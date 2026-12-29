@@ -1,18 +1,20 @@
-# WIRE-READER — requirements: the sheet is a character stream (framework task, 2026-12-26)
+# WIRE-READER — requirements: the design is a character stream (framework task, 2026-12-26)
 
-Task: rebuild the wire layer's sheet reading in `js/factory/ascii.js` from a row-unit model
-(one leading glyph per row, consumed to end-of-row) to the character-stream model. The task is defined,
+> Note: the unified specification for the wiring language is [docs/WIRING-LANGUAGE.md](WIRING-LANGUAGE.md).
+
+Task: rebuild the wire layer's design reading in `js/factory/ascii.js` from a line-unit model
+(one leading glyph per line, consumed to end-of-line) to the character-stream model. The task is defined,
 implemented, and closed entirely by framework artifacts; its verification lives in
 `check/wirestream.js` and the existing gates below. Running log: `docs/WIRE-READER-HANDOFF.md`.
 
 ## 1. The ruling
 
-> the sheet is one character string read character by character, giving information about the diagram
+> the design is one character string read character by character, giving information about the diagram
 
-There is no "row to process." Walls, bracketed ids, dimension markers and wire glyphs are ONE class of
+There is no "line to process." Walls, bracketed ids, dimension markers and wire glyphs are ONE class of
 positional observation gathered in a single scan. A directive's content runs to the next STRUCTURAL
-character — the wall the stream is itself reading — not to end-of-row. Ownership of a fact is decided
-at commit, by hull containment (F15), never by which row it began on. Side-by-side boxes are native.
+character — the wall the stream is itself reading — not to end-of-line. Ownership of a fact is decided
+at commit, by hull containment (F15), never by which line it began on. Side-by-side boxes are native.
 
 Defects this ends (each demonstrated on the old reader before the task opened):
 1. a second directive on a row is silently swallowed as face-text of the first (no diagnostic);

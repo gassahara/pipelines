@@ -5,17 +5,15 @@ draw write point; several commands here exist precisely because of what that fil
 
 ## [FRAMEWORK INTERNALS]
 
-Registry: `js/actors/renderactors.js:1-47` — `domquerycmd(CMD, KIND, MSGTYPE, MEMBERS, BLOCKPROPS, IDEXEMPT,
-REQUIREDPROPS)` rows collected into `DOMQUERYCOMMANDS` (`:1`, `:5-47`), with the derived tables
-`DOMQUERYMESSAGEFIELDS` and `DOMQUERYBLOCKPROPS` (`:48-56`). Compiler: `js/parser.js` —
-`compilers[blocktypes.domquery]` (`:6308`) rejects an unknown COMMAND via `DOMQUERYMSGTYPEFOR` (`:6013-6019`) and
-the property-subset check against `DOMQUERYBLOCKPROPS` (`:6336-6345`), then resolves string properties from
-declared inputs or dotted/bracket path accessors (`resolvedid`/`resolvedvalue`/`resolvedrules`/
-`resolvedaxes`/`resolvedthemestyles`/`resolvedoptions`/`resolvedviewport`, `:6375-6432`), projects the outbound
-CANDIDATE by `DOMQUERYMESSAGEFIELDS` (`:6429-6440`) and calls `sendandawait` (`:6442`+), wrapping replies with
-`wrapblockresult` (`:5656`). Validation of the payload against the message type happens before any handler runs
-(`js/actors/mailactor.js:783`, and `:797` for an unknown message type). Handlers live in
-`js/actors/renderactorhandlers.js`, `js/actors/layoutengine.js` and `js/actors/drawing.js`.
+Registry: `js/actors/renderactors.js` — `domquerycmd(CMD, KIND, MSGTYPE, MEMBERS, BLOCKPROPS, IDEXEMPT,
+REQUIREDPROPS)` rows collected into `DOMQUERYCOMMANDS`, with the derived tables `DOMQUERYMESSAGEFIELDS` and
+`DOMQUERYBLOCKPROPERTIES`. Compiler: `js/parser.js` — `compilers[blocktypes.domquery]` rejects an unknown
+COMMAND via `DOMQUERYMSGTYPEFOR` and the property-subset check against `DOMQUERYBLOCKPROPERTIES`, then resolves
+string properties from declared inputs or dotted/bracket path accessors (`resolvedid`/`resolvedvalue`/
+`resolvedrules`/`resolvedaxes`/`resolvedthemestyles`/`resolvedoptions`/`resolvedviewport`), projects the outbound
+CANDIDATE by `DOMQUERYMESSAGEFIELDS` and calls `sendandawait`, wrapping replies with `wrapblockresult`.
+Validation of the payload against the message type happens before any handler runs (`js/actors/mailactor.js`).
+Handlers live in `js/actors/renderactorhandlers.js`, `js/actors/layoutengine.js` and `js/actors/renderactor.js`.
 
 Older revisions of this file cited `js/actors/renderactorprimitives.js`, `js/factory/blockcompilersblocks.js`,
 `js/factory/blockcompilers.js`, `js/typesystem.js` and `js/evalstack.js`. Those paths do not exist in this
@@ -25,14 +23,13 @@ checkout; the symbols now resolve as above, and `VALIDATEDOMQUERYCOMMAND` was ne
 
 Block spec: makeblock(id, 'domquery', null, {command: {COMMAND: '<name>', properties: {...}},
 inputs: [...], outputs: {...}}). Keys: command COMMAND is a DOMQUERYCOMMANDS key; properties
-keys must be lowercase BLOCKPROPS keys (subset check in the domquery compiler, js/parser.js:6336-6345);
+keys must be lowercase BLOCKPROPS keys (subset check in the domquery compiler, `js/parser.js`);
 required properties must be non-empty resolveable strings; string property values resolve from
-declared inputs or dotted/bracket path accessors (js/parser.js:6375-6432); resolved values must satisfy
+declared inputs or dotted/bracket path accessors; resolved values must satisfy
 the message member type (arrays where required); outputs map receives the handler reply: one output wraps
-the whole reply under its key, many outputs expect a keyed reply object (wrapblockresult,
-js/parser.js:5656).
+the whole reply under its key, many outputs expect a keyed reply object (`wrapblockresult`, `js/parser.js`).
 
-## COMMAND TABLE (42 commands, the whole of `DOMQUERYCOMMANDS`)
+## COMMAND TABLE (43 commands, the whole of `DOMQUERYCOMMANDS`)
 
 | command | kind | msgtype | idexempt | blockprops | required | members | notes |
 |---|---|---|---|---|---|---|---|
@@ -52,7 +49,7 @@ js/parser.js:5656).
 | getscreen | getter | GETSCREEN | TRUE | (none) | none | (none) | properties {} |
 | matchmedia | getter | MATCHMEDIA | TRUE | query | none | QUERY | properties query |
 | getelements | getter | GETELEMENTS | false | id tagname limit | none | ID TAGNAME LIMIT | replies with descriptors, not nodes |
-| getelement | getter | GETELEMENT | false | id | none | ID | `RENDERHANDLER_GETELEMENT` answers the live element itself (`renderactorhandlers.js:144-148`), so declare the output as `ref`/`object` and never serialise it into the report |
+| getelement | getter | GETELEMENT | false | id | none | ID | `RENDERHANDLER_GETELEMENT` answers the live element itself (`js/actors/renderactorhandlers.js`), or a board object when `BOARDRECORDS[id]` is set, so declare the output as `ref`/`object` and never serialise it into the report |
 | checkoverflow | getter | CHECKOVERFLOW | false | id options | none | ID OPTIONS | - |
 | checkspacing | getter | CHECKSPACING | false | id options | none | ID OPTIONS | - |
 | checkoverlap | getter | CHECKOVERLAP | false | id options | none | ID OPTIONS | - |
@@ -76,8 +73,9 @@ js/parser.js:5656).
 | verifybuttonvisibility | getter | VERIFYBUTTONVISIBILITY | false | id | none | ID | - |
 | verifyharmony | getter | VERIFYHARMONY | false | id options | none | ID OPTIONS | - |
 | checkfocusvisibility | getter | CHECKFOCUSVISIBILITY | false | id | none | ID | - |
-| boardof | getter | BOARDOF | false | id label | none | ID LABEL | turns an existing element into a **board object**: stamps `role="group"` and the label, records the id, replies `{id, kind:'board', shape:'container', element, html, adopted}` (`RENDERHANDLER_BOARDOF`, `js/actors/renderactorhandlers.js`). This is how the page's own `#approot` enters a composition (`docs/COMPOSITION.md` §2). Afterwards `getelement` on that id replies with the board object instead of a bare node |
+| boardof | getter | BOARDOF | false | id label | id | ID LABEL | turns an existing element into a **board object**: stamps `role="group"` and the label, records the id, replies `{id, kind:'board', shape:'container', element, html, adopted}` (`RENDERHANDLER_BOARDOF`, `js/actors/renderactorhandlers.js`). This is how the page's own `#approot` enters a composition (`docs/COMPOSITION.md` §2). Afterwards `getelement` on that id replies with the board object instead of a bare node |
 | relayout | message | RELAYOUT | false | id options viewport | none | ID OPTIONS VIEWPORT | generic element re-fit (`RENDERHANDLER_RELAYOUT`, `js/actors/renderactor.js`). **Not** the `relayout` block type: `objectblock('relayout', ['id','viewport','reset'], …)` replays stored ASCII sheets |
+| fitmonitor | setter | FITMONITOR | false | id order axis | order | ID ORDER AXIS | registers or updates a dynamic `autofit` / `refit` monitor on `LAYOUTACTOR` (`RENDERHANDLER_FITMONITOR`, `js/actors/renderactor.js`; `docs/AUTOFIT-REFIT.md`) |
 
 Member value types beyond REWRITESTYLEATTRS.RULES are specified by the message type schema
 (`per schema`); this document states names and fails observed so far.
@@ -102,13 +100,14 @@ Member value types beyond REWRITESTYLEATTRS.RULES are specified by the message t
 
 ## REPLY WRAPPING
 
-`wrapblockresult` (`js/parser.js:5656`) maps the reply onto the block's declared outputs: one output receives
+`wrapblockresult` (`js/parser.js`) maps the reply onto the block's declared outputs: one output receives
 the whole reply under its key, many outputs require a keyed reply object. The outbound payload is projected by
-`DOMQUERYMESSAGEFIELDS` (`js/parser.js:6429-6460`) and sent to the actor that owns the message
-(`DOMQUERYACTORFOR(msgtype)`, `:6461`) — commands are spread over **three actors**, not one:
-`RENDERACTOR` (draw/get/set), `STYLERACTOR` (the `OPTIMIZE*`/`VERIFY*`/`CHECKFOCUSVISIBILITY`/`PALETTEGENERATE`
-rows, registered at `js/actors/renderactorhandlers.js:715-725`) and `LAYOUTACTOR` (`RELAYOUT`,
-`js/actors/renderactor.js:597`).
+`DOMQUERYMESSAGEFIELDS` and sent to the actor that owns the message (`DOMQUERYACTORFOR(msgtype)`) — commands are
+spread over **three actors**, not one:
+`RENDERACTOR` (draw/get/set), `STYLERACTOR` (style getters/setters, `OPTIMIZE*`/`VERIFY*`/`CHECKFOCUSVISIBILITY`/
+`PALETTEGENERATE`/`REWRITESTYLEATTRS`/`CONSOLIDATESTYLES`, registered in `js/actors/renderactorhandlers.js` and
+`js/actors/layoutengine.js`) and `LAYOUTACTOR` (position/layout, `CHECK*`/`CORRECT*`, `BOARDLAYOUT`, `FITMONITOR`,
+`RELAYOUT`, registered in `js/actors/layoutengine.js` and `js/actors/renderactor.js`).
 
 Two reply shapes catch people out:
 
@@ -133,7 +132,7 @@ writes the measured numbers back into the page, see `docs/example/pipelines/hell
 
 | name | as a domquery command | as a block type |
 |---|---|---|
-| `relayout` | element re-fit ladder (`renderactor.js:584-597`) | ASCII sheet replay from the stored layout, `reset` clears the store (`parser.js:8755`, `:8802`) |
+| `relayout` | element re-fit ladder (`renderactor.js:584-597`) | ASCII design replay from the stored layout, `reset` clears the store (`parser.js:8755`, `:8802`) |
 | `layout` | — | `bothblock('layout', …)` (`parser.js:8387`) |
 | `getlayout` | measured box of an element | — |
 | `setstyle` | one inline property bag on one element | — |
@@ -144,7 +143,7 @@ writes the measured numbers back into the page, see `docs/example/pipelines/hell
 A `relayout` block and a `relayout` command solve different problems: the block replays what `asciilayout`
 stored, the command re-fits whatever the DOM currently holds. Its redraw walk is rooted at `document.body`
 (`parser.js:8775`) while each order carries the `PARENT` of the layout it came from
-(`js/factory/ascii.js:888-896`), so nesting survives but a sheet with percentage measures also emits a record
+(`js/factory/ascii.js:888-896`), so nesting survives but a design with percentage measures also emits a record
 for the subject itself with `PARENT: null` (`:905-908`) — and `DRAWENSURE` re-homes an element whose parent
 differs (`renderactorhandlers.js:306`).
 

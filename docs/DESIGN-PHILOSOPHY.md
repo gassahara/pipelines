@@ -2,18 +2,8 @@
 
 FRAMEWORK is browser-only ES5 flat-global libraries. No modules, no build step, no regex, no OOP
 state. Functions are plain functions; values are frozen where shared; pipelines carry only declared
-inputs, deps and outputs.
-
-
-> **Path note (2026-12-25).** This document cites a source layout this checkout does not have:
-> `js/factory/blockcompilers*.js`, `js/factory/fnblock.js`, `js/factory/pipeline*.js`, `js/typesystem.js`,
-> `js/evalstack.js`, `js/actors/renderactorprimitives.js`, `js/utils.js`. The code was consolidated into
-> `js/parser.js`, `js/core.js`, `js/factory/design.js`, `js/factory/ascii.js` and `js/actors/*`.
-> Use **`docs/FILEMAP.md`** §2 for the current home of any symbol cited below; §3 lists the names that were
-> never implemented. Actor names are cited as files in the DEV-ACTORS-* documents
-> (`js/actors/actorcore.js`, `executionactor.js`, `worldmapactor.js`, `renderactorhandlerio.js`, …): those
-> files do not exist either — the ten actors are mapped in **`docs/FILEMAP.md` §2b**. Symbol names in this
-> document are trustworthy, paths and line numbers are not.
+inputs, deps and outputs. See `docs/FILEMAP.md` for the current file layout (`js/bootloader.js`,
+`js/core.js`, `js/parser.js`, `js/factory/*`, `js/actors/*`).
 ## Boot ownership and pre-boot exception
 
 `js/bootloader.js` owns the entire boot behind one pre-boot global `bootapplication(config, ondone)`
@@ -42,18 +32,19 @@ Validation and arity messages are exact (`[fnencapsulation] ...`); compiler/call
 
 ## Purity and builtins
 
-fn/writer analysis uses the parser/free-identifier gate plus tokenizer comment skipping; its builtin
-whitelist includes `window`, `document`, `console`, `Math`, `JSON`, `Date`, `RegExp`, `Error`, and
-other listed intrinsics (`js/factory/fnblock.js` around builtins list); `io` blocks are exempt.
+fn/writer analysis (`analyzefnblock` in `js/parser.js`) uses the parser/free-identifier gate plus tokenizer
+comment skipping; its builtin whitelist includes `window`, `document`, `console`, `Math`, `JSON`, `Date`,
+`RegExp`, `Error`, and other listed intrinsics (`js/parser.js`); `io` blocks are exempt.
 DOM/style checks include literal `document.` scan and `containsstyleaccess` comment masking. These
 are standing recorded gaps, not waived compliance.
 
 ## Layout and docs
 
-Trigger blocks: element sourceid/click-input-change-hover-mouseexit; window resize/orientationchange/
-popstate/hashchange; location; viewport deltas; time delay/repeat. Legacy EVENT stages retained in
-Legacy EVENT stages are not a framework feature: `focus`, `blur` and `keydown` are outside the trigger
-vocabulary (`TRIGGERELEMENTEVENTS`, `js/parser.js:7075`), so an application that needs them either polls with a
+Trigger blocks: `triggerelement` (`sourceid`/`source`, `click`/`input`/`change`/`hover`/`mouseexit`),
+`triggerwindow` (`resize`/`orientationchange`/`popstate`/`hashchange`), `triggerlocation`,
+`triggerviewport` (deltas), `triggertime` (`delay`/`repeat`), and `triggervalue` (`variable`/`interval`/`timeout`).
+Legacy EVENT stages: `focus`, `blur` and `keydown` are outside the trigger
+vocabulary (`TRIGGERELEMENTEVENTS`, `js/parser.js`), so an application that needs them either polls with a
 `domquery` getter or keeps a host-level listener outside the pipeline. That gap is recorded here rather than
 papered over, and no application's stage names belong in this document. Docs are replaced in place;
 no appended contradiction; reports use symbols rather than shifting line numbers.

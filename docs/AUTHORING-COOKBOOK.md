@@ -2,24 +2,13 @@
 
 Every example below is built only from symbols that exist in this tree — `pipeline`, `makestage`, `makeblock`, `makepipelineelement`, `makecontract`, `makecaptureerror`, `appendblock`, `appendstage`, `appendpipelineelement`, `run` — and every claim names the file and symbol in `./js/` that makes it true. Paths are relative to the repository root.
 
-There are no classes and no modules. A pipeline is a plain object (`js/factory/pipelinecompilers.js`, `pipeline`), a stage is a plain object (`makestage`), a block is a plain object (`makeblock`).
+There are no classes and no modules. A pipeline is a plain object (`js/parser.js`, `pipeline`), a stage is a plain object (`makestage`), a block is a plain object (`makeblock`).
 
 > **Consumer vs FRAMEWORK Boundary (Read First):**
-> Application authors (**consumers**) interact with FRAMEWORK **exclusively** through the declarative block-compiler constructs (`pipeline`, `makestage`, `makeblock`, `makepipelineelement`, `makecontract`, `makecaptureerror`, `makelib`, `makeprogram`, `append*`, `run`, `compile` — `js/parser.js:3611`, `:3429`, `:3571`, `:3604`, `:49`, `:5673`, `:3421`, `:3425`, `:3670`/`:3728`/`:3738`, `:5506`, `:5521`) plus the host boot entrypoints (`bootapplication` = `boot`, `js/bootloader.js:1554`/`:1602`; `bootpipeline` `:1285`; `bootloadermailboxconfig` `js/parser.js:45`; `STARTWORLDMAPACTOR` `js/actors/runtimeactors.js:155`).
+> Application authors (**consumers**) interact with FRAMEWORK **exclusively** through the declarative block-compiler constructs (`pipeline`, `makestage`, `makeblock`, `makepipelineelement`, `makecontract`, `makecaptureerror`, `makelib`, `makeprogram`, `append*`, `run`, `compile` — `js/parser.js`) plus the host boot entrypoints (`bootapplication` = `boot`, `js/bootloader.js`; `bootpipeline`; `bootloadermailboxconfig`, `js/parser.js`; `STARTWORLDMAPACTOR`, `js/actors/runtimeactors.js`).
 > Consumers **never** call or access FRAMEWORK internals (actors, mailbox tags, `SENDINSTRUCTION`, `EVALSTACK`, registries, or raw DOM primitives). Everything marked **`[FRAMEWORK internal]`** below explains what the runtime does under the hood so you understand why contracts and error messages behave as they do — not APIs for your application to call.
 
 ---
-
-
-> **Path note (2026-12-25).** This document cites a source layout this checkout does not have:
-> `js/factory/blockcompilers*.js`, `js/factory/fnblock.js`, `js/factory/pipeline*.js`, `js/typesystem.js`,
-> `js/evalstack.js`, `js/actors/renderactorprimitives.js`, `js/utils.js`. The code was consolidated into
-> `js/parser.js`, `js/core.js`, `js/factory/design.js`, `js/factory/ascii.js` and `js/actors/*`.
-> Use **`docs/FILEMAP.md`** §2 for the current home of any symbol cited below; §3 lists the names that were
-> never implemented. Actor names are cited as files in the DEV-ACTORS-* documents
-> (`js/actors/actorcore.js`, `executionactor.js`, `worldmapactor.js`, `renderactorhandlerio.js`, …): those
-> files do not exist either — the ten actors are mapped in **`docs/FILEMAP.md` §2b**. Symbol names in this
-> document are trustworthy, paths and line numbers are not.
 ## 0 FROM AN EMPTY PAGE — THE BOOT HANDSHAKE
 
 Booting splits cleanly between what **you (the consumer)** provide on the host side and what **FRAMEWORK** executes internally:
@@ -58,7 +47,7 @@ how many front modules an application splits into belong to the application.
   - Passes root file, init/probe names, frontmodules roster, label and optional lowercase `apiconfig`; `bootapplication` internally runs `bootpipeline`, mailbox layering, front-module witnesses, root program load and invocation with `{autorun, baseenv, frontendbase, strictrefonly, roster}`; the second argument `ondone(result)` receives `{ok, phase, failures, loaded, manifestdrift, appresult, error}`.
 - **Application Program (`[Consumer]`):**
   - Evaluated after boot. Uses only block-compiler builders (`pipeline`, `makestage`, `makeblock`, `appendblock`, `appendstage`, etc.) to construct a pipeline value, then invokes `run(p, options)` and reads the resolved `env` or observes DOM/network effects.
-  - No `appendblock` or `appendstage` call executes anything: both return pure copies (`js/factory/pipelinecompilers.js`).
+  - No `appendblock` or `appendstage` call executes anything: both return pure copies (`js/parser.js`).
 
 ### What FRAMEWORK handles internally
 
@@ -68,7 +57,7 @@ how many front modules an application splits into belong to the application.
   - Runs the four boot gates (`checkexistence`, `checkregistration`, `checkstateregistration`, `checkrequirements`) plus `checkmanifesttypes`, passing `{ok, failures, loaded, manifestdrift}` to your callback (`runpipelineboot`, `:560-601`).
 - **Actor & Orchestration Runtime (`[FRAMEWORK internal]`):**
   - `STARTWORLDMAPACTOR` restores persisted `WORLDMAPACTOR` state.
-  - `run(p, options)` loads any declared `libs`/`programs` on `p` (`loadpipelinedependencies`, `waitforwitness`), walks stages sequentially (`orchestratepipeline`), compiles blocks via `compileblock` (`js/factory/blockcompiler.js`), dispatches execution through `EXECUTIONACTOR` / `RENDERACTOR` / `APIACTOR` / `HYPERVISORACTOR`, stores final `env` on `p.env`, and resolves `run(p)` with that `env` (`js/factory/pipelineorchestration.js`).
+  - `run(p, options)` loads any declared `libs`/`programs` on `p` (`loadpipelinedependencies`, `waitforwitness`), walks stages sequentially (`orchestratepipeline`), compiles blocks via `compileblock` (`js/parser.js`), dispatches execution through `EXECUTIONACTOR` / `RENDERACTOR` / `APIACTOR` / `HYPERVISORACTOR`, stores final `env` on `p.env`, and resolves `run(p)` with that `env` (`js/parser.js`).
 
 ---
 
@@ -91,7 +80,7 @@ run(p).then(function (env) { console.log(env.greeting); });   // "hello Ada"
 ```
 
 - **Consumer builders:**
-  - `pipeline(type, name, options)` creates a pipeline value with `env` initialized to `options.baseenv || {}` (`js/factory/pipelinecompilers.js`).
+  - `pipeline(type, name, options)` creates a pipeline value with `env` initialized to `options.baseenv || {}` (`js/parser.js`).
   - `makestage(id, control)` creates `{ element: 'STAGE', id, control, elements: [], token }`.
   - `makeblock(id, type, behaviour, attrs)` copies `attrs`, stamps `element: 'BLOCK'`, `id`, `type`, `token`, and sets `behaviour` only when non-null/defined.
   - `appendblock` and `appendstage` are pure — always capture the returned copy. Three-argument `appendstage(p, null, stage)` attaches at the pipeline root (a non-root `parentref` attaches inside the stage matching `parentref.token`).
@@ -112,15 +101,15 @@ var compose = makeblock('composeLabel', 'fn', function (inputs) {
 ```
 
 **What you must obey (Consumer):**
-- **Return a plain object, not a scalar or array.** `[FRAMEWORK internal]` `callwithstack` (`js/evalstack.js`) enforces a `resultrule` on `'fn:'` calls requiring `v != null && typeof v === 'object' && !Array.isArray(v)`, throwing `[CCC:TYPEVIOLATION] return value failed type check` before the element seam runs.
-- **Declare `inputs` as an array, `outputs` as a plain object, and `deps` (if used) as an array** (`[FN_CONTRACT]` in `js/factory/blockcompilers.js`, `buildblockproperties`).
-- **No free identifiers, `this`, or DOM/style access.** `[FRAMEWORK internal]` `analyzefnblock` (`js/parser.js:2031`) parses `fn.toString()` via `parsesource` (`js/parser.js:1517`) and rejects any free variable not in `deps`, `inputs`, the builtin list (`:2112`) or `frameworkblockids()` (`:2115-2117`). Because `createblockanalyzers` (`:2148`) scans the raw source text for `document.` and `containsstyleaccess` (`:1740`), never write `document.` or `.style` even inside a comment in an `fn` or `writer` body. Source text is capped at `fnmaxsourcechars` (50000, `js/parser.js:47`, checked at `:2055`). A helper a block needs travels as a declared input — some block produced it — or is written inline in the block's own body; never as a closure over authoring-time variables and never as a call to a function defined outside the block. The same discipline covers trigger `condition` functions, which the gate does not check: write them as literal function expressions whose keys and paths are literals in the body.
-- **Inputs must be defined before the block runs,** else `[BLOCK_INPUT_UNDEFINED]` is thrown unless you set `allowundefinedinputs: true` (`assertdefinedinputs`, `js/factory/fnblock.js`).
+- **Return a plain object, not a scalar or array.** `[FRAMEWORK internal]` `callwithstack` (`js/core.js`) enforces a `resultrule` on `'fn:'` calls requiring `v != null && typeof v === 'object' && !Array.isArray(v)`, throwing `[CCC:TYPEVIOLATION] return value failed type check` before the element seam runs.
+- **Declare `inputs` as an array, `outputs` as a plain object, and `deps` (if used) as an array** (`[FN_CONTRACT]` in `js/parser.js`, `buildblockproperties`).
+- **No free identifiers, `this`, or DOM/style access.** `[FRAMEWORK internal]` `analyzefnblock` (`js/parser.js`) parses `fn.toString()` via `parsesource` and rejects any free variable not in `deps`, `inputs`, the builtin list or `frameworkblockids()`. Because `createblockanalyzers` scans the raw source text for `document.` and `containsstyleaccess`, never write `document.` or `.style` even inside a comment in an `fn` or `writer` body. Source text is capped at `fnmaxsourcechars` (50000, `js/parser.js`). A helper a block needs travels as a declared input — some block produced it — or is written inline in the block's own body; never as a closure over authoring-time variables and never as a call to a function defined outside the block. The same discipline covers trigger `condition` functions, which the gate does not check: write them as literal function expressions whose keys and paths are literals in the body.
+- **Inputs must be defined before the block runs,** else `[BLOCK_INPUT_UNDEFINED]` is thrown unless you set `allowundefinedinputs: true` (`assertdefinedinputs`, `js/parser.js`).
 - **`strictinputs: true` checks `properties.inputs.<key>`, not `inputs.<key>`.** `[FRAMEWORK internal]` `analyzeinputusage` (`js/parser.js:2023`, message at `:2129`) scans for `properties.inputs.<name>` reads; enabling `strictinputs: true` while reading the first parameter `inputs.first` triggers `[FN_INPUT_UNUSED]`.
 - **Type vocabulary** (enforced at Seam B): `'string'`, `'number'`, `'boolean'`, `'object'` (non-null, non-array), `'array'`, `'any'`, and any of these with a trailing `?`.
 - **Framework block registry:** `registerframeworkblock`/`frameworkblockfn`/`frameworkblockids` (`js/core.js`) are
   the gate by which a framework function becomes a name a block body may use; their validation refuses anything not
-  pure, not typed, or carrying deps. Since the `tx`/canonical removal the registry is **empty** — no primitive is
+  pure, not typed, or carrying deps. Since the `tx`/canonical removal (`docs/FILEMAP.md` §3) the registry is **empty** — no primitive is
   blessed, and a body reaches no framework helper except through a block output. `escapehtml` stays
   framework-internal and must not be re-registered (`docs/DECISIONS.md` §21–§22).
 
@@ -147,7 +136,7 @@ var maybeCard = makeblock('maybeCard', 'fn', function (inputs) {
 });
 ```
 
-- `[FRAMEWORK internal]` `MATCHESTYPES(VALUE, SPEC)` (`js/factory/fnblock.js`) reads `SPEC.charAt(SPEC.length - 1) === '?'`, strips `?`, and accepts `undefined` or `null` only when `?` is present.
+- `[FRAMEWORK internal]` `MATCHESTYPES(VALUE, SPEC)` (`js/parser.js`) reads `SPEC.charAt(SPEC.length - 1) === '?'`, strips `?`, and accepts `undefined` or `null` only when `?` is present.
 - `[FRAMEWORK internal]` `mapoutputs` skips an absent key only when `DECLARED !== null && MATCHESTYPES(undefined, DECLARED) === true` (i.e., at Seam B with a `?` type spec); otherwise an absent required key throws `missing required output "<key>" from block result`, and a wrong type throws `[RESPONSE-SHAPE-VIOLATION]`.
 - When an optional key is omitted, it is not bound into `env`, so downstream consumers reading it must set `allowundefinedinputs: true` or produce a default upstream.
 - **Single-output caveat at Seam A:** if a block declares *only one* output key (`outputs: { card: 'object?' }`) and returns `{}`, Seam A wraps `{}` into `{ card: {} }`. Declare a required companion output (like `note: 'string'`) when an output may be omitted.
@@ -162,7 +151,7 @@ block A (outputs: {k: 'string'}) ──► env['k'] ──► block B (inputs: [
 
 - **The `env` is the only data channel.** Blocks communicate solely through `env` keys (`docs/DESIGN-PHILOSOPHY.md` §5). Dotted/bracketed paths (`'user.name'`, `'items[0]'`) in `inputs` are resolved by `[FRAMEWORK internal]` `compilepathaccessor`.
 - **`deps` are host globals, not `env` values.** Any helper declared in `deps: [...]` is resolved from `window`/`globalThis` at execution time (`[buildblockproperties] Missing dependencies...` on miss).
-- **Nested `PIPELINE` elements (`[Consumer]`):** Use `makepipelineelement(id, childstateThunk, { outputs, ... })` and `appendpipelineelement(p, [stageIndex], el)` (`js/factory/pipelinecompilers.js`). `childstateThunk` is a zero-argument function returning a `pipeline(...)`. `[FRAMEWORK internal]` `processpipelineelement` copies parent `env` keys into `childstate.env` where unset, runs the child, and projects declared `outputs` into the parent `env` via Seam B.
+- **Nested `PIPELINE` elements (`[Consumer]`):** Use `makepipelineelement(id, childstateThunk, { outputs, ... })` and `appendpipelineelement(p, [stageIndex], el)` (`js/parser.js`). `childstateThunk` is a zero-argument function returning a `pipeline(...)`. `[FRAMEWORK internal]` `processpipelineelement` copies parent `env` keys into `childstate.env` where unset, runs the child, and projects declared `outputs` into the parent `env` via Seam B.
 
 ```js
 var childEl = makepipelineelement('childFlow', function () {
@@ -201,7 +190,7 @@ run(appendstage(
   - Pass `replace: true` to replace target contents; omit it to append (`APPEND = !merged.replace`).
   - Optionally supply `transformers` on `block.transformers` (or `options.writertransformers`).
   - The first declared output key receives the `{ html, id }` object itself (declare `'object'`, not `'string'`), and `env[target]` is also bound to the element handle.
-- **What FRAMEWORK does (`[FRAMEWORK internal]`, `js/factory/blockcompilersblocks.js`):**
+- **What FRAMEWORK does (`[FRAMEWORK internal]`, `js/parser.js`):**
   1. Injects a hidden sentinel `<span>` carrying the text token `writerproof:<id>` and dispatches `HTML` to `RENDERACTOR`.
   2. Re-queries `#<target>` for the sentinel; if absent, fails with `[WRITER-WRITE-PROOF-FAILED]`.
   3. Awaits `EXPECTELEMENT(target, 5000, 500)` and binds outputs.
@@ -220,11 +209,11 @@ var readHtml = makeblock('readAppHtml', 'domquery', null, {
 ```
 
 - **Consumer rules:**
-  - `COMMAND` must be a valid command in `DOMQUERYCOMMANDS` (`js/actors/renderactorprimitives.js`), and `command.properties` may contain only keys declared for that command (`DOMQUERYBLOCKPROPERTIES`).
+  - `COMMAND` must be a valid command in `DOMQUERYCOMMANDS` (`js/actors/renderactors.js`), and `command.properties` may contain only keys declared for that command (`DOMQUERYBLOCKPROPERTIES`).
   - String values in `value`, `classname`, `rules`, `ruleset`, `overrides`, `axes`, `sources`, `transducers`, `safeprops`, `themestyles`, `options`, `viewport` that contain path characters (`.`, `[`, `]`) or match a declared `inputs` entry are resolved from `env` automatically.
   - `palettegenerate` requires `command.properties.ruleset` to be a function (or path/input resolving to one).
   - With a single declared output, that key receives the whole reply object (or `r.PALETTE` for `palettegenerate`).
-- **What FRAMEWORK does (`[FRAMEWORK internal]`, `js/factory/blockcompilersblocks.js`):**
+- **What FRAMEWORK does (`[FRAMEWORK internal]`, `js/parser.js`):**
   - Validates `COMMAND`, `properties`, and the `RENDERACTOR` message type at compile time (`domquery-command-unknown`, `domquery-block-property`, `domquery-message-contract`).
   - Projects `DOMQUERYMESSAGEFIELDS[cmd]` and calls `sendandawait('RENDERACTOR', ...)` at run time, rejecting actor errors or corrupted env-slice replies.
 
@@ -281,30 +270,30 @@ var place = makeblock('placeGlyph', 'insertelement', null, {
 
 ## 6b OTHER BUILT-IN & EXTENSION BLOCK TYPES
 
-All remaining consumer-facing block types (`js/factory/blockcompiler.js`, `js/factory/blockcompilers*.js`):
+All remaining consumer-facing block types (`js/parser.js`):
 
-- **`api` and `fetch`** (`compilehttpblock`, `js/factory/blockcompilers.js`):
-  - `api` uses `{ route, router?, method, mapping?: { payload, response }, validate? }` against `window.__API_CONFIG__.authUrl` / `routerUrl`; `fetch` uses `{ endpoint, method, mapping?, validate? }` against `window.__API_CONFIG__.apiBase` (`js/utils.js`). `[FRAMEWORK internal]` Dispatches through `APIACTOR` and injects `env.authsessionaccesstoken` as Bearer token.
-- **`io`** (`js/factory/blockcompilersblocks.js`):
+- **`api` and `fetch`** (`compilehttpblock`, `js/parser.js`):
+  - `api` uses `{ route, router?, method, mapping?: { payload, response }, validate? }` against `window.__API_CONFIG__.authUrl` / `routerUrl`; `fetch` uses `{ endpoint, method, mapping?, validate? }` against `window.__API_CONFIG__.apiBase` (`js/core.js`). `[FRAMEWORK internal]` Dispatches through `APIACTOR` and injects `env.authsessionaccesstoken` as Bearer token.
+- **`io`** (`js/parser.js`):
   - `makeblock(id, 'io', function (inputs, e) { ... }, { inputs, outputs })`. Receives only `(inputs, e)` (no `deps` or `properties`).
-- **`crypto`** (`js/factory/blockcompilersblocks.js`):
+- **`crypto`** (`js/parser.js`):
   - `makeblock(id, 'crypto', null, { bytes: 16, outputs: { entropy: 'array' } })` (requires at least one output; default `512` bytes).
-- **`wait`** (`js/factory/blockcompilersblocks.js`):
+- **`wait`** (`js/parser.js`):
   - `makeblock(id, 'wait', null, { ms: 100, outputs: {} })` (`ms` may also be an env path string).
-- **`executionquery`** (`js/factory/blockcompilersblocks.js`):
+- **`executionquery`** (`js/parser.js`):
   - `command: { COMMAND: 'get' | 'tasks' | 'taskstatus' | 'awaittask' | 'canceltask' | 'stoptask', args }` (`[FRAMEWORK internal]` queries `EXECUTIONACTOR`).
-- **`loader`** (`compileloaderblock`, `js/factory/blockcompilers.js`):
+- **`loader`** (`compileloaderblock`, `js/parser.js`):
   - `makeblock(id, 'loader', function (properties, state) { return keepPolling; }, { inputs, interval, timeout, markup })`. `[FRAMEWORK internal]` Shows `LOADINGINDICATOR`, polls in background, hides when predicate returns falsy or `timeout` elapses.
-- **`captureerror`** (`makecaptureerror(wrappedBlock, policyFn)`, `js/factory/blockcompilers.js`):
+- **`captureerror`** (`makecaptureerror(wrappedBlock, policyFn)`, `js/parser.js`):
   - Wraps a block with a policy receiving `{ ERROR, DIAGNOSTIC, ENV, ATTEMPT, TARGETID }` and returning `'retry'`, `'continue'`, or anything else to abort.
   - Every failed attempt writes `msg.DIAGNOSTIC` into the pipeline env as `<blockid>refusal` before the policy decides — a triggervalue monitor watching that name can show a failure region (remember to clear it, or an identical later failure will not re-fire). A `'continue'` resolves the block with an empty result, so the stage's later blocks run with the wrapped block's outputs undefined — guard their inputs. **Only a failure that happens while the block runs is reachable this way**: a block that will not *compile* (a bad argument type, an output the author forgot to declare) aborts the stage, and no policy sees it. Authoring errors belong to the compile gate, value errors to `captureerror`. The diagnostic can be circular (a debug trace may reference the env): compare a flat signature of its fields, never a serialization of the whole object.
-- **`assertion`** (`js/factory/blockcompilersblocks.js` + `makecontract` in `js/factory/contract.js`):
+- **`assertion`** (`js/parser.js` + `makecontract`):
   - `makeblock(id, 'assertion', null, { assertions: makecontract([{ desc, input, test, fields }]), mode?, outputs: { assert_ok: 'boolean', assert_table: 'array' } })`. Supported `fields`: `'receivedtype'`, `'isnull'`, `'isundef'`, `'isarray'`, `'length'`, `'value'`, `'path'`. Fails with `[CONTRACT_FAIL:<desc>]` unless `mode: 'data'`.
 - **`makeanimation`** (`js/actors/composition.js`):
   - `command.properties` declares `objectname` (in `outputs`), `graphic` (exactly one element), `motion` (framework grammar), optional `id`, `condition: { inputs, fn }`, `interval` ≥16, `timeout`, `dwell`, `autostart`. Outputs the envelope plus `<name>start`, `<name>update`, `<name>motionids`. The old `cardanimation`/`modalanimation`/`animationupdate` kinds and their `startname`/`status`/`completion` contract are retired — `<name>update` replaces `animationupdate`.
-- **`legibilityaudit`** (`js/factory/blockcompilerslegibility.js`):
+- **`legibilityaudit`** (`js/parser.js`):
   - `command.properties` takes one of `id:`, `value:`, `fn:`, plus `options: { profile: 'aa' | 'aaa' | 'compound' }` and `correct`. Outputs `auditid`, `auditobject`, `auditreport`.
-- **`layoutrectify`** (`js/factory/blockcompilerslayout.js`):
+- **`layoutrectify`** (`js/parser.js`):
   - `command.properties` takes one of `id:` or `value:`, plus `rules`. Outputs `rectifiedid`, `rectifiedobject`, `rectifiedcontext`, `rectifiedrelations`, `rectifiedreport`.
   - The `rules` object is validated by `layoutrules` (`js/actors/layoutengine.js`, used from `js/actors/drawing.js:310`); every field is optional and omitted fields take `LAYOUTRULEDEFAULTS`:
     - `minwidth`, `minheight`, `maxwidth`, `maxheight`, `gap`: non-negative numbers (defaults `0, 0, Infinity, Infinity, 0`); `minwidth <= maxwidth`, `minheight <= maxheight`.
@@ -316,7 +305,7 @@ All remaining consumer-facing block types (`js/factory/blockcompiler.js`, `js/fa
     - `obligations`: array of `{ relation, target, gap? }` where `relation` is one of `left-of`, `right-of`, `above`, `below`, `next-to`, `behind`, `front-of`; `target` is a rect object or an id string resolved from `others`/census; `gap` is a non-negative number. A missing or unknown `relation` is `OBLIGATION_INVALID`.
   - For a single subject box, put size minimums and the overlap ban at the top level (`{ minwidth: number, gap: number, overlap: 'ban' }`); `obligations` express relations between two rects only, never a size minimum.
   - The same schema is published as JS data by `blockvocabulary('layoutrectify')` / `blockvocabulary('layoutrules')` (see §6c) so a consumer can read the valid vocabulary instead of hardcoding it.
-- **`asciilayout`** (`js/factory/blockcompilersascii.js`):
+- **`asciilayout`** (`js/parser.js`):
   - `command.properties` takes `design` and one of `objects:` or `id:`, plus optional `bounds`, `cells`, `relations`. Outputs `asciifield`, `asciiobjects`, `asciitokens`, `asciicontainers`, `asciirelations`, `asciimeasured`.
 
 ---
@@ -519,7 +508,7 @@ Common fields: `KIND`, `TYPE`, `TIMESTAMP`.
 - `triggervalue`: adds `VARIABLE`, `VALUE` (the sampled value from the pipeline's env slot)
 
 **What FRAMEWORK owns (`[FRAMEWORK internal]`):**
-- `js/factory/blockcompilerstriggers.js` compiles trigger blocks purely into frozen `TRIGGER` specs.
+- `js/parser.js` compiles trigger blocks purely into `TRIGGER` specs.
 - `RENDERACTOR` / `EVENTACTOR` (trigger listening and watches live in `js/actors/renderactors.js`: `ENSUREEVENTOBSERVER` `:386`, element registration `:498-542`, window/location/viewport listeners `:353-371`, watches `:601-710`; the DOM verbs are in `js/actors/renderactorhandlers.js`) owns all `document`, `window`, element, and `setTimeout` listeners, keyed by `PIPELINEID + '\u0000' + STAGEID + '\u0000' + BLOCKID` (re-registering replaces the prior record; one-shot `triggertime` timers auto-remove after firing; `RENDERACTOR` also exposes `UNREGISTERTRIGGER` at the actor/host level for explicit cancellation).
 - Every fire sends `EVENTTRIGGERED` to `HYPERVISORACTOR` (`js/actors/drawing.js`), which runs the stage on a shallow copy of the **pipeline's env slot** (`ISOLATEDENV`, read at fire time) with `triggerevent` attached — the trigger record holds no env copy, so the fired stage sees prior pipeline writes; the walk's own writes are published back to the pipeline slot when it settles.
 - `triggervalue` monitors are owned by `EVENTACTOR` (`js/actors/renderactors.js` `REGISTERVARIABLEMONITOR`): the record is armed only when the trigger registers (no boot timer), each tick is a `setTimeout` task that reads the world snapshot `WORLDMAPACTOR` pushes to registered observers (requested once by `OBSERVE` message at first registration) and evaluates `condition` against the pipeline's env slot, and `timeout` cancels the monitor.
@@ -541,7 +530,7 @@ Common fields: `KIND`, `TYPE`, `TIMESTAMP`.
 
 ## 8 THE ENV, AND WHAT A BLOCK MAY READ
 
-`[FRAMEWORK internal]` `buildblockproperties` (`js/factory/blockcompilers.js`) builds what your behaviour receives:
+`[FRAMEWORK internal]` `buildblockproperties` (`js/parser.js`) builds what your behaviour receives:
 
 - **`inputs`** — each name in `block.inputs`, resolved from `env` via `compilepathaccessor(name)(env)`.
 - **`deps`** — each name in `block.deps`, resolved from `window`/`globalThis` (missing global throws `[buildblockproperties] Missing dependencies for block "<id>": <names>`).
@@ -560,34 +549,33 @@ Invocation signatures by block type:
 ## 9 FAILURE MODES AND WHAT THEY LOOK LIKE
 
 **Structure**
-- `[compileblock] Unknown block type: <type>` (`js/factory/blockcompiler.js`)
-- `[appendblock] first argument must be a stage value` / `[appendblock] second argument must be a block value` (`js/factory/pipelinecompilers.js`)
-- `[appendstage] expects 2 or 3 arguments, received <n>` (`js/factory/pipelinecompilers.js`)
-- `[orchestratestage] unexpected element type: <element>` (`js/factory/pipelineorchestration.js`)
+- `[compileblock] unknown block type "<type>" in block "<id>" — known types: <list>` (`js/parser.js`)
+- `[appendblock] first argument must be a stage value` / `[appendblock] second argument must be a block value` (`js/parser.js`)
+- `[appendstage] expects 2 or 3 arguments, received <n>` (`js/parser.js`)
+- `[orchestratestage] unexpected element type: <element>` (`js/parser.js`)
 
 **Block contracts & execution**
-- `[BLOCK_INPUT_UNDEFINED] block "<id>" has undefined inputs: <names>` (`js/factory/fnblock.js`)
-- `[FN_CONTRACT] block "<id>" must declare "inputs" as an array of strings` / `"outputs" as an object` / `"deps" as an array of strings` (`js/factory/blockcompilers.js`)
-- `[FN_PURITY_VIOLATION] block "<id>" has undeclared free identifiers: <names>` (`js/factory/blockcompilers.js`)
-- `[FN_ANALYSIS_FAILED] block "<id>" analysis could not complete (<kind>): ...` (`js/factory/blockcompilers.js`)
-- `[KLEISLI VIOLATION] fn block accesses DOM directly` / `[REVIVABILITY]` (`js/factory/fnblock.js`)
-- `[CCC:TYPEVIOLATION] return value failed type check` (`js/evalstack.js`) — `fn` returned a non-object
-- `[buildblockproperties] Missing dependencies for block "<id>": <names>` (`js/factory/blockcompilers.js`)
+- `[BLOCK_INPUT_UNDEFINED] block "<id>" has undefined inputs: <names>` (`js/parser.js`)
+- `[FN_CONTRACT] block "<id>" must declare "inputs" as an array of strings` / `"outputs" as an object` / `"deps" as an array of strings` (`js/parser.js`)
+- `[FN_PURITY_VIOLATION] block "<id>" has undeclared free identifiers: <names>` (`js/parser.js`)
+- `[FN_ANALYSIS_FAILED] block "<id>" analysis could not complete (<kind>): ...` (`js/parser.js`)
+- `[KLEISLI VIOLATION] fn block accesses DOM directly` / `[REVIVABILITY]` (`js/parser.js`)
+- `[CCC:TYPEVIOLATION] return value failed type check` (`js/core.js`) — `fn` returned a non-object
+- `[buildblockproperties] Missing dependencies for block "<id>": <names>` (`js/parser.js`)
 
 **Results**
-- `missing required output "<key>" from block result` (Seam B, `js/factory/fnblock.js`)
-- `[RESPONSE-SHAPE-VIOLATION] output "<key>" expected <spec>, observed <kind>` (`js/factory/fnblock.js`)
-- `block "<id>" declared outputs [<keys>] but returned <kind>` (`KIND: 'output-carrier-not-object'`, `js/factory/pipelinecompilers.js`)
+- `missing required output "<key>" from block result` (Seam B, `js/parser.js`)
+- `[RESPONSE-SHAPE-VIOLATION] output "<key>" expected <spec>, observed <kind>` (`js/parser.js`)
+- `block "<id>" declared outputs [<keys>] but returned <kind>` (`KIND: 'output-carrier-not-object'`, `js/parser.js`)
 
 **Render-actor / domain blocks**
-- `[DOMQUERY] requires COMMAND`, `[DOMQUERY] block "<id>" unknown COMMAND: <cmd>`, `[DOMQUERY] block "<id>" command "<cmd>" rejects property "<prop>"...`, `[DOMQUERY] <cmd> failed for id "<id>": <error>` (`js/factory/blockcompilersblocks.js`), and `DOMQUERY: block "<id>" <error>` (`js/typesystem.js`)
-- `[WRITER] Block "<id>" returned invalid result`, `[WRITER-WRITE-PROOF-FAILED] writer "<id>" reported success but the sentinel was not found in #<target>` (`js/factory/blockcompilersblocks.js`)
-- `[BOARD] block "<id>" must declare objectname as a non-empty string`, `[BOARD] block "<id>" declares objectname "<name>" but its outputs do not`, `[BOARD] objectname "<name>" already bound in this pipeline` (`js/factory/parser.js`)
-- `[CONTRACT_FAIL:<desc>]` (`js/factory/blockcompilersblocks.js`)
+- `[DOMQUERY] requires COMMAND`, `[DOMQUERY] block "<id>" unknown COMMAND: <cmd>`, `[DOMQUERY] block "<id>" command "<cmd>" rejects property "<prop>"...`, `[DOMQUERY] <cmd> failed for id "<id>": <error>` (`js/parser.js`)
+- `[WRITER] Block "<id>" returned invalid result`, `[WRITER-WRITE-PROOF-FAILED] writer "<id>" reported success but the proof was not found in #<target>` (`js/parser.js`)
+- `[CONTRACT_FAIL:<desc>]` (`js/parser.js`)
 
 **Stages & triggers**
-- `[registereventstage] EVENT stage missing sourceid/event`, `[registereventstage] EVENT stage control.trigger must be a block value`, `[registereventstage] trigger block <id> produced no trigger`, `[registereventstage] Registration failed for <stageid>: <error>` (`js/factory/pipelineorchestration.js`)
-- `[trigger:<kind>] ...` (`js/factory/blockcompilerstriggers.js`)
+- `[registereventstage] EVENT stage missing sourceid/event`, `[registereventstage] EVENT stage control.trigger must be a block value`, `[registereventstage] trigger block <id> produced no trigger`, `[registereventstage] Registration failed for <stageid>: <error>` (`js/parser.js`)
+- `[trigger:<kind>] ...` (`js/parser.js`)
 
 Errors raised while a block runs carry a `diagnostic` with `BLOCKID`/`ELEMENTID`, `KIND`, `PIPELINEID`, and `STAGEPATH`, which a `RECOVERY` stage reads as `state.error.KIND` and `state.error.MESSAGE`.
 

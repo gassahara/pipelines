@@ -1,4 +1,4 @@
-var WIRESHEET = [
+var WIREDESIGN = [
     '+-------<420px>------------------------------------+',
     '|{260px}[loginform]                                |',
     "|  +----------------+                              |",
@@ -67,7 +67,7 @@ function wireprogram(options) {
 
     var compile = makestage('compile', { command: 'BOOT' });
     compile = appendblock(compile, makeblock('wirebuild', 'wire', null, {
-        diagram: WIRESHEET, objectname: 'wires',
+        diagram: WIREDESIGN, objectname: 'wires',
         inputs: [], outputs: { wires: 'object' }
     }));
     p = appendstage(p, null, compile);

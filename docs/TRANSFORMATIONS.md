@@ -1,28 +1,23 @@
 # TRANSFORMATIONS
 
-
-> **Path note (2026-12-25).** This document cites a source layout this checkout does not have:
-> `js/factory/blockcompilers*.js`, `js/factory/fnblock.js`, `js/factory/pipeline*.js`, `js/typesystem.js`,
-> `js/evalstack.js`, `js/actors/renderactorprimitives.js`, `js/utils.js`. The code was consolidated into
-> `js/parser.js`, `js/core.js`, `js/factory/design.js`, `js/factory/ascii.js` and `js/actors/*`.
-> Use **`docs/FILEMAP.md`** §2 for the current home of any symbol cited below; §3 lists the names that were
-> never implemented. Actor names are cited as files in the DEV-ACTORS-* documents
-> (`js/actors/actorcore.js`, `executionactor.js`, `worldmapactor.js`, `renderactorhandlerio.js`, …): those
-> files do not exist either — the ten actors are mapped in **`docs/FILEMAP.md` §2b**. Symbol names in this
-> document are trustworthy, paths and line numbers are not.
+Authority: `js/core.js` (`wtbuildset`, `iswritertransformerset`, `makewritertransformerset`, `applywritertransformers`,
+`writertransformerblock`, `wtrule*`), `js/parser.js` (`writer` compiler), and `js/actors/renderactorhandlers.js`
+(`HTML` and `WRITERDETACH` handlers).
 ## Writer transformer set shape
 
-A transformer set is {element: 'WRITER_TRANSFORMER_SET', order: [rule names],
-rules: {name: {name, scope: 'root'|'tree', match(node, ctx), transform(node, ctx), path?}}}.
-Validation refusals: `[writertransformers] rule entry must be an object`,
+A transformer set is `{element: 'writertransformerset', order: [rule names],
+rules: {name: {name, scope: 'root'|'tree', match(node, ctx), transform(node, ctx), path?}}}`.
+Validation refusals (`js/core.js`): `[writertransformers] rule entry must be an object`,
 `rule.name must be a non-empty string`,
-`rule "<n>" scope must be "root" or "tree"`, `must supply a match function`,
-`must supply a transform function`.
+`rule "<n>" scope must be "root" or "tree"`, `rule "<n>" must supply a match function`,
+`rule "<n>" must supply a transform function`.
 
 ## Registry operations
 
-make / replace / wrap / add / remove / merge / get / set / update / reset. The default set
-contains rules named enclosingdiv, nestedlist, innerdivs.
+`makewritertransformerset` / `replacewritertransformer` / `wrapwritertransformer` / `addwritertransformer` /
+`removewritertransformer` / `mergewritertransformers` / `getwritertransformerset` / `setwritertransformerset` /
+`updatewritertransformerset` (`js/core.js`). The default set contains rules named `enclosingdiv`, `nestedlist`,
+`innerdivs` (`wtruleenclosingdiv`, `wtrulenestedlist`, `wtruleinnerdivs`).
 
 ## Application
 

@@ -1,5 +1,8 @@
 # ASCII-LAYOUT
 
+> **Unified language:** `asciilayout` uses the structural layout subset of the one wiring/design
+> language specified in [docs/WIRING-LANGUAGE.md](WIRING-LANGUAGE.md).
+
 ## asciilayout block properties
 
 Exactly one of `objects` (array) or `id` (string element id whose live children are censused);
@@ -16,7 +19,7 @@ never leaves the consumer to translate rects into style).
 - **The outermost frame is 100% of the object passed.** Cell counts are relative sizing: a box of
   3 cells in a frame of 18 reads as ~25% wide. When `bounds` is absent the frame is the subject's own
   measured box, never a default viewport.
-- **The passed object is not resized.** A sheet organises the object's contents; the outer frame is
+- **The passed object is not resized.** A design organises the object's contents; the outer frame is
   not drawn unless it states a dimension of its own.
 - **Dimensions are written as tokens in a wall:**
   - `<400px>` / `<50%>` — horizontal, the width of the object whose wall it is in;
@@ -26,7 +29,7 @@ never leaves the consumer to translate rects into style).
 - **A dimension belongs to the narrowest wall it is written in, and to the object that hangs below
   it** (a width) or to its right (a height). A divider between two bands measures the band
   underneath, never the one it closes; the outer frame claims a dimension only when no box hangs
-  below it. This is why a region's wall row is written on its own line rather than shared.
+  below it. This is why a region's wall line is written on its own line rather than shared.
 - **Spatial awareness yields relations**, not cells: `next`/`prev` (left-of/right-of), `above`/`below`,
   the counted gap between the walls, alignment peers, equal widths, and each object's fraction of the
   frame. Siblings are objects inside the same enclosing wall; the frame interior counts as the frame.
@@ -50,7 +53,8 @@ SPAN.
 The design string must contain real newline characters. Labels are `[#id]`, `[id]` or a bare
 alnum word; each label must match a censused element id. Walls use ASCIIWALLFAMILIES glyphs
 and every label must lie inside a 4-connected wall-enclosed region for CONTAINED placement.
-Refusals: `[ASCII] DESIGN_EMPTY: the design is empty`,
+Literal `design` strings (not chain references) are validated at compile time in
+`compileasciilayoutblock` (`js/parser.js`). Refusals: `[ASCII] DESIGN_EMPTY: the design is empty`,
 `[ASCII] DESIGN_FRAMELESS: the design carries no wall character`,
 `[ASCII] BOUNDS_INVALID`, `[ASCII] RULES_INVALID`,
 `[ASCII] subject absent: declare one of objects: or id:`,

@@ -24,33 +24,48 @@ function hellostyle(p) {
         var edge = '#ccd6e6';
         var accent = '#1d4ed8';
         var rules = [
-            { id: 'approot', axis: 'self', style: { color: ink, backgroundColor: canvas, fontSize: String(mid) + 'px', lineHeight: String(lead), fontFamily: 'system-ui, -apple-system, sans-serif', padding: String(pad) + 'px' } },
-            { id: 'scaffold', axis: 'descendant', style: { color: ink, maxWidth: band === 'narrow' ? 'none' : '720px', margin: '0 auto' } },
-            { id: 'head', axis: 'descendant', style: { color: ink, margin: '0 0 ' + String(gap) + 'px' } },
-            { id: 'card', axis: 'descendant', style: { color: ink, backgroundColor: surface, border: '1px solid ' + edge, borderRadius: '10px', padding: String(pad) + 'px' } },
-            { id: 'again', axis: 'descendant', style: { color: surface, backgroundColor: accent, border: '1px solid ' + accent, borderRadius: '8px', padding: '10px 16px', minHeight: '44px', cursor: 'pointer' } },
-            { tag: 'h1', axis: 'descendant', style: { color: ink, fontSize: String(base + 4) + 'px', lineHeight: String(lead), margin: '0 0 4px' } },
-            { tag: 'h2', axis: 'descendant', style: { color: ink, fontSize: String(base) + 'px', lineHeight: String(lead), margin: '0 0 8px' } },
-            { tag: 'p', axis: 'descendant', style: { color: ink, margin: '0 0 ' + String(gap) + 'px' } },
-            { tag: 'dl', axis: 'descendant', style: { color: ink, margin: '0 0 8px' } },
+            { id: 'approot', axis: 'self', style: { color: ink, backgroundColor: canvas, fontSize: String(mid) + 'px', lineHeight: String(lead), fontFamily: 'system-ui, -apple-system, sans-serif' } },
+            { id: 'scaffold', axis: 'descendant', style: { color: ink } },
+            { id: 'head', axis: 'descendant', style: { color: ink } },
+            { id: 'card', axis: 'descendant', style: { color: ink, backgroundColor: surface, border: '1px solid ' + edge, borderRadius: '10px' } },
+            { id: 'again', axis: 'descendant', style: { color: surface, backgroundColor: accent, border: '1px solid ' + accent, borderRadius: '8px', cursor: 'pointer' } },
+            { tag: 'h1', axis: 'descendant', style: { color: ink, fontSize: String(base + 4) + 'px', lineHeight: String(lead) } },
+            { tag: 'h2', axis: 'descendant', style: { color: ink, fontSize: String(base) + 'px', lineHeight: String(lead) } },
+            { tag: 'p', axis: 'descendant', style: { color: ink } },
+            { tag: 'dl', axis: 'descendant', style: { color: ink } },
             { tag: 'dt', axis: 'descendant', style: { color: muted, fontSize: String(small) + 'px', lineHeight: String(lead) } },
-            { tag: 'dd', axis: 'descendant', style: { color: ink, fontSize: String(mid) + 'px', lineHeight: String(lead), margin: '0 0 6px' } },
+            { tag: 'dd', axis: 'descendant', style: { color: ink, fontSize: String(mid) + 'px', lineHeight: String(lead) } },
             { tag: 'small', axis: 'descendant', style: { color: muted, fontSize: String(small) + 'px', lineHeight: String(lead) } },
-            { tag: 'label', axis: 'descendant', style: { color: muted, fontSize: String(small) + 'px', marginRight: '8px' } },
-            { tag: 'input', axis: 'descendant', style: { color: ink, backgroundColor: surface, border: '1px solid ' + edge, borderRadius: '8px', padding: '10px 12px', minHeight: '44px', fontSize: String(mid) + 'px' } }
+            { tag: 'label', axis: 'descendant', style: { color: muted, fontSize: String(small) + 'px' } },
+            { tag: 'input', axis: 'descendant', style: { color: ink, backgroundColor: surface, border: '1px solid ' + edge, borderRadius: '8px', fontSize: String(mid) + 'px' } }
         ];
-        var axes = [
-            { name: 'fieldstack', path: [{ op: 'self', id: 'card' }, { op: 'descendant', tag: 'dd' }], transforms: [{ kind: 'style', style: { marginLeft: '0' } }], enabled: true }
+        var layoutrules = [
+            { id: 'approot', props: { padding: String(pad) + 'px' } },
+            { id: 'scaffold', props: { maxWidth: band === 'narrow' ? 'none' : '720px', margin: '0 auto' } },
+            { id: 'head', props: { margin: '0 0 ' + String(gap) + 'px' } },
+            { id: 'card', props: { padding: String(pad) + 'px' } },
+            { id: 'again', props: { padding: '10px 16px', minHeight: '44px' } },
+            { tag: 'h1', props: { margin: '0 0 4px' } },
+            { tag: 'h2', props: { margin: '0 0 8px' } },
+            { tag: 'p', props: { margin: '0 0 ' + String(gap) + 'px' } },
+            { tag: 'dl', props: { margin: '0 0 8px' } },
+            { tag: 'dd', props: { margin: '0 0 6px', marginLeft: '0' } },
+            { tag: 'label', props: { marginRight: '8px' } },
+            { tag: 'input', props: { padding: '10px 12px', minHeight: '44px' } }
         ];
-        return { lookRules: rules, lookAxes: axes, lookBand: band, lookBase: mid };
+        return { lookRules: rules, lookLayoutRules: layoutrules, lookBand: band, lookBase: mid };
     }, {
         inputs: ['lookview'],
-        outputs: { lookRules: 'array', lookAxes: 'array', lookBand: 'string', lookBase: 'number' },
+        outputs: { lookRules: 'array', lookLayoutRules: 'array', lookBand: 'string', lookBase: 'number' },
         allowundefinedinputs: true
     }));
+    look = appendblock(look, makeblock('looklayout', 'layout', null, {
+        dom: ['approot'], rules: 'lookLayoutRules',
+        inputs: ['lookLayoutRules'], outputs: { looklayout: 'object' }, allowundefinedinputs: true
+    }));
     look = appendblock(look, makeblock('lookapply', 'styler', null, {
-        dom: ['approot'], rules: 'lookRules', axes: 'lookAxes',
-        inputs: ['lookRules', 'lookAxes'], outputs: { lookapply: 'object' }, allowundefinedinputs: true
+        dom: ['approot'], rules: 'lookRules',
+        inputs: ['lookRules'], outputs: { lookapply: 'object' }, allowundefinedinputs: true
     }));
     look = appendblock(look, makeblock('lookcontrast', 'domquery', null, {
         command: { COMMAND: 'verifycontrast', properties: { id: 'approot' } },

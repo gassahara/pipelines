@@ -1502,6 +1502,9 @@ function matchentry(EL, entry) {
 
 function applystyle(EL, style) {
     Object.keys(style).forEach(function(prop) {
+        if (typeof stylerisappearanceprop === 'function' && stylerisappearanceprop(prop) !== true) {
+            throw new Error('[STYLER] property "' + prop + '" is not an allowed appearance property (no layout, positioning, margin, padding, or dimensions in styler)');
+        }
         EL.style[prop] = style[prop];
     });
     if (typeof STYLETABLERECORD === 'function') STYLETABLERECORD(EL, style);

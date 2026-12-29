@@ -339,7 +339,7 @@ function asciidiags() {
     THROWIFANY: function () {
       if (FOUND.length === 0) return;
       var ERR = new Error('[ASCII] language defects: ' + FOUND.map(function (D) {
-        return D.CODE + ' at row ' + D.ROW + ' col ' + D.COL + (D.ID === '' ? '' : ' [' + D.ID + ']') + ' - ' + D.MESSAGE;
+        return D.CODE + ' at line ' + (D.ROW + 1) + ' character ' + (D.COL + 1) + (D.ID === '' ? '' : ' [' + D.ID + ']') + ' - ' + D.MESSAGE;
       }).join(' ; '));
       ERR.diagnostic = { KIND: 'ascii-language', CODE: 'LANGUAGE_DEFECTS', DIAGNOSTICS: FOUND };
       throw ERR;
@@ -361,8 +361,8 @@ function asciiframecheck(GRID, KINDS, FRAME, DIAG) {
     if (asciikindof(GRID, KINDS, FRAME.BOTTOM, C) !== 'wall' && BOTTOMBREAK === -1) BOTTOMBREAK = C;
     C = C + 1;
   }
-  if (TOPBREAK !== -1) DIAG.ADD('WALL_BROKEN', 'the top wall stops being continuous at column ' + TOPBREAK, FRAME.TOP, TOPBREAK);
-  if (BOTTOMBREAK !== -1) DIAG.ADD('WALL_BROKEN', 'the bottom wall stops being continuous at column ' + BOTTOMBREAK, FRAME.BOTTOM, BOTTOMBREAK);
+  if (TOPBREAK !== -1) DIAG.ADD('WALL_BROKEN', 'the top wall stops being continuous at character ' + (TOPBREAK + 1), FRAME.TOP, TOPBREAK);
+  if (BOTTOMBREAK !== -1) DIAG.ADD('WALL_BROKEN', 'the bottom wall stops being continuous at character ' + (BOTTOMBREAK + 1), FRAME.BOTTOM, BOTTOMBREAK);
   var R = FRAME.TOP + 1;
   while (R < FRAME.BOTTOM) {
     if (asciiswallrow(GRID.ROWS[R], FRAME)) {
@@ -381,7 +381,7 @@ function asciiframecheck(GRID, KINDS, FRAME, DIAG) {
         }
       }
     } else if (asciikindof(GRID, KINDS, R, FRAME.LEFT) !== 'wall' || asciikindof(GRID, KINDS, R, FRAME.RIGHT) !== 'wall') {
-      DIAG.ADD('BOX_UNCLOSED_SIDE', 'row ' + R + ' has no wall on both sides of the frame', R, asciikindof(GRID, KINDS, R, FRAME.LEFT) !== 'wall' ? FRAME.LEFT : FRAME.RIGHT);
+      DIAG.ADD('BOX_UNCLOSED_SIDE', 'line ' + (R + 1) + ' has no wall on both sides of the frame', R, asciikindof(GRID, KINDS, R, FRAME.LEFT) !== 'wall' ? FRAME.LEFT : FRAME.RIGHT);
     }
     R = R + 1;
   }
@@ -562,7 +562,7 @@ function asciicommitreadings(THEORY, MEASURES) {
     }
   });
   MEASURES.forEach(function (M, MI) {
-    if (SEEN[MI] !== true) throw asciifail('THEORY_INCOMPLETE', 'measure at row ' + M.ROW + ' col ' + M.COL + ' has no reading');
+    if (SEEN[MI] !== true) throw asciifail('THEORY_INCOMPLETE', 'measure at line ' + (M.ROW + 1) + ' character ' + (M.COL + 1) + ' has no reading');
   });
   return { SUBJECTS: SUBJECTS, OWNED: OWNED };
 }
@@ -1534,7 +1534,7 @@ function asciiwireparseargs(GLYPH, ARGS, ROW, DIAG) {
     }
     var ELEMENT = asciiwirelower(asciiwiretrim(ARGS.slice(0, MARK)));
     if (ASCIIWIREELEMENTS.indexOf(ELEMENT) === -1) {
-      DIAG.ADD('WIRE_STAMP', 'unknown stamped element "' + ELEMENT + '": the sheet draws '
+      DIAG.ADD('WIRE_STAMP', 'unknown stamped element "' + ELEMENT + '": the design draws '
         + ASCIIWIREELEMENTS.join(', '), ROW, 0);
       return null;
     }
@@ -1846,6 +1846,8 @@ function asciiwiresplit(GRID, DIAG) {
   function nextglyph(TEXT, AT) {
     function scan(I) {
       if (I >= TEXT.length) return -1;
+      var MEAS = asciimeasureat(TEXT, I);
+      if (MEAS !== null) return scan(I + MEAS.LENGTH);
       if (ASCIIWIREGLYPHS.indexOf(TEXT.charAt(I)) !== -1) return I;
       return scan(I + 1);
     }
@@ -1870,7 +1872,7 @@ function asciiwiresplit(GRID, DIAG) {
     var CLEAN = rowscan(TEXT, R, '', 0);
     if (LINES.length === BEFORE) {
       asciiwireretired(TEXT).forEach(function (HIT) {
-        DIAG.ADD('WIRE_VOCAB', 'row ' + (R + 1) + ': ' + HIT, R, 0);
+        DIAG.ADD('WIRE_VOCAB', 'line ' + (R + 1) + ': ' + HIT, R, 0);
       });
       return [TEXT].concat(walk(R + 1));
     }
@@ -2011,14 +2013,14 @@ function asciiwireorigin(B, COMMIT) {
 function asciiwirebind(SHEET, LINES, DIAG) {
   SHEET.ORPHANS.forEach(function (M) {
     DIAG.ADD('WIRE_MEASURE', 'the measure ' + M.VALUE + (M.UNIT === 'px' ? 'px' : '%') + ' on the ' + M.AXIS
-      + ' has no consistent reading after the last row: it binds no wall, band or box', M.ROW, M.COL);
+      + ' has no consistent reading after the last line: it binds no wall, band or box', M.ROW, M.COL);
   });
   var BYID = {};
   SHEET.BOXES.forEach(function (B) {
     B.ID = '';
     B.STAMP = { ABSENT: true };
     if (B.LABELS.length !== 1) {
-      DIAG.ADD('WIRE_ID', 'the box at row ' + (B.CELL.TOP + 1) + ' carries ' + B.LABELS.length
+      DIAG.ADD('WIRE_ID', 'the box at line ' + (B.CELL.TOP + 1) + ' carries ' + B.LABELS.length
         + ' bracketed ids: every closed box is exactly one object named [id]', B.CELL.TOP, B.CELL.LEFT);
       return;
     }
@@ -2029,7 +2031,7 @@ function asciiwirebind(SHEET, LINES, DIAG) {
       return;
     }
     if (BYID[ID] !== undefined) {
-      DIAG.ADD('WIRE_DUP', 'the id "' + ID + '" names two boxes: a sheet draws an object once',
+      DIAG.ADD('WIRE_DUP', 'the id "' + ID + '" names two boxes: a design draws an object once',
         B.LABELS[0].ROW, B.LABELS[0].COL);
       return;
     }
@@ -2057,7 +2059,7 @@ function asciiwirebind(SHEET, LINES, DIAG) {
   LINES.forEach(function (REC) {
     var HOST = SHEET.boxat(REC.ROW, REC.COL);
     if (HOST === undefined) {
-      DIAG.ADD('WIRE_ORPHAN', 'the ' + REC.GLYPH + ' directive on row ' + (REC.ROW + 1)
+      DIAG.ADD('WIRE_ORPHAN', 'the ' + REC.GLYPH + ' directive on line ' + (REC.ROW + 1)
         + ' sits inside no closed box: walls establish the level a directive belongs to', REC.ROW, REC.COL);
       return;
     }
@@ -2167,7 +2169,7 @@ function asciiwirebind(SHEET, LINES, DIAG) {
       .forEach(function (REC) {
         if (REC.KIND === 'reference') {
           if (MAP[REC.NAME] === undefined) {
-            DIAG.ADD('WIRE_PORTAL', 'row ' + (REC.ROW + 1) + ' references the portal "' + REC.NAME
+            DIAG.ADD('WIRE_PORTAL', 'line ' + (REC.ROW + 1) + ' references the portal "' + REC.NAME
               + '" which no box in section "' + SECTION.ID + '" establishes', REC.ROW, REC.COL);
             return;
           }
@@ -2186,12 +2188,12 @@ function asciiwirebind(SHEET, LINES, DIAG) {
           var TARGETID = REC.ON.length > 0 ? REC.ON : REC.HOST.ID;
           var TARGET = BYID[TARGETID];
           if (TARGET === undefined) {
-            DIAG.ADD('WIRE_TARGET', 'the ' + REC.GLYPH + ' wire on row ' + (REC.ROW + 1) + ' places into "'
+            DIAG.ADD('WIRE_TARGET', 'the ' + REC.GLYPH + ' wire on line ' + (REC.ROW + 1) + ' places into "'
               + TARGETID + '" which no box names', REC.ROW, REC.COL);
           } else if (TARGET.ROOT !== SECTION) {
-            DIAG.ADD('WIRE_TARGET', 'the wire on row ' + (REC.ROW + 1) + ' places into another section', REC.ROW, REC.COL);
+            DIAG.ADD('WIRE_TARGET', 'the wire on line ' + (REC.ROW + 1) + ' places into another section', REC.ROW, REC.COL);
           } else if (TARGET.PARENT !== -1 && TARGET.STAMP.ABSENT !== true) {
-            DIAG.ADD('WIRE_TARGET', 'the wire on row ' + (REC.ROW + 1) + ' places into the stamped leaf "'
+            DIAG.ADD('WIRE_TARGET', 'the wire on line ' + (REC.ROW + 1) + ' places into the stamped leaf "'
               + TARGET.ID + '": objects enter cards and the board, not faces', REC.ROW, REC.COL);
           }
         }
@@ -2215,7 +2217,7 @@ function asciiwirebind(SHEET, LINES, DIAG) {
   });
   var NAMED = SECTIONS.filter(function (B) { return B.ID.length > 0; });
   if (NAMED.length === 0) {
-    DIAG.ADD('WIRE_SHEET', 'the diagram closes no named section box: a wire sheet draws at least one [id] between walls', 0, 0);
+    DIAG.ADD('WIRE_DESIGN', 'the design closes no named section box: a wire design draws at least one [id] between walls', 0, 0);
   }
   SHEET.BOXES.filter(function (B) { return B.ID.length > 0; }).forEach(function (B) {
     var TYPED = { ID: B.ID, PARENT: B.PARENT, DEPTH: B.DEPTH, KIDS: B.KIDS,
@@ -2265,11 +2267,11 @@ function asciiwirematchref(REFD, REC) {
 function asciiwiretypecheck(REC, DIAG) {
   if (REC.KIND === 'call') {
     if (asciitype('route', REC.ROUTE) !== true) {
-      DIAG.ADD('WIRE_TYPE', 'row ' + (REC.ROW + 1) + ' states a call to "' + REC.ROUTE
+      DIAG.ADD('WIRE_TYPE', 'line ' + (REC.ROW + 1) + ' states a call to "' + REC.ROUTE
         + '": a route is /path, owned by the spec= input', REC.ROW, REC.COL);
     }
     if (asciitype('method', asciiwirelower(REC.METHOD)) !== true) {
-      DIAG.ADD('WIRE_TYPE', 'row ' + (REC.ROW + 1) + ' calls with method "' + REC.METHOD
+      DIAG.ADD('WIRE_TYPE', 'line ' + (REC.ROW + 1) + ' calls with method "' + REC.METHOD
         + '": the language knows ' + ASCIIWIREMETHODS.join(', '), REC.ROW, REC.COL);
     }
     return;
@@ -2279,23 +2281,23 @@ function asciiwiretypecheck(REC, DIAG) {
       + '": elements fire ' + ASCIIWIRETRIGGERS.join(', '), REC.ROW, REC.COL);
   }
   if (REC.KIND === 'stamp' && asciitype('elementkind', REC.ELEMENT) !== true) {
-    DIAG.ADD('WIRE_TYPE', 'the box at row ' + (REC.ROW + 1) + ' stamps "' + REC.ELEMENT
-      + '": the sheet draws ' + ASCIIWIREELEMENTS.join(', '), REC.ROW, REC.COL);
+    DIAG.ADD('WIRE_TYPE', 'the box at line ' + (REC.ROW + 1) + ' stamps "' + REC.ELEMENT
+      + '": the design draws ' + ASCIIWIREELEMENTS.join(', '), REC.ROW, REC.COL);
   }
   function refword(REC) {
     if (REC.FOUND === undefined || REC.FOUND === REC.NAME) return '"' + REC.NAME + '"';
-    return '"' + REC.NAME + '" (the sheet writes "' + REC.FOUND + '" but exports are lowercase)';
+    return '"' + REC.NAME + '" (the design writes "' + REC.FOUND + '" but exports are lowercase)';
   }
   if (REC.KIND === 'write') {
     var WREF = getref(REC.NAME);
     if (!WREF || WREF.element !== 'BLOCK') {
-      DIAG.ADD('WIRE_REF', 'row ' + (REC.ROW + 1) + ' routes through ' + refword(REC)
+      DIAG.ADD('WIRE_REF', 'line ' + (REC.ROW + 1) + ' routes through ' + refword(REC)
         + ' but no block is exported under that name: registerref it before the wire block compiles',
         REC.ROW, REC.COL);
       return;
     }
     if (WREF.type !== 'writer') {
-      DIAG.ADD('WIRE_REF', 'row ' + (REC.ROW + 1) + ' routes through ' + refword(REC)
+      DIAG.ADD('WIRE_REF', 'line ' + (REC.ROW + 1) + ' routes through ' + refword(REC)
         + ': ) needs a writer block, the export is a ' + String(WREF.type) + ' block', REC.ROW, REC.COL);
       return;
     }
@@ -2309,19 +2311,19 @@ function asciiwiretypecheck(REC, DIAG) {
   if (REC.KIND === 'fn') {
     var REFD = getref(REC.NAME);
     if (!REFD || REFD.element !== 'BLOCK') {
-      DIAG.ADD('WIRE_REF', 'row ' + (REC.ROW + 1) + ' invokes ' + refword(REC)
+      DIAG.ADD('WIRE_REF', 'line ' + (REC.ROW + 1) + ' invokes ' + refword(REC)
         + ' but no block is exported under that name: registerref it before the wire block compiles',
         REC.ROW, REC.COL);
       return;
     }
     if (REFD.type !== 'fn') {
-      DIAG.ADD('WIRE_REF', 'row ' + (REC.ROW + 1) + ' invokes ' + refword(REC)
+      DIAG.ADD('WIRE_REF', 'line ' + (REC.ROW + 1) + ' invokes ' + refword(REC)
         + ': $ needs an fn block, the export is a ' + String(REFD.type) + ' block', REC.ROW, REC.COL);
       return;
     }
     var CHECK = asciiwirematchref(REFD, REC);
     if (CHECK.MISSING.length > 0) {
-      DIAG.ADD('WIRE_INTERFACE', 'row ' + (REC.ROW + 1) + ' tokens for "' + REC.NAME + '" miss the exported '
+      DIAG.ADD('WIRE_INTERFACE', 'line ' + (REC.ROW + 1) + ' tokens for "' + REC.NAME + '" miss the exported '
         + 'block: ' + CHECK.MISSING.join(', ') + ' (block inputs ' + (CHECK.FOUNDIN.join(', ') || 'none')
         + ', outputs ' + (CHECK.FOUNDOUT.join(', ') || 'none') + ')', REC.ROW, REC.COL);
     }
@@ -2330,7 +2332,7 @@ function asciiwiretypecheck(REC, DIAG) {
   if (REC.KIND === 'attach') {
     var AREF = getref(REC.NAME);
     if (!AREF || AREF.element !== 'BLOCK') {
-      DIAG.ADD('WIRE_REF', 'row ' + (REC.ROW + 1) + ' attaches ' + refword(REC)
+      DIAG.ADD('WIRE_REF', 'line ' + (REC.ROW + 1) + ' attaches ' + refword(REC)
         + ' but no block is exported under that name: registerref it before the wire block compiles',
         REC.ROW, REC.COL);
       return;
@@ -2345,7 +2347,7 @@ function asciiwiretypecheck(REC, DIAG) {
 }
 
 function asciiwireroutefields(SPEC, REC, SECTIONID) {
-  var WHERE = 'section "' + SECTIONID + '" wires ' + REC.GLYPH + ' ' + REC.ROUTE + ' on row ' + (REC.ROW + 1);
+  var WHERE = 'section "' + SECTIONID + '" wires ' + REC.GLYPH + ' ' + REC.ROUTE + ' on line ' + (REC.ROW + 1);
   if (!SPEC || typeof SPEC !== 'object' || !SPEC.paths || typeof SPEC.paths !== 'object') {
     throw asciifail('WIRE_SPEC', WHERE + ': routes are typed by the api document and the wire block carries '
       + 'no spec= input (spec: the name of a chain value holding the openapi record)');
@@ -2470,7 +2472,7 @@ function asciiwiregenerate(COMMIT, SECTIONID, SPEC) {
     var MAPOUT = {};
     RESP.forEach(function (F) { MAPOUT[F] = { from: F }; });
     var OUTMAP = {};
-    var WHERE = 'section "' + SECTIONID + '" calls ' + REC.ROUTE + ' on row ' + (REC.ROW + 1);
+    var WHERE = 'section "' + SECTIONID + '" calls ' + REC.ROUTE + ' on line ' + (REC.ROW + 1);
     if (REC.AS.length > 0) {
       if (RESP.length > 0) {
         throw asciifail('WIRE_SPEC', WHERE + ': the response already names ' + RESP.join(', ')
@@ -2570,7 +2572,7 @@ function asciiwiregenerate(COMMIT, SECTIONID, SPEC) {
 
 function asciiwireplan(TEXT) {
   if (typeof TEXT !== 'string' || TEXT.length === 0) {
-    throw asciifail('WIRE_SHEET', 'a wire diagram is a literal drawing of rows');
+    throw asciifail('WIRE_DESIGN', 'a wire diagram is a literal design of lines');
   }
   var GRID = asciigrid(TEXT);
   var DIAG = asciidiags();
@@ -2617,7 +2619,7 @@ objectblock('asciigather', ['items', 'objectname'], { items: 'array', objectname
 function compilewireblock(MERGED, ID, SIG) {
   var DIAGRAM = MERGED.diagram;
   if (typeof DIAGRAM !== 'string' || DIAGRAM.length === 0) {
-    throw asciifail('WIRE_SHEET', 'block "' + String(ID) + '" states diagram as a literal drawing, found '
+    throw asciifail('WIRE_DESIGN', 'block "' + String(ID) + '" states diagram as a literal design, found '
       + typeof DIAGRAM);
   }
   if (MERGED.spec !== undefined && typeof MERGED.spec !== 'string') {

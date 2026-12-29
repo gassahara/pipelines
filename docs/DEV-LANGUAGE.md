@@ -1,20 +1,8 @@
 # DEV-LANGUAGE — scanner, parser, type rules and fn analyzer (current contract)
 
 The language layer scans and parses block behaviours and pipeline declarations without regex.
-`js/factory/fnblock.js` contains the fn analyzer and raw fn compiler; `js/factory/tokenscanner.js`
-and parser utilities provide tokenization/parsing; `js/typesystem.js` declares block-type contract
-validation.
-
-
-> **Path note (2026-12-25).** This document cites a source layout this checkout does not have:
-> `js/factory/blockcompilers*.js`, `js/factory/fnblock.js`, `js/factory/pipeline*.js`, `js/typesystem.js`,
-> `js/evalstack.js`, `js/actors/renderactorprimitives.js`, `js/utils.js`. The code was consolidated into
-> `js/parser.js`, `js/core.js`, `js/factory/design.js`, `js/factory/ascii.js` and `js/actors/*`.
-> Use **`docs/FILEMAP.md`** §2 for the current home of any symbol cited below; §3 lists the names that were
-> never implemented. Actor names are cited as files in the DEV-ACTORS-* documents
-> (`js/actors/actorcore.js`, `executionactor.js`, `worldmapactor.js`, `renderactorhandlerio.js`, …): those
-> files do not exist either — the ten actors are mapped in **`docs/FILEMAP.md` §2b**. Symbol names in this
-> document are trustworthy, paths and line numbers are not.
+`js/parser.js` contains the scanner, parser, `analyzefnblock`, raw `fn` compiler, and `MATCHESTYPES` /
+`validateblockparams` type/contract enforcement (`js/core.js` holds `applyccc`/`callwithstack`).
 ## fn analysis and compiler
 
 `analyzefnblock` gates free identifiers against declared inputs, deps, properties and the documented
@@ -44,17 +32,19 @@ contract.inputs order through CCC label `fn:<name>` and resolves validated retur
 
 ## Trigger block vocabulary
 
-Five sync types in `js/factory/blockcompilerstriggers.js`: triggerelement (sourceid required; events
-click/input/change/hover/mouseexit with hover/mouseexit DOM aliases), triggerwindow (resize/
-orientationchange/popstate/hashchange), triggerlocation, triggerviewport (minwidthdelta/minheightdelta
-finite >=0 defaults 8/0), triggertime (delay finite >0, repeat optional boolean). Invalid config
+Six sync types in `js/parser.js`: `triggerelement` (sourceid/source; events
+click/input/change/hover/mouseexit with hover/mouseexit DOM aliases), `triggerwindow` (resize/
+orientationchange/popstate/hashchange), `triggerlocation`, `triggerviewport` (minwidthdelta/minheightdelta
+finite >=0 defaults 8/0), `triggertime` (delay finite >0, repeat optional boolean), and `triggervalue`
+(`variable` non-empty string, `interval` finite >0, optional `timeout`). Invalid config
 throws `[trigger:<kind>] <reason>` with `{KIND:'trigger-invalid', TRIGGERKIND:<kind>}`.
 
 ## Type system and constraints
 
-`validateblocktype` whitelist and `validateexplicitblockcontract` include fnencapsulation; block
-types not whitelisted fail compile. Consumer identifiers lowercase; no regex; no OOP; files <=1000
-lines; wording drift in validation messages is a contract break, not a style issue.
+`createblockcompilerconstants()` and `blockinterface`/`objectblock`/`bothblock`/`optimizerblock`
+(`js/parser.js`) define the 45 accepted block interfaces; unknown types fail compile with
+`[compileblock] unknown block type "<type>" in block "<id>"`. Consumer identifiers lowercase; no regex;
+no OOP; wording drift in validation messages is a contract break, not a style issue.
 
 ## EMBEDDED FN VERSUS GLOBAL WITNESSES
 

@@ -3,10 +3,9 @@
 This document describes the boot contract as it stands in `js/bootloader.js` (`bootapplication`,
 `bootpipeline`), the host descriptor, and the trigger block vocabulary in `js/parser.js`.
 
-Authority: `js/bootloader.js` (manifest `pipelinesmanifest` `:1-1159`, `bootpipeline` `:1285`, gates
-`checkexistence` `:1165` / `checkvocabulary` `:1174` / `checkworldmapstate` `:1202` / `checkrequirements` `:1216`,
-`boot`/`bootapplication` `:1554`/`:1602`) and `js/parser.js` (trigger block types `:7214-7219`). Source symbols are
-authoritative; line numbers are checked per edit cycle.
+Authority: `js/bootloader.js` (`pipelinesmanifest`, `bootpipeline`, gates `checkexistence` / `checkvocabulary` /
+`checkworldmapstate` / `checkrequirements`, `boot`/`bootapplication`) and `js/parser.js` (six trigger block
+types). Source symbols are authoritative.
 
 ## 1 MANIFEST AND BOOT GATES
 
@@ -120,13 +119,14 @@ What it does **not** require, and where confusion came from:
 
 ## 5 TRIGGER PATH AND BLOCK TYPES
 
-The six sync trigger block types are registered in `js/parser.js` (`objectblock` calls at `:7214-7219`,
-compilers just above, `.sync = true` set on each) so `compileblock` returns the raw sync function:
-`triggerelement` (`sourceid` non-empty, event in `click,input,change,hover,mouseexit`; aliases
+The six sync trigger block types are registered in `js/parser.js` (`objectblock` calls with `.sync = true` set on
+each) so `compileblock` returns the raw sync function:
+`triggerelement` (`sourceid` or `source`, event in `click,input,change,hover,mouseexit`; aliases
 hover→mouseenter, mouseexit→mouseleave), `triggerwindow` (event in
 `resize,orientationchange,popstate,hashchange`), `triggerlocation`, `triggerviewport` (optional
 finite non-negative minwidthdelta/minheightdelta; defaults 8/0), `triggertime` (delay finite >0,
-repeat optional boolean). Invalid config throws `[trigger:<kind>] <reason>` with diagnostic
+repeat optional boolean), and `triggervalue` (`variable` non-empty string, `interval` finite >0, optional
+`timeout`). Invalid config throws `[trigger:<kind>] <reason>` with diagnostic
 `{KIND:'trigger-invalid', TRIGGERKIND:<kind>}`.
 
 `focus`, `blur` and `keydown` are not in the trigger vocabulary, so an application that needs them either polls

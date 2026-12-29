@@ -8,25 +8,26 @@ document is wrong: fix the document.
 
 ## 1 — The real tree (the manifest is the load order, not an ownership claim)
 
-`js/bootloader.js` declares `pipelinesmanifest` with **twelve rows**, and nothing else is loaded. `provides` lists
+`js/bootloader.js` declares `pipelinesmanifest` with **thirteen rows**, and nothing else is loaded. `provides` lists
 what `checkexistence` expects to find on the global object after a row loads, and what `checkrequirements` uses to
 order-check `requires`; it does not confer ownership, and it is not complete in either direction (see
 `docs/DEV-ACTORS-RENDER.md`'s note on the render rows).
 
 | row | file | what lives there |
 |---|---|---|
-| 1 | `js/core.js` | message types and the closed envelope parser, the CCC/eval stack, dispatch and the actor registry read path, worldmap reads, api constants, colour/contrast core, the writer transformer machinery (`wtparsehtml`, `wtserializenode`, `applywritertransformers`), dom refs (`createdomref`, `getrawelement`), `escapehtml` as a framework-internal string function, the `registerframeworkblock` registry (empty since the canonical removal, §3) |
+| 1 | `js/core.js` | message types and the closed envelope parser, the CCC/eval stack, dispatch and the actor registry read path, worldmap reads, api constants, colour/contrast core, theory & LP/LT solvers (`theoryfn*`, `lp*`, `lt*`), WCAG facts, legibility profile & rows, writer transformer machinery (`wtparsehtml`, `wtserializenode`, `applywritertransformers`), dom refs (`createdomref`, `getrawelement`), `escapehtml` as a framework-internal string function, the `registerframeworkblock` registry (empty since the canonical removal, §3), schema `validate` |
 | 2 | `js/parser.js` | the scanner and JS-subset parser, `makeblock`/`makestage`/`pipeline`/`append*`/`run`/`compile`, `compileblock`, **every block compiler**, the type grammar (`blockparams`, `MATCHESTYPES`), the purity analyzer and its builtin whitelist, mailbox config, contracts, theories, triggers, the layout/ascii/legibility/animation block languages |
-| 3 | `js/actors/mailactor.js` | the mailbox, payload validation, `REGISTERACTORMESSAGE`, `SENDINSTRUCTION`, `ACTORTYPEBOUND` |
-| 4 | `js/actors/runtimeactors.js` | the worldmap actor, execution actor, debug actor, runtime/registry actors |
-| 5 | `js/actors/renderactors.js` | `DOMQUERYCOMMANDS` (42 commands), the render queue, trigger firing and watches, the `SU*` style/legibility helpers |
-| 6 | `js/actors/renderactorhandlers.js` | the `DRAW` write point, getter/setter/style/attr handlers, the optimizer command handler, board/card/modal surface builders, animation *surfaces*, **graphic runs** (composed motion), and the writer write seam: `WRITEHYGIENE`, `WRITEPROOF`, `WRITERENDERSOURCE` |
-| 7 | `js/actors/layoutengine.js` | layout passes and rules, the relayout message and scheduling |
-| 8 | `js/actors/renderactor.js` | the render actor host, its façade, and the relayout after-hook/watch |
-| 9 | `js/factory/design.js` | board arrangement heuristics, the motion grammar (`MOTIONKINDS`, `MOTIONDESUGAR`, `ANIMATIONCOMPILEMOTION`) |
-| 10 | `js/factory/ascii.js` | the ASCII grid/relation language and its store, pure, no load-time dependencies |
-| 11 | `js/actors/drawing.js` | board/card/modal builders, `DRAWOBJECTS`, and the hypervisor actor |
-| 12 | `js/actors/composition.js` | the composition kinds — `maketext`, `maketitle`, `makebutton`, `makelabel`, `makeinput`, `makeselect`, `makecard`, `makeanimation`, `board`, `modal`, `insertelement` — all type checking for them, and their render-actor handlers. Contract and verification: **`docs/COMPOSITION.md`** |
+| 3 | `js/actors/mailactor.js` | `DBACTOR` persistence (`CONSOLIDATEGRAPH`, `RESTOREGRAPH`, `PAIRSTORE`), the mailbox, payload validation (`MAILACTORVALIDATE`, `MAILPARSE`), `REGISTERACTORMESSAGE`, `SENDINSTRUCTION`, `ACTORTYPEBOUND` |
+| 4 | `js/actors/layoutrules.js` | layout rules table (`LAYOUTBASETABLE`, `LAYOUTHARDRULES`, `LAYOUTRULESKINDS`), per-target rule merging (`LAYOUTRULESfor`, `LAYOUTPLACEMENTFOR`), negotiation signals (`LAYOUTSIGNALCLAIM`, `LAYOUTSIGNALPOST`, `LAYOUTSIGNALRESOLVE`), and `LAYOUTACTOR` rule/signal handlers (`LAYOUTSIGNAL`, `LAYOUTSIGNALS`, `LAYOUTFORGET`, `LAYOUTSETRULES`, `LAYOUTDROPRULES`, `LAYOUTRULESQUERY`) |
+| 5 | `js/actors/runtimeactors.js` | `WORLDMAPACTOR`, `EXECUTIONACTOR`, `DEBUGACTOR`, `APIACTOR` |
+| 6 | `js/actors/renderactors.js` | `DOMQUERYCOMMANDS` (43 commands), the render queue, trigger firing and watches (`EVENTACTOR`), the `SU*` style/legibility helpers |
+| 7 | `js/actors/renderactorhandlers.js` | the `DRAW` write point, getter/setter/style/attr handlers, the optimizer command handler, `BOARDOF`, `WRITERDETACH`, **graphic runs** (composed motion), and the writer write seam: `WRITEHYGIENE`, `WRITEPROOF`, `WRITERENDERSOURCE` |
+| 8 | `js/actors/layoutengine.js` | layout passes and rules, `boardlayout` (place and arrange modes), `LAYOUTRECTIFY`, `LEGIBILITYAUDIT`, style/layout rewrites |
+| 9 | `js/actors/renderactor.js` | the render actor host, relayout negotiation (`RELAYOUTAPPLY`, `RELAYOUTRUN`, `RELAYOUTLADDER`), `FITMONITOR` / `FITLIST` / `FITAUTOFIT` / `FITREFIT`, and the relayout after-hook/watch |
+| 10 | `js/factory/design.js` | board arrangement heuristics (`BOARDDECIDE`, `BOARDCLASSIFY`, `BOARDRANKS`), the motion grammar (`MOTIONKINDS`, `MOTIONDESUGAR`, `ANIMATIONCOMPILEMOTION`) |
+| 11 | `js/factory/ascii.js` | the ASCII grid/relation/wire language (`asciiwire*`, `asciigather`, `wire`) and its store, pure, no load-time dependencies |
+| 12 | `js/actors/drawing.js` | `CARDACTOR` (`CARDBUILD`, `CARDASK`, `CARDLIST`, `CARDRELEASE`, `CARDDIMENSION`), `DRAWOBJECTS`, and `HYPERVISORACTOR` |
+| 13 | `js/actors/composition.js` | the composition kinds — `maketext`, `maketitle`, `makebutton`, `makelabel`, `makeinput`, `makeselect`, `makecard`, `makeanimation`, `board`, `modal`, `insertelement` — all type checking for them, and their render-actor handlers. Contract and verification: **`docs/COMPOSITION.md`** |
 
 `js/support.js` exists on disk and is **not** a manifest row: `core.js` absorbed it. Do not cite it, do not load it;
 it carries a `copykeys` that returns nothing, so loading it in a harness corrupts anything that relies on key
@@ -101,12 +102,13 @@ Two sources, merged at compile time by `makecompilerconstants` (`js/parser.js`):
    `fnencapsulation` — **fourteen**. Their compilers come from `createblockcompilers` in the same file.
 2. **Registered types** — every `blockinterface`/`objectblock`/`bothblock`/`optimizerblock` call adds one: the six
    triggers (`triggerelement`, `triggerwindow`, `triggerlocation`, `triggerviewport`, `triggertime`,
-   `triggervalue`), `legibilityaudit`, `layoutrectify`, `asciilayout`, `relayout`, `styler`, `layout`,
-   `styleoptimize`, `layoutoptimize`, `writerapply`, and the eleven composition kinds in
+   `triggervalue`), `legibilityaudit`, `layoutrectify`, `asciilayout`, `asciigather`, `wire`, `relayout`,
+   `styler`, `layout`, `styleoptimize`, `layoutoptimize`, `optimizecontrast`, `optimizeharmony`,
+   `optimizetextvisibility`, `writerapply`, and the eleven composition kinds in
    `js/actors/composition.js`: `board`, `modal`, `makecard`, `maketext`, `maketitle`, `makebutton`, `makelabel`,
-   `makeinput`, `makeselect`, `makeanimation`, `insertelement` (`docs/COMPOSITION.md`). The four legacy containers
-   and three legacy animation kinds were retired 2026-12-25; nothing registers them and they refuse as
-   `unknown block type`.
+   `makeinput`, `makeselect`, `makeanimation`, `insertelement` (`docs/COMPOSITION.md`) — **45 interfaces in total**.
+   The four legacy containers and three legacy animation kinds were retired 2026-12-25; nothing registers them and
+   they refuse as `unknown block type`.
 
 `docs/BLOCK-DISCIPLINE.md` and `docs/PIPELINE-AUTHORING.md` list a shorter set; both are describing intent, not the
 registry. A block type is **never** a `domquery` command key (`docs/DOMQUERY-COMMANDS.md`), and the layout block is
@@ -115,11 +117,11 @@ registry. A block type is **never** a `domquery` command key (`docs/DOMQUERY-COM
 ## 5 — The actors
 
 Actors are names passed to `SENDINSTRUCTION`/`REGISTERACTORMESSAGE`, not files. Counting the registrations across
-`js/` gives exactly ten: `RENDERACTOR` (the largest: getters, setters, styles, draw, boards, animation surfaces,
-graphic runs, composition build/insert/board/modal), `HYPERVISORACTOR`, `STYLERACTOR`, `EXECUTIONACTOR`,
-`LAYOUTACTOR`, `DEBUGACTOR`, `WORLDMAPACTOR`, `EVENTACTOR`, `BROADCAST`, `APIACTOR`. `DBACTOR` is the persistence
-face of the mailbox, reached by `sendandawait('DBACTOR', …)` — not a separate file. Per-actor handler homes are in
-§1 above.
+`js/` gives eleven actors registered via `REGISTERACTORMESSAGE`: `RENDERACTOR` (draw, getters, setters, graphic
+runs, composition build/insert/board/modal, `BOARDOF`, `WRITERDETACH`), `HYPERVISORACTOR`, `STYLERACTOR`,
+`EXECUTIONACTOR`, `LAYOUTACTOR`, `CARDACTOR`, `DEBUGACTOR`, `WORLDMAPACTOR`, `EVENTACTOR`, `BROADCAST`, `APIACTOR`.
+`DBACTOR` is the persistence face of the mailbox, reached by `sendandawait('DBACTOR', …)` in
+`js/actors/mailactor.js` — not a separate file. Per-actor handler homes are in §1 above.
 
 ## 6 — How to check a claim before repeating it
 

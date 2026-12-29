@@ -1603,12 +1603,12 @@ function getblockinterfaces() {
   return BLOCKINTERFACESBLOCK.current;
 }
 
-function objectblock(TYPE, ORDER, TYPES, COMPILE) {
-  return blockinterface(TYPE, { params: blockparams('object', ORDER, TYPES), compile: COMPILE, sync: COMPILE.sync === true });
+function objectblock(TYPE, ORDER, TYPES, COMPILE, ANALYZE) {
+  return blockinterface(TYPE, { params: blockparams('object', ORDER, TYPES), analyze: ANALYZE || null, compile: COMPILE, sync: COMPILE.sync === true });
 }
 
-function bothblock(TYPE, ORDER, TYPES, COMPILE) {
-  return blockinterface(TYPE, { params: blockparams('both', ORDER, TYPES), compile: COMPILE, sync: COMPILE.sync === true });
+function bothblock(TYPE, ORDER, TYPES, COMPILE, ANALYZE) {
+  return blockinterface(TYPE, { params: blockparams('both', ORDER, TYPES), analyze: ANALYZE || null, compile: COMPILE, sync: COMPILE.sync === true });
 }
 
 function validateblockparams(IFACE, BLOCK) {
@@ -5557,6 +5557,106 @@ function RUNGOALS(GOALS, DOM, PARAMS, ENV, MODE) {
   });
 }
 
+var STYLERAPPEARANCEPROPS = Object.freeze({
+  color: true, background: true, backgroundColor: true, backgroundImage: true,
+  backgroundPosition: true, backgroundRepeat: true, backgroundSize: true,
+  backgroundClip: true, backgroundOrigin: true, backgroundAttachment: true,
+  accentColor: true, caretColor: true, colorScheme: true, opacity: true,
+  border: true, borderColor: true, borderStyle: true, borderWidth: true,
+  borderTop: true, borderRight: true, borderBottom: true, borderLeft: true,
+  borderTopColor: true, borderRightColor: true, borderBottomColor: true, borderLeftColor: true,
+  borderTopStyle: true, borderRightStyle: true, borderBottomStyle: true, borderLeftStyle: true,
+  borderTopWidth: true, borderRightWidth: true, borderBottomWidth: true, borderLeftWidth: true,
+  borderRadius: true, borderTopLeftRadius: true, borderTopRightRadius: true,
+  borderBottomLeftRadius: true, borderBottomRightRadius: true,
+  outline: true, outlineColor: true, outlineStyle: true, outlineWidth: true, outlineOffset: true,
+  font: true, fontFamily: true, fontSize: true, fontWeight: true, fontStyle: true,
+  fontVariant: true, fontStretch: true, lineHeight: true, letterSpacing: true, wordSpacing: true,
+  textAlign: true, textDecoration: true, textDecorationColor: true, textDecorationLine: true,
+  textDecorationStyle: true, textDecorationThickness: true, textUnderlineOffset: true,
+  textTransform: true, textShadow: true, textOverflow: true, whiteSpace: true,
+  wordBreak: true, overflowWrap: true, hyphens: true,
+  boxShadow: true, filter: true, backdropFilter: true, mixBlendMode: true,
+  cursor: true, pointerEvents: true, userSelect: true, visibility: true,
+  listStyle: true, listStyleType: true, listStylePosition: true, appearance: true,
+  fill: true, fillOpacity: true, stroke: true, strokeWidth: true, strokeOpacity: true,
+  strokeDasharray: true, strokeDashoffset: true, strokeLinecap: true, strokeLinejoin: true,
+  transition: true, transitionProperty: true, transitionDuration: true,
+  transitionTimingFunction: true, transitionDelay: true
+});
+
+function stylernormalizeprop(PROP) {
+  if (typeof PROP !== 'string') return '';
+  if (PROP.indexOf('--') === 0) return PROP;
+  if (PROP.indexOf('-') === -1) return PROP;
+  return PROP.replace(/-([a-z])/g, function (_, CH) { return CH.toUpperCase(); });
+}
+
+function stylerisappearanceprop(PROP) {
+  var NORM = stylernormalizeprop(PROP);
+  if (NORM.length === 0) return false;
+  if (NORM.indexOf('--') === 0) return true;
+  return Object.prototype.hasOwnProperty.call(STYLERAPPEARANCEPROPS, NORM);
+}
+
+function stylercheckstylemap(STYLEMAP, LABEL, BLOCKID) {
+  if (!STYLEMAP || typeof STYLEMAP !== 'object' || Array.isArray(STYLEMAP)) return;
+  Object.keys(STYLEMAP).forEach(function (PROP) {
+    if (stylerisappearanceprop(PROP) !== true) {
+      var ERR = new Error('[STYLER] block "' + String(BLOCKID || 'unknown') + '" ' + LABEL
+        + ' uses non-appearance property "' + PROP + '": styler allows appearance only (no layout, positioning, margin, padding, or dimensions)');
+      ERR.diagnostic = { KIND: 'styler-vocabulary', BLOCKID: String(BLOCKID || 'unknown'), PROPERTY: PROP, CONTEXT: LABEL };
+      throw ERR;
+    }
+  });
+}
+
+function stylercheckrule(RULE, INDEX, KINDLABEL, BLOCKID) {
+  if (!RULE || typeof RULE !== 'object') return;
+  var LABEL = KINDLABEL + '[' + INDEX + ']';
+  if (RULE.style && typeof RULE.style === 'object') {
+    stylercheckstylemap(RULE.style, LABEL + '.style', BLOCKID);
+  }
+  if (Array.isArray(RULE.transforms)) {
+    RULE.transforms.forEach(function (T, TI) {
+      if (!T || typeof T !== 'object') return;
+      if (T.kind === 'style' && T.style && typeof T.style === 'object') {
+        stylercheckstylemap(T.style, LABEL + '.transforms[' + TI + '].style', BLOCKID);
+      }
+      if (T.kind === 'attrs' && T.set && typeof T.set === 'object' && Object.prototype.hasOwnProperty.call(T.set, 'style')) {
+        var AERR = new Error('[STYLER] block "' + String(BLOCKID || 'unknown') + '" ' + LABEL
+          + '.transforms[' + TI + '] sets raw "style" attribute: use style: {} with appearance properties only');
+        AERR.diagnostic = { KIND: 'styler-vocabulary', BLOCKID: String(BLOCKID || 'unknown'), PROPERTY: 'attrs.style', CONTEXT: LABEL };
+        throw AERR;
+      }
+    });
+  }
+}
+
+function validatestylervocabulary(RULES, AXES, BLOCKID) {
+  if (Array.isArray(RULES)) {
+    RULES.forEach(function (R, I) { stylercheckrule(R, I, 'rules', BLOCKID); });
+  }
+  if (Array.isArray(AXES)) {
+    AXES.forEach(function (A, I) { stylercheckrule(A, I, 'axes', BLOCKID); });
+  }
+}
+
+function analyzestylerblock(BLOCK) {
+  var PARAMS = BLOCKPARAMS(BLOCK, 'styler');
+  var ERRORS = [];
+  try {
+    validatestylervocabulary(
+      Array.isArray(PARAMS.rules) ? PARAMS.rules : null,
+      Array.isArray(PARAMS.axes) ? PARAMS.axes : null,
+      BLOCK && BLOCK.id
+    );
+  } catch (E) {
+    ERRORS.push(E && E.message ? E.message : String(E));
+  }
+  return { valid: ERRORS.length === 0, errors: ERRORS };
+}
+
 function APPLYBLOCKCOMPILER(ACTOR, MSGTYPE, BLOCKTYPE) {
   return function (MERGED, ID, SIG, INHERITED) {
     return function (env) {
@@ -5569,7 +5669,11 @@ function APPLYBLOCKCOMPILER(ACTOR, MSGTYPE, BLOCKTYPE) {
         throw new Error('[' + BLOCKTYPE.toUpperCase() + '] block "' + ID + '" requires fn or rules');
       }
       var PAYLOAD = { OBJECT: DOM, ENV: ENVV, FN: FN, RULES: RULES };
-      if (MSGTYPE === 'APPLYSTYLE') PAYLOAD.AXES = PARAMRESOLVE(PARAMS.axes, env, SIG);
+      if (MSGTYPE === 'APPLYSTYLE') {
+        var AXES = PARAMRESOLVE(PARAMS.axes, env, SIG);
+        validatestylervocabulary(RULES, AXES, ID);
+        PAYLOAD.AXES = AXES;
+      }
       var MODE = PARAMSMODE(MERGED, PARAMS);
       if (MODE === 'async') {
         SENDINSTRUCTION(ACTOR, MSGTYPE, PAYLOAD, GENERATETAG(), 'BLOCKCOMPILER', { responsetype: 'DOMRESULT' });
@@ -5677,7 +5781,7 @@ function WRITERAPPLYCOMPILER(MERGED, ID, SIG, INHERITED) {
   };
 }
 
-bothblock('styler', ['dom','env','fn','rules','axes','goals','options','mode'], { dom: 'any', env: 'object', fn: 'function', rules: 'array', axes: 'array', goals: 'array', options: 'object', mode: 'string' }, STYLERBLOCKCOMPILER);
+bothblock('styler', ['dom','env','fn','rules','axes','goals','options','mode'], { dom: 'any', env: 'object', fn: 'function', rules: 'array', axes: 'array', goals: 'array', options: 'object', mode: 'string' }, STYLERBLOCKCOMPILER, analyzestylerblock);
 bothblock('layout', ['dom','env','fn','rules','goals','options','mode'], { dom: 'any', env: 'object', fn: 'function', rules: 'array', axes: 'array', goals: 'array', options: 'object', mode: 'string' }, LAYOUTBLOCKCOMPILER);
 optimizerblock('styleoptimize', ['dom','env','goals','options','mode'], OPTIMIZERGOALTYPES, STYLEOPTIMIZEGOALS);
 optimizerblock('layoutoptimize', ['dom','env','goals','options','mode'], OPTIMIZERGOALTYPES, LAYOUTOPTIMIZEGOALS);
@@ -5770,6 +5874,18 @@ function ASCIIBIND(PLAN, OBJECTS, RELATIONS, CENSUS, DRAWN, CROPPED, STORED) {
 function compileasciilayoutblock(MERGED, ID, SIG, INHERITEDPROPERTIES) {
   if (INHERITEDPROPERTIES === undefined) INHERITEDPROPERTIES = {};
   var PROPS = (MERGED && MERGED.command && MERGED.command.properties) ? MERGED.command.properties : {};
+  var INPUTS = (SIG && Array.isArray(SIG.inputs)) ? SIG.inputs : [];
+  var ISLITDESIGN = typeof PROPS.design === 'string' && INPUTS.indexOf(PROPS.design) === -1 && !(typeof PATHLIKE === 'function' && PATHLIKE(PROPS.design));
+  if (PROPS.design === undefined || (ISLITDESIGN && PROPS.design.length === 0)) {
+    var earlydesignerr = new Error('[ASCII] design absent for block "' + ID + '"');
+    earlydesignerr.diagnostic = { KIND: 'ascii-design-absent', BLOCKID: ID };
+    throw earlydesignerr;
+  }
+  if (ISLITDESIGN && typeof asciiplan === 'function') {
+    var LITBOUNDS = (PROPS.bounds && typeof PROPS.bounds === 'object' && !Array.isArray(PROPS.bounds)) ? PROPS.bounds : null;
+    var LITCELLS = (PROPS.cells && typeof PROPS.cells === 'object' && !Array.isArray(PROPS.cells)) ? PROPS.cells : null;
+    asciiplan(PROPS.design, [], LITBOUNDS, LITCELLS, null);
+  }
   var innerfn = function (env) {
     var subject = ASCIIRESOLVESUBJECT(PROPS, env, SIG);
     if (subject.ERROR !== null) {

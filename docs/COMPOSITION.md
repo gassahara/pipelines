@@ -277,9 +277,9 @@ outputs are the only carrier.
 ## 5 — Arrangement is not composition
 
 Objects carry `x`, `y`, `width`, `height` and `overlap` as their own properties; **what those mean is decided when
-the object is inserted** (§5b), never while it is detached. Nothing here implies a sheet.
+the object is inserted** (§5b), never while it is detached. Nothing here implies an ASCII design.
 `asciilayout`, `layoutrectify` and the responsive engine act **on** composed objects as separate passes and are
-optional: a design with no `asciilayout` is a valid design. A card's contract must not mention a sheet, and no
+optional: a design with no `asciilayout` is a valid design. A card's contract must not mention a design, and no
 block in this document requires one.
 
 ## 5b — Emptiness and geometry

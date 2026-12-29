@@ -1,10 +1,9 @@
 # SYSTEM-MAP — the real layer map
 
-Source of truth: the manifest rows in `js/bootloader.js` (`pipelinesmanifest` at `:1`, table spanning `:1-1159`;
-rows start `:2`, `:95`, `:585`, `:617`, `:653`, `:716`, `:779`, `:855`, `:899`, `:1007`, `:1094`, and the
-composition row after it). Each row carries exactly three keys — `src`, `requires`, `provides` — and no row names an
-actor or a message type: those belong to the code and to `REGISTERACTORMESSAGE`. **Twelve rows.** Do not restate a count here without counting it
-in the same edit cycle; do not copy a count from another document.
+Source of truth: the manifest rows in `js/bootloader.js` (`pipelinesmanifest`). Each row carries exactly three
+keys — `src`, `requires`, `provides` — and no row names an actor or a message type: those belong to the code and to
+`REGISTERACTORMESSAGE`. **Thirteen rows** (including `actors/layoutrules.js` at row 4). Do not restate a count here
+without counting it in the same edit cycle; do not copy a count from another document.
 
 ## Pre-boot entry
 
@@ -35,7 +34,7 @@ never implemented — see `docs/FILEMAP.md` §3.
 | kernel | `js/core.js` | message types (`messagetype` `:250`), CCC/eval stack (`applyccc` `:637`, `callwithstack` `:666`), colour core (`colorcontrast` `:1499`, `hextorgb` `:1389`), writer transformers (`:2424`+), `READWORLDMAP` (`:828`), `createapiconstants` (`:1860`), styler constants incl. `safeprops` (`:1661`) |
 | language + compiler | `js/parser.js` | scanner, `makeblock`, `makestage`, `pipeline`, `appendstage`, `appendblock`, `run`, `compile`, `compileblock`, every block compiler, the type grammar (`MATCHESTYPES`, `mapoutputs`), the composition element/block interfaces registered through `objectblock`, optimizers (`optimizertype`), triggers, mailbox config, contracts |
 | declared vocabularies | `js/factory/design.js`, `js/factory/ascii.js` | board arrangement + the motion grammar; the ASCII grid/relation language |
-| actors | `js/actors/*` | composition (`composition.js`: element objects, insertion, board, modal), mailactor (routing, validation), runtimeactors (worldmap, api), renderactors (DOMQUERYCOMMANDS, queues, triggers, `SU*` helpers), renderactorhandlers (draw write point, writer hygiene, boardof, graphic runs, getters/setters, style optimizer registration), layoutengine (layout passes, `LAYOUTRULEDEFAULTS`), renderactor (re-fit ladder), drawing (draw registration, hypervisor behaviour) |
+| actors | `js/actors/*` | composition (`composition.js`: element objects, insertion, board, modal), mailactor (`DBACTOR`, routing, validation), layoutrules (layout rule table, hard floor, negotiation signals), runtimeactors (worldmap, execution, debug, api), renderactors (`DOMQUERYCOMMANDS`, queues, triggers, `EVENTACTOR`, `SU*` helpers), renderactorhandlers (draw write point, writer hygiene, `boardof`, graphic runs, getters/setters, style optimizer registration), layoutengine (layout passes, `boardlayout`, `LAYOUTACTOR` checks/corrects), renderactor (relayout negotiation, `FITMONITOR`/`FITAUTOFIT`/`FITREFIT`), drawing (`CARDACTOR`, `DRAWOBJECTS`, hypervisor behaviour) |
 | consumer surface | the application | host page, descriptor, root program, front modules — see `docs/USER-APP-GUIDE.md` and `docs/example/` |
 
 `docs/` sits above all of it: `README.md` is the index, `FILEMAP.md` maps symbols, `OBJECTS.md` covers surfaces.
@@ -59,6 +58,6 @@ fields; nothing in the boot gates inspects them.
 * ~~`modalform`'s host record carries no `PARENT`~~ — retired 2026-12-25 with the kind; the shell relation is
   now structural (`ENSURESHELL`, `docs/OBJECTS.md` §3).
 * `docs/DEV-DOMAINS.md`, `DEV-KERNEL.md`, `DEV-DECLARATION.md`, `DEV-ACTORS-*.md`, `DECISIONS.md` and
-  `AUTHORING-COOKBOOK.md` still carry pre-consolidation paths; `docs/FILEMAP.md` §2 resolves them.
+  `AUTHORING-COOKBOOK.md` are audited against the consolidated `js/` layout (`docs/FILEMAP.md`).
 * `js/blocks/`, `js/constants/`, `js/nodes/`, `js/renderers/`, `js/fundamental/`, `js/functorial/` and
   `js/factory/definitions/` are empty in this checkout, and `js/support.js` is loaded by nothing.

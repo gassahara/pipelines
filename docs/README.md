@@ -8,34 +8,35 @@ no consumer application's ids, files, colours or business rules belong in it.
 
 | document | audience | subject | state |
 |---|---|---|---|
-| **FILEMAP.md** | everyone | which `js/` file owns which symbol; historical paths cited by older docs → current homes; names that never existed | current, read first |
-| **USER-APP-GUIDE.md** | application author | host page, boot descriptor, root program, stages, cues, trigger payloads, block arms, failure catalogue | current |
+| **FILEMAP.md** | everyone | which `js/` file owns which symbol; historical paths cited by older docs → current homes; names that never existed | current, audited 2026-12-28 |
+| **USER-APP-GUIDE.md** | application author | host page, boot descriptor, root program, stages, cues, trigger payloads, block arms, failure catalogue | current, audited 2026-12-28 |
 | **example/** | application author | one runnable application proving the guide (index.html + two pipeline files), with observed output | current, verified 2026-12-25 |
 | **OBJECTS.md** | anyone placing elements | the draw write point, parentage and the shell, refresh-not-rebuild, geometry owners, cue value contract, closure rules; retired binder/surface sections marked as history | rewritten 2026-12-25 |
 | **COMPOSITION.md** | application author, framework developer | the composition kinds — `makecard`, `maketext`, `maketitle`, `makebutton`, `makelabel`, `makeinput`, `makeselect`, `makeanimation`, `insertelement`, `board`, `modal` — contracts, refusals and observed verification | implemented, 2026-12-25 |
-| DOMQUERY-COMMANDS.md | application author | every accepted `domquery` command, members, props, refusals | corrected 2026-12-25; rows still carry pre-consolidation cites |
+| DOMQUERY-COMMANDS.md | application author | every accepted `domquery` command (43 keys), members, props, refusals | current, audited 2026-12-28 |
 | BLOCK-CONTRACTS.md | application author | type-spec grammar, enforcement matrix, block contract index, refusal catalogue | rewritten 2026-12-25 (Part E is now the example's declaration index) |
-| BLOCK-DISCIPLINE.md | pipeline author | `makeblock` arms, invocation shapes, refusals | owed audit (paths → FILEMAP) |
-| PIPELINE-AUTHORING.md | pipeline author | inline blocks, authoring direction | owed audit |
-| AUTHORING-COOKBOOK.md | application author | worked examples per block and trigger | corrected 2026-12-25; §11 replaced by `docs/example/` |
-| ASCII-LAYOUT.md | application author | the `asciilayout` block, drawing language | current |
-| STYLE-WALKER.md | application author | styler rule/axis shapes | owed audit |
-| ANIMATION-BLOCKS.md | application author | `makeanimation` and the motion grammar | rewritten 2026-12-25 |
-| TRANSFORMATIONS.md | application author | writer transformer sets | owed audit |
-| DESIGN-PHILOSOPHY.md | framework developer | rationale, invariants, purity model | current |
-| DECISIONS.md | framework developer | standing decisions with consequences | owed audit |
-| COMPILER-PIPELINE.md | framework developer | compile chain, `compileblock` seam, analyzers, extension points | owed audit |
-| DEV-COMPILERS.md | framework developer | compiler families, raw compiler contract, central CCC | owed audit |
-| DEV-LANGUAGE.md | framework developer | scanner, parser, type rules, fn analyzer | owed audit |
-| DEV-STAGES.md | framework developer | stage/pipeline construction, trigger registration | owed audit |
-| DEV-BOOTSTRAP.md | framework developer | bootpipeline, manifest rows, front modules, trigger path | corrected 2026-12-25 |
-| DEV-COMMUNICATION.md | framework developer | message and response types | owed audit |
-| DEV-KERNEL.md | framework developer | kernel and primitives | owed audit |
-| DEV-DOMAINS.md | framework developer | domain vocabularies | owed audit |
-| DEV-ACTORS-CORE.md | framework developer | core actors | owed audit |
-| DEV-ACTORS-RENDER.md | framework developer | render/styler/layout/hypervisor actors | owed audit |
-| DEV-DECLARATION.md | framework developer | declaration model, manifest rows | owed audit |
-| SYSTEM-MAP.md | framework developer | layer map and row counts | owed audit — read the manifest instead |
+| BLOCK-DISCIPLINE.md | pipeline author | `makeblock` arms, invocation shapes, refusals | current, audited 2026-12-28 |
+| PIPELINE-AUTHORING.md | pipeline author | inline blocks, authoring direction | current, audited 2026-12-28 |
+| AUTHORING-COOKBOOK.md | application author | worked examples per block and trigger | current, audited 2026-12-28 |
+| **WIRING-LANGUAGE.md** | application author, framework developer | the unified ASCII design and wiring language (`asciilayout` and `wire` vocabularies, `design`/`line`/`character`, `board`/`card`, styler separation, compiler refusals) | current, 2026-12-29 |
+| **ASCII-LAYOUT.md** | application author | the `asciilayout` block (layout-only subset of the wiring language) | current, updated 2026-12-29 |
+| STYLE-WALKER.md | application author | styler rule/axis shapes and appearance-only vocabulary enforcement | current, updated 2026-12-29 |
+| ANIMATION-BLOCKS.md | application author | `makeanimation` and the motion grammar | rewritten 2026-12-25; updated 2026-12-27 |
+| TRANSFORMATIONS.md | application author | writer transformer sets | current, audited 2026-12-28 |
+| DESIGN-PHILOSOPHY.md | framework developer | rationale, invariants, purity model | current, audited 2026-12-28 |
+| DECISIONS.md | framework developer | standing decisions with consequences | current, audited 2026-12-28 |
+| COMPILER-PIPELINE.md | framework developer | compile chain, `compileblock` seam, analyzers, extension points | current, audited 2026-12-28 |
+| DEV-COMPILERS.md | framework developer | compiler families, raw compiler contract, central CCC | current, audited 2026-12-28 |
+| DEV-LANGUAGE.md | framework developer | scanner, parser, type rules, fn analyzer | current, audited 2026-12-28 |
+| DEV-STAGES.md | framework developer | stage/pipeline construction, trigger registration | current, audited 2026-12-28 |
+| DEV-BOOTSTRAP.md | framework developer | bootpipeline, manifest rows, front modules, trigger path | current, audited 2026-12-28 |
+| DEV-COMMUNICATION.md | framework developer | message and response types | current, audited 2026-12-28 |
+| DEV-KERNEL.md | framework developer | kernel and primitives | current, audited 2026-12-28 |
+| DEV-DOMAINS.md | framework developer | domain vocabularies | current, audited 2026-12-28 |
+| DEV-ACTORS-CORE.md | framework developer | core actors (`js/core.js`, `mailactor.js`, `runtimeactors.js`, `drawing.js`) | current, audited 2026-12-28 |
+| DEV-ACTORS-RENDER.md | framework developer | render, styler, layout, event, card, and composition actors | current, audited 2026-12-28 |
+| DEV-DECLARATION.md | framework developer | declaration model, compiler seam, orchestration | current, audited 2026-12-28 |
+| SYSTEM-MAP.md | framework developer | layer map and 13-row manifest | current, audited 2026-12-28 |
 | FRAMEWORK-PASS.md | framework developer | consolidation/loading record, ASCIIWIRE language as landed | §1–§3 record; §2-S2/G1 loading open |
 | TOOLS.md | framework and application author | Node-only utilities in `tools/`, starting with the ASCII design validator | current |
 
@@ -70,10 +71,10 @@ rows. Both halves are replaced by the table above, which was produced by listing
   (`expectationtimeout, pollinterval, mailboxwaittimeout, scriptwitnesstimeout, storewaittimeout`), layered
   defaults → legacy global → explicit `options.mailboxconfig`, applied once on the first manifest row.
 * **Block types.** Fourteen base types in `createblockcompilerconstants` (`js/parser.js`) plus the types
-  registered by the `objectblock`/`bothblock`/`optimizerblock`/`blockinterface` calls — **43 interfaces in
+  registered by the `objectblock`/`bothblock`/`optimizerblock`/`blockinterface` calls — **45 interfaces in
   total** through `makecompilerconstants`. The roster is `docs/FILEMAP.md` §4. The retired container and
   animation kinds are not among them (`docs/COMPOSITION.md` §1).
-* **A block type is never a domquery command.** Commands are the 42 keys of `DOMQUERYCOMMANDS`
+* **A block type is never a domquery command.** Commands are the 43 keys of `DOMQUERYCOMMANDS`
   (`js/actors/renderactors.js`); the spelling is `asciilayout`.
 * **Cues.** A watched variable fires only on literal `true` (`TRIGGERVALUECOMPILER` / the monitor path in
   `js/parser.js`), and the monitor clears both worldmap slots — `WATCH.<pipeline>.<var>` and

@@ -37,7 +37,7 @@ Text output:
 ```
 PASS <file> widths [85] placed 8/8 measures 13
 FAIL <file> widths [4,7] placed 0/1 measures 0
-  [line 3, character 5] WALL_BROKEN: the bottom wall stops being continuous at column 4
+  [line 3, character 5] WALL_BROKEN: the bottom wall stops being continuous at character 5
   [line 2, character 3] BOX_UNCLOSED: the name is written but no walls close a box around it
 ```
 
@@ -57,7 +57,7 @@ When the parser returns a plan, the validator reports semantic defects from the 
 - `DUPLICATES` — an id is drawn more than once;
 - `EMPTYBOXES` — a closed box has no named object;
 - `UNLABELLED_ID` — an expected id is not held by a closed container box;
-- `UNLABELLED` — a bare word is neither a bracketed id nor a measure token on the same row.
+- `UNLABELLED` — a bare word is neither a bracketed id nor a measure token on the same line.
 
 The report also carries `widths`, `uniform`, `drawnids`, `wanted`, `placed` and `measures`.
 
@@ -68,8 +68,8 @@ The report also carries `widths`, `uniform`, `drawnids`, `wanted`, `placed` and 
 | export | contract |
 |---|---|
 | `loadascii()` | reads `js/factory/ascii.js` into a fresh `vm` context and returns its `asciiplan`, `asciigrid`, `asciitokens` functions |
-| `normalizetext(text)` | strips a trailing newline and CR line endings without altering design rows |
-| `widthcensus(lines)` | sorted distinct row widths as numbers |
+| `normalizetext(text)` | strips a trailing newline and CR line endings without altering design lines |
+| `widthcensus(lines)` | sorted distinct line widths as numbers |
 | `diagnosticfromerror(err)` | maps a parser error's located diagnostics into `{ code, message, line, character, id }` records |
 | `verifytext(text, expectedids)` | validates one design string and returns `{ ok, widths, uniform, drawnids, wanted, placed, measures, errors }` |
 | `verifyfile(file, expectedids)` | `verifytext` over the file's UTF-8 contents plus `file` |
@@ -96,12 +96,12 @@ node tools/boxdesigner.js [--text <text> | --file <path>] [--id <name>]
 ```
 
 Text arrives from `--file`, `--text`, or standard input when neither is given. `--pad` is the spaces
-at each side of every content line (default `2`); `--vpad` is the blank cushion rows above and below
+at each side of every content line (default `2`); `--vpad` is the blank cushion lines above and below
 the content (default `1`). Without `--out` the box prints to standard output.
 
 The top wall carries the width marker `<NN%>` or `<NNpx>` when `--width` is supplied. The first
-interior row carries the height marker `{NN%}` or `{NNpx}` and the bracketed `[id]` when supplied;
-an id line is present when either is supplied. Every row of the output has the same character width.
+interior line carries the height marker `{NN%}` or `{NNpx}` and the bracketed `[id]` when supplied;
+an id line is present when either is supplied. Every line of the output has the same character width.
 
 Example:
 

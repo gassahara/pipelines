@@ -17,7 +17,7 @@ example is what the code does, and this page was corrected.
 |---|---|---|
 | host page | the HTML: a loader element, an app root, two script tags | the browser |
 | descriptor | one object literal passed to `bootapplication` | the page, after the bootloader defines it |
-| framework | `js/bootloader.js`, then the eleven manifest rows | the bootloader, sequentially |
+| framework | `js/bootloader.js`, then the thirteen manifest rows | the bootloader, sequentially |
 | front modules | optional scripts that append stages to a pipeline | the bootloader, sequentially, before the root program |
 | root program | the file that builds and runs the pipeline | the bootloader, last |
 
