@@ -371,6 +371,7 @@ var pipelinesmanifest = [
       'compilehideblock',
       'analyzeshowblock',
       'compileshowblock',
+      'compileorganizationauditblock',
       'OPTIMIZERGOALTYPES',
       'OPTIMIZERSINGLETYPES',
       'optimizerblock',
@@ -643,7 +644,9 @@ var pipelinesmanifest = [
       'stylizercore', 'GETSCRIPTLOADTIMEOUT', 'OPTIMIZERHANDLERFOR', 'LAYOUTSIGNALCLAIM',
       'DBRESTORE', 'SENDINSTRUCTION', 'GENERATETAG', 'PINGTYPE', 'RECOVERTYPE',
       'WITHELEMENT', 'WAITFORDOMREADY', 'WITHELEMENTRETRY', 'STYLETABLERECORD', 'LAYOUTTABLERECORD',
-      'SUREWRITESTYLEATTRS', 'SCHEDULEGCCYCLE', 'REINJECTSCRIPTTAGS', 'stylercheckstylemap'
+      'SUREWRITESTYLEATTRS', 'SCHEDULEGCCYCLE', 'REINJECTSCRIPTTAGS', 'stylercheckstylemap',
+      'stylerisappearanceprop', 'STYLETABLE', 'LAYOUTTABLE', 'LCCHECKOVERLAPDOC', 'LCCHECKOVERFLOWDOC',
+      'LCCHECKSPACINGDOC', 'LCCHECKSCROLLABILITYDOC', 'LCCHECKCONTROLLEDOVERLAYDOC'
     ],
     provides: [
       'GETHTMLTYPE',
@@ -701,6 +704,7 @@ var pipelinesmanifest = [
       'LAYOUTRESIZETYPE',
       'LAYOUTHIDETYPE',
       'LAYOUTSHOWTYPE',
+      'ORGANIZATIONAUDITTYPE',
       'RESTOREBODYHTMLTYPE',
       'RENDERHANDLER_RENDER',
       'RENDERHANDLER_CLEAR',
@@ -722,6 +726,8 @@ var pipelinesmanifest = [
       'LAYOUTHANDLER_RESIZE',
       'LAYOUTHANDLER_HIDE',
       'LAYOUTHANDLER_SHOW',
+      'auditelementrect',
+      'RENDERHANDLER_ORGANIZATIONAUDIT',
       'RENDERHANDLER_RESTOREBODYHTML',
       'PALETTEGENERATETYPE',
       'SETACCENTTYPE',

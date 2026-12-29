@@ -517,6 +517,12 @@ var LAYOUTSHOWTYPE = messagetype('LAYOUTSHOW', {
   ID: stringtype(),
   DISPLAY: optionaltype(stringtype())
 });
+var ORGANIZATIONAUDITTYPE = messagetype('ORGANIZATIONAUDIT', {
+  ID: optionaltype(stringtype()),
+  CELLS: optionaltype(arraytype()),
+  RELATIONS: optionaltype(objecttype()),
+  OPTIONS: optionaltype(objecttype())
+});
 var RESTOREBODYHTMLTYPE = messagetype('RESTOREBODYHTML', {
   HTML: stringtype()
 });
@@ -871,6 +877,175 @@ REGISTERACTORMESSAGE('LAYOUTACTOR', LAYOUTHIDETYPE,
 
 REGISTERACTORMESSAGE('LAYOUTACTOR', LAYOUTSHOWTYPE,
   LAYOUTHANDLER_SHOW);
+
+function auditelementrect(EL) {
+  if (!EL || typeof EL.getBoundingClientRect !== 'function') return null;
+  var R = EL.getBoundingClientRect();
+  if (!R) return null;
+  return { left: Number(R.left || 0), top: Number(R.top || 0), width: Number(R.width || 0), height: Number(R.height || 0), right: Number(R.right || 0), bottom: Number(R.bottom || 0) };
+}
+
+function RENDERHANDLER_ORGANIZATIONAUDIT(ENV, ARGS) {
+  if (typeof document === 'undefined' || !document.body) {
+    return { RESPONSE: { ERROR: 'organizationaudit requires a document' } };
+  }
+  var ROOTID = (typeof ARGS.ID === 'string' && ARGS.ID.length > 0) ? ARGS.ID : 'body';
+  var ROOT = (ROOTID === 'body') ? document.body : document.getElementById(ROOTID);
+  if (!ROOT) {
+    return { RESPONSE: { ERROR: 'organizationaudit root absent: ' + ROOTID } };
+  }
+  var OPTS = (ARGS.OPTIONS && typeof ARGS.OPTIONS === 'object') ? ARGS.OPTIONS : {};
+  var TOL = (typeof OPTS.tolerance === 'number' && isFinite(OPTS.tolerance)) ? OPTS.tolerance : 4;
+  var MINGAP = (typeof OPTS.mingap === 'number' && isFinite(OPTS.mingap)) ? OPTS.mingap : 4;
+  var ROOTRECT = auditelementrect(ROOT) || { left: 0, top: 0, width: 0, height: 0, right: 0, bottom: 0 };
+
+  var CELLS = Array.isArray(ARGS.CELLS) ? ARGS.CELLS : [];
+  var POSITIONDRIFT = [];
+  CELLS.forEach(function (CELL) {
+    if (!CELL || !CELL.ID) return;
+    var EL = document.getElementById(String(CELL.ID));
+    if (!EL) {
+      POSITIONDRIFT.push({ id: String(CELL.ID), reason: 'missing-element', expected: CELL, actual: null });
+      return;
+    }
+    var ER = auditelementrect(EL);
+    var PR = auditelementrect(EL.parentElement) || ROOTRECT;
+    if (!ER) return;
+    var AX = Math.round(ER.left - PR.left);
+    var AY = Math.round(ER.top - PR.top);
+    var AW = Math.round(ER.width);
+    var AH = Math.round(ER.height);
+    var EX = Math.round(Number(CELL.X || 0));
+    var EY = Math.round(Number(CELL.Y || 0));
+    var EW = Math.round(Number(CELL.WIDTH || 0));
+    var EH = Math.round(Number(CELL.HEIGHT || 0));
+    var DX = Math.abs(AX - EX);
+    var DY = Math.abs(AY - EY);
+    var DW = Math.abs(AW - EW);
+    var DH = Math.abs(AH - EH);
+    if (DX > TOL || DY > TOL || DW > TOL || DH > TOL) {
+      POSITIONDRIFT.push({
+        id: String(CELL.ID),
+        reason: 'drift',
+        expected: { x: EX, y: EY, width: EW, height: EH },
+        actual: { x: AX, y: AY, width: AW, height: AH },
+        delta: { dx: DX, dy: DY, dw: DW, dh: DH }
+      });
+    }
+  });
+
+  var RELATIONS = (ARGS.RELATIONS && typeof ARGS.RELATIONS === 'object') ? ARGS.RELATIONS : {};
+  var EDGES = Array.isArray(RELATIONS.EDGES) ? RELATIONS.EDGES : [];
+  var RELATIONVIOLATIONS = [];
+  EDGES.forEach(function (EDGE) {
+    if (!EDGE || !EDGE.ID) return;
+    var EL = document.getElementById(String(EDGE.ID));
+    var R1 = auditelementrect(EL);
+    if (!R1) return;
+    if (EDGE.NEXT) {
+      var R2 = auditelementrect(document.getElementById(String(EDGE.NEXT)));
+      if (R2 && R1.right > R2.left + TOL) {
+        RELATIONVIOLATIONS.push({ id: String(EDGE.ID), relation: 'next', target: String(EDGE.NEXT), expected: 'left-of', actualRight: R1.right, targetLeft: R2.left });
+      }
+    }
+    if (EDGE.BELOW) {
+      var RB = auditelementrect(document.getElementById(String(EDGE.BELOW)));
+      if (RB && R1.bottom > RB.top + TOL) {
+        RELATIONVIOLATIONS.push({ id: String(EDGE.ID), relation: 'above', target: String(EDGE.BELOW), expected: 'above', actualBottom: R1.bottom, targetTop: RB.top });
+      }
+    }
+  });
+
+  var OVERLAP = (typeof LCCHECKOVERLAPDOC === 'function') ? LCCHECKOVERLAPDOC(ROOT).map(function (V) {
+    return { elementa: V.elementa, elementb: V.elementb };
+  }) : [];
+  var KIDS = Array.prototype.slice.call(ROOT.children || []).filter(function (C) {
+    return C && C.nodeType === 1 && (!C.style || C.style.display !== 'none');
+  });
+  for (var I = 0; I < KIDS.length; I += 1) {
+    var RA = auditelementrect(KIDS[I]);
+    if (!RA || RA.width <= 0 || RA.height <= 0) continue;
+    for (var J = I + 1; J < KIDS.length; J += 1) {
+      var RB2 = auditelementrect(KIDS[J]);
+      if (!RB2 || RB2.width <= 0 || RB2.height <= 0) continue;
+      if (RA.left < RB2.right - TOL && RA.right > RB2.left + TOL && RA.top < RB2.bottom - TOL && RA.bottom > RB2.top + TOL) {
+        OVERLAP.push({
+          elementa: KIDS[I].tagName + (KIDS[I].id ? '#' + KIDS[I].id : ''),
+          elementb: KIDS[J].tagName + (KIDS[J].id ? '#' + KIDS[J].id : '')
+        });
+      }
+    }
+  }
+
+  var VIEWPORT = {
+    width: (typeof window !== 'undefined' && window.innerWidth) ? window.innerWidth : (ROOTRECT.width || 1280),
+    height: (typeof window !== 'undefined' && window.innerHeight) ? window.innerHeight : (ROOTRECT.height || 800)
+  };
+  var SC = (typeof getstylizercore === 'function') ? getstylizercore() : (typeof stylizercore !== 'undefined' ? stylizercore : null);
+  var OVERFLOW = (typeof LCCHECKOVERFLOWDOC === 'function') ? LCCHECKOVERFLOWDOC(ROOT, VIEWPORT, undefined, SC).map(function (EL) {
+    return EL.tagName + (EL.id ? '#' + EL.id : '');
+  }) : [];
+  if (ROOTRECT.width > 0 && ROOTRECT.height > 0) {
+    KIDS.forEach(function (K) {
+      var KR = auditelementrect(K);
+      if (!KR) return;
+      if (KR.right > ROOTRECT.right + TOL || KR.bottom > ROOTRECT.bottom + TOL || KR.left < ROOTRECT.left - TOL || KR.top < ROOTRECT.top - TOL) {
+        OVERFLOW.push(K.tagName + (K.id ? '#' + K.id : ''));
+      }
+    });
+  }
+
+  var SPACING = (typeof LCCHECKSPACINGDOC === 'function') ? LCCHECKSPACINGDOC(ROOT, MINGAP, SC) : [];
+  var SCROLLABILITY = (typeof LCCHECKSCROLLABILITYDOC === 'function') ? LCCHECKSCROLLABILITYDOC(ROOT).map(function (V) { return V.element; }) : [];
+  var CONTROLLEDOVERLAY = (typeof LCCHECKCONTROLLEDOVERLAYDOC === 'function') ? LCCHECKCONTROLLEDOVERLAYDOC(ROOT).map(function (V) { return V.element; }) : [];
+  var LAYOUTRECORDED = (typeof LAYOUTTABLE === 'function') ? LAYOUTTABLE() : {};
+
+  var STYLERVIOLATIONS = [];
+  if (typeof STYLETABLE === 'function' && typeof stylerisappearanceprop === 'function') {
+    var ST = STYLETABLE();
+    Object.keys(ST).forEach(function (EID) {
+      var ENTRY = ST[EID];
+      if (!ENTRY || typeof ENTRY !== 'object') return;
+      Object.keys(ENTRY).forEach(function (PROP) {
+        if (stylerisappearanceprop(PROP) !== true) {
+          STYLERVIOLATIONS.push({ id: EID, property: PROP, value: ENTRY[PROP] });
+        }
+      });
+    });
+  }
+
+  var ORGCONFORMS = POSITIONDRIFT.length === 0 && RELATIONVIOLATIONS.length === 0 && OVERLAP.length === 0 && OVERFLOW.length === 0;
+  var LAYOUTCONFORMS = SPACING.length === 0 && SCROLLABILITY.length === 0 && CONTROLLEDOVERLAY.length === 0;
+  var STYLERCONFORMS = STYLERVIOLATIONS.length === 0;
+
+  return {
+    RESPONSE: {
+      ROOT: ROOTID,
+      CONFORMS: ORGCONFORMS && LAYOUTCONFORMS && STYLERCONFORMS,
+      ORGANIZATION: {
+        CONFORMS: ORGCONFORMS,
+        POSITIONDRIFT: POSITIONDRIFT,
+        RELATIONVIOLATIONS: RELATIONVIOLATIONS,
+        OVERLAP: OVERLAP,
+        OVERFLOW: OVERFLOW
+      },
+      LAYOUT: {
+        CONFORMS: LAYOUTCONFORMS,
+        SPACING: SPACING,
+        SCROLLABILITY: SCROLLABILITY,
+        CONTROLLEDOVERLAY: CONTROLLEDOVERLAY,
+        RECORDED: LAYOUTRECORDED
+      },
+      STYLER: {
+        CONFORMS: STYLERCONFORMS,
+        VIOLATIONS: STYLERVIOLATIONS
+      }
+    }
+  };
+}
+
+REGISTERACTORMESSAGE('RENDERACTOR', ORGANIZATIONAUDITTYPE,
+  RENDERHANDLER_ORGANIZATIONAUDIT);
 
 REGISTERACTORMESSAGE('RENDERACTOR', RESTOREBODYHTMLTYPE,
 		     RENDERHANDLER_RESTOREBODYHTML);

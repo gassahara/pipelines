@@ -106,7 +106,7 @@ Two sources, merged at compile time by `makecompilerconstants` (`js/parser.js`):
    `styler`, `layout`, `styleoptimize`, `layoutoptimize`, `optimizecontrast`, `optimizeharmony`,
    `optimizetextvisibility`, `writerapply`, and the eleven composition kinds in
    `js/actors/composition.js`: `board`, `modal`, `makecard`, `maketext`, `maketitle`, `makebutton`, `makelabel`,
-   `makeinput`, `makeselect`, `makeanimation`, `insertelement` (`docs/COMPOSITION.md`), and layout commands `resize`, `hide`, `show` — **48 interfaces in total**.
+   `makeinput`, `makeselect`, `makeanimation`, `insertelement` (`docs/COMPOSITION.md`), layout commands `resize`, `hide`, `show`, and `organizationaudit` — **49 interfaces in total**.
    The four legacy containers and three legacy animation kinds were retired 2026-12-25; nothing registers them and
    they refuse as `unknown block type`.
 

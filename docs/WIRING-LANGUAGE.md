@@ -108,7 +108,17 @@ intact for hull parsing. Ownership is assigned by hull containment (`boxat(line,
 | `^` | `layout` | `^ [gap N]` | Section-level only (on the board). Emits `<section>polish` stage running `domquery` `boardlayout` (`arrange: true`, optional `gap` in px). |
 | `%` | `style` | `% ruleset` | Section-level only (on the board). Emits `<section>polish` stage running `domquery` `palettegenerate` with `ruleset`. |
 
-## 5. Styler separation & layout command blocks
+## 5. Organization, Layout, and Appearance (three-way separation)
+
+Pipelines separates UI geometry and styling into three distinct concerns across three actors:
+
+| Concern | Definition | Owners | Audit |
+|---|---|---|---|
+| **Organization** | **Where** elements are drawn and **how** they relate in 2D space: position (`x`/`y`/`left`/`top`), relative placement (`ID1` next to / above `ID2`), overlap, and overflow, respecting `asciilayout` / `wire` coordinates | `asciilayout`, `wire`, `DRAW` (`RENDERACTOR`), `CARDBUILD` | `organizationaudit.ORGANIZATION` (`POSITIONDRIFT`, `RELATIONVIOLATIONS`, `OVERLAP`, `OVERFLOW`) |
+| **Layout** | **How** elements are distributed inside their space: `padding`, `margin`, minimum space (`gap`), `maxWidth`, `minWidth`, `minHeight`, `maxHeight`, `display` / `visibility` | `layout`, `boardlayout`, `layoutrectify`, `resize`, `hide`, `show` (`LAYOUTACTOR`) | `organizationaudit.LAYOUT` (`SPACING`, `SCROLLABILITY`, `CONTROLLEDOVERLAY`, `RECORDED`) |
+| **Appearance** | Visual presentation only: `color`, `background*`, `border*`, `outline*`, `font*`, `text*`, `opacity`, `boxShadow`, `cursor`, `transition*`, `--*` | `styler`, `domquery` `setstyle` (`STYLERACTOR`) | `organizationaudit.STYLER` (`VIOLATIONS`) + compile/runtime `[STYLER]` checks |
+
+### Styler appearance-only allowlist (`STYLERAPPEARANCEPROPS`)
 
 `styler` blocks (`bothblock('styler', ...)` in `js/parser.js`), `domquery` `setstyle` (`RENDERHANDLER_SETSTYLE`),
 and `STYLERACTOR` (`js/actors/renderactors.js`) enforce a strict **appearance-only** allowlist (`STYLERAPPEARANCEPROPS`):
@@ -140,6 +150,17 @@ blocks (`type: 'resize' | 'hide' | 'show'`):
   `'visibility'` (`hidden`), plus `aria-hidden="true"`.
 - **`show`**: `{ id, display? }` — restores prior `display` (or explicit `display`), clears `visibility`,
   and sets `aria-hidden="false"`.
+
+### Organization & Layout Audit (`organizationaudit`)
+
+Available as both `domquery` (`COMMAND: 'organizationaudit'`) and standalone block (`type: 'organizationaudit'`),
+dispatched to `RENDERACTOR` (`RENDERHANDLER_ORGANIZATIONAUDIT`, `js/actors/renderactorhandlers.js`):
+
+- Inputs: `{ id?, cells?, relations?, options?: { tolerance?, mingap? } }`.
+- Verifies live `getBoundingClientRect()` positions and dimensions against `asciilayout` `CELLS` (`POSITIONDRIFT`),
+  `NEXT`/`ABOVE`/`BELOW` sibling relations against `RELATIONS.EDGES` (`RELATIONVIOLATIONS`), element `OVERLAP`
+  and `OVERFLOW` (Organization), `SPACING` / `SCROLLABILITY` / `CONTROLLEDOVERLAY` (Layout), and
+  `STYLETABLE()` appearance-only compliance (Styler).
 
 ## 6. Compiler correctness & refusal catalogue
 

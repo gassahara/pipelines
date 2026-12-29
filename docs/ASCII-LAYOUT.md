@@ -1,7 +1,10 @@
 # ASCII-LAYOUT
 
 > **Unified language:** `asciilayout` uses the structural layout subset of the one wiring/design
-> language specified in [docs/WIRING-LANGUAGE.md](WIRING-LANGUAGE.md).
+> language specified in [docs/WIRING-LANGUAGE.md](WIRING-LANGUAGE.md). It owns **Organization**
+> (where elements are drawn relative to each other, overlap, overflow), while `layout` / `boardlayout` /
+> `resize` / `hide` / `show` own **Layout** (distribution in space: padding, margins, minimum space,
+> maxwidth). Use `organizationaudit` to verify live DOM rendering against `asciilayout` cells and relations.
 
 ## asciilayout block properties
 

@@ -4384,6 +4384,8 @@ function createblockcompilers(blocktypes, inheritedkeys) {
         MAXWIDTH: OPTIONVALUE(props.maxwidth, env, sig),
         MINHEIGHT: OPTIONVALUE(props.minheight, env, sig),
         MAXHEIGHT: OPTIONVALUE(props.maxheight, env, sig),
+        CELLS: OPTIONVALUE(props.cells, env, sig),
+        RELATIONS: OPTIONVALUE(props.relations, env, sig),
         SAFEPROPS: resolvedsafeprops,
         THEMESTYLES: resolvedthemestyles,
         MINRATIO: props.minratio,
@@ -5896,6 +5898,24 @@ function compileshowblock(MERGED, ID, SIG) {
 objectblock('resize', ['id','width','height','minwidth','maxwidth','minheight','maxheight'], { id: 'string' }, compileresizeblock, analyzeresizeblock);
 objectblock('hide', ['id','mode'], { id: 'string', mode: 'string' }, compilehideblock, analyzehideblock);
 objectblock('show', ['id','display'], { id: 'string', display: 'string' }, compileshowblock, analyzeshowblock);
+
+function compileorganizationauditblock(MERGED, ID, SIG) {
+  return function (env) {
+    var PARAMS = BLOCKPARAMS(MERGED, 'organizationaudit');
+    var TARGET = OPTIONVALUE(PARAMS.id, env, SIG);
+    var CELLS = OPTIONVALUE(PARAMS.cells, env, SIG);
+    var RELATIONS = OPTIONVALUE(PARAMS.relations, env, SIG);
+    var OPTIONS = OPTIONVALUE(PARAMS.options, env, SIG);
+    var PAYLOAD = {};
+    if (typeof TARGET === 'string' && TARGET.length > 0) PAYLOAD.ID = TARGET;
+    if (Array.isArray(CELLS)) PAYLOAD.CELLS = CELLS;
+    if (RELATIONS && typeof RELATIONS === 'object') PAYLOAD.RELATIONS = RELATIONS;
+    if (OPTIONS && typeof OPTIONS === 'object') PAYLOAD.OPTIONS = OPTIONS;
+    return sendandawait('RENDERACTOR', 'ORGANIZATIONAUDIT', PAYLOAD, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT');
+  };
+}
+
+objectblock('organizationaudit', ['id','cells','relations','options'], { id: 'string', cells: 'array', relations: 'object', options: 'object' }, compileorganizationauditblock);
 optimizerblock('styleoptimize', ['dom','env','goals','options','mode'], OPTIMIZERGOALTYPES, STYLEOPTIMIZEGOALS);
 optimizerblock('layoutoptimize', ['dom','env','goals','options','mode'], OPTIMIZERGOALTYPES, LAYOUTOPTIMIZEGOALS);
 optimizerblock('optimizecontrast', ['dom','options','mode'], OPTIMIZERSINGLETYPES, ['optimizecontrast']);

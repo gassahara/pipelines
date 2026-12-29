@@ -48,7 +48,8 @@ var DOMQUERYCOMMANDS = Object.freeze({
   fitmonitor: domquerycmd('fitmonitor', 'setter', 'FITMONITOR', ['ID','ORDER','AXIS'], ['id','order','axis'], false, ['order']),
   resize: domquerycmd('resize', 'setter', 'LAYOUTRESIZE', ['ID','WIDTH','HEIGHT','MINWIDTH','MAXWIDTH','MINHEIGHT','MAXHEIGHT'], ['id','width','height','minwidth','maxwidth','minheight','maxheight'], false, []),
   hide: domquerycmd('hide', 'setter', 'LAYOUTHIDE', ['ID','MODE'], ['id','mode'], false, []),
-  show: domquerycmd('show', 'setter', 'LAYOUTSHOW', ['ID','DISPLAY'], ['id','display'], false, [])
+  show: domquerycmd('show', 'setter', 'LAYOUTSHOW', ['ID','DISPLAY'], ['id','display'], false, []),
+  organizationaudit: domquerycmd('organizationaudit', 'getter', 'ORGANIZATIONAUDIT', ['ID','CELLS','RELATIONS','OPTIONS'], ['id','cells','relations','options'], false, [])
 });
 function DOMQUERYTABLEFROMCOMMANDS(FIELD) {
   var OUT = {};
