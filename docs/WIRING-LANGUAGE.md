@@ -108,10 +108,10 @@ intact for hull parsing. Ownership is assigned by hull containment (`boxat(line,
 | `^` | `layout` | `^ [gap N]` | Section-level only (on the board). Emits `<section>polish` stage running `domquery` `boardlayout` (`arrange: true`, optional `gap` in px). |
 | `%` | `style` | `% ruleset` | Section-level only (on the board). Emits `<section>polish` stage running `domquery` `palettegenerate` with `ruleset`. |
 
-## 5. Styler separation (appearance-only vocabulary)
+## 5. Styler separation & layout command blocks
 
-`styler` blocks (`bothblock('styler', ...)` in `js/parser.js`) and `STYLERACTOR` (`js/actors/renderactors.js`)
-enforce a strict **appearance-only** allowlist (`STYLERAPPEARANCEPROPS`):
+`styler` blocks (`bothblock('styler', ...)` in `js/parser.js`), `domquery` `setstyle` (`RENDERHANDLER_SETSTYLE`),
+and `STYLERACTOR` (`js/actors/renderactors.js`) enforce a strict **appearance-only** allowlist (`STYLERAPPEARANCEPROPS`):
 
 - **Allowed**: colors and backgrounds (`color`, `background*`, `accentColor`, `caretColor`, `colorScheme`, `opacity`),
   borders and outlines (`border*`, `outline*`), typography (`font*`, `lineHeight`, `letterSpacing`,
@@ -119,14 +119,27 @@ enforce a strict **appearance-only** allowlist (`STYLERAPPEARANCEPROPS`):
   (`boxShadow`, `filter`, `backdropFilter`, `mixBlendMode`, `cursor`, `pointerEvents`, `userSelect`,
   `visibility`, `listStyle*`, `appearance`), SVG presentation (`fill*`, `stroke*`), visual transitions
   (`transition*`), and CSS custom properties (`--*`).
-- **Forbidden** (must live in the wiring design, `asciilayout`, `layout`, or `boardlayout`):
+- **Forbidden** (must live in the wiring design, `asciilayout`, `layout`, `boardlayout`, or the layout command blocks below):
   `width`, `height`, `minWidth`, `maxWidth`, `minHeight`, `maxHeight`, `margin*`, `padding*`,
   `position`, `top`, `right`, `bottom`, `left`, `inset*`, `display`, `flex*`, `grid*`, `gap`,
   `rowGap`, `columnGap`, `place*`, `justify*`, `align*`, `order`, `float`, `clear`, `zIndex`,
   `boxSizing`, `overflow*`, `transform`, `aspectRatio`, and raw `attrs.set.style`.
 
-Violations throw `[STYLER]` at compile time (for literal `rules`/`axes`) and at runtime (for dynamic
-`rules`/`axes` and `stylefn` results).
+Violations throw `[STYLER]` at compile time (for literal `rules`/`axes` or literal `setstyle.value`)
+and at runtime (for dynamic `rules`/`axes`, `setstyle.value`, and `stylefn` results).
+
+### Layout command blocks (`resize`, `hide`, `show`)
+
+Runtime layout mutations that cannot be expressed in `styler` are provided as dedicated `LAYOUTACTOR`
+commands — usable both as `domquery` commands (`COMMAND: 'resize' | 'hide' | 'show'`) and as standalone
+blocks (`type: 'resize' | 'hide' | 'show'`):
+
+- **`resize`**: `{ id, width?, height?, minwidth?, maxwidth?, minheight?, maxheight? }` — requires at
+  least one dimension (numeric values become `px`).
+- **`hide`**: `{ id, mode? }` — `mode: 'display'` (default, saves prior `display` and sets `none`) or
+  `'visibility'` (`hidden`), plus `aria-hidden="true"`.
+- **`show`**: `{ id, display? }` — restores prior `display` (or explicit `display`), clears `visibility`,
+  and sets `aria-hidden="false"`.
 
 ## 6. Compiler correctness & refusal catalogue
 

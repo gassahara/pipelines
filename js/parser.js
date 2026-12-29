@@ -4228,6 +4228,23 @@ function createblockcompilers(blocktypes, inheritedkeys) {
         throw new Error('[DOMQUERY] palettegenerate block "' + id + '" requires command.properties.ruleset as a function or a non-empty resolveable string, got ' + (gaters === undefined ? 'undefined' : (Array.isArray(gaters) ? 'array' : typeof gaters)));
       }
     }
+    if (gatecmd === 'setstyle') {
+      var gateStyleProps = (merged.command && merged.command.properties) || {};
+      if (gateStyleProps.value && typeof gateStyleProps.value === 'object' && !Array.isArray(gateStyleProps.value)) {
+        stylercheckstylemap(gateStyleProps.value, 'setstyle.value', id);
+      }
+    }
+    if (gatecmd === 'resize') {
+      var gateResizeProps = (merged.command && merged.command.properties) || {};
+      var hasDim = ['width','height','minwidth','maxwidth','minheight','maxheight'].some(function(k) {
+        return gateResizeProps[k] !== undefined && gateResizeProps[k] !== null && gateResizeProps[k] !== '';
+      });
+      if (!hasDim) {
+        var RERR = new Error('[DOMQUERY] resize block "' + id + '" requires at least one dimension (width, height, minwidth, maxwidth, minheight, maxheight)');
+        RERR.diagnostic = { KIND: 'domquery-resize-empty', BLOCKID: id };
+        throw RERR;
+      }
+    }
     var CHECKMSGTYPE = DOMQUERYMSGTYPEFOR(gatecmd);
     if (typeof gatecmd === 'string' && gatecmd.length > 0 && !CHECKMSGTYPE) {
       var UNKNOWNCMD = new Error('[DOMQUERY] block "' + id + '" unknown COMMAND: ' + gatecmd);
@@ -4315,6 +4332,9 @@ function createblockcompilers(blocktypes, inheritedkeys) {
       if (cmd === 'palettegenerate' && typeof resolvedruleset !== 'function') {
         throw new Error('[DOMQUERY] palettegenerate block "' + id + '" RULESET must resolve to a function, got ' + (resolvedruleset === undefined ? 'undefined' : (Array.isArray(resolvedruleset) ? 'array' : typeof resolvedruleset)));
       }
+      if (cmd === 'setstyle' && resolvedvalue && typeof resolvedvalue === 'object' && !Array.isArray(resolvedvalue)) {
+        stylercheckstylemap(resolvedvalue, 'setstyle.value', id);
+      }
       var resolvedaxes = props.axes;
       if (typeof props.axes === 'string' && (containspathaccessorchars(props.axes) || (sig.inputs || []).indexOf(props.axes) !== -1)) {
         resolvedaxes = compilepathaccessor(props.axes)(env);
@@ -4357,6 +4377,13 @@ function createblockcompilers(blocktypes, inheritedkeys) {
         SOURCES: resolvedsources,
         TRANSDUCERS: resolvedtransducers,
         MODE: props.mode,
+        DISPLAY: OPTIONVALUE(props.display, env, sig),
+        WIDTH: OPTIONVALUE(props.width, env, sig),
+        HEIGHT: OPTIONVALUE(props.height, env, sig),
+        MINWIDTH: OPTIONVALUE(props.minwidth, env, sig),
+        MAXWIDTH: OPTIONVALUE(props.maxwidth, env, sig),
+        MINHEIGHT: OPTIONVALUE(props.minheight, env, sig),
+        MAXHEIGHT: OPTIONVALUE(props.maxheight, env, sig),
         SAFEPROPS: resolvedsafeprops,
         THEMESTYLES: resolvedthemestyles,
         MINRATIO: props.minratio,
@@ -5783,6 +5810,92 @@ function WRITERAPPLYCOMPILER(MERGED, ID, SIG, INHERITED) {
 
 bothblock('styler', ['dom','env','fn','rules','axes','goals','options','mode'], { dom: 'any', env: 'object', fn: 'function', rules: 'array', axes: 'array', goals: 'array', options: 'object', mode: 'string' }, STYLERBLOCKCOMPILER, analyzestylerblock);
 bothblock('layout', ['dom','env','fn','rules','goals','options','mode'], { dom: 'any', env: 'object', fn: 'function', rules: 'array', axes: 'array', goals: 'array', options: 'object', mode: 'string' }, LAYOUTBLOCKCOMPILER);
+
+var RESIZEDIMKEYS = ['width', 'height', 'minwidth', 'maxwidth', 'minheight', 'maxheight'];
+
+function analyzeresizeblock(BLOCK) {
+  var PROPS = BLOCKPARAMS(BLOCK, 'resize');
+  var ERRORS = [];
+  if (typeof PROPS.id !== 'string' || PROPS.id.length === 0) {
+    ERRORS.push('[RESIZE] block "' + String(BLOCK && BLOCK.id) + '" requires id');
+  }
+  var HASDIM = RESIZEDIMKEYS.some(function (K) {
+    return PROPS[K] !== undefined && PROPS[K] !== null && PROPS[K] !== '';
+  });
+  if (!HASDIM) {
+    ERRORS.push('[RESIZE] block "' + String(BLOCK && BLOCK.id) + '" requires at least one dimension (width, height, minwidth, maxwidth, minheight, maxheight)');
+  }
+  return { valid: ERRORS.length === 0, errors: ERRORS };
+}
+
+function compileresizeblock(MERGED, ID, SIG) {
+  return function (env) {
+    var PARAMS = BLOCKPARAMS(MERGED, 'resize');
+    var TARGET = OPTIONVALUE(PARAMS.id, env, SIG);
+    if (typeof TARGET !== 'string' || TARGET.length === 0) {
+      throw new Error('[RESIZE] block "' + ID + '" requires a non-empty id');
+    }
+    var PAYLOAD = { ID: TARGET };
+    RESIZEDIMKEYS.forEach(function (K) {
+      var V = OPTIONVALUE(PARAMS[K], env, SIG);
+      if (V !== undefined && V !== null && V !== '') PAYLOAD[K.toUpperCase()] = V;
+    });
+    return sendandawait('LAYOUTACTOR', 'RESIZE', PAYLOAD, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT');
+  };
+}
+
+function analyzehideblock(BLOCK) {
+  var PROPS = BLOCKPARAMS(BLOCK, 'hide');
+  var ERRORS = [];
+  if (typeof PROPS.id !== 'string' || PROPS.id.length === 0) {
+    ERRORS.push('[HIDE] block "' + String(BLOCK && BLOCK.id) + '" requires id');
+  }
+  if (PROPS.mode !== undefined && PROPS.mode !== 'display' && PROPS.mode !== 'visibility') {
+    ERRORS.push('[HIDE] block "' + String(BLOCK && BLOCK.id) + '" mode must be "display" or "visibility", got "' + String(PROPS.mode) + '"');
+  }
+  return { valid: ERRORS.length === 0, errors: ERRORS };
+}
+
+function compilehideblock(MERGED, ID, SIG) {
+  return function (env) {
+    var PARAMS = BLOCKPARAMS(MERGED, 'hide');
+    var TARGET = OPTIONVALUE(PARAMS.id, env, SIG);
+    if (typeof TARGET !== 'string' || TARGET.length === 0) {
+      throw new Error('[HIDE] block "' + ID + '" requires a non-empty id');
+    }
+    var MODE = OPTIONVALUE(PARAMS.mode, env, SIG);
+    var PAYLOAD = { ID: TARGET };
+    if (typeof MODE === 'string' && MODE.length > 0) PAYLOAD.MODE = MODE;
+    return sendandawait('LAYOUTACTOR', 'HIDE', PAYLOAD, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT');
+  };
+}
+
+function analyzeshowblock(BLOCK) {
+  var PROPS = BLOCKPARAMS(BLOCK, 'show');
+  var ERRORS = [];
+  if (typeof PROPS.id !== 'string' || PROPS.id.length === 0) {
+    ERRORS.push('[SHOW] block "' + String(BLOCK && BLOCK.id) + '" requires id');
+  }
+  return { valid: ERRORS.length === 0, errors: ERRORS };
+}
+
+function compileshowblock(MERGED, ID, SIG) {
+  return function (env) {
+    var PARAMS = BLOCKPARAMS(MERGED, 'show');
+    var TARGET = OPTIONVALUE(PARAMS.id, env, SIG);
+    if (typeof TARGET !== 'string' || TARGET.length === 0) {
+      throw new Error('[SHOW] block "' + ID + '" requires a non-empty id');
+    }
+    var DISPLAY = OPTIONVALUE(PARAMS.display, env, SIG);
+    var PAYLOAD = { ID: TARGET };
+    if (typeof DISPLAY === 'string' && DISPLAY.length > 0) PAYLOAD.DISPLAY = DISPLAY;
+    return sendandawait('LAYOUTACTOR', 'SHOW', PAYLOAD, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT');
+  };
+}
+
+objectblock('resize', ['id','width','height','minwidth','maxwidth','minheight','maxheight'], { id: 'string' }, compileresizeblock, analyzeresizeblock);
+objectblock('hide', ['id','mode'], { id: 'string', mode: 'string' }, compilehideblock, analyzehideblock);
+objectblock('show', ['id','display'], { id: 'string', display: 'string' }, compileshowblock, analyzeshowblock);
 optimizerblock('styleoptimize', ['dom','env','goals','options','mode'], OPTIMIZERGOALTYPES, STYLEOPTIMIZEGOALS);
 optimizerblock('layoutoptimize', ['dom','env','goals','options','mode'], OPTIMIZERGOALTYPES, LAYOUTOPTIMIZEGOALS);
 optimizerblock('optimizecontrast', ['dom','options','mode'], OPTIMIZERSINGLETYPES, ['optimizecontrast']);

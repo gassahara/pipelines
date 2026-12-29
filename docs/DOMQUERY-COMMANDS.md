@@ -40,7 +40,7 @@ the whole reply under its key, many outputs expect a keyed reply object (`wrapbl
 | getlayout | getter | GETLAYOUT | false | id | none | ID | - |
 | sethtml | setter | SETHTML | false | id value | value | ID VALUE | value resolveable |
 | setposition | setter | SETPOSITION | false | id value | value | ID VALUE | - |
-| setstyle | setter | SETSTYLE | false | id value | value | ID VALUE | - |
+| setstyle | setter | SETSTYLE | false | id value | value | ID VALUE | appearance-only properties (`STYLERAPPEARANCEPROPS`); rejects layout properties at compile time and in `RENDERHANDLER_SETSTYLE` (`[STYLER]`) |
 | setvalue | setter | SETVALUE | false | id value | value | ID VALUE | - |
 | setlayout | setter | SETLAYOUT | false | id value | value | ID VALUE | - |
 | toggleclass | setter | TOGGLECLASS | false | id classname force | classname | ID CLASSNAME FORCE | - |
@@ -76,6 +76,9 @@ the whole reply under its key, many outputs expect a keyed reply object (`wrapbl
 | boardof | getter | BOARDOF | false | id label | id | ID LABEL | turns an existing element into a **board object**: stamps `role="group"` and the label, records the id, replies `{id, kind:'board', shape:'container', element, html, adopted}` (`RENDERHANDLER_BOARDOF`, `js/actors/renderactorhandlers.js`). This is how the page's own `#approot` enters a composition (`docs/COMPOSITION.md` §2). Afterwards `getelement` on that id replies with the board object instead of a bare node |
 | relayout | message | RELAYOUT | false | id options viewport | none | ID OPTIONS VIEWPORT | generic element re-fit (`RENDERHANDLER_RELAYOUT`, `js/actors/renderactor.js`). **Not** the `relayout` block type: `objectblock('relayout', ['id','viewport','reset'], …)` replays stored ASCII sheets |
 | fitmonitor | setter | FITMONITOR | false | id order axis | order | ID ORDER AXIS | registers or updates a dynamic `autofit` / `refit` monitor on `LAYOUTACTOR` (`RENDERHANDLER_FITMONITOR`, `js/actors/renderactor.js`; `docs/AUTOFIT-REFIT.md`) |
+| resize | setter | RESIZE | false | id width height minwidth maxwidth minheight maxheight | none | ID WIDTH HEIGHT MINWIDTH MAXWIDTH MINHEIGHT MAXHEIGHT | layout command routed to `LAYOUTACTOR` (`LAYOUTHANDLER_RESIZE`, `js/actors/renderactorhandlers.js`); sets one or more box dimensions (numeric values become `px`); also available as standalone `resize` block |
+| hide | setter | HIDE | false | id mode | none | ID MODE | layout command routed to `LAYOUTACTOR` (`LAYOUTHANDLER_HIDE`, `js/actors/renderactorhandlers.js`); `mode: 'display'` (default, saves prior `display` and sets `none`) or `'visibility'` (`hidden`), plus `aria-hidden="true"`; also available as standalone `hide` block |
+| show | setter | SHOW | false | id display | none | ID DISPLAY | layout command routed to `LAYOUTACTOR` (`LAYOUTHANDLER_SHOW`, `js/actors/renderactorhandlers.js`); restores prior `display` (or explicit `display`), clears `visibility`, sets `aria-hidden="false"`; also available as standalone `show` block |
 
 Member value types beyond REWRITESTYLEATTRS.RULES are specified by the message type schema
 (`per schema`); this document states names and fails observed so far.
@@ -135,7 +138,7 @@ writes the measured numbers back into the page, see `docs/example/pipelines/hell
 | `relayout` | element re-fit ladder (`renderactor.js:584-597`) | ASCII design replay from the stored layout, `reset` clears the store (`parser.js:8755`, `:8802`) |
 | `layout` | — | `bothblock('layout', …)` (`parser.js:8387`) |
 | `getlayout` | measured box of an element | — |
-| `setstyle` | one inline property bag on one element | — |
+| `setstyle` | one inline appearance-only property bag on one element | `resize` / `hide` / `show` / `setlayout` for layout |
 | `styler` | — | `bothblock('styler', …)` applies a rule table (`parser.js:8386`, sends `APPLYSTYLE` to `STYLERACTOR`) |
 | `styleoptimize` / `layoutoptimize` | — | optimizer blocks with a `goals` list (`parser.js:8335-8336`, `:8388-8389`) |
 | `rewritestyleattrs` | applies styler-shaped rules/axes without a walker root | — |

@@ -48,7 +48,7 @@ checkscrollability, checkcontrolledoverlay, correctoverflow, correctspacing, cor
 correctscrollability, correctcontrolledoverlay, rewritestyleattrs, consolidatestyles,
 boardlayout, palettegenerate, optimizecontrast, optimizeharmony, optimizetextvisibility,
 optimizebuttonvisibility, verifycontrast, verifytextvisibility, verifybuttonvisibility,
-verifyharmony, checkfocusvisibility, boardof, relayout, fitmonitor.
+verifyharmony, checkfocusvisibility, boardof, relayout, fitmonitor, resize, hide, show.
 
 Note the two name collisions: `relayout` is both a command (element re-fit, `js/actors/renderactor.js`)
 and a block type (ASCII design replay, `js/actors/composition.js`); `asciilayout` is a block type and has no

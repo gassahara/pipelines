@@ -500,6 +500,23 @@ var SETLAYOUTTYPE = messagetype('SETLAYOUT', {
   ID: stringtype(),
   VALUE: objecttype()
 });
+var RESIZETYPE = messagetype('RESIZE', {
+  ID: stringtype(),
+  WIDTH: optionaltype(anytype()),
+  HEIGHT: optionaltype(anytype()),
+  MINWIDTH: optionaltype(anytype()),
+  MAXWIDTH: optionaltype(anytype()),
+  MINHEIGHT: optionaltype(anytype()),
+  MAXHEIGHT: optionaltype(anytype())
+});
+var HIDETYPE = messagetype('HIDE', {
+  ID: stringtype(),
+  MODE: optionaltype(stringtype())
+});
+var SHOWTYPE = messagetype('SHOW', {
+  ID: stringtype(),
+  DISPLAY: optionaltype(stringtype())
+});
 var RESTOREBODYHTMLTYPE = messagetype('RESTOREBODYHTML', {
   HTML: stringtype()
 });
@@ -714,6 +731,9 @@ function RENDERHANDLER_SETPOSITION(ENV, ARGS) {
 }
 
 function RENDERHANDLER_SETSTYLE(ENV, ARGS) {
+  if (typeof stylercheckstylemap === 'function' && ARGS && ARGS.VALUE && typeof ARGS.VALUE === 'object') {
+    stylercheckstylemap(ARGS.VALUE, 'setstyle.value', ARGS.ID || 'unknown');
+  }
   return RENDERHANDLER_SETPOSITION(ENV, ARGS);
 }
 
@@ -727,6 +747,74 @@ function RENDERHANDLER_SETLAYOUT(ENV, ARGS) {
   return WITHELEMENTRETRY(ARGS.ID, null, function(EL) {
     applystylemap(EL, ARGS.VALUE, 'self');
   }).then(function() { return { RESPONSE: true }; })
+    .catch(function(ERR) { return { RESPONSE: { ERROR: ERR.message || String(ERR) } }; });
+}
+
+function layoutdimvalue(V) {
+  if (typeof V === 'number' && isFinite(V)) return String(V) + 'px';
+  if (typeof V === 'string' && V.length > 0) return V;
+  return null;
+}
+
+function LAYOUTHANDLER_RESIZE(ENV, ARGS) {
+  var PROPS = {};
+  var MAP = [
+    ['WIDTH', 'width'],
+    ['HEIGHT', 'height'],
+    ['MINWIDTH', 'minWidth'],
+    ['MAXWIDTH', 'maxWidth'],
+    ['MINHEIGHT', 'minHeight'],
+    ['MAXHEIGHT', 'maxHeight']
+  ];
+  MAP.forEach(function(PAIR) {
+    var VAL = layoutdimvalue(ARGS[PAIR[0]]);
+    if (VAL !== null) PROPS[PAIR[1]] = VAL;
+  });
+  if (Object.keys(PROPS).length === 0) {
+    return { RESPONSE: { ERROR: '[LAYOUT] RESIZE requires at least one dimension (width, height, minwidth, maxwidth, minheight, maxheight)' } };
+  }
+  return WITHELEMENTRETRY(ARGS.ID, null, function(EL) {
+    Object.keys(PROPS).forEach(function(K) { EL.style[K] = PROPS[K]; });
+    if (typeof LAYOUTTABLERECORD === 'function') LAYOUTTABLERECORD(EL, { KIND: 'resize', PROPS: PROPS });
+  }).then(function() { return { RESPONSE: { APPLIED: true, ID: ARGS.ID, PROPS: PROPS } }; })
+    .catch(function(ERR) { return { RESPONSE: { ERROR: ERR.message || String(ERR) } }; });
+}
+
+function LAYOUTHANDLER_HIDE(ENV, ARGS) {
+  var MODE = ARGS.MODE === 'visibility' ? 'visibility' : 'display';
+  return WITHELEMENTRETRY(ARGS.ID, null, function(EL) {
+    if (MODE === 'visibility') {
+      EL.style.visibility = 'hidden';
+      EL.setAttribute('data-hide-mode', 'visibility');
+    } else {
+      if (EL.style.display && EL.style.display !== 'none') {
+        EL.setAttribute('data-prev-display', EL.style.display);
+      }
+      EL.style.display = 'none';
+      EL.setAttribute('data-hide-mode', 'display');
+    }
+    EL.setAttribute('aria-hidden', 'true');
+    if (typeof LAYOUTTABLERECORD === 'function') LAYOUTTABLERECORD(EL, { KIND: 'hide', MODE: MODE });
+  }).then(function() { return { RESPONSE: { APPLIED: true, ID: ARGS.ID, HIDDEN: true, MODE: MODE } }; })
+    .catch(function(ERR) { return { RESPONSE: { ERROR: ERR.message || String(ERR) } }; });
+}
+
+function LAYOUTHANDLER_SHOW(ENV, ARGS) {
+  return WITHELEMENTRETRY(ARGS.ID, null, function(EL) {
+    var MODE = EL.getAttribute('data-hide-mode');
+    if (MODE === 'visibility') {
+      EL.style.visibility = '';
+    } else {
+      var PREV = EL.getAttribute('data-prev-display');
+      if (typeof ARGS.DISPLAY === 'string' && ARGS.DISPLAY.length > 0) EL.style.display = ARGS.DISPLAY;
+      else if (PREV && PREV.length > 0) EL.style.display = PREV;
+      else if (EL.style.display === 'none') EL.style.display = '';
+      EL.removeAttribute('data-prev-display');
+    }
+    EL.removeAttribute('data-hide-mode');
+    EL.setAttribute('aria-hidden', 'false');
+    if (typeof LAYOUTTABLERECORD === 'function') LAYOUTTABLERECORD(EL, { KIND: 'show', DISPLAY: EL.style.display || '' });
+  }).then(function() { return { RESPONSE: { APPLIED: true, ID: ARGS.ID, SHOWN: true } }; })
     .catch(function(ERR) { return { RESPONSE: { ERROR: ERR.message || String(ERR) } }; });
 }
 
@@ -774,6 +862,15 @@ REGISTERACTORMESSAGE('RENDERACTOR', SETVALUETYPE,
 
 REGISTERACTORMESSAGE('LAYOUTACTOR', SETLAYOUTTYPE,
   RENDERHANDLER_SETLAYOUT);
+
+REGISTERACTORMESSAGE('LAYOUTACTOR', RESIZETYPE,
+  LAYOUTHANDLER_RESIZE);
+
+REGISTERACTORMESSAGE('LAYOUTACTOR', HIDETYPE,
+  LAYOUTHANDLER_HIDE);
+
+REGISTERACTORMESSAGE('LAYOUTACTOR', SHOWTYPE,
+  LAYOUTHANDLER_SHOW);
 
 REGISTERACTORMESSAGE('RENDERACTOR', RESTOREBODYHTMLTYPE,
 		     RENDERHANDLER_RESTOREBODYHTML);

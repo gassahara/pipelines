@@ -129,3 +129,108 @@ the box as rows joined with newline characters.
 The box designer is a literal enclosure helper: it pads the text and wraps it in walls with the
 requested markers. It does not validate a design; after composing, run `tools/asciidesign.js` on the
 result.
+
+## tools/boxcomposer.js — ASCII box composition
+
+Audience: framework author and frontend author arranging boxes that `tools/boxdesigner.js` has already
+enclosed (so they carry walls and dimension markers) into larger designs.
+
+`tools/boxcomposer.js` places one box relative to another — `above`, `beside` (next to) or `below` —
+with a gap. The base may be a single box or a whole diagram; with `--id <boxid>` the tool locates that
+box in the diagram and places the added box relative to it, otherwise the whole base is the anchor.
+Row and column insertion continues the wall families (vertical walls across row inserts, horizontal
+walls across column inserts) so enclosing frames stay closed. Two-box composition wraps the pair in a
+fresh outer frame; diagram composition preserves and grows the existing frame.
+
+It adds no grammar of its own: location and acceptance come from the framework's real parser in
+`js/factory/ascii.js`, loaded in a `vm` context exactly as `tools/asciidesign.js` does. Layout designs
+are accepted when `asciiplan` places every drawn id with no language defect; wiring designs (`--wire`)
+are accepted when `asciiwireplan` binds them. The unnamed subject frame's interior is reported as
+`frame-interior empty boxes` (informational — `asciiplan` returns EMPTYBOXES as data, it does not
+refuse them); pass/fail turns on placed ids and language defects, not on the subject frame.
+
+### Command line
+
+```
+node tools/boxcomposer.js --base a.txt --add b.txt [--position above|beside|below]
+  [--id boxid] [--gap N] [--wire] [--out file] [--novalidate]
+```
+
+| argument | meaning |
+|---|---|
+| `--base <path>` | the base box or diagram, read as UTF-8 (required) |
+| `--add <path>` | the box to place, already enclosed by the box designer (required) |
+| `--position` | `above`, `beside` (aliases `next`, `nextto`) or `below`; default `beside` |
+| `--id <boxid>` | locate this box in the base diagram as the anchor; omitted, the whole base is the anchor |
+| `--gap N` | blank cells between the anchor and the added box; default `1` |
+| `--wire` | treat the designs as wiring language and validate with `asciiwireplan` |
+| `--out <path>` | write the composed design here; otherwise print to standard output |
+| `--novalidate` | skip the parser acceptance check |
+
+Exit status is `0` when the composed design is accepted by the real parser, `1` otherwise; the parser's
+located diagnostics are printed on refusal.
+
+### Programmatic API
+
+`require('../tools/boxcomposer.js')` exports `loadparser`, `rowsOf`, `insertcols`, `insertrows`,
+`overlay`, `locate`, `bounds`, `wrapframe`, `compose` and `validate`. `compose({ base, add, id,
+position, gap, wire })` returns the composed text; `validate(text, wire)` returns `{ ok, errors,
+placed, wanted, emptyboxes }` from the real parser.
+
+### Boundary
+
+The composer arranges already-enclosed boxes; it does not stamp elements or write behaviours. In
+wiring designs a stamped box must stay a leaf nested inside its section: an added box taller than the
+section's current extent currently leaks past the section wall and is reported by `asciiwireplan` as
+a separate section — growing the enclosing ancestors to fit a taller added box is the pending
+refinement. Layout composition (above/beside/below, two-box and diagram-by-id) is accepted by
+`asciiplan`.
+
+## tools/boarddesigner.js — ASCII board enclosure and sub-boards
+
+Audience: framework author and frontend author turning cards (boxes from `tools/boxcomposer.js` /
+`tools/boxdesigner.js`) into boards, and nesting sub-boards inside a board.
+
+`tools/boarddesigner.js` has two modes. **Board** mode arranges card designs (`--cards a.txt,b.txt`,
+`--position beside|above|below`, `--gap N`) and encloses them in a named BOARD carrying `[boardid]`
+and optional `--width`/`--height` dimension markers. **Sub-board** mode (`--subboard`) draws a nested
+board rectangle inside a base board at a percentage position and size (`--x NN% --y NN% --width NN%
+--height NN%`), named `[subid]` with its own dimension markers, optionally filling it with a card
+(`--cards`). Boards may contain internal boards; a card stays a leaf. The sub-board walls grow to fit
+the id (never truncated), and a rectangle that would overlap existing content is refused with its
+position rather than clobbering the design.
+
+Like the composer, it adds no grammar: location and acceptance come from the real parser in
+`js/factory/ascii.js` (via `boxcomposer`'s loader). A board design is accepted when `asciiplan` places
+every drawn id with no language defect; `--wire` validates with `asciiwireplan`.
+
+### Command line
+
+```
+node tools/boarddesigner.js --cards a.txt,b.txt [--position beside|above|below] --id boardid
+  [--width NN%] [--height NN%] [--gap N] [--out file]
+node tools/boarddesigner.js --subboard --base board.txt --id subid --x NN% --y NN%
+  --width NN% --height NN% [--cards c.txt] [--out file]
+```
+
+| argument | meaning |
+|---|---|
+| `--cards a.txt,b.txt` | card designs to enclose (board mode) or the card to place inside a sub-board |
+| `--position` / `--gap` | arrangement of the cards in board mode; default `beside`, gap `1` |
+| `--id <name>` | the board or sub-board id drawn as `[name]` (required) |
+| `--width` / `--height` | dimension markers `NN%` (board) or the sub-board rectangle size (sub-board) |
+| `--subboard` | select sub-board mode |
+| `--base <path>` | the base board design (sub-board mode, required) |
+| `--x` / `--y` | sub-board position as percentages of the base board interior; default `0` |
+| `--out <path>` | write the design here; otherwise print to standard output |
+| `--wire` / `--novalidate` | validate as wiring language / skip validation |
+
+### Programmatic API
+
+`require('../tools/boarddesigner.js')` exports `board(options)`, `subboard(options)`,
+`subboardrows(width, height, id, wtoken, htoken, cardsText)` and `arrange(cards, position, gap)`.
+
+### Boundary
+
+The board designer encloses and nests; it does not stamp elements or write behaviours. A sub-board
+must fit in free space inside its base board — overlapping existing content is refused, not merged.

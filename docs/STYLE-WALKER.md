@@ -2,14 +2,15 @@
 
 ## Appearance-only vocabulary (enforced at compile time and runtime)
 
-`styler` blocks (`bothblock('styler', ...)` in `js/parser.js`) and `STYLERACTOR` (`applystyle` in
-`js/actors/renderactors.js`) enforce `STYLERAPPEARANCEPROPS` — **appearance properties only**.
+`styler` blocks (`bothblock('styler', ...)` in `js/parser.js`), `domquery` `setstyle` (`RENDERHANDLER_SETSTYLE`),
+and `STYLERACTOR` (`applystyle` in `js/actors/renderactors.js`) enforce `STYLERAPPEARANCEPROPS` — **appearance properties only**.
 Layout, positioning, box dimensions, `margin*`, `padding*`, `display`, `flex*`, `grid*`, `gap`,
 `top`/`left`/`right`/`bottom`, `float`, `zIndex`, `overflow*`, `transform`, and raw `attrs.set.style`
-are **forbidden** in `styler` and throw `[STYLER]` at compile time (`analyzestylerblock` for literal
-`rules`/`axes`) and at runtime (`APPLYBLOCKCOMPILER` and `applystyle` for dynamic `rules`/`axes`
-and `stylefn` return values). Layout belongs to the wiring design (`docs/WIRING-LANGUAGE.md`),
-`asciilayout`, `layout`, or `boardlayout`.
+are **forbidden** in `styler` and `setstyle`, throwing `[STYLER]` at compile time (`analyzestylerblock` for literal
+`rules`/`axes`, `domquery` for literal `setstyle.value`) and at runtime (`APPLYBLOCKCOMPILER`, `domquery`,
+`RENDERHANDLER_SETSTYLE`, and `applystyle`). Layout mutations belong to the wiring design
+(`docs/WIRING-LANGUAGE.md`), `asciilayout`, `layout`, `boardlayout`, or the `resize` / `hide` / `show`
+layout command blocks (`LAYOUTACTOR`).
 
 ## Rule buckets consumed by rewritestyleattrs
 

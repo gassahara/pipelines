@@ -20,9 +20,19 @@ function loadparser() {
   vm.runInContext(fs.readFileSync(FRAMEWORKASCII, 'utf8'), sandbox, { filename: 'ascii.js' });
   return {
     asciigrid: sandbox.asciigrid,
+    asciitokens: sandbox.asciitokens,
     asciiplan: sandbox.asciiplan,
-    asciiwireplan: sandbox.asciiwireplan
+    asciiwireplan: sandbox.asciiwireplan,
+    wallfamilies: sandbox.ASCIIWALLFAMILIES
   };
+}
+
+function isvertical(families, ch) {
+  return families.vertical.indexOf(ch) !== -1 || families.junction.indexOf(ch) !== -1 || families.corner.indexOf(ch) !== -1;
+}
+
+function ishorizontal(families, ch) {
+  return families.horizontal.indexOf(ch) !== -1 || families.junction.indexOf(ch) !== -1 || families.corner.indexOf(ch) !== -1;
 }
 
 function rowsOf(text) {
@@ -50,21 +60,52 @@ function blankrow(width) {
   return fill(0);
 }
 
-function insertcols(rows, at, count) {
-  var pad = blankrow(count);
+function insertcols(rows, at, count, families) {
   return rows.map(function (line) {
     var col = at < 0 ? 0 : (at > line.length ? line.length : at);
+    var leftCh = col > 0 ? line.charAt(col - 1) : ' ';
+    var rightCh = line.charAt(col);
+    var fillCh = ' ';
+    if (ishorizontal(families, leftCh) && ishorizontal(families, rightCh)) {
+      fillCh = families.horizontal.indexOf(leftCh) !== -1 ? leftCh
+        : (families.horizontal.indexOf(rightCh) !== -1 ? rightCh : leftCh);
+    }
+    var pad = '';
+    function fill(i) {
+      if (i >= count) return;
+      pad = pad + fillCh;
+      fill(i + 1);
+    }
+    fill(0);
     return line.slice(0, col) + pad + line.slice(col);
   });
 }
 
-function insertrows(rows, at, count) {
+function insertrows(rows, at, count, families) {
   var width = rows.reduce(function (best, line) { return line.length > best ? line.length : best; }, 0);
   var index = at < 0 ? 0 : (at > rows.length ? rows.length : at);
+  var above = index > 0 ? rows[index - 1] : '';
+  var below = index < rows.length ? rows[index] : '';
+  function makerow() {
+    var row = '';
+    function col(c) {
+      if (c >= width) return;
+      var a = above.charAt(c);
+      var b = below.charAt(c);
+      var ch = ' ';
+      if (isvertical(families, a) && isvertical(families, b)) {
+        ch = families.vertical.indexOf(a) !== -1 ? a : (families.vertical.indexOf(b) !== -1 ? b : a);
+      }
+      row = row + ch;
+      col(c + 1);
+    }
+    col(0);
+    return row;
+  }
   var added = [];
   function fill(i) {
     if (i >= count) return;
-    added.push(blankrow(width));
+    added.push(makerow());
     fill(i + 1);
   }
   fill(0);
@@ -104,18 +145,21 @@ function overlay(rows, add, top, left) {
 }
 
 function locate(parser, text, id, wire) {
+  var cell;
   if (wire === true) {
     var commit = parser.asciiwireplan(text);
     var box = commit.BYID[id];
     if (box === undefined) throw new Error('id "' + id + '" names no box in the wiring diagram');
-    return box.CELL;
+    cell = box.CELL;
+  } else {
+    var plan = parser.asciiplan(text, [id], { left: 0, top: 0, right: 8192, bottom: 8192 }, { rectify: 'container' });
+    var hit = (plan.CONTAINERS || []).filter(function (container) {
+      return (container.LABELS || []).indexOf(id) !== -1;
+    })[0];
+    if (hit === undefined) throw new Error('id "' + id + '" is not held by a closed box');
+    cell = hit.CELL;
   }
-  var plan = parser.asciiplan(text, [id], { left: 0, top: 0, right: 8192, bottom: 8192 }, { rectify: 'container' });
-  var hit = (plan.CONTAINERS || []).filter(function (container) {
-    return (container.LABELS || []).indexOf(id) !== -1;
-  })[0];
-  if (hit === undefined) throw new Error('id "' + id + '" is not held by a closed box');
-  return hit.CELL;
+  return { TOP: cell.TOP - 1, BOTTOM: cell.BOTTOM + 1, LEFT: cell.LEFT - 1, RIGHT: cell.RIGHT + 1 };
 }
 
 function bounds(rows) {
@@ -175,37 +219,56 @@ function compose(options) {
   var rows = base;
   var top = 0;
   var left = 0;
+  var families = parser.wallfamilies;
   if (position === 'beside' || position === 'next' || position === 'nextto') {
     var atcol = anchor.RIGHT + 1;
-    rows = insertcols(rows, atcol, gap + addW);
+    rows = insertcols(rows, atcol, gap + addW, families);
     top = anchor.TOP;
     left = atcol + gap;
   } else if (position === 'below') {
     var atrow = anchor.BOTTOM + 1;
-    rows = insertrows(rows, atrow, gap + addH);
+    rows = insertrows(rows, atrow, gap + addH, families);
     top = atrow + gap;
     left = anchor.LEFT;
   } else if (position === 'above') {
     var atrow2 = anchor.TOP;
-    rows = insertrows(rows, atrow2, gap + addH);
+    rows = insertrows(rows, atrow2, gap + addH, families);
     top = atrow2;
     left = anchor.LEFT;
   } else {
     throw new Error('position must be above, beside or below, got "' + position + '"');
   }
   rows = overlay(rows, add, top, left);
-  var text = options.id ? rows.join('\n') : wrapframe(rows);
-  return text;
+  var wrap = options.id ? false : (options.frame !== false);
+  return wrap ? wrapframe(rows) : rows.join('\n');
 }
 
 function validate(text, wire) {
   var parser = loadparser();
   if (wire === true) {
-    parser.asciiwireplan(text);
-    return { ok: true, errors: [] };
+    try {
+      parser.asciiwireplan(text);
+      return { ok: true, errors: [], placed: 0, wanted: 0, emptyboxes: 0 };
+    } catch (err) {
+      return { ok: false, errors: design.diagnosticfromerror(err), placed: 0, wanted: 0, emptyboxes: 0 };
+    }
   }
-  var report = design.verifytext(text, null);
-  return { ok: report.ok, errors: report.errors };
+  var grid = parser.asciigrid(text);
+  var tokens = grid.HEIGHT > 0 ? parser.asciitokens(grid) : [];
+  var ids = [];
+  tokens.forEach(function (token) {
+    if (token.BRACKETED === true && ids.indexOf(token.TEXT) === -1) ids.push(token.TEXT);
+  });
+  try {
+    var plan = parser.asciiplan(text, ids, { left: 0, top: 0, right: 8192, bottom: 8192 }, { rectify: 'container' });
+    var errors = [];
+    (plan.MISSING || []).forEach(function (item) {
+      errors.push({ code: 'MISSING', message: 'id "' + String(item.ID) + '" is ' + String(item.REASON || 'absent') });
+    });
+    return { ok: errors.length === 0, errors: errors, placed: plan.PLACED, wanted: plan.WANTED, emptyboxes: (plan.EMPTYBOXES || []).length };
+  } catch (err) {
+    return { ok: false, errors: design.diagnosticfromerror(err), placed: 0, wanted: ids.length, emptyboxes: 0 };
+  }
 }
 
 function parseargs(argv) {
@@ -244,7 +307,8 @@ function main(argv) {
   if (options.out !== null) fs.writeFileSync(options.out, text + '\n');
   else console.log(text);
   if (verdict.ok === true) {
-    console.error('PASS composed sheet accepted by the framework parser' + (options.wire ? ' (wire)' : ' (layout)'));
+    console.error('PASS composed sheet accepted by the framework parser' + (options.wire ? ' (wire)' : ' (layout)')
+      + (options.wire ? '' : ' placed ' + verdict.placed + '/' + verdict.wanted + ' frame-interior empty boxes ' + verdict.emptyboxes));
     return 0;
   }
   console.error('FAIL composed sheet rejected by the framework parser:');
