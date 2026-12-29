@@ -601,6 +601,14 @@ function FITAUTOFIT(EL, AXIS, CTX, FITRULES) {
   if (C.CURW <= 0 && C.CURH <= 0) return { ORDER: 'autofit', ELEMENT: EL.id, AXIS: AXIS, KEPT: false, REASON: 'element-hidden' };
   var VW = RELAYOUTNUM(CTX.VIEWPORTWIDTH, 0);
   var availW = Math.max(0, VW - Math.max(0, C.LEFT));
+  if (EL.parentElement && typeof EL.parentElement.getBoundingClientRect === 'function') {
+    var PR = EL.parentElement.getBoundingClientRect();
+    var PW = RELAYOUTNUM(PR && PR.width, 0);
+    if (PW > 0) {
+      var parentAvailW = Math.max(0, RELAYOUTNUM(PR.right, RELAYOUTNUM(PR.left, 0) + PW) - Math.max(0, C.LEFT));
+      availW = availW > 0 ? Math.min(availW, parentAvailW) : parentAvailW;
+    }
+  }
   var CLAMP = !FITRULES || FITRULES.clampviewport !== false;
   var WANT = [];
   if (AXIS === 'horizontal' || AXIS === 'both') {
@@ -646,22 +654,37 @@ function FITREFIT(EL, CTX, FITSNAP, FITRULES) {
   if (growW > 0 && LAYOUTSIGNALPOST('fit', EL.id, 'width', C.W, growW)) ACTIONS.push('want-width:' + C.W);
   if (PUSH === 'flow') return { ORDER: 'refit', ELEMENT: EL.id, KEPT: ACTIONS.length > 0, GROWH: growH, GROWW: growW, ACTIONS: ACTIONS, SIBLINGS: 'flow' };
   var newBottom = C.TOP + C.H;
+  var newRight = C.LEFT + C.W;
+  var PR = (EL.parentElement && typeof EL.parentElement.getBoundingClientRect === 'function')
+    ? EL.parentElement.getBoundingClientRect() : null;
+  var containerRight = RELAYOUTNUM(CTX.VIEWPORTWIDTH, 0);
+  if (PR && RELAYOUTNUM(PR.width, 0) > 0) {
+    var pRight = RELAYOUTNUM(PR.right, RELAYOUTNUM(PR.left, 0) + RELAYOUTNUM(PR.width, 0));
+    containerRight = containerRight > 0 ? Math.min(containerRight, pRight) : pRight;
+  }
   var SIBS = FITSIBLINGS(EL);
   for (var i = 0; i < SIBS.length; i += 1) {
     var SEL = SIBS[i].EL;
     var SR = SIBS[i].R;
     var below = SR.top >= C.BOTTOM - 1;
     var beside = SR.top < C.BOTTOM - 1 && SR.left >= C.RIGHT - 1;
-    var horizOverlap = SR.left < C.RIGHT && (SR.left + SR.width) > C.LEFT;
-    var CURT = RELAYOUTNUM(parseFloat(SEL.style.top), 0);
-    var CURL = RELAYOUTNUM(parseFloat(SEL.style.left), 0);
+    var horizOverlap = SR.left < newRight && (SR.left + SR.width) > C.LEFT;
+    var rawTop = SEL.style.top ? String(SEL.style.top) : '';
+    var rawLeft = SEL.style.left ? String(SEL.style.left) : '';
+    var CURT = rawTop.indexOf('%') !== -1 && PR
+      ? RELAYOUTNUM(SR.top - RELAYOUTNUM(PR.top, 0), 0)
+      : RELAYOUTNUM(parseFloat(rawTop), 0);
+    var CURL = rawLeft.indexOf('%') !== -1 && PR
+      ? RELAYOUTNUM(SR.left - RELAYOUTNUM(PR.left, 0), 0)
+      : RELAYOUTNUM(parseFloat(rawLeft), 0);
     if (below && horizOverlap && growH > 0) {
       if (LAYOUTSIGNALPOST('flowmove', SEL.id, 'top', Math.round(CURT + growH), growH)) ACTIONS.push('push-down:' + SEL.id + ':' + Math.round(CURT + growH));
       continue;
     }
     if (beside && growW > 0) {
       var bothRefit = FITSNAP && FITSNAP[SEL.id] && FITSNAP[SEL.id].ORDER === 'refit';
-      var availW = Math.max(0, RELAYOUTNUM(CTX.VIEWPORTWIDTH, 0) - SR.left);
+      var nextLeft = Math.max(SR.left, newRight + REFLOWGAP);
+      var availW = Math.max(0, containerRight - nextLeft);
       var REFLOW = (BESIDE === 'reflow') || (BESIDE === 'shrink' ? false : (bothRefit === true || availW < 1));
       if (REFLOW === true) {
         var NEWT = Math.round(CURT + (newBottom + REFLOWGAP - SR.top));
@@ -669,6 +692,10 @@ function FITREFIT(EL, CTX, FITSNAP, FITRULES) {
         if (LAYOUTSIGNALPOST('flowmove', SEL.id, 'top', NEWT, Math.max(0, Math.round(newBottom + REFLOWGAP - SR.top)))) ACTIONS.push('reflow-top:' + SEL.id + ':' + NEWT);
         if (LAYOUTSIGNALPOST('flowmove', SEL.id, 'left', NEWL, Math.abs(Math.round(C.LEFT - SR.left)))) ACTIONS.push('reflow-left:' + SEL.id + ':' + NEWL);
       } else {
+        var shiftX = Math.round(nextLeft - SR.left);
+        if (shiftX > 0 && LAYOUTSIGNALPOST('flowmove', SEL.id, 'left', Math.round(CURL + shiftX), shiftX)) {
+          ACTIONS.push('shift-beside:' + SEL.id + ':' + Math.round(CURL + shiftX));
+        }
         var RESIW = Math.max(1, Math.round(availW));
         var CURW = RELAYOUTNUM(parseFloat(SEL.style.width), Math.round(SR.width));
         if (LAYOUTSIGNALPOST('flowmove', SEL.id, 'width', RESIW, Math.abs(Math.round(CURW - RESIW)))) ACTIONS.push('resize-beside:' + SEL.id + ':' + RESIW);

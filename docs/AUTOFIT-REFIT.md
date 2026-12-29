@@ -84,8 +84,8 @@ changes".
 `FITCONTENT(EL)` = `ceil(max(rect, scroll) + border)` on each axis, plus the rect edges.
 
 **AUTOFIT** (`FITAUTOFIT`):
-- horizontal: `width = clamp(contentW, 1, viewportW − left)` — concrete px, never wider than the
-  viewport space available at the box's position;
+- horizontal: `width = clamp(contentW, 1, min(viewportW, parentRight) − left)` — concrete px, never wider than the
+  parent container or viewport space available at the box's position;
 - vertical: `height = max(1, contentH)` — grows to the content (a report may be taller than the
   viewport; the page scrolls, the box does not clip);
 - both: both writes.
@@ -93,14 +93,12 @@ changes".
 **REFIT** (`FITREFIT`):
 - `growH/growW = max(0, content − current)`; if neither grows, `content-fits`, no action;
 - grow the box to content (`height`/`width` px);
-- for each visible sibling sharing the parent:
-  - **below** (top ≥ box bottom, horizontally overlapping) and `growH>0` → `top += growH`
+- for each visible sibling sharing the parent (converting `%` `top`/`left` to parent-relative px before offsetting):
+  - **below** (top ≥ box bottom, overlapping horizontally with the grown box) and `growH>0` → `top += growH`
     (`push-down`), preserving the vertical organization;
   - **beside** (to the right, same band) and `growW>0` → if the sibling also has `refit` or there is
-    no viewport room, move it below the grown box (`reflow-below`); otherwise resize its width to the
-    remaining viewport space (`resize-beside`).
-- every action is reported in `ACTIONS` (`grow-height`, `push-down:<id>:<top>`, `reflow-below:<id>`,
-  `resize-beside:<id>:<w>`).
+    no container/viewport room, move it below the grown box (`reflow-top`, `reflow-left`); otherwise shift `left` past the grown box (`shift-beside`) and resize its width to the remaining container/viewport space (`resize-beside`).
+- every action is reported in `ACTIONS` (`grow-height`, `push-down:<id>:<top>`, `reflow-top:<id>`, `reflow-left:<id>`, `shift-beside:<id>:<left>`, `resize-beside:<id>:<w>`).
 
 ## 6 — Files changed
 
