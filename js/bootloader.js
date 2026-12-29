@@ -358,7 +358,7 @@ var BOOTLOADERHOSTGLOBALS = Object.freeze({
 });
 
 var FRAMEWORKKNOWNEXCEPTIONS = Object.freeze({
-  'select': Object.freeze(['actors/runtimeactors.js', 'actors/renderactors.js'])
+  'select': Object.freeze(['js/actors/runtimeactors.js', 'js/actors/renderactors.js'])
 });
 
 var PIPELINESBASEBLOCK = {
