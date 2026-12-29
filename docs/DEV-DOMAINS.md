@@ -8,7 +8,7 @@ All domain vocabularies now live in five consolidated files (`docs/FILEMAP.md`):
 | Domain | Source file | Key symbols |
 |---|---|---|
 | Message types, CCC, Colour/WCAG, Legibility, Stylizer core | `js/core.js` | `messagetype`, `MAILPARSE`, `applyccc`, `callwithstack`, `colorcore`, `hextorgb`, `WCAGFACTS`, `legibilityprofile`, `stylizercore` |
-| DOM query commands | `js/actors/renderactors.js` | `DOMQUERYCOMMANDS` (43 commands), `DOMQUERYBLOCKPROPERTIES`, `DOMQUERYMESSAGEFIELDS` |
+| DOM query commands | `js/actors/renderactors.js` | `DOMQUERYCOMMANDS` (48 commands), `DOMQUERYBLOCKPROPERTIES`, `DOMQUERYMESSAGEFIELDS` |
 | Layout directives, rules & negotiation | `js/actors/layoutengine.js`, `js/actors/layoutrules.js` | `LAYOUTRECTIFY`, `LAYOUTRULESKINDS`, `LAYOUTHARDRULES`, `LAYOUTBASETABLE`, `LAYOUTSIGNAL*` |
 | Board arrangement & motion grammar | `js/factory/design.js` | `BOARDDECIDE`, `BOARDCLASSIFY`, `BOARDRANKS`, `MOTIONKINDS`, `MOTIONDESUGAR`, `ANIMATIONCOMPILEMOTION`, `MOTIONREADCMD` |
 | ASCII grid, relation & wire language | `js/factory/ascii.js` | `asciiwire*`, `asciilayout`, `asciigather`, `wire` |
@@ -68,7 +68,8 @@ Note: `reflectiveobject.js` (`REFLECTIVE*`) was deleted on 2026-12-25 (`docs/FIL
 
 ## 4. `DOMQUERYCOMMANDS` (`js/actors/renderactors.js`)
 
-**Surface**: `DOMQUERYCOMMANDS` (43 commands), `DOMQUERYBLOCKPROPERTIES`, `DOMQUERYMESSAGEFIELDS`.
+**Surface**: `DOMQUERYCOMMANDS` (48 commands), `DOMQUERYBLOCKPROPERTIES`, `DOMQUERYMESSAGEFIELDS`. Rule
+stores are not part of this surface — layout and style rules install through the `policy` block.
 Each entry is declared via `domquerycmd(CMD, KIND, MSGTYPE, MEMBERS, BLOCKPROPS, IDEXEMPT, REQUIREDPROPS)`.
 See `docs/DOMQUERY-COMMANDS.md` for the full 43-command table.
 

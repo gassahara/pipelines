@@ -5916,6 +5916,150 @@ function compileorganizationauditblock(MERGED, ID, SIG) {
 }
 
 objectblock('organizationaudit', ['id','cells','relations','options'], { id: 'string', cells: 'array', relations: 'object', options: 'object' }, compileorganizationauditblock);
+
+var POLICYKINDS = Object.freeze(['layout', 'style']);
+var POLICYMODES = Object.freeze(['install', 'drop', 'query']);
+
+function POLICYVERBS(KIND) {
+  if (KIND === 'layout') {
+    return {
+      actor: 'LAYOUTACTOR',
+      set: 'LAYOUTSETRULES',
+      drop: 'LAYOUTDROPRULES',
+      query: 'LAYOUTRULESQUERY',
+      validate: function (RULES) {
+        return (typeof LAYOUTRULESvalidate === 'function')
+          ? LAYOUTRULESvalidate(RULES)
+          : { APPLIED: [], REJECTED: [{ AT: 0, KIND: '', REASON: 'the layout rules language is unavailable' }] };
+      }
+    };
+  }
+  return {
+    actor: 'STYLERACTOR',
+    set: 'STYLESETRULES',
+    drop: 'STYLEDROPRULES',
+    query: 'STYLERULESQUERY',
+    validate: function (RULES) {
+      return (typeof STYLERULESVALIDATE === 'function')
+        ? STYLERULESVALIDATE(RULES)
+        : { APPLIED: [], REJECTED: [{ AT: 0, KIND: '', REASON: 'the style rules language is unavailable' }] };
+    }
+  };
+}
+
+function POLICYREJECT(KIND, RULES, BLOCKID) {
+  var VERBS = POLICYVERBS(KIND);
+  var CHECK = VERBS.validate(RULES);
+  if (CHECK.REJECTED.length === 0) return CHECK;
+  var FIRST = CHECK.REJECTED[0];
+  var PERR = new Error('[POLICY] block "' + String(BLOCKID) + '" ' + KIND + ' rules[' + String(FIRST.AT) + ']'
+    + (FIRST.KIND && FIRST.KIND.length > 0 ? ' kind "' + FIRST.KIND + '"' : '') + ': ' + FIRST.REASON);
+  PERR.diagnostic = { KIND: 'policy-rules', BLOCKID: String(BLOCKID), POLICYKIND: KIND, REJECTED: CHECK.REJECTED };
+  throw PERR;
+}
+
+function POLICYRAISED(POLICYNAME, TARGET) {
+  if (typeof RELAYOUTSCHEDULE !== 'function') return;
+  try { RELAYOUTSCHEDULE(TARGET, { trigger: POLICYNAME }); } catch (IGNORE) { }
+}
+
+function analyzepolicyblock(BLOCK) {
+  var PARAMS = BLOCKPARAMS(BLOCK, 'policy');
+  var ERRORS = [];
+  if (typeof PARAMS.kind !== 'string' || PARAMS.kind.length === 0) {
+    ERRORS.push('[POLICY] block "' + String(BLOCK.id) + '" requires kind: one of ' + POLICYKINDS.join(', '));
+  } else if (POLICYKINDS.indexOf(PARAMS.kind) === -1) {
+    ERRORS.push('[POLICY] block "' + String(BLOCK.id) + '" kind "' + String(PARAMS.kind) + '" is not one of ' + POLICYKINDS.join(', '));
+  }
+  if (PARAMS.mode !== undefined && POLICYMODES.indexOf(PARAMS.mode) === -1) {
+    ERRORS.push('[POLICY] block "' + String(BLOCK.id) + '" mode "' + String(PARAMS.mode) + '" is not one of ' + POLICYMODES.join(', '));
+  }
+  if (typeof PARAMS.board !== 'string' || PARAMS.board.length === 0) {
+    if (!(PARAMS.board && typeof PARAMS.board === 'object' && typeof PARAMS.board.id === 'string')) {
+      ERRORS.push('[POLICY] block "' + String(BLOCK.id) + '" requires board: the board id or a chain value naming it');
+    }
+  }
+  if (PARAMS.rules !== undefined && Array.isArray(PARAMS.rules) && POLICYKINDS.indexOf(PARAMS.kind) !== -1) {
+    try { POLICYREJECT(PARAMS.kind, PARAMS.rules, BLOCK.id); }
+    catch (PERR) { ERRORS.push(PERR.message); }
+  }
+  return { valid: ERRORS.length === 0, errors: ERRORS };
+}
+
+function compilepolicyblock(MERGED, ID, SIG) {
+  return function (env) {
+    var PARAMS = BLOCKPARAMS(MERGED, 'policy');
+    var KIND = PARAMS.kind;
+    if (POLICYKINDS.indexOf(KIND) === -1) {
+      var KERR = new Error('[POLICY] block "' + ID + '" kind "' + String(KIND) + '" is not one of ' + POLICYKINDS.join(', '));
+      KERR.diagnostic = { KIND: 'policy-kind', BLOCKID: ID, RECEIVED: String(KIND) };
+      throw KERR;
+    }
+    var MODE = (PARAMS.mode === undefined) ? 'install' : PARAMRESOLVE(PARAMS.mode, env, SIG);
+    if (POLICYMODES.indexOf(MODE) === -1) {
+      var MERR = new Error('[POLICY] block "' + ID + '" mode "' + String(MODE) + '" is not one of ' + POLICYMODES.join(', '));
+      MERR.diagnostic = { KIND: 'policy-mode', BLOCKID: ID, RECEIVED: String(MODE) };
+      throw MERR;
+    }
+    var BOARD = PARAMRESOLVE(PARAMS.board, env, SIG);
+    var TARGET = DOMIDOF(BOARD, null);
+    if (TARGET === null) {
+      var BERR = new Error('[POLICY] block "' + ID + '" board must resolve to an id string or a board object');
+      BERR.diagnostic = { KIND: 'policy-board', BLOCKID: ID, RECEIVED: typeof BOARD };
+      throw BERR;
+    }
+    if (typeof document !== 'undefined' && typeof document.getElementById === 'function' && !document.getElementById(TARGET)) {
+      var NERR = new Error('[POLICY] block "' + ID + '" board "' + TARGET + '" not found');
+      NERR.diagnostic = { KIND: 'policy-board-absent', BLOCKID: ID, BOARD: TARGET };
+      throw NERR;
+    }
+    var VERBS = POLICYVERBS(KIND);
+    var applied = 0;
+    var rejected = [];
+    var chain = Promise.resolve(null);
+    if (MODE === 'install') {
+      var RULES = PARAMRESOLVE(PARAMS.rules, env, SIG);
+      if (!Array.isArray(RULES)) {
+        var RERR = new Error('[POLICY] block "' + ID + '" rules must resolve to an array in the ' + KIND + ' rules language');
+        RERR.diagnostic = { KIND: 'policy-rules-shape', BLOCKID: ID, BOARD: TARGET, RECEIVED: Array.isArray(RULES) ? 'array' : typeof RULES };
+        throw RERR;
+      }
+      var CHECK = POLICYREJECT(KIND, RULES, ID);
+      applied = CHECK.APPLIED.length;
+      chain = sendandawait(VERBS.actor, VERBS.set, { TARGET: TARGET, RULES: RULES }, mailboxresolve('mailboxwaittimeout'), 'RESPONSE')
+        .then(function (SETREPLY) {
+          var REPLY = (SETREPLY && typeof SETREPLY === 'object') ? SETREPLY : {};
+          applied = (REPLY.APPLIED === undefined ? applied : REPLY.APPLIED);
+          rejected = REPLY.REJECTED || [];
+          return null;
+        });
+    }
+    if (MODE === 'drop') {
+      chain = sendandawait(VERBS.actor, VERBS.drop, { TARGET: TARGET }, mailboxresolve('mailboxwaittimeout'), 'RESPONSE')
+        .then(function (DROPREPLY) {
+          applied = (DROPREPLY && typeof DROPREPLY === 'object' && DROPREPLY.APPLIED === true) ? 1 : 0;
+          return null;
+        });
+    }
+    return chain.then(function () {
+      return sendandawait(VERBS.actor, VERBS.query, { TARGET: TARGET }, mailboxresolve('mailboxwaittimeout'), 'RESPONSE');
+    }).then(function (QUERYREPLY) {
+      var REPLY = (QUERYREPLY && typeof QUERYREPLY === 'object') ? QUERYREPLY : {};
+      POLICYRAISED('POLICY', TARGET);
+      return wrapblockresult({
+        target: TARGET,
+        kind: KIND,
+        mode: MODE,
+        applied: applied,
+        rejected: rejected,
+        declared: (REPLY.DECLARED === undefined ? null : REPLY.DECLARED),
+        effective: (REPLY.EFFECTIVE === undefined ? null : REPLY.EFFECTIVE)
+      }, SIG);
+    });
+  };
+}
+
+objectblock('policy', ['board', 'kind', 'rules', 'mode'], { board: 'any', kind: 'string', rules: 'array', mode: 'string' }, compilepolicyblock, analyzepolicyblock);
 optimizerblock('styleoptimize', ['dom','env','goals','options','mode'], OPTIMIZERGOALTYPES, STYLEOPTIMIZEGOALS);
 optimizerblock('layoutoptimize', ['dom','env','goals','options','mode'], OPTIMIZERGOALTYPES, LAYOUTOPTIMIZEGOALS);
 optimizerblock('optimizecontrast', ['dom','options','mode'], OPTIMIZERSINGLETYPES, ['optimizecontrast']);

@@ -13,7 +13,7 @@ no consumer application's ids, files, colours or business rules belong in it.
 | **example/** | application author | one runnable application proving the guide (index.html + two pipeline files), with observed output | current, verified 2026-12-25 |
 | **OBJECTS.md** | anyone placing elements | the draw write point, parentage and the shell, refresh-not-rebuild, geometry owners, cue value contract, closure rules; retired binder/surface sections marked as history | rewritten 2026-12-25 |
 | **COMPOSITION.md** | application author, framework developer | the composition kinds — `makecard`, `maketext`, `maketitle`, `makebutton`, `makelabel`, `makeinput`, `makeselect`, `makeanimation`, `insertelement`, `board`, `modal` — contracts, refusals and observed verification | implemented, 2026-12-25 |
-| DOMQUERY-COMMANDS.md | application author | every accepted `domquery` command (47 keys), members, props, refusals | current, updated 2026-12-29 |
+| **DOMQUERY-COMMANDS.md** | application author | every accepted `domquery` command (48 keys), members, props, refusals | current, updated 2026-12-29 |
 | BLOCK-CONTRACTS.md | application author | type-spec grammar, enforcement matrix, block contract index, refusal catalogue | rewritten 2026-12-25 (Part E is now the example's declaration index) |
 | BLOCK-DISCIPLINE.md | pipeline author | `makeblock` arms, invocation shapes, refusals | current, audited 2026-12-28 |
 | PIPELINE-AUTHORING.md | pipeline author | inline blocks, authoring direction | current, audited 2026-12-28 |
@@ -71,10 +71,15 @@ rows. Both halves are replaced by the table above, which was produced by listing
   (`expectationtimeout, pollinterval, mailboxwaittimeout, scriptwitnesstimeout, storewaittimeout`), layered
   defaults → legacy global → explicit `options.mailboxconfig`, applied once on the first manifest row.
 * **Block types.** Fourteen base types in `createblockcompilerconstants` (`js/parser.js`) plus the types
-  registered by the `objectblock`/`bothblock`/`optimizerblock`/`blockinterface` calls — **49 interfaces in
-  total** through `makecompilerconstants` (including `resize`, `hide`, `show`, and `organizationaudit`). The roster is `docs/FILEMAP.md` §4. The retired container and
+  registered by the `objectblock`/`bothblock`/`optimizerblock`/`blockinterface` calls — **50 interfaces in
+  total** through `makecompilerconstants` (including `resize`, `hide`, `show`, `organizationaudit`, and the rule
+  installation block `policy`). The roster is `docs/FILEMAP.md` §4. The retired container and
   animation kinds are not among them (`docs/COMPOSITION.md` §1).
-* **Domquery commands.** Commands are the 47 keys of `DOMQUERYCOMMANDS`
+* **Rule installation.** Board rules are installed through the `policy` block (`kind: 'layout'` speaks the
+  closed layout kinds to LAYOUTACTOR, `kind: 'style'` speaks the styler rule language to STYLERACTOR) —
+  never as `domquery` commands and never from an `io` block (user rulings 2026-12-29). Installed policies
+  re-apply on every relayout pass, before the optimization ladder; hard rules stay inviolable after it.
+* **Domquery commands.** Commands are the 48 keys of `DOMQUERYCOMMANDS`
   (`js/actors/renderactors.js`, including `resize`, `hide`, `show`, `organizationaudit`); the spelling is `asciilayout`.
 * **Cues.** A watched variable fires only on literal `true` (`TRIGGERVALUECOMPILER` / the monitor path in
   `js/parser.js`), and the monitor clears both worldmap slots — `WATCH.<pipeline>.<var>` and

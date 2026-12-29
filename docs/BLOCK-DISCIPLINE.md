@@ -33,22 +33,24 @@ inlined in a block.
 ## Block type is not a command
 
 Block types, as registered (union of `createblockcompilerconstants` and the
-`blockinterface`/`objectblock`/`bothblock`/`optimizerblock` calls — full 45-interface list in `docs/FILEMAP.md` §4):
+`blockinterface`/`objectblock`/`bothblock`/`optimizerblock` calls — full 50-interface list in `docs/FILEMAP.md` §4):
 fn, io, writer, domquery, api, fetch, wait, loader, crypto, executionquery, captureerror, theory,
 assertion, fnencapsulation, triggerelement, triggerwindow, triggerlocation, triggerviewport, triggertime,
 triggervalue, board, modal, makecard, maketext, maketitle, makebutton, makelabel, makeinput, makeselect,
 makeanimation, insertelement, legibilityaudit, layoutrectify, styler, layout, styleoptimize, layoutoptimize,
-optimizecontrast, optimizeharmony, optimizetextvisibility, writerapply, asciilayout, asciigather, wire, relayout.
+optimizecontrast, optimizeharmony, optimizetextvisibility, writerapply, asciilayout, asciigather, wire, relayout, policy.
 The legacy `board`/`card`/`modalpanel`/`modalform` and `cardanimation`/`modalanimation`/`animationupdate` kinds
 were retired 2026-12-25 — compiling one now yields `unknown block type`.
-DOMQUERYCOMMANDS keys, all 43 (`js/actors/renderactors.js`): gethtml, getvalue, getstyle, getposition,
+DOMQUERYCOMMANDS keys, all 48 (`js/actors/renderactors.js`): gethtml, getvalue, getstyle, getposition,
 getlayout, sethtml, setposition, setstyle, setvalue, setlayout, toggleclass, property, getviewport,
 getscreen, matchmedia, getelements, getelement, checkoverflow, checkspacing, checkoverlap,
 checkscrollability, checkcontrolledoverlay, correctoverflow, correctspacing, correctoverlap,
 correctscrollability, correctcontrolledoverlay, rewritestyleattrs, consolidatestyles,
 boardlayout, palettegenerate, optimizecontrast, optimizeharmony, optimizetextvisibility,
 optimizebuttonvisibility, verifycontrast, verifytextvisibility, verifybuttonvisibility,
-verifyharmony, checkfocusvisibility, boardof, relayout, fitmonitor, resize, hide, show, organizationaudit.
+verifyharmony, checkfocusvisibility, boardof, relayout, fitmonitor, fit, resize, hide, show,
+organizationaudit. Rule stores are NOT domquery commands: layout and style rules install through the
+`policy` block (user ruling 2026-12-29).
 
 Note the two name collisions: `relayout` is both a command (element re-fit, `js/actors/renderactor.js`)
 and a block type (ASCII design replay, `js/actors/composition.js`); `asciilayout` is a block type and has no

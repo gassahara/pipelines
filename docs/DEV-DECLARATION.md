@@ -24,7 +24,7 @@ registered in `js/actors/composition.js` (row 13) and ASCII/wire block interface
   types into `BLOCKINTERFACESBLOCK`.
 - `makecompilerconstants(options)` merges the 14 base interfaces (`COREBLOCKPARAMS` + `createblockanalyzers` +
   `createblockcompilers`) with `getblockinterfaces()`, returning `{ blocktypes, inheritedkeys, interfaces }`
-  (**49 interfaces total**).
+  (**50 interfaces total**).
 - `compileblock(block, inherited, constants, options)`:
   1. Resolves `block.ref` via `resolveblockref`.
   2. Under `strictrefonly`, requires `typeof block.fn === 'function'` (`[compileblock] P5 violation`).

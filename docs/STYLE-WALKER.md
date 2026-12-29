@@ -83,3 +83,17 @@ text-align, cursor, letter-spacing, word-spacing, text-transform, text-decoratio
 `safeprops` replaces the list for that call. Nothing is added, normalised or removed outside those conditions, and
 the answer is the number of properties removed.
 
+## Style policies (`policy` block, `kind: 'style'`)
+
+A `styler` block carries its rules per call and stores nothing. The `policy` block with `kind: 'style'`
+installs a **persisted rule set per target** (`STYLERULESTATE`, `js/actors/renderactors.js`): the rules are the
+same three closed shapes above (category / axis-path / legacy selector — `STYLERULESVALIDATE` refuses anything
+else, including any non-appearance property, with the same `[STYLER]`-shaped messages), stored whole-kind per
+target, and re-applied on **every relayout pass** before the optimization ladder (`STYLERULESREAPPLY` at the top
+of `RELAYOUTRUN`; the pass report carries the re-apply results in its `POLICY` field). Hard rules are untouched:
+contrast floors and WCAG optimizers still run after the policy, and the style store can never express a layout
+mutation. Conversation verbs: `STYLESETRULES` (validate + replace), `STYLEDROPRULES`, `STYLERULESQUERY`
+(DECLARED = what that target installed, EFFECTIVE = a live re-apply census `{target, applied}`); `mode: 'drop'`
+and `mode: 'query'` reach them through the block. Refusals, contract and probes: `docs/BLOCK-CONTRACTS.md`
+Part D, `docs/USER-APP-GUIDE.md`.
+

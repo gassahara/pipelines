@@ -417,7 +417,14 @@ var pipelinesmanifest = [
       'LAYOUTOPTIONSVIEWPORT',
       'LAYOUTOPTIONSMINGAP',
       'LAYOUTCORRECTIONRESULT',
-      'WRITEROBJECTNAME'
+      'WRITEROBJECTNAME',
+      'POLICYKINDS',
+      'POLICYMODES',
+      'POLICYVERBS',
+      'POLICYREJECT',
+      'POLICYRAISED',
+      'analyzepolicyblock',
+      'compilepolicyblock'
     ] },
   { src: 'actors/mailactor.js',
     requires: [
@@ -626,6 +633,19 @@ var pipelinesmanifest = [
       'SUREWRITESTYLEATTRS',
       'SUOPTIMIZECONTRAST',
       'SUCHECKFOCUSVISIBILITY',
+      'STYLERULEAXISOPS',
+      'STYLERULETRANSFORMKINDS',
+      'stylerulechecktransforms',
+      'STYLERULESVALIDATE',
+      'STYLERULESTATE',
+      'STYLESETRULESTYPE',
+      'STYLEDROPRULESTYPE',
+      'STYLERULESQUERYTYPE',
+      'STYLEHANDLER_SETRULES',
+      'STYLEHANDLER_DROPRULES',
+      'STYLEHANDLER_QUERYRULES',
+      'STYLERULESREAPPLYTARGET',
+      'STYLERULESREAPPLY',
       ] },
   { src: 'actors/renderactorhandlers.js',
     requires: [
@@ -920,7 +940,7 @@ var pipelinesmanifest = [
       'getstylizercore', 'requireelement',
       'LCCHECKOVERFLOWDOC', 'LCCHECKOVERLAPDOC', 'LCCHECKSPACINGDOC',
       'LCCORRECTOVERFLOWDOC', 'LCCORRECTSPACINGDOC', 'LCCORRECTOVERLAPDOC', 'LCCORRECTSCROLLABILITYDOC',
-      'LCCORRECTCONTROLLEDOVERLAYDOC', 'SUOPTIMIZECONTRAST', 'SUCHECKFOCUSVISIBILITY'
+      'LCCORRECTCONTROLLEDOVERLAYDOC', 'SUOPTIMIZECONTRAST', 'SUCHECKFOCUSVISIBILITY', 'STYLERULESREAPPLY'
     ],
     provides: [
       'LAYOUTSTATE',

@@ -14,6 +14,9 @@ string properties from declared inputs or dotted/bracket path accessors (`resolv
 CANDIDATE by `DOMQUERYMESSAGEFIELDS` and calls `sendandawait`, wrapping replies with `wrapblockresult`.
 Validation of the payload against the message type happens before any handler runs (`js/actors/mailactor.js`).
 Handlers live in `js/actors/renderactorhandlers.js`, `js/actors/layoutengine.js` and `js/actors/renderactor.js`.
+Rule stores are deliberately **not** commands here: layout and style rules install through the `policy`
+block (user ruling 2026-12-29, `docs/BLOCK-CONTRACTS.md` Part D), which runs the actor conversation with
+compile-time rule validation; `domquery` stays the DOM/layout-command surface.
 
 Older revisions of this file cited `js/actors/renderactorprimitives.js`, `js/factory/blockcompilersblocks.js`,
 `js/factory/blockcompilers.js`, `js/typesystem.js` and `js/evalstack.js`. Those paths do not exist in this

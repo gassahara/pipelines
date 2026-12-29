@@ -849,6 +849,188 @@ function STYLEHANDLER_APPLYSTYLE(ENV, ARGS) {
 
 REGISTERACTORMESSAGE('STYLERACTOR', APPLYSTYLETYPE, STYLEHANDLER_APPLYSTYLE);
 
+var STYLERULEAXISOPS = Object.freeze(['self', 'parent', 'ancestor', 'child', 'descendant', 'nextsibling', 'previoussibling']);
+var STYLERULETRANSFORMKINDS = Object.freeze(['style', 'stylefn', 'tag', 'attrs', 'wrap', 'unwrap', 'text', 'children', 'replace']);
+
+function stylerulechecktransforms(TRANSFORMS, LABEL, BLOCKNOTE) {
+  if (!Array.isArray(TRANSFORMS)) return LABEL + ' transforms must be an array';
+  if (TRANSFORMS.length === 0) return LABEL + ' transforms must carry at least one transform';
+  var FAULT = '';
+  TRANSFORMS.some(function (T, TI) {
+    var ATLABEL = LABEL + '.transforms[' + TI + ']';
+    if (!T || typeof T !== 'object' || Array.isArray(T)) { FAULT = ATLABEL + ' is not an object'; return true; }
+    if (STYLERULETRANSFORMKINDS.indexOf(T.kind) === -1) { FAULT = ATLABEL + ' kind "' + String(T.kind) + '" is not one of ' + STYLERULETRANSFORMKINDS.join(', '); return true; }
+    if (T.kind === 'stylefn' && typeof T.stylefn !== 'function') { FAULT = ATLABEL + ' needs a stylefn function'; return true; }
+    if (T.kind === 'style') {
+      try { stylercheckstylemap(T.style, ATLABEL + '.style', BLOCKNOTE); }
+      catch (STERR) { FAULT = ATLABEL + ': ' + (STERR && STERR.message ? STERR.message : String(STERR)); return true; }
+      if (!T.style || typeof T.style !== 'object' || Array.isArray(T.style)) FAULT = ATLABEL + ' needs a style map';
+      return FAULT !== '';
+    }
+    if (T.kind === 'attrs') {
+      if (T.set && typeof T.set === 'object' && Object.prototype.hasOwnProperty.call(T.set, 'style')) {
+        FAULT = ATLABEL + ' sets raw "style" attribute: use style: {} with appearance properties only';
+        return true;
+      }
+      if ((T.set === undefined || T.set === null || typeof T.set !== 'object') && !Array.isArray(T.remove)) FAULT = ATLABEL + ' needs set or remove';
+      return FAULT !== '';
+    }
+    if (T.kind === 'tag' && typeof T.tag !== 'string') { FAULT = ATLABEL + ' needs a tag name'; return true; }
+    if ((T.kind === 'wrap' || T.kind === 'replace') && typeof T.tag !== 'string') { FAULT = ATLABEL + ' needs a tag name'; return true; }
+    if (T.kind === 'text' && T.value === undefined) { FAULT = ATLABEL + ' needs a value'; return true; }
+    if (T.kind === 'children' && Array.isArray(T.nodes) !== true) { FAULT = ATLABEL + ' needs a nodes array'; return true; }
+    return false;
+  });
+  return FAULT;
+}
+
+function STYLERULESVALIDATE(RULES) {
+  var APPLIED = [];
+  var REJECTED = [];
+  var LIST = Array.isArray(RULES) ? RULES : [];
+  LIST.forEach(function (RULE, AT) {
+    if (!RULE || typeof RULE !== 'object' || Array.isArray(RULE)) {
+      REJECTED.push({ AT: AT, KIND: '', REASON: 'a style rule is {category, style|stylefn|transforms}, {name, path, transforms} or one of id/tag/class with style|stylefn' });
+      return;
+    }
+    if (RULE.category !== undefined) {
+      if (typeof RULE.category !== 'object' || RULE.category === null || Array.isArray(RULE.category)) {
+        REJECTED.push({ AT: AT, KIND: 'category', REASON: 'category must be an object' });
+        return;
+      }
+      var CATFAULT = (typeof sucategoryerror === 'function') ? sucategoryerror(RULE.category) : null;
+      if (CATFAULT) { REJECTED.push({ AT: AT, KIND: 'category', REASON: CATFAULT }); return; }
+      if (RULE.style === undefined && RULE.stylefn === undefined && RULE.transforms === undefined) {
+        REJECTED.push({ AT: AT, KIND: 'category', REASON: 'a category rule carries no style, stylefn or transforms' });
+        return;
+      }
+      if (RULE.style !== undefined) {
+        try { stylercheckstylemap(RULE.style, 'rules[' + AT + '].style', 'policy'); }
+        catch (STERR) { REJECTED.push({ AT: AT, KIND: 'category', REASON: STERR && STERR.message ? STERR.message : String(STERR) }); return; }
+      }
+      if (RULE.stylefn !== undefined && typeof RULE.stylefn !== 'function') {
+        REJECTED.push({ AT: AT, KIND: 'category', REASON: 'stylefn must be a function' });
+        return;
+      }
+      if (RULE.transforms !== undefined) {
+        var CTRANS = stylerulechecktransforms(RULE.transforms, 'rules[' + AT + ']', 'policy');
+        if (CTRANS) { REJECTED.push({ AT: AT, KIND: 'category', REASON: CTRANS }); return; }
+      }
+      APPLIED.push({ KIND: 'category', RULE: RULE });
+      return;
+    }
+    if (isaxis(RULE)) {
+      var STEPFAULT = '';
+      RULE.path.some(function (STEP, SI) {
+        var OP = (STEP && typeof STEP === 'object' && STEP.op !== undefined) ? STEP.op : 'child';
+        if (STYLERULEAXISOPS.indexOf(OP) === -1) { STEPFAULT = 'path[' + SI + '] axis "' + String(OP) + '" is not one of ' + STYLERULEAXISOPS.join(', '); return true; }
+        return false;
+      });
+      if (STEPFAULT) { REJECTED.push({ AT: AT, KIND: 'axis', REASON: STEPFAULT }); return; }
+      var ATRANS = stylerulechecktransforms(RULE.transforms, 'rules[' + AT + ']', 'policy');
+      if (ATRANS) { REJECTED.push({ AT: AT, KIND: 'axis', REASON: ATRANS }); return; }
+      APPLIED.push({ KIND: 'axis', RULE: RULE });
+      return;
+    }
+    var SELECTORS = (RULE.id !== undefined ? 1 : 0) + (RULE.tag !== undefined ? 1 : 0) + (RULE.class !== undefined ? 1 : 0);
+    if (SELECTORS === 0) {
+      REJECTED.push({ AT: AT, KIND: 'rule', REASON: 'a style rule names none of category, path or a selector' });
+      return;
+    }
+    if (SELECTORS > 1) {
+      REJECTED.push({ AT: AT, KIND: 'rule', REASON: 'a legacy rule names more than one selector' });
+      return;
+    }
+    if (RULE.style === undefined && typeof RULE.stylefn !== 'function') {
+      REJECTED.push({ AT: AT, KIND: 'rule', REASON: 'a legacy rule needs style or stylefn' });
+      return;
+    }
+    if (RULE.axis !== undefined && STYLERULEAXISOPS.indexOf(RULE.axis) === -1) {
+      REJECTED.push({ AT: AT, KIND: 'rule', REASON: 'axis "' + String(RULE.axis) + '" is not one of ' + STYLERULEAXISOPS.join(', ') });
+      return;
+    }
+    if (RULE.style !== undefined) {
+      try { stylercheckstylemap(RULE.style, 'rules[' + AT + '].style', 'policy'); }
+      catch (STERR2) { REJECTED.push({ AT: AT, KIND: 'rule', REASON: STERR2 && STERR2.message ? STERR2.message : String(STERR2) }); return; }
+    }
+    APPLIED.push({ KIND: 'rule', RULE: RULE });
+  });
+  return { APPLIED: APPLIED, REJECTED: REJECTED };
+}
+
+var STYLERULESTATE = (function () {
+  var TABLE = {};
+  return {
+    set: function (TARGET, ENTRIES) { TABLE[TARGET] = { RULES: ENTRIES, AT: Date.now() }; return TABLE[TARGET]; },
+    own: function (TARGET) { return Object.prototype.hasOwnProperty.call(TABLE, TARGET) ? TABLE[TARGET] : null; },
+    drop: function (TARGET) { var HAD = Object.prototype.hasOwnProperty.call(TABLE, TARGET); delete TABLE[TARGET]; return HAD; },
+    targets: function () { return Object.keys(TABLE); },
+    reset: function () { TABLE = {}; }
+  };
+})();
+
+var STYLESETRULESTYPE = messagetype('STYLESETRULES', {
+  TARGET: stringtype(),
+  RULES: arraytype()
+});
+var STYLEDROPRULESTYPE = messagetype('STYLEDROPRULES', {
+  TARGET: stringtype()
+});
+var STYLERULESQUERYTYPE = messagetype('STYLERULESQUERY', {
+  TARGET: stringtype()
+});
+
+function STYLEHANDLER_SETRULES(ENV, ARGS) {
+  var CHECK = STYLERULESVALIDATE(ARGS.RULES);
+  STYLERULESTATE.set(ARGS.TARGET, CHECK.APPLIED);
+  return { RESPONSE: { TARGET: ARGS.TARGET, APPLIED: CHECK.APPLIED.length, REJECTED: CHECK.REJECTED } };
+}
+
+function STYLEHANDLER_DROPRULES(ENV, ARGS) {
+  return { RESPONSE: { TARGET: ARGS.TARGET, APPLIED: STYLERULESTATE.drop(ARGS.TARGET) } };
+}
+
+function STYLEHANDLER_QUERYRULES(ENV, ARGS) {
+  var OWN = STYLERULESTATE.own(ARGS.TARGET);
+  return { RESPONSE: {
+    TARGET: ARGS.TARGET,
+    DECLARED: OWN === null ? null : OWN.RULES.map(function (E) { return { KIND: E.KIND, RULE: E.RULE }; }),
+    EFFECTIVE: OWN === null ? null : STYLERULESREAPPLYTARGET(ARGS.TARGET)
+  } };
+}
+
+function STYLERULESREAPPLYTARGET(TARGET) {
+  if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return { TARGET: TARGET, APPLIED: 0, ABSENT: true };
+  var EL = document.getElementById(TARGET);
+  var OWN = STYLERULESTATE.own(TARGET);
+  if (!EL) return { TARGET: TARGET, APPLIED: 0, ABSENT: true };
+  if (OWN === null || OWN.RULES.length === 0) return { TARGET: TARGET, APPLIED: 0, EMPTY: true };
+  var RULES = [];
+  var AXES = [];
+  OWN.RULES.forEach(function (E) { if (E.KIND === 'axis') AXES.push(E.RULE); else RULES.push(E.RULE); });
+  var SC = (typeof getstylizercore === 'function') ? getstylizercore() : (typeof stylizercore !== 'undefined' ? stylizercore : null);
+  var APPLIED = 0;
+  try { APPLIED = SUREWRITESTYLEATTRS(EL, RULES, SC, AXES); }
+  catch (WERR) { return { TARGET: TARGET, APPLIED: 0, ERROR: WERR && WERR.message ? WERR.message : String(WERR) }; }
+  if (typeof STYLETABLERECORD === 'function') STYLETABLERECORD(EL, STYLESNAPSHOTOF(EL));
+  return { TARGET: TARGET, APPLIED: APPLIED };
+}
+
+function STYLERULESREAPPLY() {
+  var OUT = [];
+  STYLERULESTATE.targets().forEach(function (TARGET) {
+    var OWN = STYLERULESTATE.own(TARGET);
+    if (OWN === null || OWN.RULES.length === 0) return;
+    var REPLY = STYLERULESREAPPLYTARGET(TARGET);
+    if (REPLY.APPLIED > 0 || REPLY.ERROR !== undefined) OUT.push(REPLY);
+  });
+  return OUT;
+}
+
+REGISTERACTORMESSAGE('STYLERACTOR', STYLESETRULESTYPE, STYLEHANDLER_SETRULES);
+REGISTERACTORMESSAGE('STYLERACTOR', STYLEDROPRULESTYPE, STYLEHANDLER_DROPRULES);
+REGISTERACTORMESSAGE('STYLERACTOR', STYLERULESQUERYTYPE, STYLEHANDLER_QUERYRULES);
+
 var LAYOUTTABLEBLOCK = { current: Object.freeze({}) };
 
 function LAYOUTTABLE() {

@@ -109,3 +109,14 @@ byte-identical to the old behaviour.
 3. Fix `layoutflowfn` per-card `<NN%>` extraction (frontend draft bug, unchanged by this pass).
 4. Consider a `reading` demo on one master once the frontend reconciles (prefer `own` first to
    bind measures to inner boxes).
+
+## Later note (2026-12-29, `policy` block subtask)
+
+The install surface closed here as "actor conversation, no block parsing surface" is now
+`objectblock('policy', ...)` in `js/parser.js` (`kind: 'layout'` speaks these verbs —
+`LAYOUTSETRULES`/`LAYOUTDROPRULES`/`LAYOUTRULESQUERY`; `kind: 'style'` speaks the symmetric
+`STYLE*` verbs on STYLERACTOR). Compile-time rule validation (`LAYOUTRULESvalidate` on literal
+`rules`), board-not-found refusals, `mode: 'install' | 'drop' | 'query'` and the re-apply stage
+(style policies re-applied before the ladder in every relayout pass, hard floors untouched) are
+documented in `docs/BLOCK-CONTRACTS.md` Part D and `docs/USER-APP-GUIDE.md`. The R1–R6 store
+honesty contract above is unchanged and mirrored by the style store.

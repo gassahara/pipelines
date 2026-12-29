@@ -4,7 +4,7 @@ DOM effects, styling, layout negotiation, event triggers, and composed objects a
 
 | File | Actor(s) | Responsibilities |
 |---|---|---|
-| `js/actors/renderactors.js` | `EVENTACTOR`, `RENDERACTOR` | `DOMQUERYCOMMANDS` (43 commands), trigger observers & watches (`REGISTEREVENTLISTENER`, `UNREGISTERTRIGGER`, `WATCHVARIABLE`), `SU*` style/legibility/WCAG helpers |
+| `js/actors/renderactors.js` | `EVENTACTOR`, `RENDERACTOR` | `DOMQUERYCOMMANDS` (48 commands), trigger observers & watches (`REGISTEREVENTLISTENER`, `UNREGISTERTRIGGER`, `WATCHVARIABLE`), `SU*` style/legibility/WCAG helpers |
 | `js/actors/renderactorhandlers.js` | `RENDERACTOR`, `STYLERACTOR` | `DRAW`, `BOARDOF`, `WRITERDETACH`, `WRITEHYGIENE` / `WRITEPROOF` / `WRITERENDERSOURCE`, getters/setters (`HTML`, `GETHTML`, `GETVALUE`, `SETHTML`, `SETVALUE`, `TOGGLECLASS`, `PROPERTY`, `GETVIEWPORT`, `GETSCREEN`, `MATCHMEDIA`, `GETELEMENTS`, `GETELEMENT`), `STYLERACTOR` style/palette/optimize/verify handlers, and graphic runs (composed motion) |
 | `js/actors/layoutengine.js` | `LAYOUTACTOR`, `STYLERACTOR` | `GETPOSITION`, `GETLAYOUT`, `SETPOSITION`, `SETLAYOUT`, `ELEMENTCENSUS`, `CHECK*` / `CORRECT*`, `BOARDLAYOUT` (place & arrange), `LAYOUTRECTIFY`; `STYLERACTOR` `REWRITESTYLEATTRS`, `CONSOLIDATESTYLES`, `LEGIBILITYAUDIT` |
 | `js/actors/layoutrules.js` | `LAYOUTACTOR` | Per-target layout rules (`LAYOUTBASETABLE`, `LAYOUTHARDRULES`, `LAYOUTRULESfor`), negotiation signals (`LAYOUTSIGNAL*`), `LAYOUTSIGNAL`, `LAYOUTSIGNALS`, `LAYOUTFORGET`, `LAYOUTSETRULES`, `LAYOUTDROPRULES`, `LAYOUTRULESQUERY` |

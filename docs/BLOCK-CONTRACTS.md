@@ -119,6 +119,7 @@ FAIL; absent key vs `object?` → PASS (`MATCHESTYPES(undefined, 'object?')`); `
 | writerapply | `:8343` region | `bothblock` `:8393` | html id env transforms style layout mode | applied report |
 | asciilayout | `:8476` | `objectblock` `:8556` | objects id design bounds cells relations draw context | ascii field/objects/tokens/containers/relations/report |
 | relayout (block) | `:8755` | `objectblock` `:8802` | id viewport reset | `relayoutroot`, `relayouthistory`, `relayoutorders`, `relayoutreport` |
+| policy | `compilepolicyblock` (`js/parser.js`) | `objectblock` in the same file | `board` (id or chain board object; runtime refusal if not found), `kind` (`layout` \| `style`), `rules` (array value in the domain's closed language), `mode` (`install` \| `drop` \| `query`, default `install`) | one carrier `{target, kind, mode, applied, rejected[], declared, effective}` | the block-compiler rule surface: it parses the rules language first (`LAYOUTRULESvalidate` / `STYLERULESVALIDATE`), then runs the actor conversation (`LAYOUTSETRULES`/`LAYOUTDROPRULES`/`LAYOUTRULESQUERY` on LAYOUTACTOR, or `STYLESETRULES`/`STYLEDROPRULES`/`STYLERULESQUERY` on STYLERACTOR), schedules a pass so the policy takes effect; scheduled relayout passes re-apply installed style policies before the optimization ladder — hard rules (WCAG floors) stay inviolable after every layer |
 | triggerelement / window / location / viewport / time / value | `:7089`–`:7212` (all `.sync`) | `objectblock` `:7214-7219` | see docs/USER-APP-GUIDE.md §6 | `TRIGGER` spec |
 
 `asciilayout` — not `ascilayout` — is the registered name. An unregistered type is refused by `compileblock`
@@ -165,6 +166,7 @@ counting each trigger block), 2 files, 0 page errors. Read `pipelines/hello.js` 
 * `[REVIVABILITY] <label> uses "this"` — `js/parser.js:1720`.
 * `[WRITER] Block "<id>" returned invalid result` / `[WRITER-WRITE-PROOF-FAILED] writer "<id>" …` —
   `js/parser.js:6148`, `:6202`.
+* `[POLICY] block "<id>" kind "<x>" is not one of layout, style` (`policy-kind`), `board "<target>" not found` (`policy-board-absent`), `rules must resolve to an array in the <kind> rules language` (`policy-rules-shape`), or a positioned rule fault (`policy-rules`, `REJECTED[]` carries every item) — `analyzepolicyblock` refuses literal rule faults at compile; `compilepolicyblock` refuses bad kinds/modes, unresolvable boards and absent board elements at run (`js/parser.js`).
 
 ## WRITER MODES
 

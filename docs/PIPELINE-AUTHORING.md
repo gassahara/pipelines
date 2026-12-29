@@ -6,7 +6,7 @@ Authority: `js/parser.js` (`makeblock`, `makestage`, `appendblock`, `appendstage
 
 fn, io, writer, domquery, fnencapsulation, board, modal, makecard, maketext, maketitle,
 makebutton, makelabel, makeinput, makeselect, makeanimation, insertelement, asciilayout, layoutrectify,
-legibilityaudit, api, fetch. See docs/BLOCK-DISCIPLINE.md for invocation arms and refusal
+legibilityaudit, api, fetch, policy. See docs/BLOCK-DISCIPLINE.md for invocation arms and refusal
 strings, docs/COMPOSITION.md for the element/container contract, docs/ANIMATION-BLOCKS.md,
 docs/ASCII-LAYOUT.md, docs/STYLE-WALKER.md and docs/TRANSFORMATIONS.md for the rest.
 The legacy container kinds (`board`, `card`, `modalpanel`, `modalform`) and animation kinds

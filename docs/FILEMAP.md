@@ -20,7 +20,7 @@ order-check `requires`; it does not confer ownership, and it is not complete in 
 | 3 | `js/actors/mailactor.js` | `DBACTOR` persistence (`CONSOLIDATEGRAPH`, `RESTOREGRAPH`, `PAIRSTORE`), the mailbox, payload validation (`MAILACTORVALIDATE`, `MAILPARSE`), `REGISTERACTORMESSAGE`, `SENDINSTRUCTION`, `ACTORTYPEBOUND` |
 | 4 | `js/actors/layoutrules.js` | layout rules table (`LAYOUTBASETABLE`, `LAYOUTHARDRULES`, `LAYOUTRULESKINDS`), per-target rule merging (`LAYOUTRULESfor`, `LAYOUTPLACEMENTFOR`), negotiation signals (`LAYOUTSIGNALCLAIM`, `LAYOUTSIGNALPOST`, `LAYOUTSIGNALRESOLVE`), and `LAYOUTACTOR` rule/signal handlers (`LAYOUTSIGNAL`, `LAYOUTSIGNALS`, `LAYOUTFORGET`, `LAYOUTSETRULES`, `LAYOUTDROPRULES`, `LAYOUTRULESQUERY`) |
 | 5 | `js/actors/runtimeactors.js` | `WORLDMAPACTOR`, `EXECUTIONACTOR`, `DEBUGACTOR`, `APIACTOR` |
-| 6 | `js/actors/renderactors.js` | `DOMQUERYCOMMANDS` (43 commands), the render queue, trigger firing and watches (`EVENTACTOR`), the `SU*` style/legibility helpers |
+| 6 | `js/actors/renderactors.js` | `DOMQUERYCOMMANDS` (48 commands), the render queue, trigger firing and watches (`EVENTACTOR`), the `SU*` style/legibility helpers, the style-policy rule table (`STYLERULESVALIDATE`, `STYLERULESTATE`, `STYLESETRULES`/`STYLEDROPRULES`/`STYLERULESQUERY` on STYLERACTOR, `STYLERULESREAPPLY`) |
 | 7 | `js/actors/renderactorhandlers.js` | the `DRAW` write point, getter/setter/style/attr handlers, the optimizer command handler, `BOARDOF`, `WRITERDETACH`, **graphic runs** (composed motion), and the writer write seam: `WRITEHYGIENE`, `WRITEPROOF`, `WRITERENDERSOURCE` |
 | 8 | `js/actors/layoutengine.js` | layout passes and rules, `boardlayout` (place and arrange modes), `LAYOUTRECTIFY`, `LEGIBILITYAUDIT`, style/layout rewrites |
 | 9 | `js/actors/renderactor.js` | the render actor host, relayout negotiation (`RELAYOUTAPPLY`, `RELAYOUTRUN`, `RELAYOUTLADDER`), `FITMONITOR` / `FITLIST` / `FITAUTOFIT` / `FITREFIT`, and the relayout after-hook/watch |
@@ -106,7 +106,7 @@ Two sources, merged at compile time by `makecompilerconstants` (`js/parser.js`):
    `styler`, `layout`, `styleoptimize`, `layoutoptimize`, `optimizecontrast`, `optimizeharmony`,
    `optimizetextvisibility`, `writerapply`, and the eleven composition kinds in
    `js/actors/composition.js`: `board`, `modal`, `makecard`, `maketext`, `maketitle`, `makebutton`, `makelabel`,
-   `makeinput`, `makeselect`, `makeanimation`, `insertelement` (`docs/COMPOSITION.md`), layout commands `resize`, `hide`, `show`, and `organizationaudit` — **49 interfaces in total**.
+   `makeinput`, `makeselect`, `makeanimation`, `insertelement` (`docs/COMPOSITION.md`), layout commands `resize`, `hide`, `show`, `organizationaudit`, and the rule-installation block `policy` — **50 interfaces in total**.
    The four legacy containers and three legacy animation kinds were retired 2026-12-25; nothing registers them and
    they refuse as `unknown block type`.
 
