@@ -216,7 +216,6 @@ var updateworldmap = function(update) {
     return SENDWORLDMAPPATCH(update);
 };
 
-var select = function(selectorfn) { return function(state) { return selectorfn(state); }; };
 var APITYPE = messagetype('API', {
     ROUTE: stringtype(),
     ROUTER: optionaltype(stringtype()),
