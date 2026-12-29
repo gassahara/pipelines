@@ -9,7 +9,7 @@ var DOMQUERYCOMMANDS = Object.freeze({
   getposition: domquerycmd('getposition', 'getter', 'GETPOSITION', ['ID'], ['id'], false, []),
   getlayout: domquerycmd('getlayout', 'getter', 'GETLAYOUT', ['ID'], ['id'], false, []),
   sethtml: domquerycmd('sethtml', 'setter', 'SETHTML', ['ID','VALUE'], ['id','value'], false, ['value']),
-  setposition: domquerycmd('setposition', 'setter', 'SETPOSITION', ['ID','VALUE'], ['id','value'], false, ['value']),
+  setposition: domquerycmd('setposition', 'setter', 'SETPOSITION', ['ID','VALUE','OVERLAP'], ['id','value','overlap'], false, ['value']),
   setstyle: domquerycmd('setstyle', 'setter', 'SETSTYLE', ['ID','VALUE'], ['id','value'], false, ['value']),
   setvalue: domquerycmd('setvalue', 'setter', 'SETVALUE', ['ID','VALUE'], ['id','value'], false, ['value']),
   setlayout: domquerycmd('setlayout', 'setter', 'SETLAYOUT', ['ID','VALUE'], ['id','value'], false, ['value']),
@@ -46,7 +46,8 @@ var DOMQUERYCOMMANDS = Object.freeze({
   boardof: domquerycmd('boardof', 'getter', 'BOARDOF', ['ID', 'LABEL'], ['id', 'label'], false, ['id']),
   relayout: domquerycmd('relayout', 'message', 'RELAYOUT', ['ID','OPTIONS','VIEWPORT'], ['id','options','viewport'], false, []),
   fitmonitor: domquerycmd('fitmonitor', 'setter', 'FITMONITOR', ['ID','ORDER','AXIS'], ['id','order','axis'], false, ['order']),
-  resize: domquerycmd('resize', 'setter', 'LAYOUTRESIZE', ['ID','WIDTH','HEIGHT','MINWIDTH','MAXWIDTH','MINHEIGHT','MAXHEIGHT'], ['id','width','height','minwidth','maxwidth','minheight','maxheight'], false, []),
+  fit: domquerycmd('fit', 'setter', 'LAYOUTFIT', ['ID','MODE','AXIS'], ['id','mode','axis'], false, ['mode']),
+  resize: domquerycmd('resize', 'setter', 'LAYOUTRESIZE', ['ID','WIDTH','HEIGHT','MINWIDTH','MAXWIDTH','MINHEIGHT','MAXHEIGHT','OVERLAP'], ['id','width','height','minwidth','maxwidth','minheight','maxheight','overlap'], false, []),
   hide: domquerycmd('hide', 'setter', 'LAYOUTHIDE', ['ID','MODE'], ['id','mode'], false, []),
   show: domquerycmd('show', 'setter', 'LAYOUTSHOW', ['ID','DISPLAY'], ['id','display'], false, []),
   organizationaudit: domquerycmd('organizationaudit', 'getter', 'ORGANIZATIONAUDIT', ['ID','CELLS','RELATIONS','OPTIONS'], ['id','cells','relations','options'], false, [])

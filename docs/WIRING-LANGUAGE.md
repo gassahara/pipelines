@@ -77,13 +77,16 @@ Measure binding (`asciiproposals`, `asciitheory`, `asciicommitreadings` in `js/f
 - Any measure that cannot be consistently bound to a wall, band, or box fails with `MEASURE_ORPHAN`
   (`asciilayout`) or `WIRE_MEASURE` (`wire`).
 
-### 3.4 Positioning (`float`) and dynamic fit (`autofit` / `refit`)
+### 3.4 Positioning (`float`) and dynamic fit (`fixed` / `autofit` / `refit`)
 
 Inside any nested box in a `wire` design:
 - `float`: derives explicit `x` and `y` percentages from the box's drawn line and character offset
   relative to its parent box (`asciiwireorigin`).
-- `autofit` (optional axis: `horizontal`, `vertical`, `both`, default `both`) or `refit`: emits a
-  `domquery` `fitmonitor` block (`<id>fit`) for that box. Two fit orders on one box fail with `WIRE_FIT`.
+- `fixed`, `autofit` (optional axis: `horizontal`, `vertical`, `both`, default `both`) or `refit`: the
+  box's FIT sizing policy (`docs/AUTOFIT-REFIT.md`). `fixed` is an anchor with declared dimensions;
+  `autofit` content-sizes (board-only); `refit` grows and reflows siblings. A fit order emits a `domquery`
+  `fitmonitor` block (`<id>fit`); `makecard` carries `fit` as a required property. Two fit orders on one
+  box fail with `WIRE_FIT`.
 
 ## 4. Wiring directives (`wire` vocabulary)
 

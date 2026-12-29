@@ -55,7 +55,7 @@ sandbox the browser gets from `parser.js` (`objectblock`, `getref`, `makeblock`,
 | `verifylayout(text, ids)` | structural acceptance: `{ok, widths, uniform, drawnids, wanted, placed, measures, emptyboxes, errors}` |
 | `verifywire(text, exports)` | wiring acceptance: `{ok, sections, boxes, errors}` |
 | `verifyauto(text, exports)` | picks wire when `haswirevocab(text)` is true, else layout |
-| `haswirevocab(text)` | true when the design carries fit orders (`autofit`/`refit`) or directive glyphs |
+| `haswirevocab(text)` | true when the design carries fit orders (`fixed`/`autofit`/`refit`) or directive glyphs |
 | `generate(text, spec, exports)` | runs the real `asciiwiregenerate` per section with a capturing sandbox; returns `{commit, sections:[{section, board, polish, haspolish, portals, stages}]}` |
 | `exportstub`, `setupregistry` | register declared exports so the real parser can bind routing |
 
@@ -103,7 +103,8 @@ node tools/boxdesigner.js [--text <text> | --file <path>] [--id <name>]
 Behavior options are validated against the bridge constants before emission: a stamp kind must be one
 of `button, field, label, title, text, select` with only its allowed attributes (`label` needs `for=`,
 `select` needs `options=`); a portal event must be one the language knows; a fit order must be
-`autofit`/`refit` and only `autofit` takes an axis. Invalid behavior is refused with a clear message.
+`fixed`/`autofit`/`refit` and only `autofit` takes an axis. A `fixed` card must declare width and height
+(the tool guides this). Invalid behavior is refused with a clear message.
 
 After drawing, the tool validates: a box with wiring glyphs (or `--board`) is checked as wire — a lone
 card is wrapped in a board frame and its portals get their `?` references for the check — and the tool
@@ -139,7 +140,7 @@ composition preserves the existing frame. In wire mode no unnamed wrap frame is 
 wire box must carry exactly one `[id]`); the board designer supplies the name.
 
 Validation is the real parser: `--wire` forces `asciiwireplan`; otherwise the tool auto-detects wiring
-vocabulary (`refit`/`autofit`/directive glyphs) and validates as wire, else as layout.
+vocabulary (`fixed`/`refit`/`autofit`/directive glyphs) and validates as wire, else as layout.
 
 API: `loadparser`, `rowsOf`, `insertcols`, `insertrows`, `overlay`, `locate`, `parentrect`, `bounds`,
 `wrapframe`, `compose({base, add, id, position, gap, wire, frame})`, `validate(text, wire, exports)`.

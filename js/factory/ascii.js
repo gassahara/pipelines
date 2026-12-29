@@ -1445,7 +1445,7 @@ var ASCIIWIRESTAMPATTRS = Object.freeze({
   select: Object.freeze(['options', 'name'])
 });
 var ASCIIWIRETEXTKINDS = Object.freeze(['button', 'label', 'title', 'text']);
-var ASCIIWIREORDERS = Object.freeze(['autofit', 'refit']);
+var ASCIIWIREORDERS = Object.freeze(['fixed', 'autofit', 'refit']);
 var ASCIIWIREAXES = Object.freeze(['horizontal', 'vertical', 'both']);
 
 function asciiwirelower(TEXT) {
@@ -1982,7 +1982,7 @@ function asciiwirefit(B, DIAG) {
   if (ORDERS.length === 0) return { ABSENT: true };
   if (ORDERS.length > 1) {
     DIAG.ADD('WIRE_FIT', 'the box "' + B.ID + '" states ' + ORDERS.length
-      + ' dynamic orders: a box carries one of autofit or refit', ORDERS[1].ROW, ORDERS[1].COL);
+      + ' dynamic orders: a box carries one of fixed, autofit or refit', ORDERS[1].ROW, ORDERS[1].COL);
     return { ABSENT: true };
   }
   var TOKEN = ORDERS[0];
@@ -2458,6 +2458,11 @@ function asciiwiregenerate(COMMIT, SECTIONID, SPEC) {
     }
     var PLACE = placevalues(B);
     if (Object.keys(PLACE).length > 0) PROPS.place = PLACE;
+    if (TYPE === 'makecard') {
+      PROPS.fit = (B.FIT && B.FIT.ABSENT !== true) ? B.FIT.ORDER
+        : ((B.WIDTH.ABSENT !== true && B.HEIGHT.ABSENT !== true) ? 'fixed' : 'autofit');
+      if (PROPS.fit === 'autofit' && B.FIT && B.FIT.ABSENT !== true && B.FIT.AXIS) PROPS.axis = B.FIT.AXIS;
+    }
     BLOCKS.push(makeblock(B.ID + 'build', TYPE, null, {
       command: { properties: PROPS }, inputs: INPUTS, outputs: asciiwireenvelope(objname(B.ID))
     }));

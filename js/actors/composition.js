@@ -388,6 +388,35 @@ function MODALWIRE(HOST, OPENSTATE) {
   return COMPHIDE(ID, !(OPENSTATE !== false && OPENSTATE !== 'false'));
 }
 
+var CARDWIRED = {};
+
+function CARDFITBUTTON(HOST) {
+  var KIDS = Array.prototype.slice.call(HOST.children || []);
+  return KIDS.reduce(function (ACC, KID) {
+    return ACC || (KID.tagName === 'BUTTON' && KID.getAttribute('data-fitbtn') === 'true' ? KID : null);
+  }, null);
+}
+
+function CARDWIRE(HOST, FIT) {
+  var ID = String(HOST.id || '');
+  var BTN = CARDFITBUTTON(HOST);
+  var MODE = (typeof FIT === 'string' && COMPFITMODES.indexOf(FIT) !== -1) ? FIT : (HOST.getAttribute('data-fit') || 'autofit');
+  HOST.setAttribute('data-fit', MODE);
+  if (BTN) BTN.textContent = MODE;
+  if (CARDWIRED[ID] !== true && BTN) {
+    BTN.addEventListener('click', function () {
+      var CUR = HOST.getAttribute('data-fit') || 'autofit';
+      var IX = COMPFITMODES.indexOf(CUR);
+      var NEXT = COMPFITMODES[(IX + 1) % COMPFITMODES.length];
+      sendandawait('LAYOUTACTOR', 'LAYOUTFIT', { ID: ID, MODE: NEXT }, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT');
+      HOST.setAttribute('data-fit', NEXT);
+      BTN.textContent = NEXT;
+    });
+    CARDWIRED[ID] = true;
+  }
+  return { id: ID, fit: MODE };
+}
+
 function COMPMARKUP(SPEC) {
   if (SPEC.kind === 'board' || SPEC.kind === 'modal') return COMPCONTAINERMARKUP(SPEC, SPEC.open);
   var OPEN = '<' + SPEC.tag + COMPATTRSTRING(SPEC.attrs);
@@ -400,7 +429,11 @@ function COMPMARKUP(SPEC) {
     }, '');
     return OPEN + '>' + OPTIONS + '</' + SPEC.tag + '>';
   }
-  if (SPEC.kind === 'card') { return OPEN + ' data-kind="card"></' + SPEC.tag + '>'; }
+  if (SPEC.kind === 'card') {
+    return OPEN + ' data-kind="card" style="position:relative;">'
+      + '<button type="button" data-fitbtn="true" aria-label="Change fit" style="position:absolute;top:4px;right:4px;z-index:3;">fit</button>'
+      + '</' + SPEC.tag + '>';
+  }
   return OPEN + '>' + COMTESCAPE(SPEC.text) + '</' + SPEC.tag + '>';
 }
 
@@ -484,6 +517,21 @@ function COMPELEMENTCOMPILER(KIND, TAG, SUFFIX, CHECK) {
           return wrapblockresult(OUT, SIG);
         }
         if (KIND === 'board') return wrapblockresult(OUT, SIG);
+        if (KIND === 'card') {
+          var FIT = COMPFITVALUE(PROPS, env, SIG);
+          if (COMPFITMODES.indexOf(FIT) === -1) {
+            throw COMPOSITIONERROR('block "' + String(ID) + '" fit must be one of ' + COMPFITMODES.join(', '),
+              'composition-argument', { BLOCKID: ID, ARGUMENT: 'fit', RECEIVED: String(FIT) });
+          }
+          var FITAXIS = COMPOSITIONOPTION(PROPS.axis, env, SIG);
+          var FITPAYLOAD = { ID: OBJECT.id, MODE: FIT };
+          if (FIT === 'autofit' && typeof FITAXIS === 'string' && FITAXIS.length > 0) FITPAYLOAD.AXIS = FITAXIS;
+          OBJECT.fit = FIT;
+          return sendandawait('LAYOUTACTOR', 'LAYOUTFIT', FITPAYLOAD,
+            mailboxresolve('mailboxwaittimeout'), 'DOMRESULT').then(function () {
+              return wrapblockresult(OUT, SIG);
+            });
+        }
         if (KIND !== 'animation') return wrapblockresult(OUT, SIG);
         var CONDITION = COMPCOND(PROPS, env, SIG, ID);
         OBJECT.autostart = (PROPS.autostart !== false) && COMPGATE(OBJECT.id, CONDITION, env, MOTION.interval);
@@ -559,7 +607,38 @@ var COMPILERMAKESELECT = COMPELEMENTCOMPILER('select', 'select', '-select', func
       'composition-argument', { BLOCKID: ID, ARGUMENT: 'options' });
   }
 });
-var COMPILERMAKECARD = COMPELEMENTCOMPILER('card', 'div', '-card');
+var COMPFITMODES = Object.freeze(['fixed', 'autofit', 'refit']);
+
+function COMPFITVALUE(PROPS, ENV, SIG) {
+  return COMPOSITIONOPTION(PROPS.fit, ENV, SIG);
+}
+
+function COMPCARDDIMS(PROPS) {
+  var PLACE = (PROPS.place && typeof PROPS.place === 'object') ? PROPS.place : {};
+  var W = (PROPS.width !== undefined && PROPS.width !== null && PROPS.width !== '') ? PROPS.width : PLACE.width;
+  var H = (PROPS.height !== undefined && PROPS.height !== null && PROPS.height !== '') ? PROPS.height : PLACE.height;
+  return { W: W, H: H };
+}
+
+function COMPCARDFITCHECK(PROPS, SIG, ID) {
+  var FIT = COMPSTATIC(PROPS.fit, SIG);
+  if (FIT === null) return;
+  if (FIT === undefined || FIT === null || COMPFITMODES.indexOf(FIT) === -1) {
+    throw COMPOSITIONERROR('block "' + String(ID) + '" requires fit as one of ' + COMPFITMODES.join(', ')
+      + ': a card states how its dimensions are governed', 'composition-argument',
+      { BLOCKID: ID, ARGUMENT: 'fit', RECEIVED: String(FIT) });
+  }
+  if (FIT === 'fixed') {
+    var DIMS = COMPCARDDIMS(PROPS);
+    if (DIMS.W === undefined || DIMS.W === null || DIMS.W === '' || DIMS.H === undefined || DIMS.H === null || DIMS.H === '') {
+      throw COMPOSITIONERROR('block "' + String(ID) + '" fit is fixed, so it must specify width and height'
+        + ': a fixed card is an anchor with declared dimensions', 'composition-argument',
+        { BLOCKID: ID, ARGUMENT: 'fit', RECEIVED: 'fixed' });
+    }
+  }
+}
+
+var COMPILERMAKECARD = COMPELEMENTCOMPILER('card', 'div', '-card', COMPCARDFITCHECK);
 var COMPILERMAKEANIMATION = COMPELEMENTCOMPILER('animation', 'svg', '-animation', function (PROPS, SIG, ID, NAME) {
   if (typeof PROPS.graphic !== 'string' || PROPS.graphic.length === 0) {
     throw COMPOSITIONERROR('block "' + String(ID) + '" requires graphic as the svg markup to animate',
@@ -749,6 +828,10 @@ function RENDERHANDLER_ELEMENTINSERT(ENV, ARGS) {
       var APPLIED = MODALWIRE(NODE, ENTRY.OPEN);
       if (APPLIED && APPLIED.shown === true) OPENED.push(ID);
     }
+    if (ENTRY.KIND === 'card') {
+      CARDWIRE(NODE, ENTRY.FIT);
+      NODE.setAttribute('data-overlap', String(ENTRY.OVERLAP === 1 ? 1 : 0));
+    }
   });
   return { RESPONSE: {
     APPLIED: INSERTED.length, TARGETID: TARGETID, INSERTED: INSERTED,
@@ -931,6 +1014,8 @@ function COMPILERINSERTELEMENT(MERGED, ID, SIG) {
       return ACC.concat([{
         ID: String(ENTRY.id), KIND: String(ENTRY.kind), SHAPE: String(ENTRY.shape),
         ELEMENT: ENTRY.element, RUN: RUN, OPEN: (ENTRY.kind === 'modal') ? ENTRY.open !== false : null,
+        FIT: (ENTRY.kind === 'card' && typeof ENTRY.fit === 'string') ? ENTRY.fit : null,
+        OVERLAP: (ENTRY.kind === 'card') ? (Number(ENTRY.overlap) === 1 ? 1 : 0) : null,
         PLACE: (ENTRY.place && typeof ENTRY.place === 'object') ? {
           x: ENTRY.place.x, y: ENTRY.place.y,
           width: ENTRY.place.width, height: ENTRY.place.height,
@@ -969,9 +1054,13 @@ objectblock('makebutton', [], {}, COMPILERMAKEBUTTON);
 objectblock('makelabel', [], {}, COMPILERMAKELABEL);
 objectblock('makeinput', [], {}, COMPILERMAKEINPUT);
 objectblock('makeselect', [], {}, COMPILERMAKESELECT);
-objectblock('makecard', [], {}, COMPILERMAKECARD);
+objectblock('makecard', ['objectname', 'id', 'label', 'fit', 'axis', 'width', 'height', 'x', 'y', 'overlap', 'place'],
+  { objectname: 'string', id: 'string', label: 'string', fit: 'string', axis: 'string', width: 'any', height: 'any', x: 'number', y: 'number', overlap: 'number', place: 'object' },
+  COMPILERMAKECARD);
 objectblock('makeanimation', [], {}, COMPILERMAKEANIMATION);
-objectblock('board', [], {}, COMPILERBOARD);
+objectblock('board', ['objectname', 'id', 'label', 'width', 'height', 'x', 'y', 'place'],
+  { objectname: 'string', id: 'string', label: 'string', width: 'any', height: 'any', x: 'number', y: 'number', place: 'object' },
+  COMPILERBOARD);
 objectblock('modal', [], {}, COMPILERMODAL);
 objectblock('insertelement', [], {}, COMPILERINSERTELEMENT);
 

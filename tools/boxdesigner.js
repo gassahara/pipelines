@@ -214,6 +214,11 @@ function verifybox(text, options) {
   if (!isboard && names.length > 0) {
     guidance.push('the card opens portal(s) ' + names.join(', ') + ': the enclosing section must reference each with "? ' + names.join('", "? ') + '" (the wiring composer places these at board scope)');
   }
+  var tokens = bridge.asciitokens(bridge.asciigrid(clean));
+  var hasfixed = tokens.some(function (t) { return t.TEXT === 'fixed'; });
+  if (hasfixed === true && clean.indexOf('<') === -1) {
+    guidance.push('fit is fixed, so the card must declare width and height (--width/--height): a fixed card is an anchor with specified dimensions');
+  }
   if (verdict.ok !== true) {
     verdict.errors.forEach(function (e) { guidance.push(e.code + ': ' + e.message); });
   }

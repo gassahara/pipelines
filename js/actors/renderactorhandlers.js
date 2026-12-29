@@ -494,7 +494,8 @@ var SETHTMLTYPE = messagetype('SETHTML', {
 });
 var SETPOSITIONTYPE = messagetype('SETPOSITION', {
   ID: stringtype(),
-  VALUE: objecttype()
+  VALUE: objecttype(),
+  OVERLAP: optionaltype(anytype())
 });
 var SETSTYLETYPE = messagetype('SETSTYLE', {
   ID: stringtype(),
@@ -515,7 +516,8 @@ var LAYOUTRESIZETYPE = messagetype('LAYOUTRESIZE', {
   MINWIDTH: optionaltype(anytype()),
   MAXWIDTH: optionaltype(anytype()),
   MINHEIGHT: optionaltype(anytype()),
-  MAXHEIGHT: optionaltype(anytype())
+  MAXHEIGHT: optionaltype(anytype()),
+  OVERLAP: optionaltype(anytype())
 });
 var LAYOUTHIDETYPE = messagetype('LAYOUTHIDE', {
   ID: stringtype(),
@@ -740,6 +742,13 @@ function RENDERHANDLER_SETHTML(ENV, ARGS) {
 function RENDERHANDLER_SETPOSITION(ENV, ARGS) {
   return WITHELEMENTRETRY(ARGS.ID, null, function(EL) {
     applystylemap(EL, ARGS.VALUE, 'style');
+    var V = (ARGS.VALUE && typeof ARGS.VALUE === 'object') ? ARGS.VALUE : {};
+    var ISMOVE = (V.left !== undefined || V.top !== undefined);
+    if (ISMOVE && typeof LAYOUTSIGNALPOST === 'function') {
+      if (V.left !== undefined && String(V.left).indexOf('%') === -1) LAYOUTSIGNALPOST('move', EL.id, 'left', parseFloat(V.left), 0);
+      if (V.top !== undefined && String(V.top).indexOf('%') === -1) LAYOUTSIGNALPOST('move', EL.id, 'top', parseFloat(V.top), 0);
+    }
+    if (ISMOVE && !OVERLAPALLOWED(EL, ARGS) && EL.getAttribute && EL.getAttribute('data-kind') === 'card' && typeof RELAYOUTCARDREFLOW === 'function') RELAYOUTCARDREFLOW(EL);
   }).then(function() { return { RESPONSE: true }; })
     .catch(function(ERR) { return { RESPONSE: { ERROR: ERR.message || String(ERR) } }; });
 }
@@ -770,6 +779,12 @@ function layoutdimvalue(V) {
   return null;
 }
 
+function OVERLAPALLOWED(EL, ARGS) {
+  if (ARGS && ARGS.OVERLAP !== undefined && ARGS.OVERLAP !== null) return Number(ARGS.OVERLAP) === 1;
+  var CARD = (EL && EL.getAttribute) ? EL.getAttribute('data-overlap') : null;
+  return CARD !== null && Number(CARD) === 1;
+}
+
 function LAYOUTHANDLER_RESIZE(ENV, ARGS) {
   var PROPS = {};
   var MAP = [
@@ -790,6 +805,11 @@ function LAYOUTHANDLER_RESIZE(ENV, ARGS) {
   return WITHELEMENTRETRY(ARGS.ID, null, function(EL) {
     Object.keys(PROPS).forEach(function(K) { EL.style[K] = PROPS[K]; });
     if (typeof LAYOUTTABLERECORD === 'function') LAYOUTTABLERECORD(EL, { KIND: 'resize', PROPS: PROPS });
+    if (typeof LAYOUTSIGNALPOST === 'function') {
+      if (PROPS.width !== undefined && String(PROPS.width).indexOf('%') === -1) LAYOUTSIGNALPOST('resize', EL.id, 'width', parseFloat(PROPS.width), 0);
+      if (PROPS.height !== undefined && String(PROPS.height).indexOf('%') === -1) LAYOUTSIGNALPOST('resize', EL.id, 'height', parseFloat(PROPS.height), 0);
+    }
+    if (!OVERLAPALLOWED(EL, ARGS) && EL.getAttribute && EL.getAttribute('data-kind') === 'card' && typeof RELAYOUTCARDREFLOW === 'function') RELAYOUTCARDREFLOW(EL);
   }).then(function() { return { RESPONSE: { APPLIED: true, ID: ARGS.ID, PROPS: PROPS } }; })
     .catch(function(ERR) { return { RESPONSE: { ERROR: ERR.message || String(ERR) } }; });
 }

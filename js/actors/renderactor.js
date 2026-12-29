@@ -565,10 +565,11 @@ function RELAYOUTAPPLYFIT(PROP, OPTS, SC, ROOT, CTX, DRAWN) {
 }
 
 var FITAXES = Object.freeze(['horizontal', 'vertical', 'both']);
+var FITMODES = Object.freeze(['fixed', 'autofit', 'refit']);
 
 function FITREGISTER(ID, ORDER, AXIS) {
   if (typeof ID !== 'string' || ID.length === 0) return { APPLIED: false, REASON: 'id-absent' };
-  if (ORDER !== 'autofit' && ORDER !== 'refit') return { APPLIED: false, REASON: 'order-unknown' };
+  if (FITMODES.indexOf(ORDER) === -1) return { APPLIED: false, REASON: 'order-unknown' };
   var AX = (typeof AXIS === 'string' && AXIS.length > 0) ? AXIS : 'both';
   if (ORDER === 'autofit' && FITAXES.indexOf(AX) === -1) return { APPLIED: false, REASON: 'axis-unknown' };
   var ENTRY = LAYOUTSTATE.fitset(ID, { ID: ID, ORDER: ORDER, AXIS: ORDER === 'autofit' ? AX : '' });
@@ -705,6 +706,33 @@ function FITREFIT(EL, CTX, FITSNAP, FITRULES) {
   return { ORDER: 'refit', ELEMENT: EL.id, KEPT: ACTIONS.length > 0, GROWH: growH, GROWW: growW, ACTIONS: ACTIONS };
 }
 
+function RELAYOUTCARDREFLOW(EL) {
+  var ACTIONS = [];
+  if (!EL || !EL.id || typeof FITCONTENT !== 'function') return ACTIONS;
+  var C = FITCONTENT(EL);
+  if (C.CURW <= 0 && C.CURH <= 0) return ACTIONS;
+  var GAP = 8;
+  var SIBS = FITSIBLINGS(EL);
+  for (var i = 0; i < SIBS.length; i += 1) {
+    var SEL = SIBS[i].EL;
+    var SR = SIBS[i].R;
+    var HORIZ = SR.left < C.RIGHT && (SR.left + SR.width) > C.LEFT;
+    var VERT = SR.top < C.BOTTOM && (SR.top + SR.height) > C.TOP;
+    if (!(HORIZ && VERT)) continue;
+    var WASBELOW = SR.top >= C.TOP;
+    var CURT = RELAYOUTNUM(parseFloat(SEL.style.top ? String(SEL.style.top) : ''), 0);
+    var CURL = RELAYOUTNUM(parseFloat(SEL.style.left ? String(SEL.style.left) : ''), 0);
+    if (WASBELOW) {
+      var DELT = Math.round(C.BOTTOM + GAP - SR.top);
+      if (DELT > 0 && LAYOUTSIGNALPOST('flowmove', SEL.id, 'top', Math.round(CURT + DELT), DELT)) ACTIONS.push('push-down:' + SEL.id);
+    } else {
+      var DELL = Math.round(C.RIGHT + GAP - SR.left);
+      if (DELL > 0 && LAYOUTSIGNALPOST('flowmove', SEL.id, 'left', Math.round(CURL + DELL), DELL)) ACTIONS.push('shift-beside:' + SEL.id);
+    }
+  }
+  return ACTIONS;
+}
+
 function RELAYOUTFITPASS(CTX, FITLIST) {
   var OUT = [];
   var ENTRIES = Array.isArray(FITLIST) ? FITLIST : [];
@@ -715,6 +743,7 @@ function RELAYOUTFITPASS(CTX, FITLIST) {
     var EL = (typeof document !== 'undefined' && document.getElementById) ? document.getElementById(ENTRY.ID) : null;
     if (!EL || EL.nodeType !== 1) { OUT.push({ ORDER: ENTRY.ORDER, ELEMENT: ENTRY.ID, KEPT: false, REASON: 'element-absent' }); continue; }
     var FRULES = LAYOUTRULESfor(EL, 'fit');
+    if (ENTRY.ORDER === 'fixed') { OUT.push({ ORDER: 'fixed', ELEMENT: EL.id, KEPT: false, REASON: 'fixed-anchor' }); continue; }
     if (ENTRY.ORDER === 'autofit') OUT.push(FITAUTOFIT(EL, ENTRY.AXIS, CTX, FRULES));
     else OUT.push(FITREFIT(EL, CTX, FITSNAP, FRULES));
   }
@@ -732,6 +761,17 @@ function RENDERHANDLER_FITMONITOR(ENV, ARGS) {
   return { RESPONSE: R };
 }
 
+var LAYOUTFITTYPE = messagetype('LAYOUTFIT', {
+  ID: stringtype(),
+  MODE: stringtype(),
+  AXIS: optionaltype(stringtype())
+});
+
+function RENDERHANDLER_LAYOUTFIT(ENV, ARGS) {
+  var R = FITREGISTER(ARGS.ID, ARGS.MODE, ARGS.AXIS);
+  return { RESPONSE: R };
+}
+
 var FITLISTTYPE = messagetype('FITLIST', {});
 
 function RENDERHANDLER_FITLIST(ENV, ARGS) {
@@ -739,6 +779,7 @@ function RENDERHANDLER_FITLIST(ENV, ARGS) {
 }
 
 REGISTERACTORMESSAGE('LAYOUTACTOR', FITMONITORTYPE, RENDERHANDLER_FITMONITOR);
+REGISTERACTORMESSAGE('LAYOUTACTOR', LAYOUTFITTYPE, RENDERHANDLER_LAYOUTFIT);
 REGISTERACTORMESSAGE('LAYOUTACTOR', FITLISTTYPE, RENDERHANDLER_FITLIST);
 
 function RELAYOUTEMPTYREPORT(ROOTLABEL, TRIGGER) {
