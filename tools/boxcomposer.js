@@ -1,29 +1,13 @@
 var fs = require('fs');
-var path = require('path');
-var vm = require('vm');
-var design = require('./asciidesign.js');
-
-var FRAMEWORKASCII = path.join(__dirname, '..', 'js', 'factory', 'ascii.js');
+var bridge = require('./asciibridge.js');
 
 function loadparser() {
-  var sandbox = {
-    objectblock: function () { return function () { return null; }; },
-    getref: function () { return null; },
-    makeblock: function () { return {}; },
-    makeblockref: function () { return {}; },
-    makestage: function () { return { element: 'STAGE', elements: [] }; },
-    appendblock: function (stage) { return stage; },
-    registerref: function () { return null; },
-    compilepathaccessor: function () { return function () { return undefined; }; }
-  };
-  vm.createContext(sandbox);
-  vm.runInContext(fs.readFileSync(FRAMEWORKASCII, 'utf8'), sandbox, { filename: 'ascii.js' });
   return {
-    asciigrid: sandbox.asciigrid,
-    asciitokens: sandbox.asciitokens,
-    asciiplan: sandbox.asciiplan,
-    asciiwireplan: sandbox.asciiwireplan,
-    wallfamilies: sandbox.ASCIIWALLFAMILIES
+    asciigrid: bridge.asciigrid,
+    asciitokens: bridge.asciitokens,
+    asciiplan: bridge.asciiplan,
+    asciiwireplan: bridge.asciiwireplan,
+    wallfamilies: bridge.constants().ASCIIWALLFAMILIES
   };
 }
 
@@ -36,7 +20,7 @@ function ishorizontal(families, ch) {
 }
 
 function rowsOf(text) {
-  var clean = design.normalizetext(text);
+  var clean = bridge.normalizetext(text);
   var lines = clean.length === 0 ? [] : clean.split('\n');
   var width = lines.reduce(function (best, line) { return line.length > best ? line.length : best; }, 0);
   return lines.map(function (line) {
@@ -152,7 +136,7 @@ function locate(parser, text, id, wire) {
     if (box === undefined) throw new Error('id "' + id + '" names no box in the wiring diagram');
     cell = box.CELL;
   } else {
-    var plan = parser.asciiplan(text, [id], { left: 0, top: 0, right: 8192, bottom: 8192 }, { rectify: 'container' });
+    var plan = parser.asciiplan(text, [id], bridge.layoutbounds(), { rectify: 'container' });
     var hit = (plan.CONTAINERS || []).filter(function (container) {
       return (container.LABELS || []).indexOf(id) !== -1;
     })[0];
@@ -160,6 +144,14 @@ function locate(parser, text, id, wire) {
     cell = hit.CELL;
   }
   return { TOP: cell.TOP - 1, BOTTOM: cell.BOTTOM + 1, LEFT: cell.LEFT - 1, RIGHT: cell.RIGHT + 1 };
+}
+
+function parentrect(parser, text, id) {
+  var commit = parser.asciiwireplan(text);
+  var box = commit.BYID[id];
+  if (box === undefined || box.PARENT === -1) return null;
+  var parent = commit.BYINDEX[box.PARENT];
+  return { TOP: parent.CELL.TOP - 1, BOTTOM: parent.CELL.BOTTOM + 1, LEFT: parent.CELL.LEFT - 1, RIGHT: parent.CELL.RIGHT + 1 };
 }
 
 function bounds(rows) {
@@ -210,8 +202,10 @@ function compose(options) {
   var addH = add.length;
   var addW = add.reduce(function (best, line) { return line.length > best ? line.length : best; }, 0);
   var anchor;
+  var parent = null;
   if (options.id) {
     anchor = locate(parser, options.base, options.id, options.wire === true);
+    if (options.wire === true) parent = parentrect(parser, options.base, options.id);
   } else {
     var b = bounds(base);
     anchor = { TOP: b.TOP, BOTTOM: b.BOTTOM, LEFT: b.LEFT, RIGHT: b.RIGHT };
@@ -225,50 +219,39 @@ function compose(options) {
     rows = insertcols(rows, atcol, gap + addW, families);
     top = anchor.TOP;
     left = atcol + gap;
+    if (parent !== null) {
+      var extraRows = (top + addH) - parent.BOTTOM;
+      if (extraRows > 0) rows = insertrows(rows, parent.BOTTOM, extraRows, families);
+    }
   } else if (position === 'below') {
     var atrow = anchor.BOTTOM + 1;
     rows = insertrows(rows, atrow, gap + addH, families);
     top = atrow + gap;
     left = anchor.LEFT;
+    if (parent !== null) {
+      var extraCols = (left + addW) - parent.RIGHT;
+      if (extraCols > 0) rows = insertcols(rows, parent.RIGHT, extraCols, families);
+    }
   } else if (position === 'above') {
     var atrow2 = anchor.TOP;
     rows = insertrows(rows, atrow2, gap + addH, families);
     top = atrow2;
     left = anchor.LEFT;
+    if (parent !== null) {
+      var extraCols2 = (left + addW) - parent.RIGHT;
+      if (extraCols2 > 0) rows = insertcols(rows, parent.RIGHT, extraCols2, families);
+    }
   } else {
     throw new Error('position must be above, beside or below, got "' + position + '"');
   }
   rows = overlay(rows, add, top, left);
-  var wrap = options.id ? false : (options.frame !== false);
+  var wrap = options.id ? false : (options.wire === true ? false : (options.frame !== false));
   return wrap ? wrapframe(rows) : rows.join('\n');
 }
 
-function validate(text, wire) {
-  var parser = loadparser();
-  if (wire === true) {
-    try {
-      parser.asciiwireplan(text);
-      return { ok: true, errors: [], placed: 0, wanted: 0, emptyboxes: 0 };
-    } catch (err) {
-      return { ok: false, errors: design.diagnosticfromerror(err), placed: 0, wanted: 0, emptyboxes: 0 };
-    }
-  }
-  var grid = parser.asciigrid(text);
-  var tokens = grid.HEIGHT > 0 ? parser.asciitokens(grid) : [];
-  var ids = [];
-  tokens.forEach(function (token) {
-    if (token.BRACKETED === true && ids.indexOf(token.TEXT) === -1) ids.push(token.TEXT);
-  });
-  try {
-    var plan = parser.asciiplan(text, ids, { left: 0, top: 0, right: 8192, bottom: 8192 }, { rectify: 'container' });
-    var errors = [];
-    (plan.MISSING || []).forEach(function (item) {
-      errors.push({ code: 'MISSING', message: 'id "' + String(item.ID) + '" is ' + String(item.REASON || 'absent') });
-    });
-    return { ok: errors.length === 0, errors: errors, placed: plan.PLACED, wanted: plan.WANTED, emptyboxes: (plan.EMPTYBOXES || []).length };
-  } catch (err) {
-    return { ok: false, errors: design.diagnosticfromerror(err), placed: 0, wanted: ids.length, emptyboxes: 0 };
-  }
+function validate(text, wire, exports) {
+  if (wire === true) return bridge.verifywire(text, exports);
+  return bridge.verifyauto(text, exports);
 }
 
 function parseargs(argv) {
@@ -307,11 +290,12 @@ function main(argv) {
   if (options.out !== null) fs.writeFileSync(options.out, text + '\n');
   else console.log(text);
   if (verdict.ok === true) {
-    console.error('PASS composed sheet accepted by the framework parser' + (options.wire ? ' (wire)' : ' (layout)')
-      + (options.wire ? '' : ' placed ' + verdict.placed + '/' + verdict.wanted + ' frame-interior empty boxes ' + verdict.emptyboxes));
+    var mode = verdict.mode === 'wire' ? 'wire' : 'layout';
+    console.error('PASS composed design accepted by the framework parser (' + mode + ')'
+      + (mode === 'wire' ? ' sections ' + JSON.stringify(verdict.sections) : ' placed ' + verdict.placed + '/' + verdict.wanted + ' frame-interior empty boxes ' + verdict.emptyboxes));
     return 0;
   }
-  console.error('FAIL composed sheet rejected by the framework parser:');
+  console.error('FAIL composed design rejected by the framework parser:');
   verdict.errors.forEach(function (error) {
     console.error('  ' + error.code + ': ' + error.message);
   });
@@ -334,6 +318,7 @@ module.exports = {
   insertrows: insertrows,
   overlay: overlay,
   locate: locate,
+  parentrect: parentrect,
   bounds: bounds,
   wrapframe: wrapframe,
   compose: compose,

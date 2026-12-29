@@ -18,7 +18,7 @@ function pct(value) {
   var text = String(value);
   if (text.charAt(text.length - 1) === '%') text = text.slice(0, text.length - 1);
   var n = Number(text);
-  if (!isFinite(n) || n <= 0) throw new Error('dimension must be a positive percentage, got "' + String(value) + '"');
+  if (!isFinite(n) || n < 0) throw new Error('dimension must be a non-negative percentage, got "' + String(value) + '"');
   return n;
 }
 
@@ -163,8 +163,9 @@ function main(argv) {
   if (options.out !== null) fs.writeFileSync(options.out, text + '\n');
   else console.log(text);
   if (verdict.ok === true) {
-    console.error('PASS board design accepted by the framework parser' + (options.wire ? ' (wire)' : ' (layout)')
-      + (options.wire ? '' : ' placed ' + verdict.placed + '/' + verdict.wanted));
+    var mode = verdict.mode === 'wire' ? 'wire' : 'layout';
+    console.error('PASS board design accepted by the framework parser (' + mode + ')'
+      + (mode === 'wire' ? ' sections ' + JSON.stringify(verdict.sections) : ' placed ' + verdict.placed + '/' + verdict.wanted));
     return 0;
   }
   console.error('FAIL board design rejected by the framework parser:');

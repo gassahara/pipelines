@@ -1,210 +1,152 @@
-# TOOLS — Node-side framework utilities
+# TOOLS — Node-side framework design aids
+
+Audience: framework author and frontend author composing wiring-language designs.
 
 Node-only utilities live in `tools/` and are never part of the browser manifest: `js/bootloader.js`
-loads the twelve `js/` rows only. Tools read framework artifacts; they do not replace the parser or
-change the boot contract.
+loads the `js/` rows only. These are **framework design aids**, not authoring tools: they help compose,
+validate and preview designs in the one wiring language. They read framework artifacts; they do not
+replace the parser, change the boot contract, or build frontend blocks.
 
-## tools/asciidesign.js — ASCII design validator
+## The ruling: the real parser only
 
-Audience: framework author and frontend author checking hand-authored `asciilayout` designs.
+Every tool drives the framework's own language implementation, `js/factory/ascii.js`, loaded in a Node
+`vm` context through the shared bridge (`tools/asciibridge.js`). No tool constructs its own version of
+the grammar, the dimension binding, the hull reader, the wire reader, or the generator. Acceptance of a
+design is always the real parser's verdict:
 
-`tools/asciidesign.js` loads the framework's own ASCII language implementation from
-`js/factory/ascii.js` inside a Node `vm` context and calls its `asciiplan` reader. The language rules,
-positioned defects and measure binding come from that parser; the tool adds no second grammar and
-writes no files.
+- structural subset (`asciilayout`) → `asciiplan`;
+- wiring language (`wire`) → `asciiwireplan`;
+- preview of the blocks a wiring design compiles to → the real `asciiwiregenerate`.
 
-The `vm` context supplies the load-time registration names the browser gets from `parser.js`:
-`objectblock`, `getref`, `makeblock`, `makeblockref`, `makestage`, `appendblock`, `registerref` and
-`compilepathaccessor`. Only the drawing-language reader is called; the wire registrations at the foot
-of `js/factory/ascii.js` are inert in Node.
+The unified language is specified in `docs/WIRING-LANGUAGE.md`, the character-stream wire reader in
+`docs/WIRE-READER.md`, the structural subset in `docs/ASCII-LAYOUT.md`. Terminology invariants bind all
+tool output: **design** (never sheet), **line** (never row), **character** (never column), **board**
+(never panel), **card** (never pane).
 
-### Command line
+## Behavior-first workflow
 
-```
-node tools/asciidesign.js <design.txt> [--ids a,b,c] [--json]
-```
+Designs are composed **with the framework from the start**, not adapted onto it:
 
-| argument | meaning |
-|---|---|
-| `<design.txt>` ... | one or more hand-authored design files, read as UTF-8 |
-| `--ids a,b,c` | optional expected bracketed id roster; when omitted, every bracketed token drawn in the file is the expected roster |
-| `--json` | one JSON report per file instead of the text summary |
+1. **Design the portals / behavior first.** Decide what each card does — stamped element, event or
+   variable portal, writer/fn/call routing, fit order — before drawing walls.
+2. **Card designer** (`boxdesigner.js`) draws each card's box carrying that behavior as grammar-correct
+   wiring glyphs, and validates it.
+3. **Composer** (`boxcomposer.js`) composes the boxes relative to one another; **board designer**
+   (`boarddesigner.js`) encloses them in a named board and nests sub-boards.
+4. **Wiring-block composer** (`wirecomposer.js`) composes a complete `wire` section behavior-first and
+   previews the generated blocks.
+5. The composed design is saved as a `.txt` file and **loaded by a `fetch` block** in the frontend —
+   never embedded as a literal. `wire` compiles a specific behavior-wiring set; `asciilayout` reads a
+   fetched design for organization. Neither is "everything".
 
-Exit status is `0` when every file passes, `1` when any file fails or arguments are invalid.
+At every step the real parser accepts or refuses with positioned diagnostics.
 
-Text output:
+## tools/asciibridge.js — the shared parser bridge
 
-```
-PASS <file> widths [85] placed 8/8 measures 13
-FAIL <file> widths [4,7] placed 0/1 measures 0
-  [line 3, character 5] WALL_BROKEN: the bottom wall stops being continuous at character 5
-  [line 2, character 3] BOX_UNCLOSED: the name is written but no walls close a box around it
-```
-
-### What is checked
-
-The validator passes the normalized text to `asciiplan` with `{ rectify: 'container' }`. Parser
-refusals are returned with their diagnostic records:
-
-- `[ASCII] language defects` diagnostics (`diag.DIAGNOSTICS`): `CODE`, `MESSAGE`, `ROW`, `COL`, `ID`
-  become `code`, `message`, `line`, `character`, `id` in the report; line and character are one-based.
-- Single parser failures carrying `{ CODE, DETAIL }` become one error with the same positioned fields
-  when the parser provides them.
-
-When the parser returns a plan, the validator reports semantic defects from the plan itself:
-
-- `MISSING` — an expected id is not drawn;
-- `DUPLICATES` — an id is drawn more than once;
-- `EMPTYBOXES` — a closed box has no named object;
-- `UNLABELLED_ID` — an expected id is not held by a closed container box;
-- `UNLABELLED` — a bare word is neither a bracketed id nor a measure token on the same line.
-
-The report also carries `widths`, `uniform`, `drawnids`, `wanted`, `placed` and `measures`.
-
-### Programmatic API
-
-`require('../tools/asciidesign.js')` exports:
+The single `vm` loader every other tool requires. It loads `js/factory/ascii.js` with the registration
+sandbox the browser gets from `parser.js` (`objectblock`, `getref`, `makeblock`, `makeblockref`,
+`makestage`, `appendblock`, `appendelement`, `registerref`, `compilepathaccessor`) and exposes:
 
 | export | contract |
 |---|---|
-| `loadascii()` | reads `js/factory/ascii.js` into a fresh `vm` context and returns its `asciiplan`, `asciigrid`, `asciitokens` functions |
-| `normalizetext(text)` | strips a trailing newline and CR line endings without altering design lines |
-| `widthcensus(lines)` | sorted distinct line widths as numbers |
-| `diagnosticfromerror(err)` | maps a parser error's located diagnostics into `{ code, message, line, character, id }` records |
-| `verifytext(text, expectedids)` | validates one design string and returns `{ ok, widths, uniform, drawnids, wanted, placed, measures, errors }` |
-| `verifyfile(file, expectedids)` | `verifytext` over the file's UTF-8 contents plus `file` |
+| `asciigrid`, `asciitokens`, `asciiplan`, `asciiwireplan` | the real reader functions |
+| `constants()` | `ASCIIWALLFAMILIES`, `ASCIIWIREGLYPHS`, `ASCIIWIREELEMENTS`, `ASCIIWIRETRIGGERS`, `ASCIIWIREMETHODS`, `ASCIIWIRESTAMPATTRS`, `ASCIIWIREORDERS`, `ASCIIWIREAXES`, `ASCIIWIREBLOCKS`, `ASCIIWIRETEXTKINDS` |
+| `normalizetext`, `widthcensus`, `diagnosticfromerror`, `drawnids`, `layoutbounds` | shared text/diagnostic helpers; bounds are a generous `{0,0,8192,8192}` |
+| `verifylayout(text, ids)` | structural acceptance: `{ok, widths, uniform, drawnids, wanted, placed, measures, emptyboxes, errors}` |
+| `verifywire(text, exports)` | wiring acceptance: `{ok, sections, boxes, errors}` |
+| `verifyauto(text, exports)` | picks wire when `haswirevocab(text)` is true, else layout |
+| `haswirevocab(text)` | true when the design carries fit orders (`autofit`/`refit`) or directive glyphs |
+| `generate(text, spec, exports)` | runs the real `asciiwiregenerate` per section with a capturing sandbox; returns `{commit, sections:[{section, board, polish, haspolish, portals, stages}]}` |
+| `exportstub`, `setupregistry` | register declared exports so the real parser can bind routing |
 
-### Boundary
+**Declared exports.** The real `asciiwireplan` enforces `WIRE_REF`: a `$` fn, `)` writer or `&` attach
+must resolve to a `registerref` export. In Node nothing is registered by default, so `verifywire` and
+`generate` accept an `exports` array of `{name, type, inputs, outputs, objectname}` and register
+BLOCK-shaped stubs. This is behavior-first: the author declares the writers/fns the design routes to,
+and the real parser checks the routing against them. A design with no routing needs no exports.
 
-Designs remain hand-authored literals per F11/M15: this tool is a reader and a gate, not a design
-generator. It never writes, pads or repairs a design file.
+## tools/asciidesign.js — design validator
 
-## tools/boxdesigner.js — ASCII box enclosure
+Validates a design file against the real parser, in either vocabulary.
 
-Audience: framework author and frontend author composing ASCII diagram material.
+```
+node tools/asciidesign.js <design.txt> [--ids a,b,c] [--wire] [--exports exports.json] [--json]
+```
 
-`tools/boxdesigner.js` encloses literal text or a text file in a square-cornered ASCII diagram box
-(`+`, `-`, `|`). The box grows to fit the longest content line plus the horizontal padding and the
-content line count plus vertical padding; passed dimensions are emitted as relative size markers on
-the box, not used to crop the text.
+- default: auto-detect — wiring acceptance via `asciiwireplan` when the design carries wiring vocabulary
+  (fit orders / directive glyphs), else structural acceptance via `asciiplan` (every drawn id placed, no
+  language defect);
+- `--wire`: force wiring acceptance via `asciiwireplan`;
+- `--exports`: a JSON array of declared exports so routing designs bind;
+- `--ids`: expected id roster (defaults to every bracketed id drawn);
+- `--json`: one JSON report per file.
 
-### Command line
+Exit `0` when every file passes. Reports positioned diagnostics (`line`, `character`, one-based).
+Frame-interior empty boxes are informational (the subject frame), not refusals.
+
+API: `loadascii`, `normalizetext`, `widthcensus`, `diagnosticfromerror`, `verifytext`, `verifywire`,
+`verifyfile` — all delegating to the bridge.
+
+## tools/boxdesigner.js — card designer
+
+Encloses content in a box whose walls grow to fit the id and content, and emits grammar-correct wiring
+glyphs from a behavior spec. Dimensions are emitted as relative markers (`<NN%>`/`<NNpx>` width on the
+top wall, `{NN%}`/`{NNpx}` height on the first interior line), never used to crop.
 
 ```
 node tools/boxdesigner.js [--text <text> | --file <path>] [--id <name>]
-  [--width NN%|NNpx] [--height NN%|NNpx] [--pad N] [--vpad N] [--out <path>]
+  [--width NN%|NNpx] [--height NN%|NNpx] [--pad N] [--vpad N] [--board]
+  [--stamp <type:face>] [--portal <name event>] [--float] [--fit <order>] [--axis <axis>]
+  [--out <path>] [--novalidate]
 ```
 
-Text arrives from `--file`, `--text`, or standard input when neither is given. `--pad` is the spaces
-at each side of every content line (default `2`); `--vpad` is the blank cushion lines above and below
-the content (default `1`). Without `--out` the box prints to standard output.
+Behavior options are validated against the bridge constants before emission: a stamp kind must be one
+of `button, field, label, title, text, select` with only its allowed attributes (`label` needs `for=`,
+`select` needs `options=`); a portal event must be one the language knows; a fit order must be
+`autofit`/`refit` and only `autofit` takes an axis. Invalid behavior is refused with a clear message.
 
-The top wall carries the width marker `<NN%>` or `<NNpx>` when `--width` is supplied. The first
-interior line carries the height marker `{NN%}` or `{NNpx}` and the bracketed `[id]` when supplied;
-an id line is present when either is supplied. Every line of the output has the same character width.
+After drawing, the tool validates: a box with wiring glyphs (or `--board`) is checked as wire — a lone
+card is wrapped in a board frame and its portals get their `?` references for the check — and the tool
+prints guidance naming the `?` references the enclosing section must carry. A plain box is checked as
+layout. `--novalidate` skips the check.
 
-Example:
+API: `boxdesign(text, options)` (enclosure + glyph emission; `options.stamp`/`portal` also accept
+structured forms `{kind,text,attrs}` / `{name,event}` / `{name,variable,interval}`), `stampline`,
+`portallines`, `fitline`, `portalnames`, `verifybox(text, {board})` → `{ok, verdict, references,
+guidance, wrapped}`, plus `markerspec`, `normalizelines`.
 
-```
-node tools/boxdesigner.js --id mybox --width 40% --height 20% --text "hello"
-```
+Boundary: the card designer draws one box and validates it; it does not compose boards or place
+section-level directives. The wiring composer places `?`, `^`, `%` at board scope.
 
-```
-+<40%>----------+
-|{20%}  [mybox] |
-|               |
-|  hello        |
-|               |
-+---------------+
-```
+## tools/boxcomposer.js — box composer
 
-### Programmatic API
-
-`require('../tools/boxdesigner.js')` exports `boxdesign(text, options)`, `markerspec(value, open,
-close)` and `normalizelines(text)`. `boxdesign` accepts `{ id, width, height, pad, vpad }` and returns
-the box as rows joined with newline characters.
-
-### Boundary
-
-The box designer is a literal enclosure helper: it pads the text and wraps it in walls with the
-requested markers. It does not validate a design; after composing, run `tools/asciidesign.js` on the
-result.
-
-## tools/boxcomposer.js — ASCII box composition
-
-Audience: framework author and frontend author arranging boxes that `tools/boxdesigner.js` has already
-enclosed (so they carry walls and dimension markers) into larger designs.
-
-`tools/boxcomposer.js` places one box relative to another — `above`, `beside` (next to) or `below` —
-with a gap. The base may be a single box or a whole diagram; with `--id <boxid>` the tool locates that
-box in the diagram and places the added box relative to it, otherwise the whole base is the anchor.
-Row and column insertion continues the wall families (vertical walls across row inserts, horizontal
-walls across column inserts) so enclosing frames stay closed. Two-box composition wraps the pair in a
-fresh outer frame; diagram composition preserves and grows the existing frame.
-
-It adds no grammar of its own: location and acceptance come from the framework's real parser in
-`js/factory/ascii.js`, loaded in a `vm` context exactly as `tools/asciidesign.js` does. Layout designs
-are accepted when `asciiplan` places every drawn id with no language defect; wiring designs (`--wire`)
-are accepted when `asciiwireplan` binds them. The unnamed subject frame's interior is reported as
-`frame-interior empty boxes` (informational — `asciiplan` returns EMPTYBOXES as data, it does not
-refuse them); pass/fail turns on placed ids and language defects, not on the subject frame.
-
-### Command line
+Places one box relative to another — `above`, `beside` (aliases `next`, `nextto`) or `below` — with a
+gap. With `--id <boxid>` it locates that box in the base design as the anchor; otherwise the whole base
+is the anchor. Row/column insertion continues the wall families so enclosing frames stay closed.
 
 ```
 node tools/boxcomposer.js --base a.txt --add b.txt [--position above|beside|below]
   [--id boxid] [--gap N] [--wire] [--out file] [--novalidate]
 ```
 
-| argument | meaning |
-|---|---|
-| `--base <path>` | the base box or diagram, read as UTF-8 (required) |
-| `--add <path>` | the box to place, already enclosed by the box designer (required) |
-| `--position` | `above`, `beside` (aliases `next`, `nextto`) or `below`; default `beside` |
-| `--id <boxid>` | locate this box in the base diagram as the anchor; omitted, the whole base is the anchor |
-| `--gap N` | blank cells between the anchor and the added box; default `1` |
-| `--wire` | treat the designs as wiring language and validate with `asciiwireplan` |
-| `--out <path>` | write the composed design here; otherwise print to standard output |
-| `--novalidate` | skip the parser acceptance check |
+**Ancestor growth (wire).** When the added box is taller (`beside`) or wider (`below`/`above`) than the
+anchor's enclosing parent, the composer grows that parent's walls so the added box stays nested in one
+section instead of leaking past the wall and becoming a second section. Growing the immediate parent
+shifts every outer ancestor's walls equally, so containment is preserved up to the board.
 
-Exit status is `0` when the composed design is accepted by the real parser, `1` otherwise; the parser's
-located diagnostics are printed on refusal.
+**Wrap frame.** Two-box layout composition wraps the pair in a fresh subject frame; diagram-by-id
+composition preserves the existing frame. In wire mode no unnamed wrap frame is added (every closed
+wire box must carry exactly one `[id]`); the board designer supplies the name.
 
-### Programmatic API
+Validation is the real parser: `--wire` forces `asciiwireplan`; otherwise the tool auto-detects wiring
+vocabulary (`refit`/`autofit`/directive glyphs) and validates as wire, else as layout.
 
-`require('../tools/boxcomposer.js')` exports `loadparser`, `rowsOf`, `insertcols`, `insertrows`,
-`overlay`, `locate`, `bounds`, `wrapframe`, `compose` and `validate`. `compose({ base, add, id,
-position, gap, wire })` returns the composed text; `validate(text, wire)` returns `{ ok, errors,
-placed, wanted, emptyboxes }` from the real parser.
+API: `loadparser`, `rowsOf`, `insertcols`, `insertrows`, `overlay`, `locate`, `parentrect`, `bounds`,
+`wrapframe`, `compose({base, add, id, position, gap, wire, frame})`, `validate(text, wire, exports)`.
 
-### Boundary
+## tools/boarddesigner.js — board designer
 
-The composer arranges already-enclosed boxes; it does not stamp elements or write behaviours. In
-wiring designs a stamped box must stay a leaf nested inside its section: an added box taller than the
-section's current extent currently leaks past the section wall and is reported by `asciiwireplan` as
-a separate section — growing the enclosing ancestors to fit a taller added box is the pending
-refinement. Layout composition (above/beside/below, two-box and diagram-by-id) is accepted by
-`asciiplan`.
-
-## tools/boarddesigner.js — ASCII board enclosure and sub-boards
-
-Audience: framework author and frontend author turning cards (boxes from `tools/boxcomposer.js` /
-`tools/boxdesigner.js`) into boards, and nesting sub-boards inside a board.
-
-`tools/boarddesigner.js` has two modes. **Board** mode arranges card designs (`--cards a.txt,b.txt`,
-`--position beside|above|below`, `--gap N`) and encloses them in a named BOARD carrying `[boardid]`
-and optional `--width`/`--height` dimension markers. **Sub-board** mode (`--subboard`) draws a nested
-board rectangle using double horizontal walls (`+====...====+`) inside a base board at a percentage position and size (`--x NN% --y NN% --width NN%
---height NN%`), named `[subid]` with its own dimension markers, optionally filling it with a card
-(`--cards`). Boards may contain internal boards; a card stays a leaf. The sub-board walls grow to fit
-the id (never truncated), and a rectangle that would overlap existing content is refused with its
-position rather than clobbering the design.
-
-Like the composer, it adds no grammar: location and acceptance come from the real parser in
-`js/factory/ascii.js` (via `boxcomposer`'s loader). A board design is accepted when `asciiplan` places
-every drawn id with no language defect; `--wire` validates with `asciiwireplan`.
-
-### Command line
+Turns cards into boards and nests sub-boards. Two modes:
 
 ```
 node tools/boarddesigner.js --cards a.txt,b.txt [--position beside|above|below] --id boardid
@@ -213,24 +155,74 @@ node tools/boarddesigner.js --subboard --base board.txt --id subid --x NN% --y N
   --width NN% --height NN% [--cards c.txt] [--out file]
 ```
 
-| argument | meaning |
-|---|---|
-| `--cards a.txt,b.txt` | card designs to enclose (board mode) or the card to place inside a sub-board |
-| `--position` / `--gap` | arrangement of the cards in board mode; default `beside`, gap `1` |
-| `--id <name>` | the board or sub-board id drawn as `[name]` (required) |
-| `--width` / `--height` | dimension markers `NN%` (board) or the sub-board rectangle size (sub-board) |
-| `--subboard` | select sub-board mode |
-| `--base <path>` | the base board design (sub-board mode, required) |
-| `--x` / `--y` | sub-board position as percentages of the base board interior; default `0` |
-| `--out <path>` | write the design here; otherwise print to standard output |
-| `--wire` / `--novalidate` | validate as wiring language / skip validation |
+- **Board** mode arranges the card designs and encloses them in a named board (`[boardid]`, `=` walls)
+  with optional dimension markers.
+- **Sub-board** mode draws a nested double-walled board (`+====+`) inside a base board at a percentage
+  position and size, named `[subid]`, optionally filled with a card. The parser reads double walls as a
+  sub-board (`data-subboard`), which may hold cards but cannot be stamped as a leaf. Sub-board walls
+  grow to fit the id (never truncated); a rectangle overlapping existing content is refused with its
+  position rather than clobbering the design. `--x`/`--y` may be `0%`.
 
-### Programmatic API
+Validation auto-detects wire vs layout as in the composer. API: `board`, `subboard`, `subboardrows`,
+`arrange`.
 
-`require('../tools/boarddesigner.js')` exports `board(options)`, `subboard(options)`,
-`subboardrows(width, height, id, wtoken, htoken, cardsText)` and `arrange(cards, position, gap)`.
+## tools/wirecomposer.js — wiring-block composer
 
-### Boundary
+Composes a complete `wire` section behavior-first, validates it with `asciiwireplan`, and previews the
+generated blocks with the real `asciiwiregenerate`.
 
-The board designer encloses and nests; it does not stamp elements or write behaviours. A sub-board
-must fit in free space inside its base board — overlapping existing content is refused, not merged.
+```
+node tools/wirecomposer.js --spec section.json [--out design.txt]
+```
+
+The spec declares behavior, then the tool draws boxes around it:
+
+```
+{
+  "id": "loginform", "width": "420px", "height": "260px",
+  "position": "below", "gap": 1,
+  "boxes": [
+    { "id": "signin", "stamp": {"kind":"button","text":"Sign in"},
+      "portal": {"name":"login","event":"click"} },
+    { "id": "greeting" },
+    { "id": "status" }
+  ],
+  "portals": [ { "name":"poll", "variable":"ready", "interval":1200 } ],
+  "behavior": [
+    { "kind":"fn", "name":"greet", "in":["greetingobject"], "out":["greeting","ready"], "gate":"login" },
+    { "kind":"write", "name":"wstamp", "from":["greeting"], "on":"greeting", "gate":"login" },
+    { "kind":"write", "name":"wdone", "on":"status", "gate":"poll" }
+  ],
+  "polish": { "gap":14, "theme":"night" },
+  "exports": [
+    { "name":"greet", "type":"fn", "inputs":["greetingobject"], "outputs":{"greeting":"string","ready":"boolean"} },
+    { "name":"wstamp", "type":"writer", "objectname":"stampobject", "inputs":["greeting"], "outputs":{"stampobject":"object"} },
+    { "name":"wdone", "type":"writer", "objectname":"doneobject", "inputs":[], "outputs":{"doneobject":"object"} }
+  ]
+}
+```
+
+- `boxes` are drawn by the card designer (stamp/portal/fit/float/dimensions; a non-stamped card may
+  carry `write:{name,from}` inside it) and arranged by `position`/`gap`.
+- `portals` are variable portals at board scope; element portals come from the boxes.
+- `behavior` is routing (`fn`/`write`/`call`/`attach`) gated by a portal name or `boot`. The composer
+  emits boot routing first, then `? <portal>` followed by its gated routing, so every portal is
+  referenced and every directive lands under the right gate.
+- `polish` emits `^ gap N` and `% theme` at board scope.
+- `exports` declares the writers/fns so the real parser binds the routing; a missing export is reported
+  as `WIRE_REF` with guidance to declare it.
+
+On success the tool prints the section / board / polish / portal stage refs the frontend must run
+(`makestageref('run<section>', '<section>')`, the polish stage, and each portal stage). API:
+`composewire(spec)` → `{design, ok, verdict, preview, refs, guidance}`, plus `drawbox`, `arrangeboxes`,
+`behaviorline`, `collectportals`, `sectionlines`.
+
+Boundary: the wiring composer composes and previews; the emitted `.txt` is still the fetched source of
+truth, and the frontend authors the declared writers/fns as real `registerref` blocks.
+
+## Shared boundary
+
+These tools compose, validate and preview designs; they never edit framework source
+(`js/factory/ascii.js`, `js/parser.js`, actors), never build frontend blocks, and never ship in the
+browser manifest. A framework defect found while using them is notified, not patched here. Designs
+remain data: composed with the tools, saved as `.txt`, and loaded by `fetch` blocks.
