@@ -1,27 +1,32 @@
 # SYSTEM-MAP — the real layer map
 
-Source of truth: the manifest rows in `js/bootloader.js` (`pipelinesmanifest`). Each row carries exactly three
-keys — `src`, `requires`, `provides` — and no row names an actor or a message type: those belong to the code and to
-`REGISTERACTORMESSAGE`. **Thirteen rows** (including `actors/layoutrules.js` at row 4). Do not restate a count here
-without counting it in the same edit cycle; do not copy a count from another document.
+Source of truth: `tools/dependencymap.js` — the framework dependency map built by full reads of every `js/`
+file (per file: `provides` = top-level declarations, `after` = load-time edges, `uses` = load-time vs deferred
+references). `js/bootloader.js` embeds the resulting static plan as `frameworkschedule`: **thirteen entries**
+across five waves (regenerate schedule and map together when files change). No entry names an actor or a
+message type: those belong to the code and to `REGISTERACTORMESSAGE`. Do not restate a count here without
+counting it in the same edit cycle; do not copy a count from another document.
 
 ## Pre-boot entry
 
-`bootapplication(config, ondone)` in `js/bootloader.js` (`:1554`, aliased at `:1602`) is the only framework global
-that must exist before a manifest row has loaded: the page calls it, and it loads the rows. Its helpers are
-closures inside the same IIFE; `bootpipeline` (`:1285`) stays separate so a page can boot the framework without
-an application. A consumer's own globals are limited to the witnesses it names in the descriptor.
+`bootapplication(config, ondone)` in `js/bootloader.js` (aliased at the file's foot) is the only framework global
+that must exist before a scheduled file has loaded: the page calls it, and it attaches the schedule as one
+deferred chain (`runframeworkboot`). Its helpers are closures inside the same IIFE; `bootpipeline` and the
+test seam `runpipelineboot(loadprogram, report, manifest)` stay separate so a page can boot the framework
+without an application. A frontend descriptor either names witnesses (legacy keys) or declares a
+`dependencies` map with a single `entry` row — no witnesses required on the map path.
 
 ## Boot gates
 
 Four, produced by `aggregate()` (`js/bootloader.js:1241-1257`):
 
-| gate | line | what it proves |
-|---|---|---|
-| `checkexistence` | `:1165` | every `provides` name of a loaded row is really a global |
-| `checkvocabulary` | `:1174` | every actor message type the rows declare is registered |
-| `checkworldmapstate` | `:1202` | the worldmap slices the rows need exist |
-| `checkrequirements` | `:1216` | every `requires` name was `provides`-declared by an **earlier** row and is not a host global |
+| gate | what it proves |
+|---|---|
+| `checkschedule` | the embedded plan is sound before any attach: every `after` edge is earlier, no name is provided twice outside `FRAMEWORKKNOWNEXCEPTIONS` |
+| `checkexistence` | at each file's load event, every `provides` name really exists (synchronous — load fires even when top-level execution threw) |
+| `checkvocabulary` | every actor message type registered is strongly typed with an iface and handler |
+| `checkworldmapstate` | the worldmap slice exists |
+| `checkrequirements` | every frontend dependency-map `requires` name is provided by an earlier row and is not a host global |
 
 `manifestdrift` is `[]` in every result today. Earlier revisions of this file and of `docs/USER-APP-GUIDE.md`
 listed three additional gates (`checkregistration`, `checkmanifesttypes`, `checkstateregistration`) that were

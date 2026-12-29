@@ -6,17 +6,21 @@ exactly the failure this project keeps hitting. So this document now states only
 what** — and the procedure for verifying a claim. If any document, including this one, disagrees with `js/`, the
 document is wrong: fix the document.
 
-## 1 — The real tree (the manifest is the load order, not an ownership claim)
+## 1 — The real tree (the schedule is the load order, not an ownership claim)
 
-`js/bootloader.js` declares `pipelinesmanifest` with **thirteen rows**, and nothing else is loaded. `provides` lists
-what `checkexistence` expects to find on the global object after a row loads, and what `checkrequirements` uses to
-order-check `requires`; it does not confer ownership, and it is not complete in either direction (see
+`js/bootloader.js` declares `frameworkschedule` — **thirteen entries** generated from `tools/dependencymap.js`
+(the dependency map built by full reads of every file) — and nothing else is loaded. Each entry's `provides`
+lists the names `checkexistence` verifies synchronously at that file's load event; `after` records the load-time
+edges the wave order satisfies. `js/bootloader.js` also owns the script-attach family (`waitforwitness`,
+`loadscriptwithwitness`, `dependencybatches`, `loadscriptsbymap`, `loadscripts`, `loadscriptssequentially`,
+`normalizeentries`, `loadframeworklibs`, `loadfrontendprograms`) — moved out of `js/parser.js` on 2026-12-29 so
+loading lives in one file. `provides` does not confer ownership, and it is not complete in either direction (see
 `docs/DEV-ACTORS-RENDER.md`'s note on the render rows).
 
 | row | file | what lives there |
 |---|---|---|
 | 1 | `js/core.js` | message types and the closed envelope parser, the CCC/eval stack, dispatch and the actor registry read path, worldmap reads, api constants, colour/contrast core, theory & LP/LT solvers (`theoryfn*`, `lp*`, `lt*`), WCAG facts, legibility profile & rows, writer transformer machinery (`wtparsehtml`, `wtserializenode`, `applywritertransformers`), dom refs (`createdomref`, `getrawelement`), `escapehtml` as a framework-internal string function, the `registerframeworkblock` registry (empty since the canonical removal, §3), schema `validate` |
-| 2 | `js/parser.js` | the scanner and JS-subset parser, `makeblock`/`makestage`/`pipeline`/`append*`/`run`/`compile`, `compileblock`, **every block compiler**, the type grammar (`blockparams`, `MATCHESTYPES`), the purity analyzer and its builtin whitelist, mailbox config, contracts, theories, triggers, the layout/ascii/legibility/animation block languages |
+| 2 | `js/parser.js` | the scanner and JS-subset parser, `makeblock`/`makestage`/`pipeline`/`append*`/`run`/`compile`, `compileblock`, **every block compiler**, the type grammar (`blockparams`, `MATCHESTYPES`), the purity analyzer and its builtin whitelist, mailbox config, contracts, theories, triggers, the layout/ascii/legibility/animation block languages (script attachment moved to `js/bootloader.js`) |
 | 3 | `js/actors/mailactor.js` | `DBACTOR` persistence (`CONSOLIDATEGRAPH`, `RESTOREGRAPH`, `PAIRSTORE`), the mailbox, payload validation (`MAILACTORVALIDATE`, `MAILPARSE`), `REGISTERACTORMESSAGE`, `SENDINSTRUCTION`, `ACTORTYPEBOUND` |
 | 4 | `js/actors/layoutrules.js` | layout rules table (`LAYOUTBASETABLE`, `LAYOUTHARDRULES`, `LAYOUTRULESKINDS`), per-target rule merging (`LAYOUTRULESfor`, `LAYOUTPLACEMENTFOR`), negotiation signals (`LAYOUTSIGNALCLAIM`, `LAYOUTSIGNALPOST`, `LAYOUTSIGNALRESOLVE`), and `LAYOUTACTOR` rule/signal handlers (`LAYOUTSIGNAL`, `LAYOUTSIGNALS`, `LAYOUTFORGET`, `LAYOUTSETRULES`, `LAYOUTDROPRULES`, `LAYOUTRULESQUERY`) |
 | 5 | `js/actors/runtimeactors.js` | `WORLDMAPACTOR`, `EXECUTIONACTOR`, `DEBUGACTOR`, `APIACTOR` |

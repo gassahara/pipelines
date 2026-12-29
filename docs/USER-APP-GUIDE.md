@@ -21,10 +21,14 @@ example is what the code does, and this page was corrected.
 | front modules | optional scripts that append stages to a pipeline | the bootloader, sequentially, before the root program |
 | root program | the file that builds and runs the pipeline | the bootloader, last |
 
-The bootloader requires **global function witnesses** and nothing else global: `rootpipelineinitname`,
-`rootpipelineprobename`, and one `testname` per front module. Blocks, stages and behaviours stay inside those
-files; an inline behaviour creates no global at all (`js/bootloader.js:1500`, `:1516-1517` for the witnesses and
-their failure messages).
+A descriptor either names **global function witnesses** (legacy keys: `rootpipelineinitname`,
+`rootpipelineprobename`, one `testname` per front module — still accepted) or declares a **`dependencies` map**:
+rows of `{src, provides, requires?, entry?}` with exactly one row carrying `entry`, the function the bootloader
+invokes once the map completes. On the map path there are no witness keys: each row's `provides` names are
+verified at its own load event, and rows are loaded in **batches computed from the map** (provide→owner,
+require→owner) — concurrent inside a batch, awaited between batches (`dependencybatches` → `loadscriptsbymap`,
+`js/bootloader.js`). Blocks, stages and behaviours stay inside those files either way; an inline behaviour
+creates no global at all.
 
 ## 2 HOST PAGE
 
@@ -92,7 +96,8 @@ Descriptor keys (all lowercase, validated in `normalizeconfig`):
 
 | key | type | default / required |
 |---|---|---|
-| rootpipelinefile | string | required non-empty |
+| dependencies | array of rows `{src, provides, requires?, entry?}`; exactly one `entry` row; **never mixed** with the four legacy keys below | optional — replaces them when present |
+| rootpipelinefile | string | required non-empty (legacy shape) |
 | rootpipelineinitname | string | required, must be a global function |
 | rootpipelineprobename | string | required, must be a global function |
 | frontmodules | array `{src, testname}` | optional, default `[]` |
@@ -320,7 +325,9 @@ objects do not place themselves, insertion does. `docs/COMPOSITION.md` is the co
 
 * host has `#approot` and the configured `loaderid`;
 * bootloader script precedes the descriptor; descriptor keys match §3;
-* root file defines init **and** probe; every `frontmodules[].testname` exists in that module at top level;
+* map shape: exactly one `entry` row, and every `requires` name provided by an earlier row's `provides` (a host
+  global named as a requirement is a refusal); legacy shape: root file defines init **and** probe, and every
+  `frontmodules[].testname` exists in that module at top level;
 * responder stages are appended before the stages that emit their cues (§5);
 * every cue is emitted as literal `true` from a declared output;
 * no chain reads a trigger payload's value — it reads with `domquery` (§6);

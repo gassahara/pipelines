@@ -49,16 +49,21 @@ A host page loads the bootloader and then describes the application explicitly:
 <script src="js/bootloader.js"></script>
 <script>
   bootapplication({
-    rootpipelinefile: 'pipelines/app.js',
-    rootpipelineinitname: 'appprogram',
-    rootpipelineprobename: 'appprobe',
-    frontmodules: [
-      { src: 'pipelines/appview.js', testname: 'appview' }
+    dependencies: [
+      { src: 'pipelines/appview.js', provides: ['appview'] },
+      { src: 'pipelines/app.js', provides: ['appprogram', 'appprobe'],
+        requires: ['appview'], entry: 'appprogram' }
     ],
     label: 'example frontend'
   });
 </script>
 ```
+
+The framework itself loads by a static schedule (`frameworkschedule` in `js/bootloader.js`, generated
+from `tools/dependencymap.js`): one deferred chain, fetched concurrently, executed in schedule order,
+each file's declarations verified at its own load event. A descriptor may still use the legacy witness
+keys (`rootpipelinefile`, `rootpipelineinitname`, `rootpipelineprobename`, `frontmodules[].testname`);
+the two shapes never mix.
 
 This is an integration sketch, not a complete standalone example. The authoritative host and
 boot contract is documented in [`docs/USER-APP-GUIDE.md`](docs/USER-APP-GUIDE.md).

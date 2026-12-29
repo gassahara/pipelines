@@ -1,1341 +1,144 @@
-var pipelinesmanifest = [
-  { src: 'core.js',
-    requires: [],
-    provides: [
-            'copymap',
-      'theoryfnregistry',
-      'theoryfn',
-      'theoryfns',
-      'theorycall',
-      'lpproblem',
-      'lpvariable',
-      'lprule',
-      'lpgoal',
-      'lpsolve',
-      'ERRORCAUSECHAIN',
-      'WCINTERACTIVES',
-      'WCAGFACTS',
-      'wcagfacts',
-      'wcagcontrastfloor',
-      'wcagtargetfloor',
-      'wcshiftlight',
-      'wcpairtheory',
-      'wcagpairs',
-      'lpterms',
-      'lpsystemrows',
-      'lpfromvector',
-      'lpprojection',
-      'lpbounds',
-      'lpsolvekaczmarz',
-      'lpsignature',
-      'lpmemocache',
-      'lpmemorize',
-      'lpmemofetch',
-      'lpmemoclear',
-      'lpsimplexsolve',
-      'lptableau',
-      'lpcolumns',
-      'lpmatrix',
-      'ltableau',
-      'ltobject',
-      'ltcandidate',
-      'ltclause',
-      'ltall',
-      'ltprefer',
-      'ltdegree',
-      'ltnumber',
-      'ltsolve',
-'trampoline', 'copykeys', 'iswhitespace', 'ishexdigit',
-      'rangemap', 'deepmerge', 'resolvepath', 'escapehtml', 'MESSAGETYPESBLOCK',
-      'MESSAGEENVELOPEKEYS', 'messagetypevalidkinds', 'GETMESSAGETYPE', 'MESSAGETYPEEXISTS', 'copiespec',
-      'kindmatches', 'stringtype', 'numbertype', 'booleantype', 'functiontype',
-      'anytype', 'objecttype', 'arraytype', 'optionaltype', 'replyonlytype',
-      'defaultedtype', 'memberdescriptor', 'messagetype', 'REGISTERMESSAGETYPE', 'MAILPARSEFAIL',
-      'MAILPARSEARRAY', 'MAILPARSEMEMBERMAP', 'MAILPARSE', 'createverbosityconstants', 'verbosityconstantsblock',
-      'resolvelevel', 'getverbosity', 'emitlog', 'makeloglevel', 'logerror',
-      'logwarn', 'loginfo', 'logdebug', 'logblockdebug', 'verbositylevel',
-      'just', 'nothing', 'maybemap', 'maybechain', 'getorelse',
-      'getorelselazy', 'evalstackidentity', 'initialevalstack', 'pushframe', 'popframe',
-      'snapshotstack', 'callstackblock', 'safeshallowclone', 'applyccc', 'callwithstack',
-      'WORLDMAPACTORNAME', 'WORLDMAPREGISTRATIONS', 'WORLDMAPBLOCK', 'ACTORREGISTRYBLOCK', 'DISPATCHBLOCK',
-      'GETACTORCONSUMER', 'REGISTERDISPATCH', 'REGISTERACTORAFTERHOOK', 'GETACTORAFTERHOOKS', 'DISPATCHAFTERHOOKS',
-      'GETENVFROMWORLDMAP', 'UPDATEWORLDMAP', 'READWORLDMAP', 'MERGEWORLDMAP', 'WITHWORLDMAP',
-      'REGISTERSLOT', 'GETSLOT', 'REGISTERACTORSTATE', 'GETACTORSTATE', 'SETACTORSTATE',
-      'SETDISPATCHVERBOSITY', 'SETWORLDMAPVERBOSITY', 'ENSUREENVSLICE', 'DISPATCHPROJECT', 'DISPATCHPUBLISH',
-      'DISPATCHRESPOND', 'DISPATCHINSTALL', 'DISPATCHTOACTOR', 'DISPATCHIMMUTABLE', 'CREATETRIGGERREGISTRY',
-      'REGISTERTRIGGER', 'UNREGISTERTRIGGER', 'GETTRIGGERMAP', 'CREATEGARBAGECOLLECTOR', 'REGISTEROBJECT',
-      'LISTOBJECTS', 'GCFINDOBJECT', 'INCREMENTSENT', 'COLLECTENDED', 'GETSCRIPTLOADTIMEOUT',
-      'SETSCRIPTLOADTIMEOUT', 'REGISTERINSET', 'GETPOLLERRECIPIENTS', 'REGISTERPOLLERRECIPIENT', 'GETBROADCASTRECIPIENTS',
-      'REGISTERBROADCASTRECIPIENT', 'GETSUPPRESSIBLETYPES', 'REGISTERSUPPRESSIBLETYPE', 'GETBATCHABLETYPES', 'REGISTERBATCHABLETYPE',
-      'GETRESPONSETYPES', 'REGISTERRESPONSETYPE', 'GETBATCHWINDOWS', 'GETVERBOSITYTHRESHOLD', 'SETBATCHWINDOW',
-      'SETVERBOSITYTHRESHOLD', 'INFERDISPATCHSTRATEGY', 'REGISTERCCCHANDLER', 'UNREGISTERCCCHANDLER', 'CCCNOTIFY',
-      'BATCHKEY', 'ENQUEUEBATCH', 'FLUSHBATCH', 'makebehaviour', 'colorcore',
-      'colorharmony', 'colorcontrast', 'colorpalettes', 'colorcoreof', 'scannumberend',
-      'stylizercore', 'formatdebugtrace', 'apiconfigblock', 'setapiconfig', 'setapidebug',
-      'apidebugenabled', 'createapiconstants', 'legibilityrowsfrom', 'legibilityfixnames', 'legibilityscopes',
-      'legibilityprofile', 'legibilityrowtype', 'legibilityparsefail', 'legibilityparserow', 'parselegibilityprofile',
-      'legibilityrow', 'legibilitylevels', 'legibilityrows', 'legibilityfamilystate', 'frameworkblockblock',
-      'registerframeworkblock', 'frameworkblockfn', 'frameworkblockids', 'wtvoidtags', 'wtrawtexttags', 'wtnonvisualtags', 'wtcloneattrs',
-      'wtsplitclasses', 'wtaddclasstoken', 'wtmakenode', 'wttrim', 'wtfindtagend',
-      'wtfindspace', 'wtskipws', 'wtreadattrkey', 'wtreadunquotedval', 'wtparseattrs',
-      'wtfindrawtextclose', 'wtparsetag', 'wtparsehtml', 'wtserializeattr', 'wtserializesingle',
-      'wtserializenode', 'wtvalidaterule', 'wtbuildset', 'iswritertransformerset', 'makewritertransformerset',
-      'replacewritertransformer', 'wrapwritertransformer', 'addwritertransformer', 'removewritertransformer', 'mergewritertransformers',
-      'wtcomputechildstats', 'wtcountlisttags', 'wtdomlistancestors', 'wthasdirectchildlist', 'wtislistcontext',
-      'wtruleenclosingdiv', 'wtrulenestedlist', 'wtruleinnerdivs', 'writertransformerblock', 'getwritertransformerset',
-      'setwritertransformerset', 'updatewritertransformerset', 'wtflattenresults', 'wtrunruleonnodes', 'wtstepnodes',
-      'applywritertransformers', 'SETRENDERACTOR', 'GETRENDERACTOR', 'rawmap',
-      'domrefidcounter', 'generatedomrefid', 'setrawelement', 'getrawelement', 'removerawelementref',
-      'createdomref', 'removeref', 'isvaliddomref', 'typeschema', 'validatefields',
-      'validate',
-      
-    ] },
-  { src: 'parser.js',
-    requires: [
-      'trampoline', 'iswhitespace', 'frameworkblockids', 'callwithstack',
-      'logdebug', 'logwarn', 'loginfo', 'logerror', 'logblockdebug', 'createverbosityconstants',
-      'GETMESSAGETYPE', 'GETRESPONSETYPES', 'MESSAGEENVELOPEKEYS',
-      'REGISTERCCCHANDLER', 'UNREGISTERCCCHANDLER',
-      'getwritertransformerset', 'mergewritertransformers',
-      'ltableau', 'ltobject', 'ltcandidate', 'ltall', 'ltprefer', 'ltsolve',
-      'legibilityprofile', 'legibilityrows'
-    ],
-    provides: [
-      'MAILBOXCONFIG',
-      'MAILBOXCONFIGFIELDORDER',
-      'MAILBOXCONFIGBLOCK',
-      'mailboxconfigvalid',
-      'mailboxconfigapply',
-      'mailboxresolve',
-      'bootloadermailboxconfig',
-      'fnmaxsourcechars',
-      'makecontract',
-      'isvalidtheoryfunction',
-      'isvalidwitness',
-      'isvalidtheory',
-      'isvalidtheoryblock',
-      'failtheorycontract',
-      'maketheoryfunction',
-      'makewitness',
-      'maketheory',
-      'maketheoryblock',
-      'addtheoryfunction',
-      'addtheory',
-      'runtheories',
-      'setaccent',
-      'emitinitializationroster',
-      'hasown',
-      'cloneobj',
-      'has',
-      'contains',
-      'islineterminator',
-      'isdigit',
-      'isidentifierstart',
-      'isidentifierpart',
-      'reserved',
-      'builtins',
-      'isreserved',
-      'isbuiltin',
-      'punctuators',
-      'startswithat',
-      'matchpunctuator',
-      'skiplinecomment',
-      'skipblockcomment',
-      'scanregexp',
-      'scanstring',
-      'scantemplate',
-      'scannumber',
-      'maketoken',
-      'tokenize',
-      'createstate',
-      'peek',
-      'assertparserstate',
-      'nextis',
-      'iteratestates',
-      'advance',
-      'clonefreevars',
-      'addfreevar',
-      'pushscope',
-      'popscope',
-      'declare',
-      'isdeclared',
-      'declareifidentifier',
-      'pushcontext',
-      'popcontext',
-      'isarrowfunctionstart',
-      'isasyncarrowstart',
-      'parseprogram',
-      'parsestatement',
-      'parseblock',
-      'parsevariabledeclaration',
-      'parsebindingpattern',
-      'parsefunctiondeclaration',
-      'parsefunctionbody',
-      'parseifstatement',
-      'parseforstatement',
-      'parsewhilestatement',
-      'parsedostatement',
-      'parsetrystatement',
-      'parseswitchstatement',
-      'parseclassdeclaration',
-      'parseexpression',
-      'parseassignmentexpression',
-      'parseconditionalexpression',
-      'parsebinaryexpression',
-      'parseunaryexpression',
-      'parsepostfixexpression',
-      'parseprimaryandmemberandcall',
-      'parsetemplatetoken',
-      'parseobjectliteral',
-      'parsearrayliteral',
-      'parsearguments',
-      'parsearrowfunctionfromtokens',
-      'consumesemicolon',
-      'expect',
-      'expectpunctuator',
-      'expectkeyword',
-      'detectfreeidentifiers',
-      'parsesource',
-      'BLOCKINTERFACESBLOCK',
-      'blockparams',
-      'blockparamallowed',
-      'makeblockinterface',
-      'blockinterface',
-      'getblockinterface',
-      'getblockinterfaces',
-      'objectblock',
-      'bothblock',
-      'validateblockparams',
-      'creatednaserializerconstants',
-      'containsidentifier',
-      'stripcomments',
-      'checkfnvalue',
-      'validaterevivablefunctionblock',
-      'containsstyleaccess',
-      'MATCHESTYPES',
-      'DESCRIBEOBSERVED',
-      'mapoutputs',
-      'assertdefinedinputs',
-      'analyzecontainerusage',
-      'analyzeinputusage',
-      'analyzedepusage',
-      'analyzefnblock',
-      'createblockanalyzers',
-      'compilefnblock',
-      'makelib',
-      'makeprogram',
-      'makestage',
-      'REFREGISTRYBLOCK',
-      'registerref',
-      'getref',
-      'hasref',
-      'makeblockref',
-      'makestageref',
-      'makeblock',
-      'makegenerator',
-      'makepipelineelement',
-      'pipeline',
-      'shallowclone',
-      'appendelement',
-      'pipelinewith',
-      'appendat',
-      'nodeat',
-      'nodeatat',
-      'appendstage',
-      'execappend',
-      'insertchildbytoken',
-      'appendblock',
-      'appendpipelineelement',
-      'appendlib',
-      'appendprogram',
-      'cloneobject',
-      'stripquotes',
-      'splitpathsegments',
-      'containspathaccessorchars',
-      'compilepathaccessor',
-      'setblockcompilertools',
-      'createpersistentelementwrapper',
-      'COREBLOCKPARAMS',
-      'makecompilerconstants',
-      'resolveblockref',
-      'compileblock',
-      'exchange',
-      'sendandawait',
-      'loadscriptwithwitness',
-      'loadscripts',
-      'wrapcompiledfn',
-      'tagfn',
-      'resolvenextelement',
-      'processelement',
-      'loadpipelinedependencies',
-      'processpipelineelement',
-      'resolvestageelement',
-      'stageruntype',
-      'registereventstage',
-      'processnestedstage',
-      'buildrecoveryerrorstate',
-      'dispatchcccrecovery',
-      'runrecovery',
-      'runstage',
-      'runloop',
-      'orchestratestage',
-      'waitforwitness',
-      'loadscriptssequentially',
-      'normalizeentries',
-      'loadframeworklibs',
-      'loadfrontendprograms',
-      'orchestratepipeline',
-      'loadpipelineresources',
-      'run',
-      'compile',
-      'buildproperties',
-      'buildblockproperties',
-      'RESOLVEDEPSLIST',
-      'buildpayload',
-      'buildresponse',
-      'createerrorcontext',
-      'unwrap',
-      'wrapblockresult',
-      'makecaptureerror',
-      'submitwrapped',
-      'compilehttpblock',
-      'loaderexpressionsignature',
-      'compileloaderblock',
-      'buildtheoriesdebug_full',
-      'DOMQUERYMSGTYPEFOR',
-      'DOMQUERYACTORFOR',
-      'createblockcompilers',
-      'blockcompilerstate',
-      'frontendbase',
-      'blockcompilertools',
-      'createblockcompilerconstants',
-      'buildtheoriesdebug',
-      'removenodefromast',
-      'countnodes',
-      'runregionfixpoint',
-      'runnamefixpoint',
-      'TRIGGERELEMENTEVENTS',
-      'TRIGGERWINDOWEVENTS',
-      'TRIGGEREVENTALIASES',
-      'TRIGGERLISTCONTAINS',
-      'TRIGGERFAIL',
-      'TRIGGERELEMENTCOMPILER',
-      'TRIGGERWINDOWCOMPILER',
-      'TRIGGERLOCATIONCOMPILER',
-      'TRIGGERVIEWPORTCOMPILER',
-      'TRIGGERTIMECOMPILER',
-      'TRIGGERVALUECOMPILER',
-      'OPTIONVALUE',
-      'ANIMATIONERROR',
-      'ANIMATIONCONDITION',
-      'ANIMATIONMOTION',
-      'LEGIBILITYMAXPASSES',
-      'DOMAINRESOLVESUBJECT',
-      'LEGIBILITYRESOLVESUBJECT',
-      'LEGIBILITYAUDITBIND',
-      'LEGIBILITYSEND',
-      'LEGIBILITYCENSUSOF',
-      'LEGIBILITYSTEP',
-      'compilelegibilityauditblock',
-      'LAYOUTMAXPASSES',
-      'LAYOUTRESOLVESUBJECT',
-      'LAYOUTRULEIDS',
-      'DOMAINSEND',
-      'LAYOUTSEND',
-      'LAYOUTCENSUSOF',
-      'LAYOUTBIND',
-      'LAYOUTSTEP',
-      'compilelayoutrectifyblock',
-      'BLOCKPARAMORDER',
-      'PARAMSTONAMED',
-      'BLOCKPARAMS',
-      'PARAMRESOLVE',
-      'DOMIDOF',
-      'PARAMSMODE',
-      'GOALCOMMANDOF',
-      'GOALPAYLOAD',
-      'GOALPAYLOADSEND',
-      'RUNGOALS',
-      'APPLYBLOCKCOMPILER',
-      'STYLERBLOCKCOMPILER',
-      'LAYOUTBLOCKCOMPILER',
-      'STYLERAPPEARANCEPROPS',
-      'stylernormalizeprop',
-      'stylerisappearanceprop',
-      'stylercheckstylemap',
-      'validatestylervocabulary',
-      'analyzestylerblock',
-      'analyzeresizeblock',
-      'compileresizeblock',
-      'analyzehideblock',
-      'compilehideblock',
-      'analyzeshowblock',
-      'compileshowblock',
-      'compileorganizationauditblock',
-      'OPTIMIZERGOALTYPES',
-      'OPTIMIZERSINGLETYPES',
-      'optimizerblock',
-      'STYLEOPTIMIZEGOALS',
-      'LAYOUTOPTIMIZEGOALS',
-      'OPTIMIZEBLOCKCOMPILER',
-      'compileStyleOptimizeBlock',
-      'compileLayoutOptimizeBlock',
-      'compileOptimizeContrastBlock',
-      'compileOptimizeHarmonyBlock',
-      'compileOptimizeLayoutBlock',
-      'WRITERAPPLYCOMPILER',
-      'ASCIIRESOLVESUBJECT',
-      'ASCIISEND',
-      'ASCIICENSUSOF',
-      'ASCIIOBJECTS',
-      'ASCIILAYERS',
-      'ASCIILAID',
-      'ASCIIBIND',
-      'compileasciilayoutblock',
-      'asciistoreload',
-      'asciistreeroot',
-      'relayoutentry',
-      'relayoutentryat',
-      'relayoutfit',
-      'relayoutchoice',
-      'relayoutmeasure',
-      'relayoutreconcile',
-      'relayoutstream',
-      'asciistoreclear',
-      'compilerelayoutblock',
-      'OPTIMIZERBLOCK',
-      'optimizertype',
-      'getoptimizer',
-      'optimizerlist',
-      'optimizercheck',
-      'optimizerapply',
-      'optimizerforcommand',
-      'OPTIMIZERARGS',
-      'OPTIMIZERCOMMANDHANDLER',
-      'OPTIMIZERHANDLERFOR',
-      'OPTIMIZERHANDLERCACHE',
-      'LAYOUTOPTIONSVIEWPORT',
-      'LAYOUTOPTIONSMINGAP',
-      'LAYOUTCORRECTIONRESULT',
-      'WRITEROBJECTNAME',
-      'POLICYKINDS',
-      'POLICYMODES',
-      'POLICYVERBS',
-      'POLICYREJECT',
-      'POLICYRAISED',
-      'analyzepolicyblock',
-      'compilepolicyblock'
-    ] },
-  { src: 'actors/mailactor.js',
-    requires: [
-      'messagetype', 'stringtype', 'objecttype', 'arraytype', 'anytype',
-      'optionaltype', 'REGISTERMESSAGETYPE', 'REGISTERRESPONSETYPE', 'MAILPARSE', 'GETMESSAGETYPE',
-      'MESSAGETYPEEXISTS', 'MESSAGEENVELOPEKEYS', 'copykeys',
-      'GETACTORSTATE', 'SETACTORSTATE', 'ENSUREENVSLICE', 'GETACTORCONSUMER',
-      'createverbosityconstants', 'verbositylevel', 'logwarn', 'logdebug',
-      'REGISTERDISPATCH', 'DISPATCHTOACTOR', 'DISPATCHAFTERHOOKS', 'INFERDISPATCHSTRATEGY', 'ENQUEUEBATCH',
-      'SETWORLDMAPVERBOSITY', 'mailboxresolve'
-    ],
-    provides: [
-      'DBBEHAVIOR',
-      'DBSTORE',
-      'DBRESTORE',
-      'DBLIST',
-      'DBDELETE',
-      'STARTDBACTOR',
-      'GENERATEDBTAG',
-      'SENDDBINSTRUCTION',
-      'DBLISTPREFIX',
-      'GENERATETAG',
-      'SENDINSTRUCTION',
-      'SENDRESPONSE',
-      'WAITFORMAILBOX',
-      'MAILACTORVOCABULARY',
-      'REGISTERACTORMESSAGE',
-      'RESOLVEHANDLER',
-      'EXTRACTPAYLOAD',
-      'INVOKEHANDLER',
-      'ACTORTYPEBOUND',
-      'ACTORFORTYPE',
-      'GETBROADCASTTYPES',
-      'REGISTERBROADCASTTYPE',
-      'MAILACTORVALIDATE',
-      'MAILACTORINTERFACES',
-      'MAILACTORENVELOPEKEYS',
-      'MAILACTORBUILD',
-      'PINGTYPE'
-    ] },
-  { src: 'actors/layoutrules.js',
-    requires: [
-      'messagetype', 'stringtype', 'numbertype', 'anytype', 'optionaltype', 'arraytype', 'REGISTERACTORMESSAGE'
-    ],
-    provides: [
-      'LAYOUTRULESKINDS',
-      'LAYOUTRULESWEIGHTKEYS',
-      'LAYOUTRULESLADDER',
-      'LAYOUTRULESSHAPES',
-      'LAYOUTRULESREADINGS',
-      'LAYOUTRULESPEC',
-      'LAYOUTBASETABLE',
-      'LAYOUTRULESvalidate',
-      'LAYOUTRULESTATE',
-      'LAYOUTRULESdefaults',
-      'LAYOUTRULESelement',
-      'LAYOUTRULESmerge',
-      'LAYOUTRULESfor',
-      'LAYOUTSIGNALSTATE',
-      'LAYOUTSIGNALTARGET',
-      'LAYOUTSIGNALRESOLVE',
-      'LAYOUTSIGNALCLAIM',
-      'LAYOUTSIGNALPOST',
-      'LAYOUTSIGNALFORGET',
-      'LAYOUTSIGNALVIEW',
-      'LAYOUTSIGNALIDS',
-      'LAYOUTSIGNALREPORT',
-      'LAYOUTSIGNALRESET',
-      'LAYOUTHARDRULES',
-      'LAYOUTHARDINTERACTIVE',
-      'LAYOUTPLACEMENTFIELDS',
-      'LAYOUTPLACEMENTFOR',
-      'LAYOUTRULESasciiview',
-      'LAYOUTSETRULESTYPE',
-      'LAYOUTDROPRULESTYPE',
-      'LAYOUTRULESQUERYTYPE',
-      'LAYOUTSIGNALTYPE',
-      'LAYOUTSIGNALSTYPE',
-      'LAYOUTFORGETTYPE'
-    ] },
-  { src: 'actors/runtimeactors.js',
-    requires: [
-      'messagetype', 'stringtype', 'numbertype', 'booleantype', 'objecttype', 'arraytype', 'anytype',
-      'optionaltype', 'functiontype', 'REGISTERMESSAGETYPE', 'REGISTERRESPONSETYPE',
-      'createverbosityconstants', 'verbositylevel', 'logwarn', 'logdebug', 'loginfo', 'logerror',
-      'GETACTORSTATE', 'SETACTORSTATE', 'REGISTERACTORSTATE', 'ENSUREENVSLICE', 'MERGEWORLDMAP',
-      'REGISTERDISPATCH', 'DISPATCHTOACTOR', 'SETWORLDMAPVERBOSITY', 'SETBATCHWINDOW',
-      'apidebugenabled', 'createapiconstants', 'formatdebugtrace', 'trampoline', 'makebehaviour',
-      'DBSTORE', 'DBRESTORE', 'REGISTERACTORMESSAGE', 'GENERATETAG', 'SENDINSTRUCTION', 'SENDRESPONSE',
-      'ACTORTYPEBOUND', 'INVOKEHANDLER', 'PINGTYPE'
-    ],
-    provides: [
-      'WORLDMAPBEHAVIOR',
-      'STARTWORLDMAPACTOR',
-      'SENDWORLDMAPPATCH',
-      'UPDATEWORLDMAPFN',
-      'GETWORLDMAP',
-      'APIBEHAVIOR',
-      'ENQUEUEAPI',
-      'ENQUEUEFETCH',
-      'DEBUGBEHAVIOR',
-      'ENQUEUEDEBUGPING',
-      'ENQUEUEDEBUGRECOVER',
-      'DEBUGACTORSHOWTYPENAME',
-      'EXECUTIONBEHAVIOR',
-      'ENQUEUEEXECUTIONPIPELINELOADED',
-      'ENQUEUEEXECUTIONSUBMIT',
-      'ENQUEUEEXECUTIONAWAITTASK',
-      'ENQUEUEEXECUTIONGETTASKS',
-      'ENQUEUEEXECUTIONGETTASKSTATUS',
-      'ENQUEUEEXECUTIONCANCELTASK',
-      'ENQUEUEEXECUTIONSTOPTASK',
-      'ENQUEUEEXECUTIONGETSTATUS',
-      'ENQUEUEEXECUTIONENVUPDATED',
-      'ENQUEUEEXECUTIONCCCABORT',
-      'ENQUEUEEXECUTIONCCCCONTINUE',
-      'ENQUEUEEXECUTIONCCCRETRY',
-      'ENQUEUEEXECUTIONREGISTERPIPELINE',
-      'ENQUEUEEXECUTIONRECOVER',
-      'ENQUEUEEXECUTIONPING',
-      'STARTEXECUTIONACTOR',
-      'EXECUTIONACTORSUBMISSIONTYPES',
-      'GETENVTYPE',
-      'RECOVERTYPE',
-      'REGISTERPIPELINETYPE'
-    ] },
-  { src: 'actors/renderactors.js',
-    requires: [ 'wcagcontrastfloor', 'wcagfacts',
-      'messagetype', 'stringtype', 'objecttype', 'arraytype', 'optionaltype', 'anytype',
-      'REGISTERMESSAGETYPE', 'REGISTERRESPONSETYPE', 'REGISTERACTORMESSAGE', 'GENERATETAG', 'SENDINSTRUCTION',
-      'ENSUREENVSLICE', 'CREATETRIGGERREGISTRY', 'GETTRIGGERMAP', 'REGISTERTRIGGER', 'UNREGISTERTRIGGER',
-      'CREATEGARBAGECOLLECTOR', 'COLLECTENDED', 'LISTOBJECTS', 'INCREMENTSENT',
-      'loginfo', 'makebehaviour', 'REGISTERDISPATCH',
-      'ishexdigit', 'colorcoreof', 'colorcontrast', 'colorharmony', 'trampoline',
-      'TRIGGERLISTCONTAINS', 'exchange'
-    ],
-    provides: [
-      'DOMQUERYCOMMANDS',
-      'EVENTLISTENERREGISTEREDTYPE',
-      'EVENTMONITORBLOCK',
-      'EVENTMONITOR',
-      'EVENTMONITORRECORD',
-      'ENSUREEVENTSLICE',
-      'LCISINTENTIONALCLIP',
-      'SCHEDULEGCCYCLE',
-      'TRIGGERKINDOBSERVERS',
-      'TRIGGERKEY',
-      'TRIGGERMAPOF',
-      'TRIGGERFIRE',
-      'TRIGGERMATCHING',
-      'ENSUREWINDOWTRIGGEROBSERVER',
-      'TRIGGERWINDOWDISPATCH',
-      'ENSUREWINDOWKINDS',
-      'ENSUREEVENTOBSERVER',
-      'REGISTEREVENTLISTENERTYPE',
-      'UNREGISTERTRIGGERTYPE',
-      'EVENTHANDLER_REGISTEREVENTLISTENER',
-      'EVENTHANDLER_UNREGISTERTRIGGER',
-      'DOMEVENTVOCABULARY',
-      'DOMEVENTALLOWED',
-      'WATCHVARIABLETYPE',
-      'EVENTHANDLER_WATCHVARIABLE',
-      'EVENTBEHAVIOR',
-      'STYLETABLEBLOCK',
-      'STYLETABLE',
-      'STYLETABLEGET',
-      'STYLETABLERECORD',
-      'STYLETABLECLEAR',
-      'styledcontextofl',
-      'ENSURESTYLESLICE',
-      'STYLEBEHAVIOR',
-      'LAYOUTTABLEBLOCK',
-      'LAYOUTTABLE',
-      'LAYOUTTABLEGET',
-      'LAYOUTTABLERECORD',
-      'LAYOUTTABLECLEAR',
-      'layoutcontextofl',
-      'ENSURELAYOUTSLICE',
-      'LAYOUTBEHAVIOR',
-      'sasplitwhitespace',
-      'LCCORRECTIONMAXITER',
-      'LCGETCANDIDATEELEMENTS',
-      'LCZINDEXOF',
-      'LCLAYERSAME',
-      'LCGEOBOX',
-      'LCGAPPIX',
-      'LCCHECKSPACINGDOC',
-      'LCCORRECTSPACINGDOC',
-      'LCCHECKOVERLAPDOC',
-      'LCCORRECTOVERLAPDOC',
-      'LCCHECKSCROLLABILITYDOC',
-      'LCCORRECTSCROLLABILITYDOC',
-      'LCCHECKCONTROLLEDOVERLAYDOC',
-      'LCCORRECTCONTROLLEDOVERLAYDOC',
-      'LCCHECKOVERFLOWDOC',
-      'LCCORRECTOVERFLOWDOC',
-      'WAITFORDOMREADY',
-      'WITHELEMENTRETRY',
-      'WITHELEMENT',
-      'REINJECTSCRIPTTAGS',
-      'SUDETECTVIEWPORTWIDTH',
-      'SUDETECTVIEWPORTHEIGHT',
-      'sukindof',
-      'SUGETEFFECTIVEBACKGROUND',
-      'SUGETRGBHEX',
-      'SUREWRITESTYLEATTRS',
-      'SUOPTIMIZECONTRAST',
-      'SUCHECKFOCUSVISIBILITY',
-      'STYLERULEAXISOPS',
-      'STYLERULETRANSFORMKINDS',
-      'stylerulechecktransforms',
-      'STYLERULESVALIDATE',
-      'STYLERULESTATE',
-      'STYLESETRULESTYPE',
-      'STYLEDROPRULESTYPE',
-      'STYLERULESQUERYTYPE',
-      'STYLEHANDLER_SETRULES',
-      'STYLEHANDLER_DROPRULES',
-      'STYLEHANDLER_QUERYRULES',
-      'STYLERULESREAPPLYTARGET',
-      'STYLERULESREAPPLY',
-      ] },
-  { src: 'actors/renderactorhandlers.js',
-    requires: [
-      'messagetype',
-      'stringtype',
-      'numbertype',
-      'booleantype',
-      'objecttype',
-      'arraytype',
-      'anytype',
-      'optionaltype',
-      'functiontype',
-      'REGISTERMESSAGETYPE',
-      'REGISTERACTORMESSAGE', 'wcagcontrastfloor', 'wcagfacts', 'wcagtargetfloor', 'wcpairtheory',
-      'createdomref', 'colorcore', 'colorcontrast', 'getwritertransformerset', 'applywritertransformers',
-      'stylizercore', 'GETSCRIPTLOADTIMEOUT', 'OPTIMIZERHANDLERFOR', 'LAYOUTSIGNALCLAIM',
-      'DBRESTORE', 'SENDINSTRUCTION', 'GENERATETAG', 'PINGTYPE', 'RECOVERTYPE',
-      'WITHELEMENT', 'WAITFORDOMREADY', 'WITHELEMENTRETRY', 'STYLETABLERECORD', 'LAYOUTTABLERECORD',
-      'SUREWRITESTYLEATTRS', 'SCHEDULEGCCYCLE', 'REINJECTSCRIPTTAGS', 'stylercheckstylemap',
-      'stylerisappearanceprop', 'STYLETABLE', 'LAYOUTTABLE', 'LCCHECKOVERLAPDOC', 'LCCHECKOVERFLOWDOC',
-      'LCCHECKSPACINGDOC', 'LCCHECKSCROLLABILITYDOC', 'LCCHECKCONTROLLEDOVERLAYDOC'
-    ],
-    provides: [
-      'GETHTMLTYPE',
-      'GETVALUETYPE',
-      'GETSTYLETYPE',
-      'GETPOSITIONTYPE',
-      'GETLAYOUTTYPE',
-      'GETVIEWPORTTYPE',
-      'GETSCREENTYPE',
-      'MATCHMEDIATYPE',
-      'GETBODYHTMLTYPE',
-      'GETELEMENTSTYPE',
-      'GETELEMENTTYPE',
-      'RENDERHANDLER_GETHTML',
-      'RENDERHANDLER_GETVALUE',
-      'RENDERHANDLER_GETSTYLE',
-      'RENDERHANDLER_GETPOSITION',
-      'RENDERHANDLER_GETLAYOUT',
-      'RENDERHANDLER_GETVIEWPORT',
-      'RENDERHANDLER_GETSCREEN',
-      'RENDERHANDLER_MATCHMEDIA',
-      'RENDERHANDLER_GETBODYHTML',
-      'RENDERHANDLER_GETELEMENTS',
-      'RENDERHANDLER_GETELEMENT',
-      'BOARDRECORDS',
-      'BOARDOFOBJECT',
-      'BOARDOFTYPE',
-      'RENDERHANDLER_BOARDOF',
-      'ELEMENTCENSUSTYPE',
-      'SUCENSUSRECORD',
-      'SUCENSUSOFFSETPARENT',
-      'SUCENSUSANCESTORS',
-      'SUCENSUSSIBLINGS',
-      'SUCENSUSCHILDREN',
-      'SUCENSUSRESOLVE',
-      'RENDERHANDLER_ELEMENTCENSUS',
-      'DRAWTYPE',
-      'DRAWNUMBER',
-      'DRAWENSURE',
-      'DRAWWRITE',
-      'DRAWWALK',
-      'RENDERHANDLER_DRAW',
-      'RENDERTYPE',
-      'CLEARTYPE',
-      'HTMLTYPE',
-      'REMOVETYPE',
-      'SETSTYLESTYPE',
-      'SETATTRTYPE',
-      'TOGGLECLASSTYPE',
-      'SETHTMLTYPE',
-      'SETPOSITIONTYPE',
-      'SETSTYLETYPE',
-      'SETVALUETYPE',
-      'SETLAYOUTTYPE',
-      'LAYOUTRESIZETYPE',
-      'LAYOUTHIDETYPE',
-      'LAYOUTSHOWTYPE',
-      'ORGANIZATIONAUDITTYPE',
-      'RESTOREBODYHTMLTYPE',
-      'RENDERHANDLER_RENDER',
-      'RENDERHANDLER_CLEAR',
-      'RENDERHANDLER_REMOVE',
-      'DESCRIBEDOMELEMENT',
-      'BUILDWRITERDOMCONTEXT',
-      'RENDERHANDLER_HTML',
-      'WRITERDETACHTYPE',
-      'RENDERHANDLER_WRITERDETACH',
-      'applystylemap',
-      'RENDERHANDLER_SETSTYLES',
-      'RENDERHANDLER_SETATTR',
-      'RENDERHANDLER_TOGGLECLASS',
-      'RENDERHANDLER_SETHTML',
-      'RENDERHANDLER_SETPOSITION',
-      'RENDERHANDLER_SETSTYLE',
-      'RENDERHANDLER_SETVALUE',
-      'RENDERHANDLER_SETLAYOUT',
-      'LAYOUTHANDLER_RESIZE',
-      'LAYOUTHANDLER_HIDE',
-      'LAYOUTHANDLER_SHOW',
-      'auditelementrect',
-      'RENDERHANDLER_ORGANIZATIONAUDIT',
-      'RENDERHANDLER_RESTOREBODYHTML',
-      'PALETTEGENERATETYPE',
-      'SETACCENTTYPE',
-      'OPTIMIZECONTRASTTYPE',
-      'OPTIMIZEHARMONYTYPE',
-      'OPTIMIZETEXTVISIBILITYTYPE',
-      'OPTIMIZEBUTTONVISIBILITYTYPE',
-      'VERIFYCONTRASTTYPE',
-      'VERIFYTEXTVISIBILITYTYPE',
-      'VERIFYBUTTONVISIBILITYTYPE',
-      'VERIFYHARMONYTYPE',
-      'CHECKFOCUSVISIBILITYTYPE',
-      'RENDERHANDLER_PALETTEGENERATE',
-      'RENDERHANDLER_SETACCENT',
-      'RENDERHANDLER_OPTIMIZECONTRAST',
-      'RENDERHANDLER_OPTIMIZEHARMONY',
-      'RENDERHANDLER_OPTIMIZETEXTVISIBILITY',
-      'RENDERHANDLER_OPTIMIZEBUTTONVISIBILITY',
-      'RENDERHANDLER_VERIFYCONTRAST',
-      'RENDERHANDLER_VERIFYTEXTVISIBILITY',
-      'RENDERHANDLER_VERIFYBUTTONVISIBILITY',
-      'RENDERHANDLER_VERIFYHARMONY',
-      'RENDERHANDLER_CHECKFOCUSVISIBILITY',
-      'requireelement',
-      'getstylizercore',
-      'CRYPTOTYPE',
-      'PERSISTENCETYPE',
-      'CREATEELEMENTTYPE',
-      'CREATEDIVTYPE',
-      'CREATEFROMHTMLTYPE',
-      'PROPERTYTYPE',
-      'GEOLOCATIONTYPE',
-      'LOADSCRIPTTYPE',
-      'LOADINGINDICATORTYPE',
-      'RENDERHANDLER_PING',
-      'RENDERHANDLER_CRYPTO',
-      'RENDERHANDLER_PERSISTENCE',
-      'RENDERHANDLER_CREATEELEMENT',
-      'RENDERHANDLER_CREATEDIV',
-      'RENDERHANDLER_CREATEFROMHTML',
-      'RENDERHANDLER_PROPERTY',
-      'RENDERHANDLER_GEOLOCATION',
-      'RENDERHANDLER_LOADSCRIPT',
-      'RENDERHANDLER_RECOVER',
-      'RENDERHANDLER_LOADINGINDICATOR',
-      'FAILEDELEMENT',
-      'GRAPHICDETACHTYPE',
-      'GRAPHICANIMATETYPE',
-      'ANIMATIONMOTIONIDS',
-      'ANIMATIONNODE',
-      'ANIMATIONCMDVALUE',
-      'ANIMATIONSTEPS',
-      'ANIMATIONPOSEWRITE',
-      'ANIMATIONFRAMESWRITE',
-      'ANIMATIONFRAME',
-      'GRAPHICRUNS',
-      'GRAPHICNODE',
-      'GRAPHICNUMBER',
-      'GRAPHICRUNBUILD',
-      'GRAPHICRESPONSE',
-      'GRAPHICRETIRE',
-      'GRAPHICFINISH',
-      'GRAPHICNATIVE',
-      'GRAPHICPOSE',
-      'GRAPHICLOOP',
-      'GRAPICHOLD',
-      'GRAPHICDISPATCH',
-      'RENDERHANDLER_GRAPHICANIMATE',
-      'RENDERHANDLER_GRAPHICDETACH',
-      'GRAPHICSTART',
-      'GRAPHICUPDATE',
-      'HYGIENEREMOVALS',
-      'HYGIENEURLKEYS',
-      'HYGIENEISJSURL',
-      'HYGIENESTRIP',
-      'HYGIENEWALK',
-      'WRITEHYGIENE',
-      'WRITEPROOF',
-      'WRITERENDERSOURCE'
-    ] },
-  { src: 'actors/layoutengine.js',
-    requires: [
-      'sendandawait',
-      'LAYOUTRULESfor',
-      'LAYOUTSIGNALCLAIM',
-      'messagetype',
-      'stringtype',
-      'numbertype',
-      'booleantype',
-      'objecttype',
-      'arraytype',
-      'anytype',
-      'optionaltype',
-      'REGISTERMESSAGETYPE',
-      'REGISTERACTORMESSAGE',
-      'colorcoreof', 'colorcontrast', 'colorharmony',
-      'legibilityrowtype', 'legibilityrow', 'legibilityrows', 'legibilityprofile', 'parselegibilityprofile',
-      'legibilityfamilystate',
-      'OPTIMIZERHANDLERFOR', 'optimizerapply', 'optimizercheck',
-      'LAYOUTTABLERECORD', 'SUDETECTVIEWPORTWIDTH', 'SUDETECTVIEWPORTHEIGHT', 'SUGETEFFECTIVEBACKGROUND',
-      'SUGETRGBHEX', 'sukindof', 'LCLAYERSAME', 'LCGAPPIX',
-      'LCCHECKSPACINGDOC', 'LCCHECKOVERLAPDOC', 'LCCHECKCONTROLLEDOVERLAYDOC', 'LCCHECKOVERFLOWDOC',
-      'requireelement', 'getstylizercore', 'FAILEDELEMENT'
-    ],
-    provides: [
-      'LAYOUTRECTIFYTYPE',
-      'LAYOUTRECORDSOFCENSUS',
-      'LAYOUTRESOLVEIDS',
-      'LAYOUTRESOLVERULES',
-      'LAYOUTRULEDEFAULTS',
-      'LAYOUTRELATIONS',
-      'LAYOUTRECTKEYS',
-      'layoutmaxwidthpx',
-      'layoutboardrect',
-      'layoutdeclaredrect',
-      'layoutrules',
-      'layoutrectread',
-      'layoutrectwrite',
-      'layoutviolationsof',
-      'layoutpassonce',
-      'layoutrectsame',
-      'RENDERHANDLER_LAYOUTRECTIFY',
-      'LEGIBILITYAUDITTYPE',
-      'LEGIBILITYNUMBER',
-      'LEGIBILITYPX',
-      'LEGIBILITYELEMENTS',
-      'LEGIBILITYHASTEXT',
-      'LEGIBILITYSTYLEOF',
-      'LEGIBILITYELEMENTID',
-      'LEGIBILITYTOKENHAS',
-      'LEGIBILITYFONTSIZE',
-      'LEGIBILITYFONTWEIGHT',
-      'LEGIBILITYISLARGE',
-      'LEGIBILITYBACKGROUND',
-      'LEGIBILITYHEX',
-      'LEGIBILITYRATIO',
-      'LEGIBILITYEXEMPT',
-      'LEGIBILITYFINDING',
-      'SUCHECKTEXTCONTRAST',
-      'SUCHECKNONTEXTCONTRAST',
-      'SUCHECKTEXTSPACING',
-      'LCPARAGRAPHGAP',
-      'LEGIBILITYEFFECTIVESIZE',
-      'LEGIBILITYINLINE',
-      'SUCHECKTARGETSIZE',
-      'SUCHECKFOCUS',
-      'SUCHECKSTRUCTURE',
-      'LEGIBILITYACCESSIBLENAME',
-      'SUCHECKSEMANTICS',
-      'SUCHECKCONTENT',
-      'LEGIBILITYCHECKDISPATCH',
-      'SULEGIBILITYCHECK',
-      'LEGIBILITYSOLVEFOREGROUND',
-      'LEGIBILITYAPPLY',
-      'SULEGIBILITYCORRECT',
-      'LEGIBILITYPATH',
-      'LEGIBILITYAT',
-      'LEGIBILITYPATHEQUAL',
-      'LEGIBILITYBINDREPORT',
-      'LEGIBILITYTEXTOF',
-      'LEGIBILITYDERIVEKIND',
-      'SULEGIBILITYSEMANTICS',
-      'LEGIBILITYFAMILYVERDICTS',
-      'LEGIBILITYOBJECTROOT',
-      'LEGIBILITYOBJECTEXPORT',
-      'RENDERHANDLER_LEGIBILITYAUDIT'
-    ] },
-  { src: 'actors/renderactor.js',
-    requires: [
-      'sendandawait',
-      'LAYOUTRULESmerge',
-      'LAYOUTRULESfor',
-      'LAYOUTRULESLADDER',
-      'LAYOUTRULESLADDER',
-      'LAYOUTSIGNALPOST',
-      'LAYOUTSIGNALCLAIM',
-      'LAYOUTSIGNALFORGET',
-      'LAYOUTSIGNALRESET',
-      'LAYOUTSIGNALREPORT',
-      'LAYOUTSIGNALIDS',
-      'LAYOUTSIGNALVIEW',
-      'LAYOUTSIGNALRESOLVE',
-      'LAYOUTHARDRULES',
-      'LAYOUTHARDINTERACTIVE',
-      'LAYOUTPLACEMENTFOR',
-      'messagetype', 'stringtype', 'objecttype', 'optionaltype',
-      'REGISTERMESSAGETYPE', 'REGISTERRESPONSETYPE', 'REGISTERACTORMESSAGE', 'GENERATETAG', 'SENDINSTRUCTION',
-      'makebehaviour', 'REGISTERDISPATCH', 'REGISTERACTORAFTERHOOK',
-      'GETACTORSTATE', 'DISPATCHTOACTOR', 'SETWORLDMAPVERBOSITY', 'createdomref',
-      'getstylizercore', 'requireelement',
-      'LCCHECKOVERFLOWDOC', 'LCCHECKOVERLAPDOC', 'LCCHECKSPACINGDOC',
-      'LCCORRECTOVERFLOWDOC', 'LCCORRECTSPACINGDOC', 'LCCORRECTOVERLAPDOC', 'LCCORRECTSCROLLABILITYDOC',
-      'LCCORRECTCONTROLLEDOVERLAYDOC', 'SUOPTIMIZECONTRAST', 'SUCHECKFOCUSVISIBILITY', 'STYLERULESREAPPLY'
-    ],
-    provides: [
-      'LAYOUTSTATE',
-      'RELAYOUTRECORDENTRIES',
-      'RELAYOUTRECORDPUSH',
-      'RELAYOUTRECORDCLEAR',
-      'RELAYOUTTRIGGERTYPES',
-      'RELAYOUTCONTEXT',
-      'RELAYOUTCENSUS',
-      'RELAYOUTMEASURE',
-      'RELAYOUTPASS',
-      'RELAYOUTAPPLY',
-      'RELAYOUTSCHEDULE',
-      'RELAYOUTTYPE',
-      'RENDERHANDLER_RELAYOUT',
-      'RENDERRELAYOUTAFTER',
-      'RENDERRELAYOUTWATCH',
-      'RENDERBEHAVIOR',
-      'ENQUEUERENDER',
-      'ENQUEUECLEAR',
-      'ENQUEUEHTML',
-      'ENQUEUEREMOVE',
-      'ENQUEUESTYLES',
-      'ENQUEUESETATTR',
-      'ENQUEUETOGGLECLASS',
-      'ENQUEUECREATEELEMENT',
-      'ENQUEUECREATEDIV',
-      'ENQUEUECREATEFROMHTML',
-      'ENQUEUEGETHTML',
-      'ENQUEUEGETVALUE',
-      'ENQUEUEGETSTYLE',
-      'ENQUEUEGETPOSITION',
-      'ENQUEUEGETLAYOUT',
-      'ENQUEUESETHTML',
-      'ENQUEUESETPOSITION',
-      'ENQUEUESETSTYLE',
-      'ENQUEUESETVALUE',
-      'ENQUEUEPROPERTY',
-      'ENQUEUESETLAYOUT',
-      'ENQUEUEGETVIEWPORT',
-      'ENQUEUEGETSCREEN',
-      'ENQUEUEMATCHMEDIA',
-      'STARTRENDERACTOR',
-      'EXPECTELEMENT',
-    ] },
-  { src: 'factory/design.js',
-    requires: [
+var frameworkschedule = [
+  {"src": "core.js", "wave": 1, "after": [], "provides": ["trampoline", "copykeys", "iswhitespace", "ishexdigit", "rangemap", "deepmerge", "resolvepath", "escapehtml", "MESSAGETYPESBLOCK", "MESSAGEENVELOPEKEYS", "messagetypevalidkinds", "GETMESSAGETYPE", "MESSAGETYPEEXISTS", "copiespec", "kindmatches", "stringtype", "numbertype", "booleantype", "functiontype", "anytype", "objecttype", "arraytype", "optionaltype", "replyonlytype", "defaultedtype", "memberdescriptor", "messagetype", "REGISTERMESSAGETYPE", "MAILPARSEFAIL", "MAILPARSEARRAY", "MAILPARSEMEMBERMAP", "MAILPARSE", "createverbosityconstants", "verbosityconstantsblock", "resolvelevel", "getverbosity", "emitlog", "makeloglevel", "logerror", "logwarn", "loginfo", "logdebug", "logblockdebug", "verbositylevel", "just", "nothing", "maybemap", "maybechain", "getorelse", "getorelselazy", "evalstackidentity", "initialevalstack", "pushframe", "popframe", "snapshotstack", "callstackblock", "safeshallowclone", "applyccc", "callwithstack", "WORLDMAPACTORNAME", "WORLDMAPREGISTRATIONS", "WORLDMAPBLOCK", "ACTORREGISTRYBLOCK", "DISPATCHBLOCK", "GETACTORCONSUMER", "REGISTERDISPATCH", "REGISTERACTORAFTERHOOK", "GETACTORAFTERHOOKS", "DISPATCHAFTERHOOKS", "GETENVFROMWORLDMAP", "UPDATEWORLDMAP", "READWORLDMAP", "MERGEWORLDMAP", "WITHWORLDMAP", "REGISTERSLOT", "GETSLOT", "REGISTERACTORSTATE", "GETACTORSTATE", "SETACTORSTATE", "SETDISPATCHVERBOSITY", "SETWORLDMAPVERBOSITY", "ENSUREENVSLICE", "DISPATCHPROJECT", "DISPATCHPUBLISH", "ERRORCAUSECHAIN", "DISPATCHRESPOND", "DISPATCHINSTALL", "DISPATCHTOACTOR", "DISPATCHIMMUTABLE", "CREATETRIGGERREGISTRY", "REGISTERTRIGGER", "UNREGISTERTRIGGER", "GETTRIGGERMAP", "CREATEGARBAGECOLLECTOR", "REGISTEROBJECT", "LISTOBJECTS", "GCFINDOBJECT", "INCREMENTSENT", "COLLECTENDED", "GETSCRIPTLOADTIMEOUT", "SETSCRIPTLOADTIMEOUT", "REGISTERINSET", "GETPOLLERRECIPIENTS", "REGISTERPOLLERRECIPIENT", "GETBROADCASTRECIPIENTS", "REGISTERBROADCASTRECIPIENT", "GETSUPPRESSIBLETYPES", "REGISTERSUPPRESSIBLETYPE", "GETBATCHABLETYPES", "REGISTERBATCHABLETYPE", "GETRESPONSETYPES", "REGISTERRESPONSETYPE", "GETBATCHWINDOWS", "GETVERBOSITYTHRESHOLD", "SETBATCHWINDOW", "SETVERBOSITYTHRESHOLD", "INFERDISPATCHSTRATEGY", "REGISTERCCCHANDLER", "UNREGISTERCCCHANDLER", "CCCNOTIFY", "BATCHKEY", "ENQUEUEBATCH", "FLUSHBATCH", "makebehaviour", "colorcore", "colorharmony", "colorcontrast", "colorpalettes", "colorcoreof", "scannumberend", "stylizercore", "formatdebugtrace", "apiconfigblock", "setapiconfig", "setapidebug", "apidebugenabled", "createapiconstants", "legibilityrowsfrom", "legibilityfixnames", "legibilityscopes", "legibilityprofile", "legibilityrowtype", "legibilityparsefail", "legibilityparserow", "parselegibilityprofile", "legibilityrow", "legibilitylevels", "legibilityrows", "legibilityfamilystate", "frameworkblockblock", "registerframeworkblock", "frameworkblockfn", "frameworkblockids", "wtvoidtags", "wtrawtexttags", "wtnonvisualtags", "wtcloneattrs", "wtsplitclasses", "wtaddclasstoken", "wtmakenode", "wttrim", "wtfindtagend", "wtfindspace", "wtskipws", "wtreadattrkey", "wtreadunquotedval", "wtparseattrs", "wtfindrawtextclose", "wtparsetag", "wtparsehtml", "wtserializeattr", "wtserializesingle", "wtserializenode", "wtvalidaterule", "wtbuildset", "iswritertransformerset", "makewritertransformerset", "replacewritertransformer", "wrapwritertransformer", "addwritertransformer", "removewritertransformer", "mergewritertransformers", "wtcomputechildstats", "wtcountlisttags", "wtdomlistancestors", "wthasdirectchildlist", "wtislistcontext", "wtruleenclosingdiv", "wtrulenestedlist", "wtruleinnerdivs", "writertransformerblock", "getwritertransformerset", "setwritertransformerset", "updatewritertransformerset", "wtflattenresults", "wtrunruleonnodes", "wtstepnodes", "applywritertransformers", "SETRENDERACTOR", "GETRENDERACTOR", "rawmap", "domrefidcounter", "generatedomrefid", "setrawelement", "getrawelement", "removerawelementref", "createdomref", "removeref", "isvaliddomref", "typeschema", "validatefields", "validate", "theoryfnregistry", "copymap", "theoryfn", "theoryfns", "theorycall", "lpproblem", "lpvariable", "lprule", "lpgoal", "lptableau", "lpcolumns", "lpmatrix", "lpsystem", "lpsimplexsolve", "ltableau", "ltobject", "ltcandidate", "ltclause", "ltall", "ltprefer", "ltdegree", "ltnumber", "ltsolve", "lpterms", "lpsystemrows", "lpfromvector", "lpprojection", "lpbounds", "lpsolvekaczmarz", "lpsignature", "lpmemocache", "lpmemorize", "lpmemofetch", "lpmemoclear", "WCINTERACTIVES", "WCAGFACTS", "wcagfacts", "wcagcontrastfloor", "wcagtargetfloor", "wcshiftlight", "wcpairtheory", "wcagpairs", "lpsolve"]}, 
+  {"src": "factory/design.js", "wave": 1, "after": [], "provides": ["BOARDREVISION", "BOARDSPACINGDEFAULT", "BOARDORDER", "BOARDCOLUMNS", "BOARDBASES", "BOARDLABELS", "BOARDALIASES", "BOARDCANONICAL", "BOARDRANKSORT", "BOARDRANKS", "BOARDBOUNDARYWIDTH", "BOARDBOUNDARYHEIGHT", "BOARDSPACING", "BOARDINBAND", "BOARDBANDEDWIDTH", "BOARDBANDEDHEIGHT", "BOARDSTEPCLASS", "BOARDPOSWEIGHT", "BOARDPOSOF", "BOARDPOS", "BOARDCLASSIFY", "BOARDAREA", "BOARDKINDOF", "BOARDDOMINANTID", "BOARDEDGE", "BOARDCONTENT", "BOARDGEOM", "BOARDHARD", "BOARDPRE", "BOARDPOST", "BOARDRAGGED", "BOARDRANK", "BOARDPROJECTION", "BOARDSIGNATURE", "BOARDDECIDE", "MOTIONKINDS", "MOTIONCMDS", "MOTIONCLOCKS", "MOTIONEASINGS", "MOTIONDEFAULTS", "MOTIONNATIVE", "MOTIONCOMMANDSPEC", "MOTIONDAYMILLIS", "MOTIONKINDVALUES", "MOTIONEASERFUNCTIONS", "MOTIONPARSEFAIL", "PARSEMOTIONNUMBER", "MOTIONKIND", "MOTIONCOMMAND", "MOTIONROUTABLE", "MOTIONACCUMULABLE", "MOTIONMOD", "MOTIONCLAMP", "MOTIONNUMBER", "MOTIONFORMAT", "ANIMATIONEASE", "ANIMATIONLERP", "ANIMATIONPHASE", "MOTIONSTEP", "MOTIONFRAMEINDEX", "MOTIONCLOCKREAD", "ASTROUTE", "ASTCMD", "ASTSTATE", "ASTSTART", "ASTTIMELINE", "MOTIONDESUGAR", "MOTIONFAIL", "MOTIONPASS", "MOTIONISDIGIT", "MOTIONSCAN", "MOTIONREADHMSAT", "MOTIONREADHMS", "MOTIONREADOFFSET", "MOTIONREADISO", "MOTIONREADSTAMP", "MOTIONREADORIGIN", "MOTIONREADNUMERIC", "MOTIONREADCMD", "MOTIONREADROUTE", "MOTIONREADSTATE", "MOTIONREADSTART", "MOTIONABSOLUTETIMES", "MOTIONEXPANDROUTES", "MOTIONCHECKROUTES", "MOTIONCHECKTARGETS", "MOTIONFREEZEMOTION", "ASTNATIVEMOTION", "ANIMATIONCOMPILEMOTION"]}, 
+  {"src": "parser.js", "wave": 2, "after": ["core.js"], "provides": ["MAILBOXCONFIG", "MAILBOXCONFIGFIELDORDER", "MAILBOXCONFIGBLOCK", "mailboxconfigvalid", "mailboxconfigapply", "mailboxresolve", "bootloadermailboxconfig", "fnmaxsourcechars", "makecontract", "isvalidtheoryfunction", "isvalidwitness", "isvalidtheory", "isvalidtheoryblock", "failtheorycontract", "maketheoryfunction", "makewitness", "maketheory", "maketheoryblock", "addtheoryfunction", "addtheory", "runtheories", "setaccent", "emitinitializationroster", "hasown", "cloneobj", "has", "contains", "islineterminator", "isdigit", "isidentifierstart", "isidentifierpart", "reserved", "builtins", "isreserved", "isbuiltin", "punctuators", "startswithat", "matchpunctuator", "skiplinecomment", "skipblockcomment", "scanregexp", "scanstring", "scantemplate", "scannumber", "maketoken", "tokenize", "createstate", "peek", "assertparserstate", "nextis", "iteratestates", "advance", "clonefreevars", "addfreevar", "pushscope", "popscope", "declare", "isdeclared", "declareifidentifier", "pushcontext", "popcontext", "isarrowfunctionstart", "isasyncarrowstart", "parseprogram", "parsestatement", "parseblock", "parsevariabledeclaration", "parsebindingpattern", "parsefunctiondeclaration", "parsefunctionbody", "parseifstatement", "parseforstatement", "parsewhilestatement", "parsedostatement", "parsetrystatement", "parseswitchstatement", "parseclassdeclaration", "parseexpression", "parseassignmentexpression", "parseconditionalexpression", "parsebinaryexpression", "parseunaryexpression", "parsepostfixexpression", "parseprimaryandmemberandcall", "parsetemplatetoken", "parseobjectliteral", "parsearrayliteral", "parsearguments", "parsearrowfunctionfromtokens", "consumesemicolon", "expect", "expectpunctuator", "expectkeyword", "detectfreeidentifiers", "parsesource", "BLOCKINTERFACESBLOCK", "blockparams", "blockparamallowed", "makeblockinterface", "blockinterface", "getblockinterface", "getblockinterfaces", "objectblock", "bothblock", "validateblockparams", "creatednaserializerconstants", "containsidentifier", "stripcomments", "checkfnvalue", "validaterevivablefunctionblock", "containsstyleaccess", "MATCHESTYPES", "DESCRIBEOBSERVED", "mapoutputs", "assertdefinedinputs", "analyzecontainerusage", "analyzeinputusage", "analyzedepusage", "analyzefnblock", "createblockanalyzers", "compilefnblock", "makelib", "makeprogram", "makestage", "REFREGISTRYBLOCK", "registerref", "getref", "hasref", "makeblockref", "makestageref", "blockdeferror", "blockdefchain", "blockinterfacetyped", "definecheckblock", "makeblock", "makegenerator", "makepipelineelement", "pipeline", "shallowclone", "appendelement", "pipelinewith", "appendat", "nodeat", "nodeatat", "appendstage", "execappend", "insertchildbytoken", "appendblock", "appendpipelineelement", "appendlib", "appendprogram", "cloneobject", "stripquotes", "splitpathsegments", "containspathaccessorchars", "compilepathaccessor", "setblockcompilertools", "createpersistentelementwrapper", "COREBLOCKPARAMS", "makecompilerconstants", "resolveblockref", "compileblock", "exchange", "sendandawait", "wrapcompiledfn", "tagfn", "resolvenextelement", "processelement", "loadpipelinedependencies", "processpipelineelement", "resolvestageelement", "stageruntype", "MONITOREDREGISTRY", "registermonitoredvariable", "registereventstage", "processnestedstage", "buildrecoveryerrorstate", "dispatchcccrecovery", "runrecovery", "runstage", "runloop", "orchestratestage", "orchestratepipeline", "loadpipelineresources", "run", "compile", "buildproperties", "buildblockproperties", "RESOLVEDEPSLIST", "buildpayload", "buildresponse", "createerrorcontext", "unwrap", "wrapblockresult", "makecaptureerror", "submitwrapped", "compilehttpblock", "loaderexpressionsignature", "compileloaderblock", "buildtheoriesdebug_full", "DOMQUERYMSGTYPEFOR", "DOMQUERYACTORFOR", "WRITEROBJECTNAME", "createblockcompilers", "blockcompilerstate", "frontendbase", "blockcompilertools", "createblockcompilerconstants", "buildtheoriesdebug", "removenodefromast", "countnodes", "runregionfixpoint", "runnamefixpoint", "TRIGGERELEMENTEVENTS", "TRIGGERWINDOWEVENTS", "TRIGGEREVENTALIASES", "TRIGGERLISTCONTAINS", "TRIGGERFAIL", "TRIGGERELEMENTCOMPILER", "TRIGGERWINDOWCOMPILER", "TRIGGERLOCATIONCOMPILER", "TRIGGERVIEWPORTCOMPILER", "TRIGGERTIMECOMPILER", "TRIGGERVALUECOMPILER", "PATHLIKE", "OPTIONVALUE", "ANIMATIONERROR", "ANIMATIONCONDITION", "ANIMATIONMOTION", "LEGIBILITYMAXPASSES", "DOMAINRESOLVESUBJECT", "LEGIBILITYRESOLVESUBJECT", "LEGIBILITYAUDITBIND", "LEGIBILITYSEND", "LEGIBILITYCENSUSOF", "LEGIBILITYSTEP", "compilelegibilityauditblock", "LAYOUTMAXPASSES", "LAYOUTRESOLVESUBJECT", "LAYOUTRULEIDS", "DOMAINSEND", "LAYOUTSEND", "LAYOUTCENSUSOF", "LAYOUTBIND", "LAYOUTSTEP", "compilelayoutrectifyblock", "BLOCKPARAMORDER", "PARAMSTONAMED", "BLOCKPARAMS", "PARAMRESOLVE", "DOMIDOF", "PARAMSMODE", "GOALCOMMANDOF", "GOALPAYLOAD", "GOALPAYLOADSEND", "RUNGOALS", "STYLERAPPEARANCEPROPS", "stylernormalizeprop", "stylerisappearanceprop", "stylercheckstylemap", "stylercheckrule", "validatestylervocabulary", "analyzestylerblock", "APPLYBLOCKCOMPILER", "STYLERBLOCKCOMPILER", "LAYOUTBLOCKCOMPILER", "OPTIMIZERGOALTYPES", "OPTIMIZERSINGLETYPES", "optimizerblock", "STYLEOPTIMIZEGOALS", "LAYOUTOPTIMIZEGOALS", "OPTIMIZEBLOCKCOMPILER", "compileStyleOptimizeBlock", "compileLayoutOptimizeBlock", "compileOptimizeContrastBlock", "compileOptimizeHarmonyBlock", "compileOptimizeLayoutBlock", "WRITERAPPLYCOMPILER", "RESIZEDIMKEYS", "analyzeresizeblock", "compileresizeblock", "analyzehideblock", "compilehideblock", "analyzeshowblock", "compileshowblock", "compileorganizationauditblock", "POLICYKINDS", "POLICYMODES", "POLICYVERBS", "POLICYREJECT", "POLICYRAISED", "analyzepolicyblock", "compilepolicyblock", "ASCIIRESOLVESUBJECT", "ASCIISEND", "ASCIICENSUSOF", "ASCIIOBJECTS", "ASCIILAYERS", "ASCIILAID", "ASCIIBIND", "compileasciilayoutblock", "asciistoreload", "asciistreeroot", "relayoutplan", "relayoutchoice", "relayoutreconcile", "relayoutstream", "compilerelayoutblock", "asciistoreclear", "OPTIMIZERBLOCK", "relayoutmeasure", "relayoutentry", "relayoutframeof", "relayoutentryat", "relayouttranslate", "relayoutfit", "optimizertype", "getoptimizer", "optimizerlist", "optimizercheck", "optimizerapply", "optimizerforcommand", "OPTIMIZERARGS", "OPTIMIZERCOMMANDHANDLER", "OPTIMIZERHANDLERCACHE", "OPTIMIZERHANDLERFOR", "LAYOUTOPTIONSVIEWPORT", "LAYOUTOPTIONSMINGAP", "LAYOUTCORRECTIONRESULT", "LAYOUTCORRECTSNAPS"]}, 
+  {"src": "actors/mailactor.js", "wave": 3, "after": ["parser.js"], "provides": ["STORETYPE", "RESTORETYPE", "LISTTYPE", "DELETETYPE", "DBRESULTTYPE", "DBTAGCOUNTER", "GENERATEDBTAG", "SENDDBINSTRUCTION", "DBVERBOSITYCONSTANTS", "DBSTATE", "ROOTKEY", "MAXKEYS", "MAXENTRYBYTES", "GETSTORAGE", "ENSUREDBSLICE", "SERIALIZEFORPERSISTENCE", "PERSISTATTEMPT", "PERSIST", "PAIRSTORE", "PAIRCOUNTER", "PAIRIDENTITY", "STOREPAIR", "CONSOLIDATEGRAPH", "RESTOREGRAPH", "DBBEHAVIORSTORE", "DBBEHAVIORRESTORE", "DBBEHAVIORLIST", "DBBEHAVIORDELETE", "DBBEHAVIORDEFAULT", "DBBEHAVIORDISPATCH", "DBBEHAVIOR", "makedbverb", "DBSTORESEND", "DBRESTORESEND", "DBLISTSEND", "DBLISTPREFIXSEND", "DBDELETESEND", "DBSTORE", "DBRESTORE", "DBLIST", "DBLISTPREFIX", "DBDELETE", "STARTDBACTOR", "MAILVERBOSITYCONSTANTS", "MAILSTATE", "PINGTYPE", "RESPONSETYPE", "SENDTYPE", "ACKTYPE", "MAILACTORVOCABULARY", "MAILACTORENVELOPEKEYS", "ACTORTYPEBOUND", "ACTORFORTYPE", "MAILACTORINTERFACES", "MAILACTORRESOLVETYPE", "MAILACTORVALIDATE", "MAILACTORBUILD", "REGISTERACTORMESSAGE", "RESOLVEHANDLER", "EXTRACTPAYLOAD", "INVOKEHANDLER", "EXPECTATIONS", "BROADCASTTYPESREF", "GETBROADCASTTYPES", "REGISTERBROADCASTTYPE", "MAILBOXEXEMPTREF", "REGISTERMAILBOXEXEMPT", "CREATEEXPECTATION", "ARMEXPECTATIONRESOLVER", "RESOLVEEXPECTATION", "REJECTEXPECTATION", "BLOCKEXECUTEDTYPE", "BLOCKFAILEDTYPE", "WAITFORMAILBOX", "BROADCASTSUBSCRIPTIONS", "BROADCASTSUBCOUNTER", "SUBSCRIBEBROADCAST", "UNSUBSCRIBEBROADCAST", "PATTERNMATCHES", "DISPATCHBROADCAST", "GENERATETAG", "SENDINSTRUCTION", "SENDRESPONSE", "MAILUNOPENEDCOUNT", "MAILOPENEDCOUNT", "MAILCONSUMERBOOTED", "MAILCONSUMERSTEP", "MAILGCSTEP", "MAILREADSTEP", "MAILCONSUMEONE", "MAILDELIVER", "MAILCONSUMERINTERVALID", "MAILCONSUMERSCHEDULE"]}, 
+  {"src": "factory/ascii.js", "wave": 3, "after": ["parser.js"], "provides": ["ASCIIWALLFAMILIES", "ASCIIWALLS", "ASCIIDEFAULTS", "asciicharat", "asciigrid", "asciiiswall", "asciiisword", "asciihasalnum", "asciiallidword", "asciistriphash", "asciitokens", "asciikindsof", "asciikindof", "asciiwallisblocked", "asciiframe", "asciiregion", "asciipartition", "asciicontainsbox", "asciidepths", "asciiringof", "asciichainof", "asciirectof", "asciidiags", "asciiswallrow", "asciiframecheck", "asciifactsof", "asciionframewall", "asciihangowners", "asciiproposals", "asciitheory", "asciicommitreadings", "ASCIIREADINGS", "ASCIIINTERFACES", "asciitype", "asciivalidate", "asciivaluelist", "asciirules", "asciifail", "asciibounds", "asciinamematch", "asciiplan", "asciibyid", "asciiplace", "asciiorders", "asciisdigits", "asciimeasureat", "asciimeasures", "asciihealwalls", "asciimeasuresfor", "asciiapplymeasure", "asciiname", "ascikey", "asciidrawcells", "ASCIISTOREPREFIX", "asciistorekey", "asciistoresend", "asciistore", "asciicropreport", "asciiids", "RELDEFAULTS", "relrules", "relparentbox", "relisframebox", "relnode", "relboxindex", "relparent", "relordered", "relbands", "relgap", "relwidth", "relsamewidth", "relcontainerof", "relcentre", "relfraction", "relheight", "relbottom", "relsharesrows", "relsharescols", "relsiblings", "relneighbours", "relbandfacts", "relcontainers", "relrelate", "ASCIIWIREGLYPHS", "ASCIIWIREELEMENTS", "ASCIIWIRETRIGGERS", "ASCIIWIREMETHODS", "ASCIIWIREBLOCKS", "ASCIIWIRESTAMPATTRS", "ASCIIWIRETEXTKINDS", "ASCIIWIREORDERS", "ASCIIWIREAXES", "asciiwirelower", "asciiwiretrim", "asciiwirevalidname", "asciiwiretoken", "asciiwirewords", "asciiwiregroup", "asciiwireparseargs", "asciiwireretired", "asciiwiresplit", "asciiwirehulls", "asciiwirefit", "asciiwireisboardwall", "ASCIIWIREFLOATWORD", "asciiwirefloat", "asciiwireorigin", "asciiwirebind", "asciiwireenvelope", "asciiwireonly", "asciiwirerefobjname", "asciiwirematchref", "asciiwiretypecheck", "asciiwireroutefields", "asciiwiregenerate", "asciiwireplan", "compileasciigatherblock", "compilewireblock"]}, 
+  {"src": "actors/layoutrules.js", "wave": 4, "after": ["actors/mailactor.js"], "provides": ["LAYOUTRULESKINDS", "LAYOUTHARDRULES", "LAYOUTPLACEMENTFIELDS", "LAYOUTHARDINTERACTIVE", "LAYOUTRULESWEIGHTKEYS", "LAYOUTRULESLADDER", "LAYOUTRULESSHAPES", "LAYOUTRULESREADINGS", "LAYOUTRULESPEC", "LAYOUTBASETABLE", "layoutruleisnumber", "layoutrulecheckparam", "LAYOUTPLACEMENTFOR", "LAYOUTRULESvalidate", "LAYOUTRULESTATE", "LAYOUTRULESdefaults", "LAYOUTRULESelement", "LAYOUTRULESmerge", "LAYOUTRULESfor", "LAYOUTSIGNALSTATE", "LAYOUTSIGNALTARGET", "LAYOUTSIGNALRESOLVE", "LAYOUTSIGNALCLAIM", "LAYOUTSIGNALPOST", "LAYOUTSIGNALFORGET", "LAYOUTSIGNALVIEW", "LAYOUTSIGNALIDS", "LAYOUTSIGNALREPORT", "LAYOUTSIGNALRESET", "LAYOUTSIGNALTYPE", "LAYOUTSIGNALSTYPE", "LAYOUTFORGETTYPE", "LAYOUTSIGNALHANDLERPOST", "LAYOUTSIGNALHANDLERVIEW", "LAYOUTSIGNALHANDLERFORGET", "LAYOUTRULESasciiview", "LAYOUTSETRULESTYPE", "LAYOUTDROPRULESTYPE", "LAYOUTRULESQUERYTYPE", "LAYOUTrulesHANDLERSET", "LAYOUTrulesHANDLERDROP", "LAYOUTrulesHANDLERQUERY"]}, 
+  {"src": "actors/runtimeactors.js", "wave": 4, "after": ["actors/mailactor.js"], "provides": ["UPDATETYPE", "UPDATEFNTYPE", "OBSERVETYPE", "UNOBSERVETYPE", "GETWORLDMAPTYPE", "GETENVTYPE", "WORLDMAPSTATE", "EXECUTIONSTATE", "APISTATE", "DEBUGACTORSTATE", "PERSISTENTSLICES", "PERSISTDEBOUNCE", "PERSISTMAXDEFER", "PERSISTTIMER", "PERSISTMAXTIMER", "PERSISTPENDING", "ISSETTLEDTASK", "SELECTPERSISTENTSLICES", "SETINPATH", "APPLYVALUESET", "PERSISTENV", "DOPERSIST", "RECOVERENV", "WORLDMAPBEHAVIORUPDATE", "WORLDMAPBEHAVIORUPDATEFN", "WORLDMAPBEHAVIOROBSERVE", "WORLDMAPBEHAVIORUNOBSERVE", "WORLDMAPBEHAVIORGETENV", "WORLDMAPBEHAVIOR", "STARTWORLDMAPACTOR", "SENDWORLDMAPPATCH", "UPDATEWORLDMAPFN", "GETWORLDMAP", "createinitialworldmap", "updateworldmap", "select", "APITYPE", "FETCHTYPE", "APIRESULTTYPE", "FETCHRESULTTYPE", "APIDEBUGSITEREF", "REGISTERAPIDEBUGSITE", "EMITAPIDEBUG", "APIREQUESTCORE", "APIHANDLER_API", "APIHANDLER_FETCH", "APIBEHAVIOR", "makeenqueue", "ENQUEUEAPI", "ENQUEUEFETCH", "INITOVERLAYTYPE", "SHOWTYPE", "HIDETYPE", "LOGLINETYPE", "RECOVERTYPE", "GETLOGSTYPE", "DEBUGACTORSHOWTYPENAME", "DEBUGLOGSMAX", "DEBUGLOGSMIRROR", "DEBUGLOGDATAMAX", "DEBUGSLICEUPDATEDEBOUNCE", "DEBUGSLICEUPDATETIMER", "DEBUGSLICEUPDATEENV", "TRUNCATELOGDATA", "SCHEDULEDEBUGSLICEUPDATE", "GETCTX", "BTN", "ENSUREOVERLAY", "ENSUREDEBUGSLICE", "BUILDLOGVIEWERHTML", "POSITIONLOGVIEWER", "DEBUGBEHAVIORPING", "DEBUGBEHAVIORINITOVERLAY", "DEBUGBEHAVIORHIDE", "DEBUGBEHAVIORSHOW", "DEBUGBEHAVIORLOGLINE", "DEBUGBEHAVIORRECOVER", "DEBUGBEHAVIORGETLOGS", "DEBUGBEHAVIOR", "ENQUEUEDEBUGPING", "ENQUEUEDEBUGRECOVER", "PUBLISHDEBUGSLICE", "PIPELINELOADEDTYPE", "ENVUPDATEDTYPE", "GETSTATUSTYPE", "EXECUTEELEMENTTYPE", "AWAITTASKTYPE", "GETTASKSTYPE", "GETTASKSTATUSTYPE", "CANCELTASKTYPE", "STOPTASKTYPE", "CCCABORTTYPE", "CCCCONTINUETYPE", "CCCRETRYTYPE", "TASKSETTLEDTYPE", "REGISTERPIPELINETYPE", "TASKRESULTTYPE", "EXECUTIONACTORSUBMISSIONTYPES", "TASKHISTORYMAX", "SANITIZEFORSTATE", "ENSUREEXECUTIONSLICE", "NEXTTASKID", "ISSETTLED", "SWEEPSETTLEDTASKS", "REMOVETASKFROMHISTORY", "TRIMTASKORDER", "MAKETASK", "CANCELTASK", "STOPTASK", "ENSUREPIPELINE", "SENDEXECUTIONUPDATE", "EXECUTIONBEHAVIORPIPELINELOADED", "EXECUTIONBEHAVIORENVUPDATED", "EXECUTIONBEHAVIORGETSTATUS", "EXECUTIONBEHAVIOREXECUTEELEMENT", "EXECUTIONBEHAVIORAWAITTASK", "EXECUTIONBEHAVIORGETTASKS", "EXECUTIONBEHAVIORGETTASKSTATUS", "EXECUTIONBEHAVIORCANCELTASK", "EXECUTIONBEHAVIORSTOPTASK", "EXECUTIONBEHAVIORCCCCONTINUE", "EXECUTIONBEHAVIORCCCRETRY", "EXECUTIONBEHAVIORCCCABORT", "EXECUTIONBEHAVIORTASKSETTLED", "EXECUTIONBEHAVIORRECOVER", "EXECUTIONBEHAVIORREGISTERPIPELINE", "EXECUTIONBEHAVIORPING", "EXECUTIONBEHAVIOR", "SETTLETASK", "RUNELEMENTTASK", "ENQUEUEEXECUTIONPIPELINELOADED", "ENQUEUEEXECUTIONSUBMIT", "ENQUEUEEXECUTIONAWAITTASK", "ENQUEUEEXECUTIONGETTASKS", "ENQUEUEEXECUTIONGETTASKSTATUS", "ENQUEUEEXECUTIONCANCELTASK", "ENQUEUEEXECUTIONSTOPTASK", "ENQUEUEEXECUTIONGETSTATUS", "ENQUEUEEXECUTIONENVUPDATED", "ENQUEUEEXECUTIONCCCABORT", "ENQUEUEEXECUTIONCCCCONTINUE", "ENQUEUEEXECUTIONCCCRETRY", "ENQUEUEEXECUTIONREGISTERPIPELINE", "ENQUEUEEXECUTIONRECOVER", "ENQUEUEEXECUTIONPING", "STARTEXECUTIONACTOR"]}, 
+  {"src": "actors/renderactors.js", "wave": 4, "after": ["actors/mailactor.js"], "provides": ["domquerycmd", "DOMQUERYCOMMANDS", "DOMQUERYTABLEFROMCOMMANDS", "DOMQUERYMESSAGEFIELDS", "DOMQUERYBLOCKPROPERTIES", "DOMWALKELEMENTS", "DOMDESCENDANTS", "WITHELEMENT", "WITHELEMENTRETRY", "WAITFORDOMREADY", "REINJECTSCRIPTTAGS", "SUDETECTVIEWPORTWIDTH", "SUDETECTFONTSIZE", "SUDETECTVIEWPORTHEIGHT", "EVENTLISTENERREGISTEREDTYPE", "EVENTMONITORBLOCK", "EVENTMONITORMAX", "EVENTMONITOR", "EVENTMONITORRECORD", "ENSUREEVENTSLICE", "DOMEVENTVOCABULARY", "DOMEVENTALLOWED", "LCISINTENTIONALCLIP", "SCHEDULEGCCYCLE", "TRIGGERKINDOBSERVERS", "TRIGGERKEY", "TRIGGERMAPOF", "EVENTWORLDSNAPSHOT", "OBSERVEWORLDMAPONCE", "PIPELINEENVOF", "TRIGGERFIRE", "TRIGGERMATCHING", "ENSUREWINDOWTRIGGEROBSERVER", "TRIGGERWINDOWDISPATCH", "ENSUREWINDOWKINDS", "ENSUREEVENTOBSERVER", "REGISTEREVENTLISTENERTYPE", "UNREGISTERTRIGGERTYPE", "EVENTHANDLER_REGISTEREVENTLISTENER", "EVENTHANDLER_UNREGISTERTRIGGER", "WATCHVARIABLETYPE", "VARIABLEWATCHES", "WXWATCHKEY", "WXFIREWATCHERS", "WXSWEEP", "EVENTHANDLER_WATCHVARIABLE", "EVENTBEHAVIOR", "STYLETABLEBLOCK", "STYLETABLE", "STYLETABLEGET", "styledcontextofl", "STYLETABLERECORD", "STYLETABLECLEAR", "ENSURESTYLESLICE", "STYLEBEHAVIOR", "APPLYSTYLETYPE", "STYLESNAPSHOTOF", "STYLEHANDLER_APPLYSTYLE", "STYLERULEAXISOPS", "STYLERULETRANSFORMKINDS", "stylerulechecktransforms", "STYLERULESVALIDATE", "STYLERULESTATE", "STYLESETRULESTYPE", "STYLEDROPRULESTYPE", "STYLERULESQUERYTYPE", "STYLEHANDLER_SETRULES", "STYLEHANDLER_DROPRULES", "STYLEHANDLER_QUERYRULES", "STYLERULESREAPPLYTARGET", "STYLERULESREAPPLY", "LAYOUTTABLEBLOCK", "LAYOUTTABLE", "LAYOUTTABLEGET", "layoutcontextofl", "LAYOUTTABLERECORD", "LAYOUTTABLECLEAR", "ENSURELAYOUTSLICE", "LAYOUTBEHAVIOR", "APPLYLAYOUTTYPE", "LAYOUTSNAPSHOTOF", "LAYOUTRULEMATCH", "LAYOUTHANDLER_APPLYLAYOUT", "SUGETANCESTORS", "SUGETSIBLINGS", "SUGETDEPTH", "SUGETALLDESCENDANTS", "SUAPPLYSTEP", "isaxis", "axisstep", "select", "makeaxiselement", "applytransform", "applyaxes", "sukindof", "suismatch", "sucategoryerror", "sustructural", "sudescenapply", "axisfromrule", "SUBUILDLAYOUTPROPERTYMAP", "sasplitwhitespace", "SUGETPROPSFROMMAP", "SUCOMPUTEINTRINSICSIZE", "SUESTIMATERECURSIVEBOUNDS", "SUGETEFFECTIVEBACKGROUND", "SUGETRGBHEX", "SUHARMONYSCORE", "SRSAMARKERPREFIX", "hasstepfields", "buildstep", "buildplan", "matchentry", "applystyle", "applyentry", "applyplan", "walkchildren", "walknode", "cleanup", "SUREWRITESTYLEATTRS", "SUCONSOLIDATESTYLES", "SUOPTIMIZECONTRAST", "SUOPTIMIZEHARMONY", "SUOPTIMIZETEXTVISIBILITY", "SUOPTIMIZEBUTTONVISIBILITY", "SUVERIFYCONTRAST", "SUVERIFYTEXTVISIBILITY", "SUVERIFYBUTTONVISIBILITY", "SUVERIFYHARMONY", "SUCHECKFOCUSVISIBILITY", "LCCORRECTIONMAXITER", "convergeloop", "LCGETCANDIDATEELEMENTS", "LCZINDEXOF", "LCLAYERSAME", "LCGEOBOX", "LCGAPPIX", "LCCHECKSPACINGDOC", "LCCORRECTSPACINGDOC", "LCCHECKOVERLAPDOC", "LCCORRECTOVERLAPDOC", "LCCHECKSCROLLABILITYDOC", "LCCORRECTSCROLLABILITYDOC", "LCCHECKCONTROLLEDOVERLAYDOC", "LCCORRECTCONTROLLEDOVERLAYDOC", "LCCHECKOVERFLOWDOC", "LCCORRECTOVERFLOWDOC"]}, 
+  {"src": "actors/layoutengine.js", "wave": 4, "after": ["parser.js"], "provides": ["CHECKOVERFLOWTYPE", "CORRECTOVERFLOWTYPE", "CHECKSPACINGTYPE", "CORRECTSPACINGTYPE", "CHECKOVERLAPTYPE", "CORRECTOVERLAPTYPE", "CHECKSCROLLABILITYTYPE", "CORRECTSCROLLABILITYTYPE", "CHECKCONTROLLEDOVERLAYTYPE", "CORRECTCONTROLLEDOVERLAYTYPE", "REWRITESTYLEATTRSTYPE", "CONSOLIDATESTYLESTYPE", "BOARDLAYOUTTYPE", "RENDERHANDLER_CHECKOVERFLOW", "RENDERHANDLER_CORRECTOVERFLOW", "RENDERHANDLER_CHECKSPACING", "RENDERHANDLER_CORRECTSPACING", "RENDERHANDLER_CHECKOVERLAP", "RENDERHANDLER_CORRECTOVERLAP", "RENDERHANDLER_CHECKSCROLLABILITY", "RENDERHANDLER_CORRECTSCROLLABILITY", "RENDERHANDLER_CHECKCONTROLLEDOVERLAY", "RENDERHANDLER_CORRECTCONTROLLEDOVERLAY", "RENDERHANDLER_REWRITESTYLEATTRS", "RENDERHANDLER_CONSOLIDATESTYLES", "layoutmaxwidthpx", "layoutboardrect", "layoutdeclaredrect", "BOARDLAYOUTNUM", "BOARDLAYOUTPOSITIONOF", "BOARDLAYOUTCARDSOF", "BOARDLAYOUTGRID", "RENDERHANDLER_BOARDLAYOUTARRANGE", "RENDERHANDLER_BOARDLAYOUTARRACED", "RENDERHANDLER_BOARDLAYOUT", "REGISTERLAYOUTCHECK", "LAYOUTRECTIFYTYPE", "LAYOUTRULEDEFAULTS", "LAYOUTRELATIONS", "LAYOUTRECTKEYS", "layoutrectfail", "layoutisnumber", "layoutclamp", "layoutpick", "layoutderivedcheck", "layoutrectread", "layoutrectwrite", "layoutobligation", "layoutrules", "layoutintersects", "layoutrelationholds", "layoutviolationsof", "layoutmoves", "layoutbestmove", "layoutpassonce", "layoutrectsame", "LAYOUTRECORDSOFCENSUS", "LAYOUTRESOLVEIDS", "LAYOUTRESOLVERULES", "RENDERHANDLER_LAYOUTRECTIFY", "LEGIBILITYAUDITTYPE", "LEGIBILITYNUMBER", "LEGIBILITYPX", "LEGIBILITYELEMENTS", "LEGIBILITYHASTEXT", "LEGIBILITYSTYLEOF", "LEGIBILITYPATH", "LEGIBILITYAT", "LEGIBILITYELEMENTID", "LEGIBILITYTOKENHAS", "LEGIBILITYFONTSIZE", "LEGIBILITYFONTWEIGHT", "LEGIBILITYISLARGE", "LEGIBILITYBACKGROUND", "LEGIBILITYHEX", "LEGIBILITYRATIO", "LEGIBILITYEXEMPT", "LEGIBILITYFINDING", "LEGIBILITYBINDREPORT", "SUCHECKTEXTCONTRAST", "SUCHECKNONTEXTCONTRAST", "LCPARAGRAPHGAP", "SUCHECKTEXTSPACING", "LEGIBILITYEFFECTIVESIZE", "LEGIBILITYINLINE", "SUCHECKTARGETSIZE", "SUCHECKFOCUS", "SUCHECKSTRUCTURE", "LEGIBILITYACCESSIBLENAME", "SUCHECKSEMANTICS", "LEGIBILITYTEXTOF", "SUCHECKCONTENT", "LEGIBILITYCHECKDISPATCH", "SULEGIBILITYCHECK", "LEGIBILITYSOLVEFOREGROUND", "LEGIBILITYAPPLY", "SULEGIBILITYCORRECT", "LEGIBILITYDERIVEKIND", "LEGIBILITYPATHEQUAL", "SULEGIBILITYSEMANTICS", "LEGIBILITYFAMILYVERDICTS", "RENDERHANDLER_LEGIBILITYAUDIT", "LEGIBILITYOBJECTROOT", "LEGIBILITYOBJECTEXPORT"]}, 
+  {"src": "actors/renderactor.js", "wave": 4, "after": ["actors/mailactor.js"], "provides": ["LAYOUTSTATE", "RELAYOUTRECORDENTRIES", "RELAYOUTRECORDPUSH", "RELAYOUTRECORDCLEAR", "RELAYOUTSIBLINGS", "RELAYOUTCROSS", "RELAYOUTAPPLY", "RELAYOUTTRIGGERTYPES", "RELAYOUTNOW", "RELAYOUTROOT", "RELAYOUTTAGID", "RELAYOUTKIDS", "RELAYOUTNUM", "RELAYOUTINLINE", "RELAYOUTSNAPSHOT", "RELAYOUTRESTORE", "RELAYOUTRECORDED", "RELAYOUTRECORDWRITE", "RELAYOUTVIEWPORT", "RELAYOUTCONTEXT", "RELAYOUTCENSUS", "RELAYOUTPARENTBOX", "RELAYOUTINTRINSIC", "RELAYOUTFIXED", "RELAYOUTWRAPPER", "RELAYOUTSOLE", "RELAYOUTCONTROL", "RELAYOUTMEASURE", "RELAYOUTLADDER", "RELAYOUTAPPLYROW", "RELAYOUTVIOLATIONCOUNT", "RELAYOUTPROPOSALS", "RELAYOUTAPPLYFIT", "FITAXES", "FITMODES", "FITREGISTER", "FITUNREGISTER", "FITCONTENT", "FITAUTOFIT", "FITSIBLINGS", "FITREFIT", "RELAYOUTCARDREFLOW", "RELAYOUTFITPASS", "FITMONITORTYPE", "RENDERHANDLER_FITMONITOR", "LAYOUTFITTYPE", "RENDERHANDLER_LAYOUTFIT", "FITLISTTYPE", "RENDERHANDLER_FITLIST", "RELAYOUTEMPTYREPORT", "RELAYOUTCONTEXTFROMPIN", "RELAYOUTRUN", "RELAYOUTPASS", "RELAYOUTSCHEDULE", "RENDERRELAYOUTAFTER", "RENDERRELAYOUTWATCH", "RELAYOUTTYPE", "RENDERHANDLER_RELAYOUT", "DOMRESULTTYPE", "SCRIPTLOADEDTYPE", "RENDERBEHAVIOR", "CREATEENQUEUER", "ENQUEUERENDER", "ENQUEUECLEAR", "ENQUEUEHTML", "ENQUEUEREMOVE", "ENQUEUESTYLES", "ENQUEUESETATTR", "ENQUEUETOGGLECLASS", "ENQUEUECREATEELEMENT", "ENQUEUECREATEDIV", "ENQUEUECREATEFROMHTML", "ENQUEUEGETHTML", "ENQUEUEGETVALUE", "ENQUEUEGETSTYLE", "ENQUEUEGETPOSITION", "ENQUEUEGETLAYOUT", "ENQUEUESETHTML", "ENQUEUESETPOSITION", "ENQUEUESETSTYLE", "ENQUEUESETVALUE", "ENQUEUEPROPERTY", "ENQUEUESETLAYOUT", "ENQUEUEGETVIEWPORT", "ENQUEUEGETSCREEN", "ENQUEUEMATCHMEDIA", "STARTRENDERACTOR", "EXPECTELEMENT"]}, 
+  {"src": "actors/composition.js", "wave": 4, "after": ["parser.js"], "provides": ["COMPSHAPES", "COMPCONTAINERS", "COMPINSERTABLE", "COMPGROUNDTYPES", "MODALSTATES", "COMPISTYPEABLE", "COMPMOTION", "COMPCOND", "COMPGATE", "COMPSIGNAL", "COMPNAMESVALUE", "COMPMOTIONTARGETS", "COMPCHECKTARGETS", "COMPGEOATTRS", "COMPREPORT", "COMPREQUIREDOUTPUTS", "COMPOSITIONERROR", "COMPPROPS", "COMPOSITIONOPTION", "COMPISDYNAMIC", "COMPSTATIC", "COMPNAME", "COMPID", "COMPREQUIREDTEXT", "COMPSPEC", "COMTESCAPE", "COMPATTRSTRING", "COMPSIZEATTR", "COMPCONTAINERATTRS", "COMPCONTAINERMARKUP", "MODALPARTS", "MODALWIRED", "MODALWIRE", "CARDWIRED", "CARDFITBUTTON", "CARDWIRE", "COMPMARKUP", "COMPELEMENTCOMPILER", "COMPILERMAKETEXT", "COMPILERMAKETITLE", "COMPILERMAKEBUTTON", "COMPILERMAKELABEL", "COMPILERMAKEINPUT", "COMPILERMAKESELECT", "COMPFITMODES", "COMPFITVALUE", "COMPCARDDIMS", "COMPCARDFITCHECK", "COMPILERMAKECARD", "COMPILERMAKEANIMATION", "ELEMENTBUILDTYPE", "ELEMENTINSERTTYPE", "COMPNODEFROM", "COMPRETRY", "RENDERHANDLER_ELEMENTBUILD", "COMPRETURN", "GRAPHICANNOUNCE", "COMPCONTEXT", "COMPOFFSET", "COMPRESPCT", "COMPPLACEONINSERT", "RENDERHANDLER_ELEMENTINSERT", "COMPBODYID", "COMPSHOWN", "COMPHIDE", "COMPILERBOARD", "COMPILERMODAL", "COMPISINSERTABLE", "COMPISANIMATION", "COMPMOTIONISCOHERENT", "COMPENTRYBROKEN", "COMPILERINSERTELEMENT"]}, 
+  {"src": "actors/renderactorhandlers.js", "wave": 5, "after": ["actors/runtimeactors.js"], "provides": ["GETHTMLTYPE", "GETVALUETYPE", "GETSTYLETYPE", "GETPOSITIONTYPE", "GETLAYOUTTYPE", "GETVIEWPORTTYPE", "GETSCREENTYPE", "MATCHMEDIATYPE", "GETBODYHTMLTYPE", "GETELEMENTSTYPE", "GETELEMENTTYPE", "RENDERHANDLER_GETHTML", "RENDERHANDLER_GETVALUE", "RENDERHANDLER_GETSTYLE", "RENDERHANDLER_GETPOSITION", "RENDERHANDLER_GETLAYOUT", "RENDERHANDLER_GETVIEWPORT", "RENDERHANDLER_GETSCREEN", "RENDERHANDLER_MATCHMEDIA", "RENDERHANDLER_GETBODYHTML", "RENDERHANDLER_GETELEMENTS", "BOARDRECORDS", "BOARDOFOBJECT", "BOARDOFTYPE", "RENDERHANDLER_BOARDOF", "RENDERHANDLER_GETELEMENT", "ELEMENTCENSUSTYPE", "SUCENSUSRECORD", "SUCENSUSOFFSETPARENT", "SUCENSUSANCESTORS", "SUCENSUSSIBLINGS", "SUCENSUSCHILDREN", "SUCENSUSRESOLVE", "RENDERHANDLER_ELEMENTCENSUS", "DRAWTYPE", "DRAWNUMBER", "DRAWENSURE", "DRAWWRITE", "DRAWWALK", "RENDERHANDLER_DRAW", "RENDERTYPE", "CLEARTYPE", "HTMLTYPE", "REMOVETYPE", "SETSTYLESTYPE", "SETATTRTYPE", "TOGGLECLASSTYPE", "SETHTMLTYPE", "SETPOSITIONTYPE", "SETSTYLETYPE", "SETVALUETYPE", "SETLAYOUTTYPE", "LAYOUTRESIZETYPE", "LAYOUTHIDETYPE", "LAYOUTSHOWTYPE", "ORGANIZATIONAUDITTYPE", "RESTOREBODYHTMLTYPE", "RENDERHANDLER_RENDER", "RENDERHANDLER_CLEAR", "RENDERHANDLER_REMOVE", "DESCRIBEDOMELEMENT", "BUILDWRITERDOMCONTEXT", "HYGIENEREMOVALS", "HYGIENEURLKEYS", "HYGIENEISJSURL", "HYGIENESTRIP", "HYGIENEWALK", "WRITEHYGIENE", "WRITEPROOF", "WRITERENDERSOURCE", "RENDERHANDLER_HTML", "WRITERDETACHTYPE", "RENDERHANDLER_WRITERDETACH", "applystylemap", "RENDERHANDLER_SETSTYLES", "RENDERHANDLER_SETATTR", "RENDERHANDLER_TOGGLECLASS", "RENDERHANDLER_SETHTML", "RENDERHANDLER_SETPOSITION", "RENDERHANDLER_SETSTYLE", "RENDERHANDLER_SETVALUE", "RENDERHANDLER_SETLAYOUT", "layoutdimvalue", "OVERLAPALLOWED", "LAYOUTHANDLER_RESIZE", "LAYOUTHANDLER_HIDE", "LAYOUTHANDLER_SHOW", "RENDERHANDLER_RESTOREBODYHTML", "auditelementrect", "RENDERHANDLER_ORGANIZATIONAUDIT", "PALETTEGENERATETYPE", "SETACCENTTYPE", "OPTIMIZECONTRASTTYPE", "OPTIMIZEHARMONYTYPE", "OPTIMIZETEXTVISIBILITYTYPE", "OPTIMIZEBUTTONVISIBILITYTYPE", "VERIFYCONTRASTTYPE", "VERIFYTEXTVISIBILITYTYPE", "VERIFYBUTTONVISIBILITYTYPE", "VERIFYHARMONYTYPE", "CHECKFOCUSVISIBILITYTYPE", "RENDERHANDLER_PALETTEGENERATE", "RENDERHANDLER_SETACCENT", "RENDERHANDLER_OPTIMIZECONTRAST", "RENDERHANDLER_OPTIMIZEHARMONY", "RENDERHANDLER_OPTIMIZETEXTVISIBILITY", "RENDERHANDLER_OPTIMIZEBUTTONVISIBILITY", "RENDERHANDLER_VERIFYCONTRAST", "RENDERHANDLER_VERIFYTEXTVISIBILITY", "RENDERHANDLER_VERIFYBUTTONVISIBILITY", "RENDERHANDLER_VERIFYHARMONY", "RENDERHANDLER_CHECKFOCUSVISIBILITY", "requireelement", "getstylizercore", "CRYPTOTYPE", "PERSISTENCETYPE", "CREATEELEMENTTYPE", "CREATEDIVTYPE", "CREATEFROMHTMLTYPE", "PROPERTYTYPE", "GEOLOCATIONTYPE", "LOADSCRIPTTYPE", "LOADINGINDICATORTYPE", "RENDERHANDLER_PING", "RENDERHANDLER_CRYPTO", "RENDERHANDLER_PERSISTENCE", "RENDERHANDLER_CREATEELEMENT", "RENDERHANDLER_CREATEDIV", "RENDERHANDLER_CREATEFROMHTML", "RENDERHANDLER_PROPERTY", "RENDERHANDLER_GEOLOCATION", "RENDERHANDLER_LOADSCRIPT", "RENDERHANDLER_RECOVER", "RENDERHANDLER_LOADINGINDICATOR", "FAILEDELEMENT", "ANIMATIONNODE", "ANIMATIONMOTIONIDS", "ANIMATIONASSIGNIDS", "ANIMATIONCMDVALUE", "ANIMATIONSTEPS", "ANIMATIONPOSEWRITE", "ANIMATIONFRAMESWRITE", "ANIMATIONFRAME", "GRAPHICRUNS", "GRAPHICNODE", "GRAPHICNUMBER", "GRAPHICRUNBUILD", "GRAPHICRESPONSE", "GRAPHICRETIRE", "GRAPHICFINISH", "GRAPHICNATIVE", "GRAPHICPOSE", "GRAPHICLOOP", "GRAPICHOLD", "GRAPHICDISPATCH", "RENDERHANDLER_GRAPHICANIMATE", "GRAPHICDETACHTYPE", "GRAPHICANIMATETYPE", "RENDERHANDLER_GRAPHICDETACH", "GRAPHICSTART", "GRAPHICUPDATE"]}, 
+  {"src": "actors/drawing.js", "wave": 5, "after": ["actors/runtimeactors.js"], "provides": ["CARDSSTATE", "CARDBUILDTYPE", "CARDASKTYPE", "CARDLISTTYPE", "CARDRELEASETYPE", "CARDACTORBUILD", "CARDACTORASK", "CARDACTORLIST", "CARDACTORRELEASE", "CARDDIMENSIONTYPE", "CARDACTORDIMENSION", "CARDBEHAVIOR", "STARTCARDACTOR", "DRAWOBJECTS", "LOADTYPE", "SAVETYPE", "SETENVTYPE", "GETLATESTENVTYPE", "GETRENDERHTMLTYPE", "SETRENDERHTMLTYPE", "GETEXECUTIONSTACKTYPE", "SETEXECUTIONSTACKTYPE", "GETROUTETYPE", "SETROUTETYPE", "GETACTIVEPIPELINESTYPE", "UNREGISTERPIPELINETYPE", "SETPROGRAMTYPE", "GETPROGRAMTYPE", "MARKBOOTTYPE", "EVENTTRIGGEREDTYPE", "ACTIVATEACTORSTYPE", "ENSUREHYPERVISORSLICE", "REGISTERHYPERVISORPIPELINE", "HYPERVISORBEHAVIORLOAD", "HYPERVISORBEHAVIORSAVE", "HYPERVISORBEHAVIORGETENV", "HYPERVISORBEHAVIORSETENV", "HYPERVISORBEHAVIORGETLATESTENV", "HYPERVISORBEHAVIORGETRENDERHTML", "HYPERVISORBEHAVIORSETRENDERHTML", "HYPERVISORBEHAVIORGETEXECUTIONSTACK", "HYPERVISORBEHAVIORSETEXECUTIONSTACK", "HYPERVISORBEHAVIORGETROUTE", "HYPERVISORBEHAVIORSETROUTE", "HYPERVISORBEHAVIORGETACTIVEPIPELINES", "HYPERVISORBEHAVIORREGISTERPIPELINE", "HYPERVISORBEHAVIORUNREGISTERPIPELINE", "HYPERVISORBEHAVIORSETPROGRAM", "HYPERVISORBEHAVIORGETPROGRAM", "HYPERVISORBEHAVIORMARKBOOT", "HYPERVISORBEHAVIOREVENTTRIGGERED", "HYPERVISORBEHAVIORPING", "HYPERVISORBEHAVIORRECOVER", "HYPERVISORBEHAVIORACTIVATEACTORS", "HYPERVISORBEHAVIOR", "ENQUEUEHYPERVISOR", "ENQUEUEHYPERVISORLOAD", "ENQUEUEHYPERVISORSAVE", "ENQUEUEHYPERVISORGETENV", "ENQUEUEHYPERVISORSETENV", "ENQUEUEHYPERVISORGETLATESTENV", "ENQUEUEHYPERVISORGETRENDERHTML", "ENQUEUEHYPERVISORSETRENDERHTML", "ENQUEUEHYPERVISORGETEXECUTIONSTACK", "ENQUEUEHYPERVISORSETEXECUTIONSTACK", "ENQUEUEHYPERVISORGETROUTE", "ENQUEUEHYPERVISORSETROUTE", "ENQUEUEHYPERVISORGETACTIVEPIPELINES", "ENQUEUEHYPERVISORREGISTERPIPELINE", "ENQUEUEHYPERVISORUNREGISTERPIPELINE", "ENQUEUEHYPERVISORSETPROGRAM", "ENQUEUEHYPERVISORGETPROGRAM", "ENQUEUEHYPERVISORMARKBOOT", "ENQUEUEHYPERVISORPING", "ENQUEUEHYPERVISORACTIVATEACTORS", "STARTHYPERVISORACTOR", "PUBLISHHYPERSLICE"]}];
 
-    ],
-    provides: [
-      'BOARDREVISION',
-      'BOARDSPACINGDEFAULT',
-      'BOARDORDER',
-      'BOARDCOLUMNS',
-      'BOARDBASES',
-      'BOARDLABELS',
-      'BOARDALIASES',
-      'BOARDCANONICAL',
-      'BOARDRANKSORT',
-      'BOARDRANKS',
-      'BOARDBOUNDARYWIDTH',
-      'BOARDBOUNDARYHEIGHT',
-      'BOARDSPACING',
-      'BOARDINBAND',
-      'BOARDBANDEDWIDTH',
-      'BOARDBANDEDHEIGHT',
-      'BOARDSTEPCLASS',
-      'BOARDCLASSIFY',
-      'BOARDAREA',
-      'BOARDKINDOF',
-      'BOARDDOMINANTID',
-      'BOARDEDGE',
-      'BOARDCONTENT',
-      'BOARDGEOM',
-      'BOARDHARD',
-      'BOARDPRE',
-      'BOARDPOST',
-      'BOARDRAGGED',
-      'BOARDRANK',
-      'BOARDPROJECTION',
-      'BOARDSIGNATURE',
-      'BOARDDECIDE',
-      'MOTIONKINDS',
-      'MOTIONCMDS',
-      'MOTIONCLOCKS',
-      'MOTIONEASINGS',
-      'MOTIONDEFAULTS',
-      'MOTIONNATIVE',
-      'MOTIONCOMMANDSPEC',
-      'MOTIONDAYMILLIS',
-      'MOTIONKIND',
-      'MOTIONCOMMAND',
-      'MOTIONROUTABLE',
-      'MOTIONACCUMULABLE',
-      'MOTIONMOD',
-      'MOTIONCLAMP',
-      'MOTIONNUMBER',
-      'MOTIONFORMAT',
-      'ANIMATIONEASE',
-      'ANIMATIONLERP',
-      'ANIMATIONPHASE',
-      'MOTIONSTEP',
-      'MOTIONFRAMEINDEX',
-      'MOTIONCLOCKREAD',
-      'ASTROUTE',
-      'ASTCMD',
-      'ASTSTATE',
-      'ASTSTART',
-      'ASTTIMELINE',
-      'MOTIONDESUGAR',
-      'MOTIONFAIL',
-      'MOTIONPASS',
-      'MOTIONISDIGIT',
-      'MOTIONSCAN',
-      'MOTIONREADHMSAT',
-      'MOTIONREADHMS',
-      'MOTIONREADOFFSET',
-      'MOTIONREADISO',
-      'MOTIONREADSTAMP',
-      'MOTIONREADORIGIN',
-      'MOTIONREADNUMERIC',
-      'MOTIONREADCMD',
-      'MOTIONREADROUTE',
-      'MOTIONREADSTATE',
-      'MOTIONREADSTART',
-      'MOTIONABSOLUTETIMES',
-      'MOTIONEXPANDROUTES',
-      'MOTIONCHECKROUTES',
-      'MOTIONCHECKTARGETS',
-      'MOTIONFREEZEMOTION',
-      'ASTNATIVEMOTION',
-      'ANIMATIONCOMPILEMOTION'
-    ] },
-  { src: 'factory/ascii.js',
-    requires: [
-      'lpproblem', 'lpvariable', 'lprule', 'lpgoal', 'lpsolve',
-      'sendandawait', 'mailboxresolve',
-      'objectblock', 'getref', 'makeblock', 'makeblockref', 'makestage',
-      'appendblock', 'registerref', 'compilepathaccessor'
-    ],
-    provides: [
-      'ASCIIWALLFAMILIES',
-      'ASCIIWALLS',
-      'ASCIIDEFAULTS',
-      'asciicharat',
-      'asciigrid',
-      'asciiiswall',
-      'asciiisword',
-      'asciihasalnum',
-      'asciiallidword',
-      'asciistriphash',
-      'asciitokens',
-      'asciikindsof',
-      'asciikindof',
-      'asciiwallisblocked',
-      'asciiframe',
-      'asciiregion',
-      'asciipartition',
-      'asciicontainsbox',
-      'asciidepths',
-      'asciiringof',
-      'asciichainof',
-      'asciirectof',
-      'asciirules',
-      'asciifail',
-      'asciibounds',
-      'asciinamematch',
-      'asciiplan',
-      'asciibyid',
-      'asciiplace',
-      'asciicropreport',
-      'asciiname',
-      'ascikey',
-      'asciidrawcells',
-      'ASCIISTOREPREFIX',
-      'asciistorekey',
-      'asciistoresend',
-      'asciistore',
-      'asciiorders',
-      'asciisdigits',
-      'asciimeasureat',
-      'asciimeasures',
-      'asciifactsof',
-      'asciionframewall',
-      'asciiproposals',
-      'asciitheory',
-      'asciicommitreadings',
-      'asciimeasuresfor',
-      'asciiswallrow',
-      'asciiframecheck',
-      'asciidiags',
-      'asciiapplymeasure',
-      'asciihangowners',
-      'ASCIIREADINGS',
-      'ASCIIINTERFACES',
-      'asciitype',
-      'asciivalidate',
-      'asciivaluelist',
-      'asciihealwalls',
-      'ASCIIWIREGLYPHS',
-      'ASCIIWIREELEMENTS',
-      'ASCIIWIRETRIGGERS',
-      'ASCIIWIREMETHODS',
-      'ASCIIWIREBLOCKS',
-      'ASCIIWIRESTAMPATTRS',
-      'ASCIIWIRETEXTKINDS',
-      'asciiwirelower',
-      'asciiwiretrim',
-      'asciiwirevalidname',
-      'asciiwiretoken',
-      'asciiwirewords',
-      'asciiwiregroup',
-      'asciiwireparseargs',
-      'asciiwireretired',
-      'asciiwiresplit',
-      'asciiwirehulls',
-      'asciiwireisboardwall',
-      'asciiwirebind',
-      'asciiwireenvelope',
-      'asciiwireonly',
-      'asciiwirerefobjname',
-      'asciiwirematchref',
-      'asciiwiretypecheck',
-      'asciiwireroutefields',
-      'asciiwiregenerate',
-      'asciiwireplan',
-      'compileasciigatherblock',
-      'compilewireblock',
-      'relisframebox',
-      'relparentbox',
-      'asciiids',
-      'RELDEFAULTS',
-      'relrules',
-      'relnode',
-      'relboxindex',
-      'relparent',
-      'relordered',
-      'relbands',
-      'relgap',
-      'relwidth',
-      'relheight',
-      'relbottom',
-      'relsharesrows',
-      'relsharescols',
-      'relsiblings',
-      'relsamewidth',
-      'relcontainerof',
-      'relcentre',
-      'relfraction',
-      'relneighbours',
-      'relbandfacts',
-      'relcontainers',
-      'relrelate'
-    ] },
-  { src: 'actors/drawing.js',
-    requires: [
-      'messagetype',
-      'stringtype',
-      'numbertype',
-      'objecttype',
-      'arraytype',
-      'booleantype',
-      'anytype',
-      'optionaltype',
-      'REGISTERMESSAGETYPE',
-      'REGISTERACTORMESSAGE',
-      'DRAWWALK',
-      'ENSUREENVSLICE', 'logwarn', 'REGISTERDISPATCH', 'verbositylevel', 'SETWORLDMAPVERBOSITY',
-      'GETACTORSTATE', 'DISPATCHTOACTOR', 'orchestratestage',
-      'DBRESTORE', 'SENDINSTRUCTION', 'GENERATETAG', 'PINGTYPE', 'INVOKEHANDLER',
-      'SENDWORLDMAPPATCH', 'GETENVTYPE', 'REGISTERPIPELINETYPE', 'RECOVERTYPE'
-    ],
-    provides: [
-      'DRAWOBJECTS',
-      'CARDSSTATE',
-      'CARDBUILDTYPE',
-      'CARDASKTYPE',
-      'CARDLISTTYPE',
-      'CARDRELEASETYPE',
-      'CARDDIMENSIONTYPE',
-      'CARDBEHAVIOR',
-      'STARTCARDACTOR',
-      'HYPERVISORBEHAVIOR',
-      'ENQUEUEHYPERVISORLOAD',
-      'ENQUEUEHYPERVISORSAVE',
-      'ENQUEUEHYPERVISORGETENV',
-      'ENQUEUEHYPERVISORSETENV',
-      'ENQUEUEHYPERVISORGETLATESTENV',
-      'ENQUEUEHYPERVISORGETRENDERHTML',
-      'ENQUEUEHYPERVISORSETRENDERHTML',
-      'ENQUEUEHYPERVISORGETEXECUTIONSTACK',
-      'ENQUEUEHYPERVISORSETEXECUTIONSTACK',
-      'ENQUEUEHYPERVISORGETROUTE',
-      'ENQUEUEHYPERVISORSETROUTE',
-      'ENQUEUEHYPERVISORGETACTIVEPIPELINES',
-      'ENQUEUEHYPERVISORREGISTERPIPELINE',
-      'ENQUEUEHYPERVISORUNREGISTERPIPELINE',
-      'ENQUEUEHYPERVISORSETPROGRAM',
-      'ENQUEUEHYPERVISORGETPROGRAM',
-      'ENQUEUEHYPERVISORMARKBOOT',
-      'ENQUEUEHYPERVISORPING',
-      'ENQUEUEHYPERVISORACTIVATEACTORS',
-      'STARTHYPERVISORACTOR',
-    ] },
-  { src: 'actors/composition.js',
-    requires: [
-      'messagetype',
-      'stringtype',
-      'arraytype',
-      'optionaltype',
-      'anytype',
-      'objectblock',
-      'sendandawait',
-      'wrapblockresult',
-      'mailboxresolve',
-      'OPTIONVALUE',
-      'REGISTERACTORMESSAGE',
-      'ACTORTYPEBOUND',
-      'WAITFORDOMREADY',
-      'ANIMATIONMOTION',
-      'ANIMATIONCONDITION',
-      'copykeys',
-      'ANIMATIONMOTIONIDS',
-      'GRAPHICSTART',
-      'GRAPHICUPDATE',
-      'WRITEHYGIENE',
-      'objecttype',
-      'createdomref',
-      'getrawelement',
-      'containspathaccessorchars'
-    ],
-    provides: [
-      'COMPSHAPES',
-      'COMPCONTAINERS',
-      'COMPINSERTABLE',
-      'COMPGROUNDTYPES',
-      'MODALSTATES',
-      'COMPISTYPEABLE',
-      'COMPMOTION',
-      'COMPCOND',
-      'COMPGATE',
-      'COMPSIGNAL',
-      'COMPNAMESVALUE',
-      'COMPMOTIONTARGETS',
-      'COMPCHECKTARGETS',
-      'COMPGEOATTRS',
-      'COMPREPORT',
-      'COMPREQUIREDOUTPUTS',
-      'COMPOSITIONERROR',
-      'COMPPROPS',
-      'COMPOSITIONOPTION',
-      'COMPISDYNAMIC',
-      'COMPSTATIC',
-      'COMPNAME',
-      'COMPID',
-      'COMPREQUIREDTEXT',
-      'COMPSPEC',
-      'COMTESCAPE',
-      'COMPATTRSTRING',
-      'COMPSIZEATTR',
-      'COMPCONTAINERATTRS',
-      'COMPCONTAINERMARKUP',
-      'MODALPARTS',
-      'MODALWIRED',
-      'MODALWIRE',
-      'COMPMARKUP',
-      'COMPELEMENTCOMPILER',
-      'COMPILERMAKETEXT',
-      'COMPILERMAKETITLE',
-      'COMPILERMAKEBUTTON',
-      'COMPILERMAKELABEL',
-      'COMPILERMAKEINPUT',
-      'COMPILERMAKESELECT',
-      'COMPILERMAKECARD',
-      'COMPILERMAKEANIMATION',
-      'ELEMENTBUILDTYPE',
-      'ELEMENTINSERTTYPE',
-      'COMPNODEFROM',
-      'COMPRETRY',
-      'RENDERHANDLER_ELEMENTBUILD',
-      'COMPRETURN',
-      'GRAPHICANNOUNCE',
-      'RENDERHANDLER_ELEMENTINSERT',
-      'COMPBODYID',
-      'COMPSHOWN',
-      'COMPHIDE',
-      'COMPILERBOARD',
-      'COMPILERMODAL',
-      'COMPISINSERTABLE',
-      'COMPISANIMATION',
-      'COMPMOTIONISCOHERENT',
-      'COMPENTRYBROKEN',
-      'COMPILERINSERTELEMENT'
-    ] },
-];
+function waitforwitness(entry, timeout) {
+  return new Promise(function(resolve, reject) {
+    var start = Date.now();
+    function check() {
+      if (!entry.provides || entry.provides.length === 0) return resolve();
+      var alldefined = entry.provides.every(function(name) {
+        return typeof window[name] !== 'undefined' || typeof globalThis[name] !== 'undefined';
+      });
+      if (alldefined) return resolve();
+      if (Date.now() - start > timeout) return reject(new Error('timeout waiting for witness from ' + entry.src));
+      setTimeout(check, 10);
+    }
+    check();
+  });
+}
+function loadscriptwithwitness(entry, basepath, timeout) {
+  var ENTRIES = Array.isArray(entry) ? entry : [entry];
+  return Promise.all(ENTRIES.map(function (ONE) {
+    var ROOT = (ONE && typeof ONE.base === 'string' && ONE.base.length > 0) ? ONE.base : basepath;
+    return sendandawait('RENDERACTOR', 'LOADSCRIPT',
+                        { SRC: ROOT + ONE.src },
+                        mailboxresolve('mailboxwaittimeout'),
+                        'SCRIPTLOADED')
+      .then(function(response) {
+        if (response && response.ERROR) throw new Error(response.ERROR);
+        if (ONE.provides && ONE.provides.length > 0) {
+          return waitforwitness(ONE, timeout);
+        }
+      });
+  }));
+}
+function dependencybatches(map) {
+  var FILES = Object.keys(map || {});
+  var OWNER = {};
+  var PROBLEMS = [];
+  FILES.forEach(function (F) {
+    var ENTRY = map[F] || {};
+    if (!Array.isArray(ENTRY.provide)) { PROBLEMS.push({ src: F, map: 'provide must be an array' }); return; }
+    ENTRY.provide.forEach(function (NAME) {
+      if (OWNER[NAME] !== undefined && OWNER[NAME] !== F) PROBLEMS.push({ src: F, duplicated: NAME, firstowner: OWNER[NAME] });
+      else OWNER[NAME] = F;
+    });
+  });
+  var DEPS = {};
+  FILES.forEach(function (F) {
+    var ENTRY = map[F] || {};
+    var NEED = [];
+    if (ENTRY.require !== undefined && !Array.isArray(ENTRY.require)) {
+      PROBLEMS.push({ src: F, map: 'require must be an array' });
+      DEPS[F] = NEED;
+      return;
+    }
+    (ENTRY.require || []).forEach(function (NAME) {
+      if (NAME === F) return;
+      var O = OWNER[NAME];
+      if (O === undefined) { PROBLEMS.push({ src: F, missingprovide: NAME }); return; }
+      if (NEED.indexOf(O) === -1) NEED.push(O);
+    });
+    DEPS[F] = NEED;
+  });
+  var BATCHES = [];
+  var DONE = {};
+  var remaining = FILES.slice();
+  while (remaining.length > 0) {
+    var BATCH = remaining.filter(function (F) {
+      return DEPS[F].every(function (O) { return DONE[O] === true; });
+    });
+    if (BATCH.length === 0) { PROBLEMS.push({ cycle: remaining.join(',') }); break; }
+    BATCH.forEach(function (F) { DONE[F] = true; });
+    remaining = remaining.filter(function (F) { return BATCH.indexOf(F) === -1; });
+    BATCHES.push(BATCH);
+  }
+  return { batches: BATCHES, problems: PROBLEMS };
+}
+function loadscriptsbymap(map, basepath, timeout, label) {
+  if (typeof timeout === 'undefined') timeout = mailboxresolve('scriptwitnesstimeout');
+  var PLAN = dependencybatches(map);
+  if (PLAN.problems.length > 0) {
+    return Promise.reject(new Error('[' + (label || 'loadscriptsbymap') + '] dependency map invalid: '
+      + JSON.stringify(PLAN.problems)));
+  }
+  loginfo(blockcompilerstate, '[BLOCKCOMPILER]', (label || 'dependency map') + ': batches', PLAN.batches.length);
+  var chain = Promise.resolve();
+  PLAN.batches.forEach(function (BATCH) {
+    chain = chain.then(function () {
+      return loadscriptwithwitness(BATCH.map(function (F) {
+        var ENTRY = map[F] || {};
+        return { src: F, provides: ENTRY.provide || [], base: ENTRY.base };
+      }), basepath, timeout);
+    });
+  });
+  return chain;
+}
+function normalizeentries(entries) {
+  return (entries || []).map(function(entry) {
+    if (typeof entry === 'string') return { src: entry, provides: null };
+    return entry;
+  });
+}
+function loadscriptssequentially(entries, basepath, timeout) {
+  if (!entries || entries.length === 0) return Promise.resolve();
+  var index = 0;
+  function loadnext() {
+    if (index >= entries.length) return Promise.resolve();
+    var entry = entries[index];
+    logdebug(blockcompilerstate, '[BLOCKCOMPILER]', 'loading script:', entry.src);
+    return loadscriptwithwitness(entry, basepath, timeout).then(function() {
+      logdebug(blockcompilerstate, '[BLOCKCOMPILER]', 'script loaded:', entry.src);
+      index++;
+      return loadnext();
+    });
+  }
+  return loadnext();
+}
+function loadscripts(entries, basepath, timeout, label) {
+  if (typeof timeout === 'undefined') timeout = mailboxresolve('scriptwitnesstimeout');
+  var normalized = normalizeentries(entries);
+  loginfo(blockcompilerstate, '[BLOCKCOMPILER]', label, normalized.length);
+  return loadscriptssequentially(normalized, basepath, timeout);
+}
+function loadframeworklibs(libs, basepath, timeout) {
+  return loadscripts(libs, basepath, timeout, 'loading framework libs:');
+}
+function loadfrontendprograms(programs, basepath, timeout) {
+  return loadscripts(programs, basepath, timeout, 'loading frontend programs:');
+}
 
 function getroot() {
   return (typeof window !== 'undefined') ? window : globalThis;
@@ -1411,7 +214,7 @@ function checkrequirements(list) {
 }
 
 function runpipelineboot(loadprogram, report, manifest) {
-  var list = manifest || pipelinesmanifest;
+  var list = manifest || frameworkschedule;
   var index = 0;
   var entries = list.slice();
   var loadfailures = [];
@@ -1455,6 +258,93 @@ function runpipelineboot(loadprogram, report, manifest) {
   loadnext();
 }
 
+var FRAMEWORKKNOWNEXCEPTIONS = Object.freeze({
+  'select': Object.freeze(['actors/runtimeactors.js', 'actors/renderactors.js'])
+});
+
+function checkschedule(list) {
+  var FAILURES = [];
+  var SEEN = {};
+  var OWNS = {};
+  list.forEach(function (entry) {
+    if (typeof entry.src !== 'string' || entry.src.length === 0) FAILURES.push({ schedule: 'src missing' });
+    if (!Array.isArray(entry.provides) || entry.provides.length === 0) FAILURES.push({ src: entry.src, schedule: 'provides empty' });
+    (entry.after || []).forEach(function (a) {
+      if (SEEN[a] !== true) FAILURES.push({ src: entry.src, scheduleedge: 'after not earlier in schedule: ' + a });
+    });
+    (entry.provides || []).forEach(function (name) {
+      if (OWNS[name] !== undefined) {
+        var EXC = FRAMEWORKKNOWNEXCEPTIONS[name];
+        var allowed = EXC !== undefined && EXC.indexOf(OWNS[name]) !== -1 && EXC.indexOf(entry.src) !== -1;
+        if (allowed !== true) FAILURES.push({ src: entry.src, scheduleduplicate: name, firstowner: OWNS[name] });
+      } else OWNS[name] = entry.src;
+    });
+    SEEN[entry.src] = true;
+  });
+  return FAILURES;
+}
+
+function runframeworkboot(onprogress, report) {
+  var entries = frameworkschedule.slice();
+  var problems = checkschedule(entries);
+  if (problems.length > 0) {
+    report({ ok: false, failures: problems, loaded: 0, manifestdrift: [] });
+    return;
+  }
+  var previousonerror = (typeof window !== 'undefined') ? window.onerror : null;
+  var errorcount = 0;
+  var lasterrorcount = 0;
+  function onerror(msg, src, line, col) {
+    errorcount = errorcount + 1;
+    if (typeof previousonerror === 'function') previousonerror(msg, src, line, col);
+  }
+  if (typeof window !== 'undefined') window.onerror = onerror;
+  var pending = entries.length;
+  var loadedcount = 0;
+  var loadfailures = [];
+  var existencefailures = [];
+  var executionfailures = [];
+  var aggregated = false;
+  function aggregate() {
+    if (aggregated) return;
+    aggregated = true;
+    if (typeof window !== 'undefined') window.onerror = previousonerror;
+    var regfailures = [];
+    checkvocabulary().forEach(function (row) {
+      regfailures.push({ src: 'vocabulary', actor: row.ACTOR, type: row.TYPE, kind: row.KIND });
+    });
+    var st = checkworldmapstate();
+    if (!st.ok) regfailures.push({ src: 'worldmap', missingstate: st.missing });
+    var allfailures = loadfailures.concat(existencefailures).concat(executionfailures).concat(regfailures);
+    if (allfailures.length) report({ ok: false, failures: allfailures, loaded: loadedcount, manifestdrift: [] });
+    else report({ ok: true, failures: [], loaded: loadedcount, manifestdrift: [] });
+  }
+  function finishone(entry, err) {
+    pending = pending - 1;
+    loadedcount = loadedcount + 1;
+    if (err) {
+      loadfailures.push({ src: entry.src, error: err });
+    } else {
+      if (errorcount !== lasterrorcount) {
+        executionfailures.push({ src: entry.src, toplevelerrors: errorcount - lasterrorcount });
+      }
+      lasterrorcount = errorcount;
+      var exists = checkexistence(entry);
+      if (!exists.ok) existencefailures.push({ src: entry.src, missingglobals: exists.missing });
+    }
+    if (typeof onprogress === 'function') onprogress(entry, pending);
+    if (pending === 0) aggregate();
+  }
+  entries.forEach(function (entry) {
+    var s = document.createElement('script');
+    s.src = getframeworkbase() + entry.src;
+    s.defer = true;
+    s.onload = function () { finishone(entry, null); };
+    s.onerror = function () { finishone(entry, new Error('failed to load ' + entry.src)); };
+    document.head.appendChild(s);
+  });
+}
+
 var PIPELINESBASEBLOCK = {
   current: (typeof window !== 'undefined' && typeof window.pipelinesbase === 'string' && window.pipelinesbase.length > 0)
     ? window.pipelinesbase
@@ -1465,26 +355,14 @@ function setframeworkbase(base) {
   if (typeof base === 'string' && base.length > 0) PIPELINESBASEBLOCK.current = base;
 }
 function bootpipeline(ondone, options) {
-  var mailboxapplied = false;
-  function applymailbox() {
-    if (mailboxapplied) return;
-    if (!(options && options.mailboxconfig && typeof options.mailboxconfig === 'object')) return;
-    if (typeof bootloadermailboxconfig !== 'function') return;
-    mailboxapplied = true;
-    bootloadermailboxconfig(options.mailboxconfig);
-  }
-  function loadscript(entry, done) {
-    var s = document.createElement('script');
-    s.src = getframeworkbase() + entry.src;
-    s.onload = function() { applymailbox(); done(null); };
-    s.onerror = function() { done(new Error('failed to load ' + entry.src)); };
-    document.head.appendChild(s);
-  }
-  runpipelineboot(loadscript, function(result) {
+  runframeworkboot(null, function(result) {
+    if (result.ok && options && options.mailboxconfig && typeof bootloadermailboxconfig === 'function') {
+      bootloadermailboxconfig(options.mailboxconfig);
+    }
     if (result.ok) {
-      console.log('[bootloader] all ' + result.loaded + ' programs loaded, existence tests passed');
+      console.log('[bootloader] all ' + result.loaded + ' framework files loaded, schedule verified');
     } else {
-      console.error('[bootloader] boot failed after ' + result.loaded + ' programs:', JSON.stringify(result.failures));
+      console.error('[bootloader] boot failed after ' + result.loaded + ' files:', JSON.stringify(result.failures));
     }
     if (typeof ondone === 'function') ondone(result);
   });
@@ -1527,6 +405,82 @@ var boot = (function () {
     }
     checkmodules(list, i + 1);
   }
+  function isdepname(s) {
+    if (typeof s !== 'string' || s.length === 0) return false;
+    var i = 0;
+    while (i < s.length) {
+      var c = s.charCodeAt(i);
+      var lower = c >= 97 && c <= 122;
+      var digit = c >= 48 && c <= 57;
+      if (lower !== true && digit !== true) return false;
+      i = i + 1;
+    }
+    return true;
+  }
+  function checkdeprow(list, i, entries) {
+    if (i >= list.length) return;
+    var e = list[i];
+    if (!e || typeof e !== 'object' || Array.isArray(e) || !isnonempty(e.src)) {
+      throw new Error('[bootloader] boot config dependencies entry invalid: ' + i);
+    }
+    if (!Array.isArray(e.provides) || e.provides.length === 0) {
+      throw new Error('[bootloader] boot config dependencies entry ' + i + ' must declare provides as a non-empty array');
+    }
+    if (e.requires !== undefined && !Array.isArray(e.requires)) {
+      throw new Error('[bootloader] boot config dependencies entry ' + i + ' requires must be an array');
+    }
+    function checknames(names, kind, k) {
+      if (k >= names.length) return;
+      if (isdepname(names[k]) !== true) {
+        throw new Error('[bootloader] boot config dependencies entry ' + i + ' ' + kind + ' name invalid: ' + String(names[k]));
+      }
+      checknames(names, kind, k + 1);
+    }
+    checknames(e.provides, 'provides', 0);
+    if (e.requires !== undefined) checknames(e.requires, 'requires', 0);
+    if (e.entry !== undefined) {
+      if (isdepname(e.entry) !== true) {
+        throw new Error('[bootloader] boot config dependencies entry ' + i + ' entry name invalid');
+      }
+      if (e.provides.indexOf(e.entry) === -1) {
+        throw new Error('[bootloader] boot config dependencies entry ' + i + ' entry must be one of its provides');
+      }
+      entries.push(i);
+    }
+    checkdeprow(list, i + 1, entries);
+  }
+  function checkdependencies(list) {
+    if (!Array.isArray(list) || list.length === 0) {
+      throw new Error('[bootloader] boot config dependencies must be a non-empty array');
+    }
+    var entries = [];
+    checkdeprow(list, 0, entries);
+    if (entries.length !== 1) {
+      throw new Error('[bootloader] boot config dependencies must declare exactly one entry row');
+    }
+  }
+  var BOOTDEPHOSTGLOBALS = Object.freeze({
+    localStorage: true, sessionStorage: true, fetch: true, XMLHttpRequest: true, location: true,
+    history: true, crypto: true, btoa: true, atob: true, TextEncoder: true, TextDecoder: true,
+    URLSearchParams: true, WebSocket: true, IntersectionObserver: true, ResizeObserver: true,
+    matchMedia: true, Event: true, Node: true, Image: true, Audio: true, Worker: true
+  });
+  function dependencyrequirements(list) {
+    var PROVIDED = {};
+    var FAILURES = [];
+    list.forEach(function (entry) {
+      var HOSTDECLARED = (entry.requires || []).filter(function (name) {
+        return BOOTLOADERHOSTGLOBALS[name] === true || BOOTDEPHOSTGLOBALS[name] === true;
+      });
+      if (HOSTDECLARED.length > 0) FAILURES.push({ src: entry.src, hostrequires: HOSTDECLARED });
+      var MISSING = (entry.requires || []).filter(function (name) {
+        return BOOTLOADERHOSTGLOBALS[name] !== true && BOOTDEPHOSTGLOBALS[name] !== true && PROVIDED[name] !== true;
+      });
+      if (MISSING.length > 0) FAILURES.push({ src: entry.src, missingrequires: MISSING });
+      (entry.provides || []).forEach(function (name) { PROVIDED[name] = true; });
+    });
+    return FAILURES;
+  }
   function checkmailboxfields(names, cfg, i) {
     if (i >= names.length) return;
     var v = cfg[names[i]];
@@ -1537,12 +491,21 @@ var boot = (function () {
   }
   function normalizeconfig(config) {
     if (!config || typeof config !== 'object' || Array.isArray(config)) throw new Error('[bootloader] boot application config must be an object');
-    if (!isnonempty(config.rootpipelinefile)) throw new Error('[bootloader] boot config missing rootpipelinefile');
-    if (!isnonempty(config.rootpipelineinitname)) throw new Error('[bootloader] boot config missing rootpipelineinitname');
-    if (!isnonempty(config.rootpipelineprobename)) throw new Error('[bootloader] boot config missing rootpipelineprobename');
+    var dependencies = config.dependencies === undefined ? null : config.dependencies;
     var frontmodules = config.frontmodules === undefined ? [] : config.frontmodules;
-    if (!Array.isArray(frontmodules)) throw new Error('[bootloader] boot config frontmodules must be an array');
-    checkmodules(frontmodules, 0);
+    if (dependencies !== null) {
+      if (config.rootpipelinefile !== undefined || config.rootpipelineinitname !== undefined
+        || config.rootpipelineprobename !== undefined || config.frontmodules !== undefined) {
+        throw new Error('[bootloader] boot config dependencies replaces rootpipelinefile, rootpipelineinitname, rootpipelineprobename and frontmodules; never mix both shapes');
+      }
+      checkdependencies(dependencies);
+    } else {
+      if (!isnonempty(config.rootpipelinefile)) throw new Error('[bootloader] boot config missing rootpipelinefile');
+      if (!isnonempty(config.rootpipelineinitname)) throw new Error('[bootloader] boot config missing rootpipelineinitname');
+      if (!isnonempty(config.rootpipelineprobename)) throw new Error('[bootloader] boot config missing rootpipelineprobename');
+      if (!Array.isArray(frontmodules)) throw new Error('[bootloader] boot config frontmodules must be an array');
+      checkmodules(frontmodules, 0);
+    }
     if (config.frontendbase !== undefined && !isnonempty(config.frontendbase)) throw new Error('[bootloader] boot config frontendbase must be a non-empty string');
     if (config.frameworkbase !== undefined && !isnonempty(config.frameworkbase)) throw new Error('[bootloader] boot config frameworkbase must be a non-empty string');
     if (config.baseenv !== undefined && (!config.baseenv || typeof config.baseenv !== 'object' || Array.isArray(config.baseenv))) throw new Error('[bootloader] boot config baseenv must be an object');
@@ -1566,6 +529,7 @@ var boot = (function () {
     var currentbase = getframeworkbase();
     var defaultframework = (currentbase !== 'js/') ? currentbase : selfbase;
     return {
+      dependencies: dependencies,
       rootpipelinefile: config.rootpipelinefile,
       rootpipelineinitname: config.rootpipelineinitname,
       rootpipelineprobename: config.rootpipelineprobename,
@@ -1687,6 +651,30 @@ var boot = (function () {
     }
     next(0);
   }
+  function loaddependencymap(base, rows, done) {
+    var errors = [];
+    var previousonerror = window.onerror;
+    window.onerror = function (msg, src, line, col) {
+      errors = errors.concat([{ message: String(msg), src: String(src || ''), line: line, col: col }]);
+      if (typeof previousonerror === 'function') previousonerror(msg, src, line, col);
+    };
+    var map = {};
+    var entryname = null;
+    rows.forEach(function (row) {
+      map[row.src] = { provide: row.provides.slice(), require: (row.requires || []).slice(), base: base };
+      if (row.entry !== undefined) entryname = row.entry;
+    });
+    loadscriptsbymap(map, base, mailboxresolve('scriptwitnesstimeout'), 'loaddependencymap')
+      .then(function () {
+        window.onerror = previousonerror;
+        if (errors.length > 0) { done(new Error('[loaddependencymap] top-level exceptions in dependency map: ' + JSON.stringify(errors))); return; }
+        done(null, entryname);
+      })
+      .catch(function (err) {
+        window.onerror = previousonerror;
+        done(err);
+      });
+  }
   function loadrootprogram(cfg) {
     return new Promise(function(resolve, reject) {
       if (typeof window !== 'undefined' && typeof window[cfg.rootpipelineinitname] === 'function' && typeof window[cfg.rootpipelineprobename] === 'function') {
@@ -1758,19 +746,34 @@ var boot = (function () {
         waitfordomready(function() {
           ENSURESHELL();
           startworldmap().then(function() {
+            function invokeready(initfn) {
+              invokerootprogram(cfg, initfn).then(function(appresult) {
+                cleanup(cfg);
+                console.log('[bootloader] application booted:', appresult);
+                finish({ ok: true, phase: 'complete', failures: [], loaded: result.loaded, manifestdrift: result.manifestdrift, appresult: appresult, error: null });
+              }).catch(function(errinvoke) {
+                fail('invoke', [], result.loaded, result.manifestdrift, String(errinvoke && errinvoke.message ? errinvoke.message : errinvoke));
+              });
+            }
+            function rootfailed(errroot) {
+              fail('rootprogram', [], result.loaded, result.manifestdrift, String(errroot && errroot.message ? errroot.message : errroot));
+            }
+            if (cfg.dependencies !== null) {
+              var depfails = dependencyrequirements(cfg.dependencies);
+              if (depfails.length > 0) {
+                fail('frontmodules', depfails, result.loaded, result.manifestdrift, 'dependency map requirements failed: ' + failuresummary(depfails));
+                return;
+              }
+              loaddependencymap(cfg.frontendbase, cfg.dependencies, function (errmap, entryname) {
+                if (errmap) { fail('frontmodules', [], result.loaded, result.manifestdrift, String(errmap.message || errmap)); return; }
+                if (typeof window[entryname] !== 'function') { rootfailed(new Error('Dependency entry is not a function: ' + entryname)); return; }
+                invokeready(window[entryname]);
+              });
+              return;
+            }
             loadfrontmodules(cfg.frontendbase, cfg.frontmodules, function(errfront) {
               if (errfront) { fail('frontmodules', [], result.loaded, result.manifestdrift, String(errfront.message || errfront)); return; }
-              loadrootprogram(cfg).then(function(initfn) {
-                invokerootprogram(cfg, initfn).then(function(appresult) {
-                  cleanup(cfg);
-                  console.log('[bootloader] application booted:', appresult);
-                  finish({ ok: true, phase: 'complete', failures: [], loaded: result.loaded, manifestdrift: result.manifestdrift, appresult: appresult, error: null });
-                }).catch(function(errinvoke) {
-                  fail('invoke', [], result.loaded, result.manifestdrift, String(errinvoke && errinvoke.message ? errinvoke.message : errinvoke));
-                });
-              }).catch(function(errroot) {
-                fail('rootprogram', [], result.loaded, result.manifestdrift, String(errroot && errroot.message ? errroot.message : errroot));
-              });
+              loadrootprogram(cfg).then(invokeready).catch(rootfailed);
             });
           }).catch(function(errworld) {
             fail('worldmap', [], result.loaded, result.manifestdrift, 'world map restore failed: ' + String(errworld && errworld.message ? errworld.message : errworld));

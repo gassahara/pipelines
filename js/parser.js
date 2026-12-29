@@ -2898,26 +2898,17 @@ function sendandawait(recipient, type, payload, timeout, responsetype, context) 
   });
 }
 
-function loadscriptwithwitness(entry, basepath, timeout) {
 
-  return sendandawait('RENDERACTOR', 'LOADSCRIPT',
-                      { SRC: basepath + entry.src },
-                      mailboxresolve('mailboxwaittimeout'),
-                      'SCRIPTLOADED')
-    .then(function(response) {
-      if (response && response.ERROR) throw new Error(response.ERROR);
-      if (entry.provides && entry.provides.length > 0) {
-        return waitforwitness(entry, timeout);
-      }
-    });
-}
+// dependencybatches consolidates a map { file: { provide: [names], require: [names] } } into
+// name-owner index, then resolves each file's require names to OWNER FILES and layers files into
+// batches: batch N+1 only contains files whose owner dependencies are all in batches 1..N. Files
+// inside one batch are mutually independent (no require path between them) — that is exactly the
+// "concurrent with" set, computed, never hand-written. Problems (unknown require names, cycles,
+// bad shapes) return as rows; no load is attempted on an invalid map.
 
-function loadscripts(entries, basepath, timeout, label) {
-  if (typeof timeout === 'undefined') timeout = mailboxresolve('scriptwitnesstimeout');
-  var normalized = normalizeentries(entries);
-  loginfo(blockcompilerstate, '[BLOCKCOMPILER]', label, normalized.length);
-  return loadscriptssequentially(normalized, basepath, timeout);
-}
+// loadscriptsbymap executes the plan: one concurrent loadscriptwithwitness batch at a time, each
+// awaited in full before the next starts — dependency order with maximum concurrency.
+
 
 function wrapcompiledfn(innerfn, kind, id, blockkind) {
   var blockfn = function(env) {
@@ -3382,52 +3373,10 @@ function orchestratestage(stage, pipelinename, env, stagepath, options, runblock
   return runnext();
 }
 
-function waitforwitness(entry, timeout) {
-  return new Promise(function(resolve, reject) {
-    var start = Date.now();
-    function check() {
-      if (!entry.provides || entry.provides.length === 0) return resolve();
-      var alldefined = entry.provides.every(function(name) {
-        return typeof window[name] !== 'undefined' || typeof globalThis[name] !== 'undefined';
-      });
-      if (alldefined) return resolve();
-      if (Date.now() - start > timeout) return reject(new Error('timeout waiting for witness from ' + entry.src));
-      setTimeout(check, 10);
-    }
-    check();
-  });
-}
 
-function loadscriptssequentially(entries, basepath, timeout) {
-  if (!entries || entries.length === 0) return Promise.resolve();
-  var index = 0;
-  function loadnext() {
-    if (index >= entries.length) return Promise.resolve();
-    var entry = entries[index];
-    logdebug(blockcompilerstate, '[BLOCKCOMPILER]', 'loading script:', entry.src);
-    return loadscriptwithwitness(entry, basepath, timeout).then(function() {
-      logdebug(blockcompilerstate, '[BLOCKCOMPILER]', 'script loaded:', entry.src);
-      index++;
-      return loadnext();
-    });
-  }
-  return loadnext();
-}
 
-function normalizeentries(entries) {
-  return (entries || []).map(function(entry) {
-    if (typeof entry === 'string') return { src: entry, provides: null };
-    return entry;
-  });
-}
 
-function loadframeworklibs(libs, basepath, timeout) {
-  return loadscripts(libs, basepath, timeout, 'loading framework libs:');
-}
 
-function loadfrontendprograms(programs, basepath, timeout) {
-  return loadscripts(programs, basepath, timeout, 'loading frontend programs:');
-}
 
 function orchestratepipeline(p, stageindex, env, options, runblocks) {
   if (stageindex >= p.elements.length) return Promise.resolve(env);

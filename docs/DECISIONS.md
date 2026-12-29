@@ -47,17 +47,23 @@ compiler has no adapter in its compile path (`js/factory/fnblock.js:618` returns
 return the declared keys. **Cost** — the most common authoring error in this tree is an `fn` block returning a scalar
 where it declared `{ value: "string" }`.
 
-## 5. The manifest is the declaration of the whole framework
+## 5. The dependency map declares the framework; the bootloader embeds its schedule
 
-`js/bootloader.js` is one table of **thirteen** rows (`pipelinesmanifest`), each with `src`,
-`requires`, `provides`. Loading is driven by it (`bootpipeline`, `loadnext`/`loadprogram`), so a file that
-exists and is not in the manifest is not part of the system (`js/support.js` is exactly that case), and a manifest
-row whose file is missing is a boot failure rather than a lazy gap. **Cost** — the manifest must be edited by hand
-whenever a file arrives, and every `requires` name must have been `provides`-declared by an *earlier* row
-(`checkrequirements`), which is what makes the load order strictly sequential and keeps `core.js` first.
-An earlier revision of this section claimed 74 rows, a duplicated `GETLAYOUT` row, three empty-`provides` rows and
-a row-less `js/context.js`; none of that is in the file — the table has 13 rows (after `actors/layoutrules.js` was
-added), no `types` key at all, no empty `provides` list, and no `js/context.js` exists (`docs/FILEMAP.md` §3).
+`tools/dependencymap.js` is the framework's declaration: per file, `provide` = top-level declarations extracted
+from source, `require` = names it references, and the `after` edges = only those references that execute at load
+time. `js/bootloader.js` embeds the derived static plan (`frameworkschedule`, thirteen entries, five waves) and
+attaches it as one deferred chain (`runframeworkboot`): the browser fetches concurrently and executes in schedule
+order; each file's `provides` is verified synchronously at its own load event, top-level throws are attributed via
+`window.onerror` deltas, and `checkschedule` refuses a plan whose edges are wrong or whose name ownership is
+ambiguous (`FRAMEWORKKNOWNEXCEPTIONS` is the explicit, exhaustive exception list — `select` is the one current
+entry). A file that exists and is not in the schedule is not part of the system (`js/support.js` is exactly that
+case); a scheduled file that fails to load or to complete is a boot failure at its own src, not a later mystery.
+**Cost** — the schedule is generated, not hand-kept: changing a file's load-time surface means regenerating the
+map and the embedded schedule together, and `defer` execution order is relied upon (dynamically inserted deferred
+classic scripts run in insertion order; load events still fire for scripts that threw, which is exactly why the
+synchronous provides verification stays). The pre-2026-12-29 design was a hand-maintained `pipelinesmanifest`
+with witness rosters polled by `waitforwitness`, loading strictly sequentially; it was replaced because the
+rosters drifted from the code and the chain serialized every fetch.
 
 ## 6. Registrations are checked per `(owner, type)` at boot
 

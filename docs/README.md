@@ -61,11 +61,24 @@ rows. Both halves are replaced by the table above, which was produced by listing
 ## Current contract
 
 * **Boot.** `bootapplication` is `boot(config, ondone)` (`js/bootloader.js`, aliased at the file's foot);
-  one call per page. Result `{ok, phase, failures, loaded, manifestdrift, appresult, error}`, phases
-  `framework | worldmap | frontmodules | rootprogram | invoke | complete`. `manifestdrift` is always `[]` today.
+  one call per page. The framework loads by STATIC SCHEDULE: `frameworkschedule` (13 entries,
+  `{src, wave, after, provides}`), generated from `tools/dependencymap.js`, is appended as one chain of
+  `defer`-flagged script tags — the browser fetches concurrently and executes in schedule order; each
+  file's `provides` is verified synchronously at its own load event, and top-level throws are attributed
+  by `window.onerror` deltas (`runframeworkboot`, `checkschedule`). The old `pipelinesmanifest` and the
+  hand-kept witness roster are gone (2026-12-29). The script-attach family (`waitforwitness`,
+  `loadscriptwithwitness`, `dependencybatches`, `loadscriptsbymap`, `loadscripts*`,
+  `loadframeworklibs`, `loadfrontendprograms`) lives in the bootloader, not the parser. A descriptor may
+  replace the frontend witness keys with a `dependencies` map — rows `{src, provides, requires, entry?}`,
+  exactly one `entry` row; batches are computed from the map (provide→owner, require→owner) and loaded
+  through `loadscriptsbymap`: concurrent inside a batch, awaited between batches. Result
+  `{ok, phase, failures, loaded, manifestdrift, appresult, error}`, phases
+  `framework | worldmap | frontmodules | rootprogram | invoke | complete`. `manifestdrift` is always `[]`.
   Boot also creates the shell (§ below).
-* **Gates.** Four, not five: `checkexistence`, `checkvocabulary`, `checkworldmapstate`, `checkrequirements`
-  (`js/bootloader.js`), joined in `aggregate()`. `checkregistration`, `checkmanifesttypes` and
+* **Gates.** `checkschedule` validates the embedded plan before any attach (edges, duplicates against
+  `FRAMEWORKKNOWNEXCEPTIONS`); `checkexistence` verifies each file's `provides` at its load event;
+  `checkvocabulary` and `checkworldmapstate` run at the barrier; `checkrequirements` validates frontend
+  dependency-map rows (`aggregate()`). `checkregistration`, `checkmanifesttypes` and
   `checkstateregistration` never existed (`docs/FILEMAP.md` §3).
 * **Mailbox defaults** `20000 / 100 / 25000 / 5000 / 20000`
   (`expectationtimeout, pollinterval, mailboxwaittimeout, scriptwitnesstimeout, storewaittimeout`), layered

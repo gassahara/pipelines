@@ -52,12 +52,12 @@ how many front modules an application splits into belong to the application.
 ### What FRAMEWORK handles internally
 
 - **Bootloader (`js/bootloader.js`, `[FRAMEWORK internal]`):**
-  - Initializes `var pipelinesbase = "js/"` (`:603`) and loads every row of `pipelinesmanifest` (`:1-472`) sequentially as `<script src="<pipelinesbase><src>">` (`:607-617`).
-  - Applies `options.mailboxconfig` once on the first script `onload` via `bootloadermailboxconfig` (`:605,610-613`).
-  - Runs the four boot gates (`checkexistence`, `checkregistration`, `checkstateregistration`, `checkrequirements`) plus `checkmanifesttypes`, passing `{ok, failures, loaded, manifestdrift}` to your callback (`runpipelineboot`, `:560-601`).
+  - Seeds `PIPELINESBASEBLOCK` from `window.pipelinesbase` (default `js/`) and attaches every entry of `frameworkschedule` once as a `defer`-flagged script tag (`runframeworkboot`), the schedule being generated from `tools/dependencymap.js`.
+  - Applies `options.mailboxconfig` once via `bootloadermailboxconfig` after the framework barrier.
+  - Gates: `checkschedule` before attach, `checkexistence` at each file's load, `checkvocabulary` + `checkworldmapstate` at the barrier, `checkrequirements` on frontend dependency-map rows; passes `{ok, failures, loaded, manifestdrift}` to the callback (`checkregistration`, `checkstateregistration`, `checkmanifesttypes` never existed — `docs/FILEMAP.md` §3).
 - **Actor & Orchestration Runtime (`[FRAMEWORK internal]`):**
   - `STARTWORLDMAPACTOR` restores persisted `WORLDMAPACTOR` state.
-  - `run(p, options)` loads any declared `libs`/`programs` on `p` (`loadpipelinedependencies`, `waitforwitness`), walks stages sequentially (`orchestratepipeline`), compiles blocks via `compileblock` (`js/parser.js`), dispatches execution through `EXECUTIONACTOR` / `RENDERACTOR` / `APIACTOR` / `HYPERVISORACTOR`, stores final `env` on `p.env`, and resolves `run(p)` with that `env` (`js/parser.js`).
+  - `run(p, options)` loads any declared `libs`/`programs` on `p` (`loadpipelinedependencies` in `js/parser.js`, calling the attach family in `js/bootloader.js`: `loadscriptwithwitness`/`waitforwitness`; entries may carry `requires` for batched concurrent loading via `loadscriptsbymap`), walks stages sequentially (`orchestratepipeline`), compiles blocks via `compileblock` (`js/parser.js`), dispatches execution through `EXECUTIONACTOR` / `RENDERACTOR` / `APIACTOR` / `HYPERVISORACTOR`, stores final `env` on `p.env`, and resolves `run(p)` with that `env` (`js/parser.js`).
 
 ---
 

@@ -3,19 +3,24 @@
 This document describes the boot contract as it stands in `js/bootloader.js` (`bootapplication`,
 `bootpipeline`), the host descriptor, and the trigger block vocabulary in `js/parser.js`.
 
-Authority: `js/bootloader.js` (`pipelinesmanifest`, `bootpipeline`, gates `checkexistence` / `checkvocabulary` /
-`checkworldmapstate` / `checkrequirements`, `boot`/`bootapplication`) and `js/parser.js` (six trigger block
-types). Source symbols are authoritative.
+Authority: `js/bootloader.js` (`frameworkschedule`, `runframeworkboot`, `checkschedule`, `bootpipeline`, gates
+`checkexistence` / `checkvocabulary` / `checkworldmapstate` / `checkrequirements`, the script-attach family,
+`boot`/`bootapplication`) and `tools/dependencymap.js` (the map the schedule is generated from) and `js/parser.js`
+(six trigger block types). Source symbols are authoritative.
 
-## 1 MANIFEST AND BOOT GATES
+## 1 SCHEDULE AND BOOT GATES
 
-`js/bootloader.js` carries the manifest rows before the gates and boot block. `bootpipeline(ondone, options)`
-loads every manifest row sequentially (`runpipelineboot` -> `loadnext`) and `aggregate()` then runs the
-gates that exist in the file: `checkexistence` per loaded row (each advertised name must be a global once
-that script has run), `checkvocabulary` (every `REGISTERACTORMESSAGE` binding must be strongly typed with
-an `iface`, and — except for broadcast types — carry a handler), `checkworldmapstate`
-(`WORLDMAPACTOR` state registered) and `checkrequirements` (each row's `requires` names must already be
-`provides`-declared by an earlier row and must not be host globals). `checkregistration`,
+`js/bootloader.js` carries `frameworkschedule` (thirteen entries `{src, wave, after, provides}`, generated from
+`tools/dependencymap.js`) before the gates and boot block. `bootpipeline(ondone, options)` calls
+`runframeworkboot`: `checkschedule` first (edge order + name ownership against
+`FRAMEWORKKNOWNEXCEPTIONS`); then every entry is appended as one `defer`-flagged script tag in schedule order —
+the browser fetches them concurrently and executes them in insertion order. At each script's `load` event the
+loader runs `checkexistence` synchronously on that entry's `provides` (a load event also fires when top-level
+execution threw, which is why the check is here and not merely a timeout) and attributes `window.onerror`
+deltas to the file. At the barrier `aggregate()` runs the remaining gates: `checkvocabulary` (every
+`REGISTERACTORMESSAGE` binding strongly typed with an `iface` and — except broadcast types — a handler),
+`checkworldmapstate` (`WORLDMAPACTOR` state registered); `checkrequirements` validates frontend
+`dependencies`-map rows. `runpipelineboot(loadprogram, report, manifest)` remains as the harness seam. `checkregistration`,
 `checkmanifesttypes` and `checkstateregistration` are **not present in the source** and must not be cited
 as gates. `bootpipeline` returns `{ok, failures, loaded, manifestdrift}`; **`manifestdrift` is currently
 produced as an empty list.**
