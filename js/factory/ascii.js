@@ -895,8 +895,17 @@ function asciiorders(PLACED, PLAN, ROOTID, VIEWPORT) {
     var Z = (typeof OBJECT.Z === 'number' && isFinite(OBJECT.Z)) ? OBJECT.Z : DEPTH;
     var PARENT = (typeof OBJECT.PARENT === 'string' && OBJECT.PARENT.length > 0)
       ? OBJECT.PARENT : (typeof ROOTID === 'string' && ROOTID.length > 0 ? ROOTID : null);
+    var HASCHILDREN = false;
+    var ISBOARDWALL = false;
+    if (PLAN && Array.isArray(PLAN.CONTAINERS) && TOKEN) {
+      HASCHILDREN = PLAN.CONTAINERS.some(function (C) { return C && C.PARENT === TOKEN.INDEX; });
+    }
+    if (PLAN && PLAN.GRID && TOKEN && TOKEN.CELL) {
+      ISBOARDWALL = asciiwireisboardwall(PLAN.GRID, { CELL: TOKEN.CELL });
+    }
     var ORDER = {
       ID: String(ID),
+      KIND: (PARENT === null || HASCHILDREN || ISBOARDWALL) ? 'board' : 'card',
       X: OBJECT.X, Y: OBJECT.Y,
       WIDTH: OBJECT.WIDTH, HEIGHT: OBJECT.HEIGHT,
       Z: Z
@@ -911,7 +920,7 @@ function asciiorders(PLACED, PLAN, ROOTID, VIEWPORT) {
 
     var B = PLAN.BOUNDS;
     ORDERS.unshift({
-      ID: String(ROOTID), X: B.LEFT, Y: B.TOP,
+      ID: String(ROOTID), KIND: 'board', X: B.LEFT, Y: B.TOP,
       WIDTH: B.RIGHT - B.LEFT, HEIGHT: B.BOTTOM - B.TOP,
       Z: 0, PARENT: null
     });
@@ -1988,6 +1997,24 @@ function asciiwirefit(B, DIAG) {
   return { ABSENT: false, ORDER: ORDER, AXIS: ORDER === 'autofit' ? AXIS : '', ROW: TOKEN.ROW, COL: TOKEN.COL };
 }
 
+function asciiwireisboardwall(GRID, B) {
+  if (!GRID || !Array.isArray(GRID.ROWS) || !B || !B.CELL) return false;
+  var TOPROW = B.CELL.TOP > 0 ? B.CELL.TOP - 1 : 0;
+  var BOTROW = B.CELL.BOTTOM + 1 < GRID.HEIGHT ? B.CELL.BOTTOM + 1 : B.CELL.BOTTOM;
+  var TOP = GRID.ROWS[TOPROW] || '';
+  var BOT = GRID.ROWS[BOTROW] || '';
+  function hasdouble(LINE) {
+    var C = B.CELL.LEFT;
+    while (C <= B.CELL.RIGHT) {
+      var CH = LINE.charAt(C);
+      if (CH === '=' || CH === '\u2550') return true;
+      C = C + 1;
+    }
+    return false;
+  }
+  return hasdouble(TOP) || hasdouble(BOT);
+}
+
 var ASCIIWIREFLOATWORD = 'float';
 
 function asciiwirefloat(B) {
@@ -2072,10 +2099,15 @@ function asciiwirebind(SHEET, LINES, DIAG) {
   });
   SHEET.BOXES.forEach(function (B) {
     if (B.ID.length === 0) return;
+    B.BOARDWALL = asciiwireisboardwall(SHEET.GRID, B);
     B.LINES.forEach(function (REC) {
       if (REC.KIND !== 'stamp') return;
       if (B.PARENT === -1) {
         DIAG.ADD('WIRE_STAMP', 'the section box "' + B.ID + '" is the board: stamps belong inside it', REC.ROW, REC.COL);
+        return;
+      }
+      if (B.BOARDWALL === true) {
+        DIAG.ADD('WIRE_STAMP', 'the sub-board "' + B.ID + '" uses board walls (= or \u2550) and cannot be stamped as a leaf element', REC.ROW, REC.COL);
         return;
       }
       if (B.STAMP.ABSENT !== true) {
@@ -2409,7 +2441,7 @@ function asciiwiregenerate(COMMIT, SECTIONID, SPEC) {
     var PROPS = { objectname: objname(B.ID), id: B.ID };
     var INPUTS = [];
     var TYPE = 'makecard';
-    if (B.PARENT === -1) TYPE = 'board';
+    if (B.PARENT === -1 || B.BOARDWALL === true || (B.STAMP.ABSENT === true && B.CHILDREN.length > 0)) TYPE = 'board';
     if (B.PARENT !== -1 && B.STAMP.ABSENT !== true) {
       var STAMP = B.STAMP;
       TYPE = ASCIIWIREBLOCKS[STAMP.ELEMENT];

@@ -51,8 +51,8 @@ function subboardrows(width, height, id, wtoken, htoken, cardsText) {
   var inner = Math.max(width - 2, longest);
   var w = inner + 2;
   var h = Math.max(height, cardrows.length + 3);
-  var top = '+' + wmark + repeat('-', inner - wmark.length) + '+';
-  var bottom = '+' + repeat('-', inner) + '+';
+  var top = '+' + wmark + repeat('=', inner - wmark.length) + '+';
+  var bottom = '+' + repeat('=', inner) + '+';
   var rows = [top];
   function line(content) {
     var grown = content;

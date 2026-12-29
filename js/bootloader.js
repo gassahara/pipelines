@@ -1137,6 +1137,7 @@ var pipelinesmanifest = [
       'asciiwireretired',
       'asciiwiresplit',
       'asciiwirehulls',
+      'asciiwireisboardwall',
       'asciiwirebind',
       'asciiwireenvelope',
       'asciiwireonly',

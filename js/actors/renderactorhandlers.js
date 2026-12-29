@@ -405,6 +405,14 @@ function DRAWWRITE(EL, RECORD) {
   } else if (typeof RECORD.COLOR === 'string' && RECORD.COLOR.length > 0) {
     EL.style.color = RECORD.COLOR;
   }
+  if (RECORD.KIND === 'board') {
+    EL.setAttribute('data-kind', 'board');
+    if (!RECORD.ROLE && !EL.getAttribute('role')) EL.setAttribute('role', 'group');
+    EL.style.boxSizing = 'border-box';
+    if (typeof RECORD.PARENT === 'string' && RECORD.PARENT.length > 0) EL.setAttribute('data-subboard', 'true');
+  } else if (RECORD.KIND === 'card') {
+    EL.setAttribute('data-kind', 'card');
+  }
   if (typeof RECORD.ROLE === 'string') EL.setAttribute('role', RECORD.ROLE);
   if (Object.prototype.hasOwnProperty.call(RECORD, 'HIDDEN')) {
     EL.style.display = (RECORD.HIDDEN === true) ? 'none' : '';

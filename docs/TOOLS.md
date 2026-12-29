@@ -194,7 +194,7 @@ Audience: framework author and frontend author turning cards (boxes from `tools/
 `tools/boarddesigner.js` has two modes. **Board** mode arranges card designs (`--cards a.txt,b.txt`,
 `--position beside|above|below`, `--gap N`) and encloses them in a named BOARD carrying `[boardid]`
 and optional `--width`/`--height` dimension markers. **Sub-board** mode (`--subboard`) draws a nested
-board rectangle inside a base board at a percentage position and size (`--x NN% --y NN% --width NN%
+board rectangle using double horizontal walls (`+====...====+`) inside a base board at a percentage position and size (`--x NN% --y NN% --width NN%
 --height NN%`), named `[subid]` with its own dimension markers, optionally filling it with a card
 (`--cards`). Boards may contain internal boards; a card stays a leaf. The sub-board walls grow to fit
 the id (never truncated), and a rectangle that would overlap existing content is refused with its

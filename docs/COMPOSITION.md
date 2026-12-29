@@ -292,17 +292,20 @@ block in this document requires one.
   while an object is detached it has no container, and a position is a relationship — so no position question is
   answerable, or asked, at build.
   * *Production* (`COMPGEOATTRS` + `COMPMARKUP`, `js/actors/composition.js`): declared `width`/`height` become
-    styles on the built element, and a board becomes `position: relative` so it is the containing block its
-    children are placed against. Nothing in production reads `x`/`y`.
+    styles on the built element. A `board` carries `role="group"`, `data-kind="board"`, `box-sizing: border-box`,
+    and `position: relative` so it is the containing block its children are placed against; a `card` carries
+    `data-kind="card"`. Nothing in production reads `x`/`y`.
   * *Insertion* (`COMPPLACEONINSERT` + `COMPCONTEXT`, same file, in the render actor): when an entry is appended,
-    its envelope's `place` is honoured against the target that now holds it. With `x` and/or `y` given the object
-    becomes the explicit drawable it was declared as — `position: relative`, its `left`/`top` written as the offset
-    from the measured flow slot to the declared target (`overlap` relevant). Drawn objects are never `absolute`;
-    that scheme belongs to overlays (modals) alone.
-    **Without `x`/`y` the default position is centred**: `margin-left/right: auto`, sized to its content when no
-    width was declared (`fit-content`), and inline kinds made `block` so the centre takes effect. A target that is
-    not yet a positioning context is made one (`COMPCONTEXT`). A modal host is exempt from the centring case: it
-    covers the viewport and centres its plate by its own kind-fixed behaviour; `x`/`y` on a modal offset the host.
+    its envelope's `place` is honoured against the target that now holds it. When a `board` is inserted inside
+    another container (not `#shellroot` or `document.body`), it is marked `data-subboard="true"`. With `x` and/or
+    `y` given the object becomes the explicit drawable it was declared as — `position: relative`, its
+    `left`/`top` written as the offset from the measured flow slot to the declared target (`overlap` relevant).
+    Drawn objects are never `absolute`; that scheme belongs to overlays (modals) alone.
+    **Without `x`/`y`**: a `board` (or sub-board) fills its parent (`width: 100%` when no width was declared); a
+    `card` or element defaults to centred flow (`margin-left/right: auto`, `width: fit-content` when no width
+    was declared, and inline kinds made `block`). A target that is not yet a positioning context is made one
+    (`COMPCONTEXT`). A modal host is exempt from the centring case: it covers the viewport and centres its plate
+    by its own kind-fixed behaviour; `x`/`y` on a modal offset the host.
   * Observed on `docs/example/compose/`: a board declared `420×320` measures `420px × 320px` and, having no `x`/`y`,
     sits **centred** in `#shellroot`; a card declared `x: 24, y: 24, width: 340` measures `absolute` at `24px/24px`,
     `340px` wide, because its coordinates say it is a drawable object; the title, labels and controls inserted into

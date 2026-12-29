@@ -56,8 +56,9 @@ fail compilation with `WALL_BROKEN` or `BOX_UNCLOSED_SIDE`.
 - Duplicate `[id]` across boxes in a design fails with `WIRE_DUP`.
 - A closed box with 0 or >1 bracketed ids fails with `WIRE_ID` (in `wire`) or `EMPTYBOX` (in `asciilayout`).
 - Containment is determined by 4-connected hull nesting (`asciipartition`, `asciiwirehulls`):
-  - Outermost closed box (`PARENT === -1`) → **board** (`type: 'board'`).
-  - Nested unstamped box → **card** (`type: 'makecard'`).
+  - Outermost closed box (`PARENT === -1`) → **board** (`type: 'board'`, `data-kind="board"`, `role="group"`).
+  - Nested **sub-board**: any nested box drawn with **double walls** (`=` or `═` on its ceiling/floor, e.g. `+====+` or `╔════╗`) OR any unstamped box containing nested boxes (`B.CHILDREN.length > 0`) → **`board`** (`data-kind="board"`, `data-subboard="true"`, `box-sizing: border-box`, fills parent width `100%` when unpositioned). A double-walled sub-board cannot be stamped as a leaf element (`WIRE_STAMP`).
+  - Nested unstamped leaf box with single walls (`-` or `─`) → **card** (`type: 'makecard'`, `data-kind="card"`, `fit-content` when unpositioned).
   - Nested stamped box (`"type:text`) → **element leaf** (`makebutton`, `makeinput`, `makelabel`,
     `maketitle`, `maketext`, `makeselect`).
 

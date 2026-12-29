@@ -344,9 +344,9 @@ function COMPCONTAINERATTRS(SPEC) {
 
 function COMPCONTAINERMARKUP(SPEC, OPENSTATE) {
   if (SPEC.kind === 'board') {
-    var BOARDSTYLE = 'position:relative;' + ((SPEC.place.width !== null) ? 'width:' + COMPSIZEATTR(SPEC.place.width) + ';' : '')
+    var BOARDSTYLE = 'position:relative;box-sizing:border-box;' + ((SPEC.place.width !== null) ? 'width:' + COMPSIZEATTR(SPEC.place.width) + ';' : '')
       + ((SPEC.place.height !== null) ? 'height:' + COMPSIZEATTR(SPEC.place.height) + ';' : '');
-    return '<div role="group"' + COMPCONTAINERATTRS(SPEC) + ' style="' + BOARDSTYLE + '"></div>';
+    return '<div role="group" data-kind="board"' + COMPCONTAINERATTRS(SPEC) + ' style="' + BOARDSTYLE + '"></div>';
   }
   var CONTENTSTYLE = 'position:relative;z-index:2;box-sizing:border-box;padding-top:44px;'
     + ((SPEC.place.width !== null) ? 'width:' + COMPSIZEATTR(SPEC.place.width) + ';' : '')
@@ -400,7 +400,7 @@ function COMPMARKUP(SPEC) {
     }, '');
     return OPEN + '>' + OPTIONS + '</' + SPEC.tag + '>';
   }
-  if (SPEC.kind === 'card') { return OPEN + '></' + SPEC.tag + '>'; }
+  if (SPEC.kind === 'card') { return OPEN + ' data-kind="card"></' + SPEC.tag + '>'; }
   return OPEN + '>' + COMTESCAPE(SPEC.text) + '</' + SPEC.tag + '>';
 }
 
@@ -668,6 +668,15 @@ function COMPPLACEONINSERT(NODE, PLACE, KIND) {
   var P = (PLACE && typeof PLACE === 'object') ? PLACE : {};
   var HASX = (P.x !== null && P.x !== undefined && P.x !== '');
   var HASY = (P.y !== null && P.y !== undefined && P.y !== '');
+  if (KIND === 'board') {
+    if (NODE.style.position !== 'fixed') NODE.style.position = 'relative';
+    NODE.style.boxSizing = 'border-box';
+    NODE.setAttribute('data-kind', 'board');
+    var HOSTNODE = NODE.parentNode;
+    if (HOSTNODE && HOSTNODE.id !== 'shellroot' && HOSTNODE !== (typeof document !== 'undefined' ? document.body : null)) {
+      NODE.setAttribute('data-subboard', 'true');
+    }
+  }
   if (HASX || HASY) {
     var HOST = NODE.parentNode;
     var RECT = (HOST && typeof HOST.getBoundingClientRect === 'function') ? HOST.getBoundingClientRect() : { width: 0, height: 0 };
@@ -684,6 +693,10 @@ function COMPPLACEONINSERT(NODE, PLACE, KIND) {
     return;
   }
   if (KIND === 'modal') return;
+  if (KIND === 'board') {
+    if (!NODE.style.width) NODE.style.width = '100%';
+    return;
+  }
   NODE.style.marginLeft = 'auto';
   NODE.style.marginRight = 'auto';
   if (!NODE.style.width) NODE.style.width = 'fit-content';
