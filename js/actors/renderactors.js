@@ -46,9 +46,9 @@ var DOMQUERYCOMMANDS = Object.freeze({
   boardof: domquerycmd('boardof', 'getter', 'BOARDOF', ['ID', 'LABEL'], ['id', 'label'], false, ['id']),
   relayout: domquerycmd('relayout', 'message', 'RELAYOUT', ['ID','OPTIONS','VIEWPORT'], ['id','options','viewport'], false, []),
   fitmonitor: domquerycmd('fitmonitor', 'setter', 'FITMONITOR', ['ID','ORDER','AXIS'], ['id','order','axis'], false, ['order']),
-  resize: domquerycmd('resize', 'setter', 'RESIZE', ['ID','WIDTH','HEIGHT','MINWIDTH','MAXWIDTH','MINHEIGHT','MAXHEIGHT'], ['id','width','height','minwidth','maxwidth','minheight','maxheight'], false, []),
-  hide: domquerycmd('hide', 'setter', 'HIDE', ['ID','MODE'], ['id','mode'], false, []),
-  show: domquerycmd('show', 'setter', 'SHOW', ['ID','DISPLAY'], ['id','display'], false, [])
+  resize: domquerycmd('resize', 'setter', 'LAYOUTRESIZE', ['ID','WIDTH','HEIGHT','MINWIDTH','MAXWIDTH','MINHEIGHT','MAXHEIGHT'], ['id','width','height','minwidth','maxwidth','minheight','maxheight'], false, []),
+  hide: domquerycmd('hide', 'setter', 'LAYOUTHIDE', ['ID','MODE'], ['id','mode'], false, []),
+  show: domquerycmd('show', 'setter', 'LAYOUTSHOW', ['ID','DISPLAY'], ['id','display'], false, [])
 });
 function DOMQUERYTABLEFROMCOMMANDS(FIELD) {
   var OUT = {};

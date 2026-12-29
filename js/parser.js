@@ -5840,7 +5840,7 @@ function compileresizeblock(MERGED, ID, SIG) {
       var V = OPTIONVALUE(PARAMS[K], env, SIG);
       if (V !== undefined && V !== null && V !== '') PAYLOAD[K.toUpperCase()] = V;
     });
-    return sendandawait('LAYOUTACTOR', 'RESIZE', PAYLOAD, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT');
+    return sendandawait('LAYOUTACTOR', 'LAYOUTRESIZE', PAYLOAD, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT');
   };
 }
 
@@ -5866,7 +5866,7 @@ function compilehideblock(MERGED, ID, SIG) {
     var MODE = OPTIONVALUE(PARAMS.mode, env, SIG);
     var PAYLOAD = { ID: TARGET };
     if (typeof MODE === 'string' && MODE.length > 0) PAYLOAD.MODE = MODE;
-    return sendandawait('LAYOUTACTOR', 'HIDE', PAYLOAD, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT');
+    return sendandawait('LAYOUTACTOR', 'LAYOUTHIDE', PAYLOAD, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT');
   };
 }
 
@@ -5889,7 +5889,7 @@ function compileshowblock(MERGED, ID, SIG) {
     var DISPLAY = OPTIONVALUE(PARAMS.display, env, SIG);
     var PAYLOAD = { ID: TARGET };
     if (typeof DISPLAY === 'string' && DISPLAY.length > 0) PAYLOAD.DISPLAY = DISPLAY;
-    return sendandawait('LAYOUTACTOR', 'SHOW', PAYLOAD, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT');
+    return sendandawait('LAYOUTACTOR', 'LAYOUTSHOW', PAYLOAD, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT');
   };
 }
 
