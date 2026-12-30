@@ -1,11 +1,16 @@
 // framework dependency map — file -> { require, provide }
-// require = identifiers the file uses that are not declared in the file and are not JS fundamentals or host globals
-// provide = identifiers the file declares (var / const / let / function / assigned arrow)
-// read-derived from js/ sources on 2026-12-29; no other fields — the optimizer decides order from the graph
+// require rows: { name, type } — type 'load' = identifier evaluated while the file itself executes;
+//   type 'call' = identifier used only inside bodies the file does not run at load
+// provide: names the file declares (witness set)
+// read-derived from js/ sources; the optimizer consolidates names into file edges and uses
+// type as the weight: load edges are hard slot constraints, call edges break ties / avoid cycles
 var frameworkDependencyMap = {
   "core.js": {
     "require": [
-      "mailboxresolve"
+      {
+        "name": "mailboxresolve",
+        "type": "call"
+      }
     ],
     "provide": [
       "trampoline",
@@ -361,80 +366,302 @@ var frameworkDependencyMap = {
   },
   "parser.js": {
     "require": [
-      "createverbosityconstants",
-      "trampoline",
-      "MESSAGEENVELOPEKEYS",
-      "GETMESSAGETYPE",
-      "GETRESPONSETYPES",
-      "callwithstack",
-      "logdebug",
-      "loginfo",
-      "logwarn",
-      "logerror",
-      "logblockdebug",
-      "legibilityprofile",
-      "legibilityrows",
-      "frameworkblockids",
-      "getwritertransformerset",
-      "mergewritertransformers",
-      "SENDINSTRUCTION",
-      "GENERATETAG",
-      "WAITFORMAILBOX",
-      "ACTORFORTYPE",
-      "ACTORTYPEBOUND",
-      "SETINPATH",
-      "REGISTERAPIDEBUGSITE",
-      "EXECUTIONACTORSUBMISSIONTYPES",
-      "DOMQUERYCOMMANDS",
-      "DOMQUERYMESSAGEFIELDS",
-      "DOMQUERYBLOCKPROPERTIES",
-      "DOMEVENTALLOWED",
-      "STYLERULESVALIDATE",
-      "SUOPTIMIZECONTRAST",
-      "SUVERIFYCONTRAST",
-      "SUOPTIMIZEHARMONY",
-      "SUVERIFYHARMONY",
-      "SUOPTIMIZETEXTVISIBILITY",
-      "SUVERIFYTEXTVISIBILITY",
-      "SUOPTIMIZEBUTTONVISIBILITY",
-      "SUVERIFYBUTTONVISIBILITY",
-      "SUCHECKFOCUSVISIBILITY",
-      "SUREWRITESTYLEATTRS",
-      "SUCONSOLIDATESTYLES",
-      "LCCHECKOVERFLOWDOC",
-      "LCCORRECTOVERFLOWDOC",
-      "LCCHECKSPACINGDOC",
-      "LCCORRECTSPACINGDOC",
-      "LCCHECKOVERLAPDOC",
-      "LCCORRECTOVERLAPDOC",
-      "LCCHECKSCROLLABILITYDOC",
-      "LCCORRECTSCROLLABILITYDOC",
-      "LCCHECKCONTROLLEDOVERLAYDOC",
-      "LCCORRECTCONTROLLEDOVERLAYDOC",
-      "SUDETECTVIEWPORTWIDTH",
-      "RELAYOUTSCHEDULE",
-      "requireelement",
-      "FAILEDELEMENT",
-      "getstylizercore",
-      "LAYOUTRULESvalidate",
-      "LAYOUTRULESasciiview",
-      "layoutviolationsof",
-      "layoutpassonce",
-      "SULEGIBILITYCHECK",
-      "SULEGIBILITYCORRECT",
-      "LEGIBILITYBINDREPORT",
-      "ANIMATIONCOMPILEMOTION",
-      "BOARDDECIDE",
-      "asciiplan",
-      "asciiplace",
-      "asciiorders",
-      "asciiname",
-      "asciistoresend",
-      "ASCIISTOREPREFIX",
-      "relrelate",
-      "asciicropreport",
-      "asciiids",
-      "asciidrawcells"
+      {
+        "name": "createverbosityconstants",
+        "type": "load"
+      },
+      {
+        "name": "trampoline",
+        "type": "call"
+      },
+      {
+        "name": "MESSAGEENVELOPEKEYS",
+        "type": "call"
+      },
+      {
+        "name": "GETMESSAGETYPE",
+        "type": "call"
+      },
+      {
+        "name": "GETRESPONSETYPES",
+        "type": "call"
+      },
+      {
+        "name": "callwithstack",
+        "type": "call"
+      },
+      {
+        "name": "logdebug",
+        "type": "call"
+      },
+      {
+        "name": "loginfo",
+        "type": "call"
+      },
+      {
+        "name": "logwarn",
+        "type": "call"
+      },
+      {
+        "name": "logerror",
+        "type": "call"
+      },
+      {
+        "name": "logblockdebug",
+        "type": "call"
+      },
+      {
+        "name": "legibilityprofile",
+        "type": "call"
+      },
+      {
+        "name": "legibilityrows",
+        "type": "call"
+      },
+      {
+        "name": "frameworkblockids",
+        "type": "call"
+      },
+      {
+        "name": "getwritertransformerset",
+        "type": "call"
+      },
+      {
+        "name": "mergewritertransformers",
+        "type": "call"
+      },
+      {
+        "name": "SENDINSTRUCTION",
+        "type": "call"
+      },
+      {
+        "name": "GENERATETAG",
+        "type": "call"
+      },
+      {
+        "name": "WAITFORMAILBOX",
+        "type": "call"
+      },
+      {
+        "name": "ACTORFORTYPE",
+        "type": "call"
+      },
+      {
+        "name": "ACTORTYPEBOUND",
+        "type": "call"
+      },
+      {
+        "name": "SETINPATH",
+        "type": "call"
+      },
+      {
+        "name": "REGISTERAPIDEBUGSITE",
+        "type": "call"
+      },
+      {
+        "name": "EXECUTIONACTORSUBMISSIONTYPES",
+        "type": "call"
+      },
+      {
+        "name": "DOMQUERYCOMMANDS",
+        "type": "call"
+      },
+      {
+        "name": "DOMQUERYMESSAGEFIELDS",
+        "type": "call"
+      },
+      {
+        "name": "DOMQUERYBLOCKPROPERTIES",
+        "type": "call"
+      },
+      {
+        "name": "DOMEVENTALLOWED",
+        "type": "call"
+      },
+      {
+        "name": "STYLERULESVALIDATE",
+        "type": "call"
+      },
+      {
+        "name": "SUOPTIMIZECONTRAST",
+        "type": "call"
+      },
+      {
+        "name": "SUVERIFYCONTRAST",
+        "type": "call"
+      },
+      {
+        "name": "SUOPTIMIZEHARMONY",
+        "type": "call"
+      },
+      {
+        "name": "SUVERIFYHARMONY",
+        "type": "call"
+      },
+      {
+        "name": "SUOPTIMIZETEXTVISIBILITY",
+        "type": "call"
+      },
+      {
+        "name": "SUVERIFYTEXTVISIBILITY",
+        "type": "call"
+      },
+      {
+        "name": "SUOPTIMIZEBUTTONVISIBILITY",
+        "type": "call"
+      },
+      {
+        "name": "SUVERIFYBUTTONVISIBILITY",
+        "type": "call"
+      },
+      {
+        "name": "SUCHECKFOCUSVISIBILITY",
+        "type": "call"
+      },
+      {
+        "name": "SUREWRITESTYLEATTRS",
+        "type": "call"
+      },
+      {
+        "name": "SUCONSOLIDATESTYLES",
+        "type": "call"
+      },
+      {
+        "name": "LCCHECKOVERFLOWDOC",
+        "type": "call"
+      },
+      {
+        "name": "LCCORRECTOVERFLOWDOC",
+        "type": "call"
+      },
+      {
+        "name": "LCCHECKSPACINGDOC",
+        "type": "call"
+      },
+      {
+        "name": "LCCORRECTSPACINGDOC",
+        "type": "call"
+      },
+      {
+        "name": "LCCHECKOVERLAPDOC",
+        "type": "call"
+      },
+      {
+        "name": "LCCORRECTOVERLAPDOC",
+        "type": "call"
+      },
+      {
+        "name": "LCCHECKSCROLLABILITYDOC",
+        "type": "call"
+      },
+      {
+        "name": "LCCORRECTSCROLLABILITYDOC",
+        "type": "call"
+      },
+      {
+        "name": "LCCHECKCONTROLLEDOVERLAYDOC",
+        "type": "call"
+      },
+      {
+        "name": "LCCORRECTCONTROLLEDOVERLAYDOC",
+        "type": "call"
+      },
+      {
+        "name": "SUDETECTVIEWPORTWIDTH",
+        "type": "call"
+      },
+      {
+        "name": "RELAYOUTSCHEDULE",
+        "type": "call"
+      },
+      {
+        "name": "requireelement",
+        "type": "call"
+      },
+      {
+        "name": "FAILEDELEMENT",
+        "type": "call"
+      },
+      {
+        "name": "getstylizercore",
+        "type": "call"
+      },
+      {
+        "name": "LAYOUTRULESvalidate",
+        "type": "call"
+      },
+      {
+        "name": "LAYOUTRULESasciiview",
+        "type": "call"
+      },
+      {
+        "name": "layoutviolationsof",
+        "type": "call"
+      },
+      {
+        "name": "layoutpassonce",
+        "type": "call"
+      },
+      {
+        "name": "SULEGIBILITYCHECK",
+        "type": "call"
+      },
+      {
+        "name": "SULEGIBILITYCORRECT",
+        "type": "call"
+      },
+      {
+        "name": "LEGIBILITYBINDREPORT",
+        "type": "call"
+      },
+      {
+        "name": "ANIMATIONCOMPILEMOTION",
+        "type": "call"
+      },
+      {
+        "name": "BOARDDECIDE",
+        "type": "call"
+      },
+      {
+        "name": "asciiplan",
+        "type": "call"
+      },
+      {
+        "name": "asciiplace",
+        "type": "call"
+      },
+      {
+        "name": "asciiorders",
+        "type": "call"
+      },
+      {
+        "name": "asciiname",
+        "type": "call"
+      },
+      {
+        "name": "asciistoresend",
+        "type": "call"
+      },
+      {
+        "name": "ASCIISTOREPREFIX",
+        "type": "call"
+      },
+      {
+        "name": "relrelate",
+        "type": "call"
+      },
+      {
+        "name": "asciicropreport",
+        "type": "call"
+      },
+      {
+        "name": "asciiids",
+        "type": "call"
+      },
+      {
+        "name": "asciidrawcells",
+        "type": "call"
+      }
     ],
     "provide": [
       "MAILBOXCONFIG",
@@ -771,21 +998,66 @@ var frameworkDependencyMap = {
   },
   "factory/ascii.js": {
     "require": [
-      "lpproblem",
-      "lpvariable",
-      "lprule",
-      "lpgoal",
-      "lpsolve",
-      "sendandawait",
-      "mailboxresolve",
-      "getref",
-      "makeblock",
-      "makeblockref",
-      "makestage",
-      "appendblock",
-      "registerref",
-      "compilepathaccessor",
-      "objectblock"
+      {
+        "name": "objectblock",
+        "type": "load"
+      },
+      {
+        "name": "lpproblem",
+        "type": "call"
+      },
+      {
+        "name": "lpvariable",
+        "type": "call"
+      },
+      {
+        "name": "lprule",
+        "type": "call"
+      },
+      {
+        "name": "lpgoal",
+        "type": "call"
+      },
+      {
+        "name": "lpsolve",
+        "type": "call"
+      },
+      {
+        "name": "sendandawait",
+        "type": "call"
+      },
+      {
+        "name": "mailboxresolve",
+        "type": "call"
+      },
+      {
+        "name": "getref",
+        "type": "call"
+      },
+      {
+        "name": "makeblock",
+        "type": "call"
+      },
+      {
+        "name": "makeblockref",
+        "type": "call"
+      },
+      {
+        "name": "makestage",
+        "type": "call"
+      },
+      {
+        "name": "appendblock",
+        "type": "call"
+      },
+      {
+        "name": "registerref",
+        "type": "call"
+      },
+      {
+        "name": "compilepathaccessor",
+        "type": "call"
+      }
     ],
     "provide": [
       "ASCIIWALLFAMILIES",
@@ -910,34 +1182,118 @@ var frameworkDependencyMap = {
   },
   "actors/mailactor.js": {
     "require": [
-      "messagetype",
-      "stringtype",
-      "anytype",
-      "objecttype",
-      "arraytype",
-      "optionaltype",
-      "REGISTERMESSAGETYPE",
-      "REGISTERRESPONSETYPE",
-      "REGISTERDISPATCH",
-      "createverbosityconstants",
-      "MESSAGEENVELOPEKEYS",
-      "MAILPARSE",
-      "GETMESSAGETYPE",
-      "MESSAGETYPEEXISTS",
-      "copykeys",
-      "logwarn",
-      "logdebug",
-      "verbositylevel",
-      "SETWORLDMAPVERBOSITY",
-      "GETACTORSTATE",
-      "SETACTORSTATE",
-      "ENSUREENVSLICE",
-      "DISPATCHTOACTOR",
-      "GETACTORCONSUMER",
-      "INFERDISPATCHSTRATEGY",
-      "ENQUEUEBATCH",
-      "DISPATCHAFTERHOOKS",
-      "mailboxresolve"
+      {
+        "name": "messagetype",
+        "type": "load"
+      },
+      {
+        "name": "stringtype",
+        "type": "load"
+      },
+      {
+        "name": "anytype",
+        "type": "load"
+      },
+      {
+        "name": "objecttype",
+        "type": "load"
+      },
+      {
+        "name": "arraytype",
+        "type": "load"
+      },
+      {
+        "name": "optionaltype",
+        "type": "load"
+      },
+      {
+        "name": "REGISTERMESSAGETYPE",
+        "type": "load"
+      },
+      {
+        "name": "REGISTERRESPONSETYPE",
+        "type": "load"
+      },
+      {
+        "name": "REGISTERDISPATCH",
+        "type": "load"
+      },
+      {
+        "name": "createverbosityconstants",
+        "type": "load"
+      },
+      {
+        "name": "MESSAGEENVELOPEKEYS",
+        "type": "load"
+      },
+      {
+        "name": "mailboxresolve",
+        "type": "load"
+      },
+      {
+        "name": "MAILPARSE",
+        "type": "call"
+      },
+      {
+        "name": "GETMESSAGETYPE",
+        "type": "call"
+      },
+      {
+        "name": "MESSAGETYPEEXISTS",
+        "type": "call"
+      },
+      {
+        "name": "copykeys",
+        "type": "call"
+      },
+      {
+        "name": "logwarn",
+        "type": "call"
+      },
+      {
+        "name": "logdebug",
+        "type": "call"
+      },
+      {
+        "name": "verbositylevel",
+        "type": "call"
+      },
+      {
+        "name": "SETWORLDMAPVERBOSITY",
+        "type": "call"
+      },
+      {
+        "name": "GETACTORSTATE",
+        "type": "call"
+      },
+      {
+        "name": "SETACTORSTATE",
+        "type": "call"
+      },
+      {
+        "name": "ENSUREENVSLICE",
+        "type": "call"
+      },
+      {
+        "name": "DISPATCHTOACTOR",
+        "type": "call"
+      },
+      {
+        "name": "GETACTORCONSUMER",
+        "type": "call"
+      },
+      {
+        "name": "INFERDISPATCHSTRATEGY",
+        "type": "call"
+      },
+      {
+        "name": "ENQUEUEBATCH",
+        "type": "call"
+      },
+      {
+        "name": "DISPATCHAFTERHOOKS",
+        "type": "call"
+      }
     ],
     "provide": [
       "STORETYPE",
@@ -1037,13 +1393,34 @@ var frameworkDependencyMap = {
   },
   "actors/layoutrules.js": {
     "require": [
-      "messagetype",
-      "stringtype",
-      "numbertype",
-      "anytype",
-      "arraytype",
-      "optionaltype",
-      "REGISTERACTORMESSAGE"
+      {
+        "name": "messagetype",
+        "type": "load"
+      },
+      {
+        "name": "stringtype",
+        "type": "load"
+      },
+      {
+        "name": "numbertype",
+        "type": "load"
+      },
+      {
+        "name": "anytype",
+        "type": "load"
+      },
+      {
+        "name": "arraytype",
+        "type": "load"
+      },
+      {
+        "name": "optionaltype",
+        "type": "load"
+      },
+      {
+        "name": "REGISTERACTORMESSAGE",
+        "type": "load"
+      }
     ],
     "provide": [
       "LAYOUTRULESKINDS",
@@ -1092,46 +1469,166 @@ var frameworkDependencyMap = {
   },
   "actors/runtimeactors.js": {
     "require": [
-      "messagetype",
-      "stringtype",
-      "arraytype",
-      "functiontype",
-      "objecttype",
-      "optionaltype",
-      "numbertype",
-      "anytype",
-      "booleantype",
-      "createverbosityconstants",
-      "REGISTERMESSAGETYPE",
-      "REGISTERRESPONSETYPE",
-      "REGISTERDISPATCH",
-      "REGISTERACTORSTATE",
-      "makebehaviour",
-      "SETBATCHWINDOW",
-      "trampoline",
-      "logwarn",
-      "logdebug",
-      "loginfo",
-      "logerror",
-      "MERGEWORLDMAP",
-      "GETACTORSTATE",
-      "SETACTORSTATE",
-      "verbositylevel",
-      "SETWORLDMAPVERBOSITY",
-      "ENSUREENVSLICE",
-      "apidebugenabled",
-      "createapiconstants",
-      "formatdebugtrace",
-      "DISPATCHTOACTOR",
-      "REGISTERACTORMESSAGE",
-      "GENERATETAG",
-      "SENDINSTRUCTION",
-      "SENDRESPONSE",
-      "INVOKEHANDLER",
-      "DBSTORE",
-      "DBRESTORE",
-      "ACTORTYPEBOUND",
-      "PINGTYPE"
+      {
+        "name": "messagetype",
+        "type": "load"
+      },
+      {
+        "name": "stringtype",
+        "type": "load"
+      },
+      {
+        "name": "arraytype",
+        "type": "load"
+      },
+      {
+        "name": "functiontype",
+        "type": "load"
+      },
+      {
+        "name": "objecttype",
+        "type": "load"
+      },
+      {
+        "name": "optionaltype",
+        "type": "load"
+      },
+      {
+        "name": "numbertype",
+        "type": "load"
+      },
+      {
+        "name": "anytype",
+        "type": "load"
+      },
+      {
+        "name": "booleantype",
+        "type": "load"
+      },
+      {
+        "name": "createverbosityconstants",
+        "type": "load"
+      },
+      {
+        "name": "REGISTERMESSAGETYPE",
+        "type": "load"
+      },
+      {
+        "name": "REGISTERRESPONSETYPE",
+        "type": "load"
+      },
+      {
+        "name": "REGISTERDISPATCH",
+        "type": "load"
+      },
+      {
+        "name": "REGISTERACTORSTATE",
+        "type": "load"
+      },
+      {
+        "name": "makebehaviour",
+        "type": "load"
+      },
+      {
+        "name": "SETBATCHWINDOW",
+        "type": "load"
+      },
+      {
+        "name": "REGISTERACTORMESSAGE",
+        "type": "load"
+      },
+      {
+        "name": "PINGTYPE",
+        "type": "load"
+      },
+      {
+        "name": "trampoline",
+        "type": "call"
+      },
+      {
+        "name": "logwarn",
+        "type": "call"
+      },
+      {
+        "name": "logdebug",
+        "type": "call"
+      },
+      {
+        "name": "loginfo",
+        "type": "call"
+      },
+      {
+        "name": "logerror",
+        "type": "call"
+      },
+      {
+        "name": "MERGEWORLDMAP",
+        "type": "call"
+      },
+      {
+        "name": "GETACTORSTATE",
+        "type": "call"
+      },
+      {
+        "name": "SETACTORSTATE",
+        "type": "call"
+      },
+      {
+        "name": "verbositylevel",
+        "type": "call"
+      },
+      {
+        "name": "SETWORLDMAPVERBOSITY",
+        "type": "call"
+      },
+      {
+        "name": "ENSUREENVSLICE",
+        "type": "call"
+      },
+      {
+        "name": "apidebugenabled",
+        "type": "call"
+      },
+      {
+        "name": "createapiconstants",
+        "type": "call"
+      },
+      {
+        "name": "formatdebugtrace",
+        "type": "call"
+      },
+      {
+        "name": "DISPATCHTOACTOR",
+        "type": "call"
+      },
+      {
+        "name": "GENERATETAG",
+        "type": "call"
+      },
+      {
+        "name": "SENDINSTRUCTION",
+        "type": "call"
+      },
+      {
+        "name": "SENDRESPONSE",
+        "type": "call"
+      },
+      {
+        "name": "INVOKEHANDLER",
+        "type": "call"
+      },
+      {
+        "name": "DBSTORE",
+        "type": "call"
+      },
+      {
+        "name": "DBRESTORE",
+        "type": "call"
+      },
+      {
+        "name": "ACTORTYPEBOUND",
+        "type": "call"
+      }
     ],
     "provide": [
       "UPDATETYPE",
@@ -1283,50 +1780,182 @@ var frameworkDependencyMap = {
   },
   "actors/renderactor.js": {
     "require": [
-      "messagetype",
-      "stringtype",
-      "optionaltype",
-      "objecttype",
-      "REGISTERACTORMESSAGE",
-      "REGISTERMESSAGETYPE",
-      "REGISTERRESPONSETYPE",
-      "REGISTERDISPATCH",
-      "REGISTERACTORAFTERHOOK",
-      "makebehaviour",
-      "LAYOUTSIGNALFORGET",
-      "LAYOUTSIGNALIDS",
-      "LAYOUTSIGNALVIEW",
-      "LAYOUTSIGNALRESOLVE",
-      "LAYOUTSIGNALRESET",
-      "LAYOUTSIGNALREPORT",
-      "LAYOUTSIGNALCLAIM",
-      "LAYOUTSIGNALPOST",
-      "LAYOUTRULESfor",
-      "LAYOUTRULESmerge",
-      "LAYOUTPLACEMENTFOR",
-      "LAYOUTHARDRULES",
-      "LAYOUTHARDINTERACTIVE",
-      "LAYOUTRULESLADDER",
-      "LCCORRECTOVERFLOWDOC",
-      "LCCORRECTCONTROLLEDOVERLAYDOC",
-      "LCCORRECTOVERLAPDOC",
-      "LCCORRECTSPACINGDOC",
-      "LCCORRECTSCROLLABILITYDOC",
-      "LCCHECKOVERFLOWDOC",
-      "LCCHECKOVERLAPDOC",
-      "LCCHECKSPACINGDOC",
-      "SUOPTIMIZECONTRAST",
-      "SUCHECKFOCUSVISIBILITY",
-      "STYLERULESREAPPLY",
-      "requireelement",
-      "getstylizercore",
-      "sendandawait",
-      "GENERATETAG",
-      "SENDINSTRUCTION",
-      "SETWORLDMAPVERBOSITY",
-      "GETACTORSTATE",
-      "DISPATCHTOACTOR",
-      "createdomref"
+      {
+        "name": "messagetype",
+        "type": "load"
+      },
+      {
+        "name": "stringtype",
+        "type": "load"
+      },
+      {
+        "name": "optionaltype",
+        "type": "load"
+      },
+      {
+        "name": "objecttype",
+        "type": "load"
+      },
+      {
+        "name": "REGISTERACTORMESSAGE",
+        "type": "load"
+      },
+      {
+        "name": "REGISTERMESSAGETYPE",
+        "type": "load"
+      },
+      {
+        "name": "REGISTERRESPONSETYPE",
+        "type": "load"
+      },
+      {
+        "name": "REGISTERDISPATCH",
+        "type": "load"
+      },
+      {
+        "name": "REGISTERACTORAFTERHOOK",
+        "type": "load"
+      },
+      {
+        "name": "makebehaviour",
+        "type": "load"
+      },
+      {
+        "name": "LAYOUTSIGNALFORGET",
+        "type": "call"
+      },
+      {
+        "name": "LAYOUTSIGNALIDS",
+        "type": "call"
+      },
+      {
+        "name": "LAYOUTSIGNALVIEW",
+        "type": "call"
+      },
+      {
+        "name": "LAYOUTSIGNALRESOLVE",
+        "type": "call"
+      },
+      {
+        "name": "LAYOUTSIGNALRESET",
+        "type": "call"
+      },
+      {
+        "name": "LAYOUTSIGNALREPORT",
+        "type": "call"
+      },
+      {
+        "name": "LAYOUTSIGNALCLAIM",
+        "type": "call"
+      },
+      {
+        "name": "LAYOUTSIGNALPOST",
+        "type": "call"
+      },
+      {
+        "name": "LAYOUTRULESfor",
+        "type": "call"
+      },
+      {
+        "name": "LAYOUTRULESmerge",
+        "type": "call"
+      },
+      {
+        "name": "LAYOUTPLACEMENTFOR",
+        "type": "call"
+      },
+      {
+        "name": "LAYOUTHARDRULES",
+        "type": "call"
+      },
+      {
+        "name": "LAYOUTHARDINTERACTIVE",
+        "type": "call"
+      },
+      {
+        "name": "LAYOUTRULESLADDER",
+        "type": "call"
+      },
+      {
+        "name": "LCCORRECTOVERFLOWDOC",
+        "type": "call"
+      },
+      {
+        "name": "LCCORRECTCONTROLLEDOVERLAYDOC",
+        "type": "call"
+      },
+      {
+        "name": "LCCORRECTOVERLAPDOC",
+        "type": "call"
+      },
+      {
+        "name": "LCCORRECTSPACINGDOC",
+        "type": "call"
+      },
+      {
+        "name": "LCCORRECTSCROLLABILITYDOC",
+        "type": "call"
+      },
+      {
+        "name": "LCCHECKOVERFLOWDOC",
+        "type": "call"
+      },
+      {
+        "name": "LCCHECKOVERLAPDOC",
+        "type": "call"
+      },
+      {
+        "name": "LCCHECKSPACINGDOC",
+        "type": "call"
+      },
+      {
+        "name": "SUOPTIMIZECONTRAST",
+        "type": "call"
+      },
+      {
+        "name": "SUCHECKFOCUSVISIBILITY",
+        "type": "call"
+      },
+      {
+        "name": "STYLERULESREAPPLY",
+        "type": "call"
+      },
+      {
+        "name": "requireelement",
+        "type": "call"
+      },
+      {
+        "name": "getstylizercore",
+        "type": "call"
+      },
+      {
+        "name": "sendandawait",
+        "type": "call"
+      },
+      {
+        "name": "GENERATETAG",
+        "type": "call"
+      },
+      {
+        "name": "SENDINSTRUCTION",
+        "type": "call"
+      },
+      {
+        "name": "SETWORLDMAPVERBOSITY",
+        "type": "call"
+      },
+      {
+        "name": "GETACTORSTATE",
+        "type": "call"
+      },
+      {
+        "name": "DISPATCHTOACTOR",
+        "type": "call"
+      },
+      {
+        "name": "createdomref",
+        "type": "call"
+      }
     ],
     "provide": [
       "LAYOUTSTATE",
@@ -1421,42 +2050,150 @@ var frameworkDependencyMap = {
   },
   "actors/renderactors.js": {
     "require": [
-      "messagetype",
-      "stringtype",
-      "arraytype",
-      "optionaltype",
-      "anytype",
-      "objecttype",
-      "REGISTERMESSAGETYPE",
-      "REGISTERRESPONSETYPE",
-      "REGISTERDISPATCH",
-      "makebehaviour",
-      "ENSUREENVSLICE",
-      "CREATETRIGGERREGISTRY",
-      "CREATEGARBAGECOLLECTOR",
-      "GETTRIGGERMAP",
-      "REGISTERTRIGGER",
-      "UNREGISTERTRIGGER",
-      "COLLECTENDED",
-      "LISTOBJECTS",
-      "INCREMENTSENT",
-      "loginfo",
-      "colorcoreof",
-      "wcagfacts",
-      "wcagcontrastfloor",
-      "colorcontrast",
-      "colorharmony",
-      "trampoline",
-      "stylizercore",
-      "REGISTERACTORMESSAGE",
-      "SENDINSTRUCTION",
-      "GENERATETAG",
-      "exchange",
-      "TRIGGERLISTCONTAINS",
-      "stylercheckstylemap",
-      "stylerisappearanceprop",
-      "getstylizercore",
-      "getwritertransformerset"
+      {
+        "name": "messagetype",
+        "type": "load"
+      },
+      {
+        "name": "stringtype",
+        "type": "load"
+      },
+      {
+        "name": "arraytype",
+        "type": "load"
+      },
+      {
+        "name": "optionaltype",
+        "type": "load"
+      },
+      {
+        "name": "anytype",
+        "type": "load"
+      },
+      {
+        "name": "objecttype",
+        "type": "load"
+      },
+      {
+        "name": "REGISTERMESSAGETYPE",
+        "type": "load"
+      },
+      {
+        "name": "REGISTERRESPONSETYPE",
+        "type": "load"
+      },
+      {
+        "name": "REGISTERDISPATCH",
+        "type": "load"
+      },
+      {
+        "name": "makebehaviour",
+        "type": "load"
+      },
+      {
+        "name": "REGISTERACTORMESSAGE",
+        "type": "load"
+      },
+      {
+        "name": "ENSUREENVSLICE",
+        "type": "call"
+      },
+      {
+        "name": "CREATETRIGGERREGISTRY",
+        "type": "call"
+      },
+      {
+        "name": "CREATEGARBAGECOLLECTOR",
+        "type": "call"
+      },
+      {
+        "name": "GETTRIGGERMAP",
+        "type": "call"
+      },
+      {
+        "name": "REGISTERTRIGGER",
+        "type": "call"
+      },
+      {
+        "name": "UNREGISTERTRIGGER",
+        "type": "call"
+      },
+      {
+        "name": "COLLECTENDED",
+        "type": "call"
+      },
+      {
+        "name": "LISTOBJECTS",
+        "type": "call"
+      },
+      {
+        "name": "INCREMENTSENT",
+        "type": "call"
+      },
+      {
+        "name": "loginfo",
+        "type": "call"
+      },
+      {
+        "name": "colorcoreof",
+        "type": "call"
+      },
+      {
+        "name": "wcagfacts",
+        "type": "call"
+      },
+      {
+        "name": "wcagcontrastfloor",
+        "type": "call"
+      },
+      {
+        "name": "colorcontrast",
+        "type": "call"
+      },
+      {
+        "name": "colorharmony",
+        "type": "call"
+      },
+      {
+        "name": "trampoline",
+        "type": "call"
+      },
+      {
+        "name": "stylizercore",
+        "type": "call"
+      },
+      {
+        "name": "SENDINSTRUCTION",
+        "type": "call"
+      },
+      {
+        "name": "GENERATETAG",
+        "type": "call"
+      },
+      {
+        "name": "exchange",
+        "type": "call"
+      },
+      {
+        "name": "TRIGGERLISTCONTAINS",
+        "type": "call"
+      },
+      {
+        "name": "stylercheckstylemap",
+        "type": "call"
+      },
+      {
+        "name": "stylerisappearanceprop",
+        "type": "call"
+      },
+      {
+        "name": "getstylizercore",
+        "type": "call"
+      },
+      {
+        "name": "getwritertransformerset",
+        "type": "call"
+      }
     ],
     "provide": [
       "domquerycmd",
@@ -1610,64 +2347,238 @@ var frameworkDependencyMap = {
   },
   "actors/renderactorhandlers.js": {
     "require": [
-      "messagetype",
-      "stringtype",
-      "optionaltype",
-      "numbertype",
-      "arraytype",
-      "booleantype",
-      "objecttype",
-      "anytype",
-      "functiontype",
-      "REGISTERACTORMESSAGE",
-      "PINGTYPE",
-      "RECOVERTYPE",
-      "OPTIMIZERHANDLERFOR",
-      "GETSCRIPTLOADTIMEOUT",
-      "createdomref",
-      "stylizercore",
-      "getwritertransformerset",
-      "applywritertransformers",
-      "wcagtargetfloor",
-      "wcagfacts",
-      "wcagcontrastfloor",
-      "wcpairtheory",
-      "colorcore",
-      "colorcontrast",
-      "SENDINSTRUCTION",
-      "GENERATETAG",
-      "DBRESTORE",
-      "WAITFORDOMREADY",
-      "WITHELEMENT",
-      "WITHELEMENTRETRY",
-      "REINJECTSCRIPTTAGS",
-      "SCHEDULEGCCYCLE",
-      "STYLETABLERECORD",
-      "LAYOUTTABLERECORD",
-      "LAYOUTTABLE",
-      "SUREWRITESTYLEATTRS",
-      "LCCHECKOVERLAPDOC",
-      "LCCHECKOVERFLOWDOC",
-      "LCCHECKSPACINGDOC",
-      "LCCHECKSCROLLABILITYDOC",
-      "LCCHECKCONTROLLEDOVERLAYDOC",
-      "LAYOUTSIGNALCLAIM",
-      "LAYOUTSIGNALPOST",
-      "RELAYOUTCARDREFLOW",
-      "stylerisappearanceprop",
-      "stylercheckstylemap",
-      "MOTIONCMDS",
-      "MOTIONKINDS",
-      "MOTIONDEFAULTS",
-      "MOTIONSTEP",
-      "MOTIONFRAMEINDEX",
-      "MOTIONCLOCKREAD",
-      "ANIMATIONPHASE",
-      "ANIMATIONEASE",
-      "ANIMATIONLERP",
-      "MOTIONMOD",
-      "MOTIONCLAMP",
-      "COMPMOTIONTARGETS"
+      {
+        "name": "messagetype",
+        "type": "load"
+      },
+      {
+        "name": "stringtype",
+        "type": "load"
+      },
+      {
+        "name": "optionaltype",
+        "type": "load"
+      },
+      {
+        "name": "numbertype",
+        "type": "load"
+      },
+      {
+        "name": "arraytype",
+        "type": "load"
+      },
+      {
+        "name": "booleantype",
+        "type": "load"
+      },
+      {
+        "name": "objecttype",
+        "type": "load"
+      },
+      {
+        "name": "anytype",
+        "type": "load"
+      },
+      {
+        "name": "functiontype",
+        "type": "load"
+      },
+      {
+        "name": "REGISTERACTORMESSAGE",
+        "type": "load"
+      },
+      {
+        "name": "PINGTYPE",
+        "type": "load"
+      },
+      {
+        "name": "RECOVERTYPE",
+        "type": "load"
+      },
+      {
+        "name": "OPTIMIZERHANDLERFOR",
+        "type": "load"
+      },
+      {
+        "name": "GETSCRIPTLOADTIMEOUT",
+        "type": "call"
+      },
+      {
+        "name": "createdomref",
+        "type": "call"
+      },
+      {
+        "name": "stylizercore",
+        "type": "call"
+      },
+      {
+        "name": "getwritertransformerset",
+        "type": "call"
+      },
+      {
+        "name": "applywritertransformers",
+        "type": "call"
+      },
+      {
+        "name": "wcagtargetfloor",
+        "type": "call"
+      },
+      {
+        "name": "wcagfacts",
+        "type": "call"
+      },
+      {
+        "name": "wcagcontrastfloor",
+        "type": "call"
+      },
+      {
+        "name": "wcpairtheory",
+        "type": "call"
+      },
+      {
+        "name": "colorcore",
+        "type": "call"
+      },
+      {
+        "name": "colorcontrast",
+        "type": "call"
+      },
+      {
+        "name": "SENDINSTRUCTION",
+        "type": "call"
+      },
+      {
+        "name": "GENERATETAG",
+        "type": "call"
+      },
+      {
+        "name": "DBRESTORE",
+        "type": "call"
+      },
+      {
+        "name": "WAITFORDOMREADY",
+        "type": "call"
+      },
+      {
+        "name": "WITHELEMENT",
+        "type": "call"
+      },
+      {
+        "name": "WITHELEMENTRETRY",
+        "type": "call"
+      },
+      {
+        "name": "REINJECTSCRIPTTAGS",
+        "type": "call"
+      },
+      {
+        "name": "SCHEDULEGCCYCLE",
+        "type": "call"
+      },
+      {
+        "name": "STYLETABLERECORD",
+        "type": "call"
+      },
+      {
+        "name": "LAYOUTTABLERECORD",
+        "type": "call"
+      },
+      {
+        "name": "LAYOUTTABLE",
+        "type": "call"
+      },
+      {
+        "name": "SUREWRITESTYLEATTRS",
+        "type": "call"
+      },
+      {
+        "name": "LCCHECKOVERLAPDOC",
+        "type": "call"
+      },
+      {
+        "name": "LCCHECKOVERFLOWDOC",
+        "type": "call"
+      },
+      {
+        "name": "LCCHECKSPACINGDOC",
+        "type": "call"
+      },
+      {
+        "name": "LCCHECKSCROLLABILITYDOC",
+        "type": "call"
+      },
+      {
+        "name": "LCCHECKCONTROLLEDOVERLAYDOC",
+        "type": "call"
+      },
+      {
+        "name": "LAYOUTSIGNALCLAIM",
+        "type": "call"
+      },
+      {
+        "name": "LAYOUTSIGNALPOST",
+        "type": "call"
+      },
+      {
+        "name": "RELAYOUTCARDREFLOW",
+        "type": "call"
+      },
+      {
+        "name": "stylerisappearanceprop",
+        "type": "call"
+      },
+      {
+        "name": "stylercheckstylemap",
+        "type": "call"
+      },
+      {
+        "name": "MOTIONCMDS",
+        "type": "call"
+      },
+      {
+        "name": "MOTIONKINDS",
+        "type": "call"
+      },
+      {
+        "name": "MOTIONDEFAULTS",
+        "type": "call"
+      },
+      {
+        "name": "MOTIONSTEP",
+        "type": "call"
+      },
+      {
+        "name": "MOTIONFRAMEINDEX",
+        "type": "call"
+      },
+      {
+        "name": "MOTIONCLOCKREAD",
+        "type": "call"
+      },
+      {
+        "name": "ANIMATIONPHASE",
+        "type": "call"
+      },
+      {
+        "name": "ANIMATIONEASE",
+        "type": "call"
+      },
+      {
+        "name": "ANIMATIONLERP",
+        "type": "call"
+      },
+      {
+        "name": "MOTIONMOD",
+        "type": "call"
+      },
+      {
+        "name": "MOTIONCLAMP",
+        "type": "call"
+      },
+      {
+        "name": "COMPMOTIONTARGETS",
+        "type": "call"
+      }
     ],
     "provide": [
       "GETHTMLTYPE",
@@ -1835,47 +2746,170 @@ var frameworkDependencyMap = {
   },
   "actors/layoutengine.js": {
     "require": [
-      "messagetype",
-      "stringtype",
-      "optionaltype",
-      "objecttype",
-      "arraytype",
-      "booleantype",
-      "anytype",
-      "numbertype",
-      "OPTIMIZERHANDLERFOR",
-      "REGISTERACTORMESSAGE",
-      "colorcoreof",
-      "colorcontrast",
-      "colorharmony",
-      "legibilityrowtype",
-      "legibilityprofile",
-      "parselegibilityprofile",
-      "legibilityrows",
-      "legibilityrow",
-      "legibilityfamilystate",
-      "optimizerapply",
-      "optimizercheck",
-      "sendandawait",
-      "SUDETECTVIEWPORTWIDTH",
-      "SUDETECTVIEWPORTHEIGHT",
-      "LAYOUTTABLERECORD",
-      "SUGETEFFECTIVEBACKGROUND",
-      "SUGETRGBHEX",
-      "LCCHECKSPACINGDOC",
-      "LCCHECKOVERLAPDOC",
-      "LCCHECKCONTROLLEDOVERLAYDOC",
-      "LCCHECKOVERFLOWDOC",
-      "LCLAYERSAME",
-      "LCGAPPIX",
-      "sukindof",
-      "LAYOUTSIGNALCLAIM",
-      "RELAYOUTCONTEXT",
-      "RELAYOUTINTRINSIC",
-      "RELAYOUTCENSUS",
-      "requireelement",
-      "getstylizercore",
-      "FAILEDELEMENT"
+      {
+        "name": "messagetype",
+        "type": "load"
+      },
+      {
+        "name": "stringtype",
+        "type": "load"
+      },
+      {
+        "name": "optionaltype",
+        "type": "load"
+      },
+      {
+        "name": "objecttype",
+        "type": "load"
+      },
+      {
+        "name": "arraytype",
+        "type": "load"
+      },
+      {
+        "name": "booleantype",
+        "type": "load"
+      },
+      {
+        "name": "anytype",
+        "type": "load"
+      },
+      {
+        "name": "numbertype",
+        "type": "load"
+      },
+      {
+        "name": "OPTIMIZERHANDLERFOR",
+        "type": "load"
+      },
+      {
+        "name": "REGISTERACTORMESSAGE",
+        "type": "load"
+      },
+      {
+        "name": "colorcoreof",
+        "type": "call"
+      },
+      {
+        "name": "colorcontrast",
+        "type": "call"
+      },
+      {
+        "name": "colorharmony",
+        "type": "call"
+      },
+      {
+        "name": "legibilityrowtype",
+        "type": "call"
+      },
+      {
+        "name": "legibilityprofile",
+        "type": "call"
+      },
+      {
+        "name": "parselegibilityprofile",
+        "type": "call"
+      },
+      {
+        "name": "legibilityrows",
+        "type": "call"
+      },
+      {
+        "name": "legibilityrow",
+        "type": "call"
+      },
+      {
+        "name": "legibilityfamilystate",
+        "type": "call"
+      },
+      {
+        "name": "optimizerapply",
+        "type": "call"
+      },
+      {
+        "name": "optimizercheck",
+        "type": "call"
+      },
+      {
+        "name": "sendandawait",
+        "type": "call"
+      },
+      {
+        "name": "SUDETECTVIEWPORTWIDTH",
+        "type": "call"
+      },
+      {
+        "name": "SUDETECTVIEWPORTHEIGHT",
+        "type": "call"
+      },
+      {
+        "name": "LAYOUTTABLERECORD",
+        "type": "call"
+      },
+      {
+        "name": "SUGETEFFECTIVEBACKGROUND",
+        "type": "call"
+      },
+      {
+        "name": "SUGETRGBHEX",
+        "type": "call"
+      },
+      {
+        "name": "LCCHECKSPACINGDOC",
+        "type": "call"
+      },
+      {
+        "name": "LCCHECKOVERLAPDOC",
+        "type": "call"
+      },
+      {
+        "name": "LCCHECKCONTROLLEDOVERLAYDOC",
+        "type": "call"
+      },
+      {
+        "name": "LCCHECKOVERFLOWDOC",
+        "type": "call"
+      },
+      {
+        "name": "LCLAYERSAME",
+        "type": "call"
+      },
+      {
+        "name": "LCGAPPIX",
+        "type": "call"
+      },
+      {
+        "name": "sukindof",
+        "type": "call"
+      },
+      {
+        "name": "LAYOUTSIGNALCLAIM",
+        "type": "call"
+      },
+      {
+        "name": "RELAYOUTCONTEXT",
+        "type": "call"
+      },
+      {
+        "name": "RELAYOUTINTRINSIC",
+        "type": "call"
+      },
+      {
+        "name": "RELAYOUTCENSUS",
+        "type": "call"
+      },
+      {
+        "name": "requireelement",
+        "type": "call"
+      },
+      {
+        "name": "getstylizercore",
+        "type": "call"
+      },
+      {
+        "name": "FAILEDELEMENT",
+        "type": "call"
+      }
     ],
     "provide": [
       "CHECKOVERFLOWTYPE",
@@ -1986,29 +3020,98 @@ var frameworkDependencyMap = {
   },
   "actors/composition.js": {
     "require": [
-      "copykeys",
-      "createdomref",
-      "getrawelement",
-      "messagetype",
-      "stringtype",
-      "optionaltype",
-      "objecttype",
-      "anytype",
-      "arraytype",
-      "ACTORTYPEBOUND",
-      "REGISTERACTORMESSAGE",
-      "ANIMATIONMOTION",
-      "ANIMATIONCONDITION",
-      "sendandawait",
-      "mailboxresolve",
-      "OPTIONVALUE",
-      "containspathaccessorchars",
-      "wrapblockresult",
-      "objectblock",
-      "ANIMATIONMOTIONIDS",
-      "WRITEHYGIENE",
-      "GRAPHICSTART",
-      "WAITFORDOMREADY"
+      {
+        "name": "messagetype",
+        "type": "load"
+      },
+      {
+        "name": "stringtype",
+        "type": "load"
+      },
+      {
+        "name": "optionaltype",
+        "type": "load"
+      },
+      {
+        "name": "objecttype",
+        "type": "load"
+      },
+      {
+        "name": "anytype",
+        "type": "load"
+      },
+      {
+        "name": "arraytype",
+        "type": "load"
+      },
+      {
+        "name": "REGISTERACTORMESSAGE",
+        "type": "load"
+      },
+      {
+        "name": "objectblock",
+        "type": "load"
+      },
+      {
+        "name": "copykeys",
+        "type": "call"
+      },
+      {
+        "name": "createdomref",
+        "type": "call"
+      },
+      {
+        "name": "getrawelement",
+        "type": "call"
+      },
+      {
+        "name": "ACTORTYPEBOUND",
+        "type": "call"
+      },
+      {
+        "name": "ANIMATIONMOTION",
+        "type": "call"
+      },
+      {
+        "name": "ANIMATIONCONDITION",
+        "type": "call"
+      },
+      {
+        "name": "sendandawait",
+        "type": "call"
+      },
+      {
+        "name": "mailboxresolve",
+        "type": "call"
+      },
+      {
+        "name": "OPTIONVALUE",
+        "type": "call"
+      },
+      {
+        "name": "containspathaccessorchars",
+        "type": "call"
+      },
+      {
+        "name": "wrapblockresult",
+        "type": "call"
+      },
+      {
+        "name": "ANIMATIONMOTIONIDS",
+        "type": "call"
+      },
+      {
+        "name": "WRITEHYGIENE",
+        "type": "call"
+      },
+      {
+        "name": "GRAPHICSTART",
+        "type": "call"
+      },
+      {
+        "name": "WAITFORDOMREADY",
+        "type": "call"
+      }
     ],
     "provide": [
       "COMPSHAPES",
@@ -2087,31 +3190,106 @@ var frameworkDependencyMap = {
   },
   "actors/drawing.js": {
     "require": [
-      "messagetype",
-      "arraytype",
-      "optionaltype",
-      "booleantype",
-      "stringtype",
-      "numbertype",
-      "objecttype",
-      "REGISTERDISPATCH",
-      "ENSUREENVSLICE",
-      "DISPATCHTOACTOR",
-      "GETACTORSTATE",
-      "verbositylevel",
-      "SETWORLDMAPVERBOSITY",
-      "REGISTERACTORMESSAGE",
-      "INVOKEHANDLER",
-      "SENDINSTRUCTION",
-      "GENERATETAG",
-      "DBRESTORE",
-      "GETENVTYPE",
-      "REGISTERPIPELINETYPE",
-      "RECOVERTYPE",
-      "PINGTYPE",
-      "SENDWORLDMAPPATCH",
-      "orchestratestage",
-      "DRAWWALK"
+      {
+        "name": "messagetype",
+        "type": "load"
+      },
+      {
+        "name": "arraytype",
+        "type": "load"
+      },
+      {
+        "name": "optionaltype",
+        "type": "load"
+      },
+      {
+        "name": "booleantype",
+        "type": "load"
+      },
+      {
+        "name": "stringtype",
+        "type": "load"
+      },
+      {
+        "name": "numbertype",
+        "type": "load"
+      },
+      {
+        "name": "objecttype",
+        "type": "load"
+      },
+      {
+        "name": "REGISTERDISPATCH",
+        "type": "load"
+      },
+      {
+        "name": "REGISTERACTORMESSAGE",
+        "type": "load"
+      },
+      {
+        "name": "GETENVTYPE",
+        "type": "load"
+      },
+      {
+        "name": "REGISTERPIPELINETYPE",
+        "type": "load"
+      },
+      {
+        "name": "RECOVERTYPE",
+        "type": "load"
+      },
+      {
+        "name": "PINGTYPE",
+        "type": "load"
+      },
+      {
+        "name": "ENSUREENVSLICE",
+        "type": "call"
+      },
+      {
+        "name": "DISPATCHTOACTOR",
+        "type": "call"
+      },
+      {
+        "name": "GETACTORSTATE",
+        "type": "call"
+      },
+      {
+        "name": "verbositylevel",
+        "type": "call"
+      },
+      {
+        "name": "SETWORLDMAPVERBOSITY",
+        "type": "call"
+      },
+      {
+        "name": "INVOKEHANDLER",
+        "type": "call"
+      },
+      {
+        "name": "SENDINSTRUCTION",
+        "type": "call"
+      },
+      {
+        "name": "GENERATETAG",
+        "type": "call"
+      },
+      {
+        "name": "DBRESTORE",
+        "type": "call"
+      },
+      {
+        "name": "SENDWORLDMAPPATCH",
+        "type": "call"
+      },
+      {
+        "name": "orchestratestage",
+        "type": "call"
+      },
+      {
+        "name": "DRAWWALK",
+        "type": "call"
+      }
     ],
     "provide": [
       "CARDSSTATE",
