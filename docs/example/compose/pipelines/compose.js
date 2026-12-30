@@ -35,7 +35,7 @@ function composeprogram(options) {
         outputs: { pageinsert: 'object' }
     }));
     build = appendblock(build, makeblock('firstcard', 'makecard', null, {
-        command: { properties: { objectname: 'card1', id: 'placecard', x: 24, y: 24, width: 340, fit: 'autofit', overlap: 0 } },
+        command: { properties: { objectname: 'card1', id: 'placecard', x: 24, y: 24, width: 340, overlap: 0 } },
         inputs: [], outputs: { card1: 'object', card1id: 'string' }
     }));
     build = appendblock(build, makeblock('cardgroup', 'fn', function (inputs) {
@@ -284,11 +284,11 @@ function composeprogram(options) {
             element: inputs.pulse.element, motion: null }] };
     }, { inputs: ['pulse'], outputs: { deadanim: 'array' } }));
     build = appendblock(build, makeblock('makeworkcell1', 'makecard', null, {
-        command: { properties: { objectname: 'cell1', id: 'workcellone', fit: 'autofit' } },
+        command: { properties: { objectname: 'cell1', id: 'workcellone' } },
         inputs: [], outputs: { cell1: 'object', cell1id: 'string' }
     }));
     build = appendblock(build, makeblock('makeworkcell2', 'makecard', null, {
-        command: { properties: { objectname: 'cell2', id: 'workcelltwo', fit: 'autofit' } },
+        command: { properties: { objectname: 'cell2', id: 'workcelltwo' } },
         inputs: [], outputs: { cell2: 'object', cell2id: 'string' }
     }));
     build = appendblock(build, makeblock('celltext1', 'maketext', null, {
