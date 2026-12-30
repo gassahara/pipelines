@@ -205,9 +205,7 @@ function SUDETECTVIEWPORTHEIGHT() {
   return null;
 }
 
-var EVENTLISTENERREGISTEREDTYPE = messagetype('EVENTLISTENERREGISTERED', {});
-REGISTERMESSAGETYPE(EVENTLISTENERREGISTEREDTYPE);
-REGISTERRESPONSETYPE('EVENTLISTENERREGISTERED');
+var EVENTLISTENERREGISTEREDTYPE;
 
 var EVENTMONITORBLOCK = { entries: [] };
 var EVENTMONITORMAX = 256;
@@ -448,26 +446,9 @@ function ENSUREEVENTOBSERVER(EVENTSLICE) {
   loginfo(EVENTSLICE, '[EVENTACTOR]', 'GLOBAL EVENT OBSERVER INSTALLED FOR CLICK/INPUT/CHANGE');
 }
 
-var REGISTEREVENTLISTENERTYPE = messagetype('REGISTEREVENTLISTENER', {
-  PIPELINEID: stringtype(),
-  STAGEID: stringtype(),
-  STAGEPATH: arraytype(),
-  SOURCEID: optionaltype(stringtype()),
-  EVENT: optionaltype(stringtype()),
-  TRIGGER: optionaltype(objecttype()),
-  CONTROL: objecttype(),
-  ELEMENTS: arraytype(),
-  BRIEFCASE: optionaltype(objecttype()),
-  OPTIONS: optionaltype(objecttype()),
-  STAGE: objecttype(),
-  ENV: objecttype()
-});
+var REGISTEREVENTLISTENERTYPE;
 
-var UNREGISTERTRIGGERTYPE = messagetype('UNREGISTERTRIGGER', {
-  PIPELINEID: stringtype(),
-  STAGEID: stringtype(),
-  BLOCKID: stringtype()
-});
+var UNREGISTERTRIGGERTYPE;
 
 function EVENTHANDLER_REGISTEREVENTLISTENER(ENV, ARGS) {
   var NEXTENV = ENSUREEVENTSLICE(ENV);
@@ -602,22 +583,8 @@ function EVENTHANDLER_UNREGISTERTRIGGER(ENV, ARGS) {
   return { ENV: ENV, RESPONSE: { RELEASED: REMOVED === true, KEY: KEY } };
 }
 
-REGISTERACTORMESSAGE('EVENTACTOR', REGISTEREVENTLISTENERTYPE, EVENTHANDLER_REGISTEREVENTLISTENER);
-REGISTERACTORMESSAGE('EVENTACTOR', UNREGISTERTRIGGERTYPE, EVENTHANDLER_UNREGISTERTRIGGER);
 
-var WATCHVARIABLETYPE = messagetype('WATCHVARIABLE', {
-  PIPELINEID: stringtype(),
-  STAGEID: stringtype(),
-  STAGEPATH: optionaltype(arraytype()),
-  TRIGGER: optionaltype(anytype()),
-  CONTROL: optionaltype(anytype()),
-  OPTIONS: optionaltype(objecttype()),
-  STAGE: optionaltype(anytype()),
-  ENV: optionaltype(anytype()),
-  VARIABLE: optionaltype(stringtype()),
-  INTERVAL: optionaltype(anytype()),
-  TIMEOUT: optionaltype(anytype())
-});
+var WATCHVARIABLETYPE;
 
 var VARIABLEWATCHES = {};
 
@@ -737,10 +704,8 @@ function EVENTHANDLER_WATCHVARIABLE(ENV, ARGS) {
   return { ENV: NEXTENV, RESPONSE: { WATCHED: true, KIND: 'variable', VARIABLE: VARIABLE, KEY: KEY } };
 }
 
-REGISTERACTORMESSAGE('EVENTACTOR', WATCHVARIABLETYPE, EVENTHANDLER_WATCHVARIABLE);
 
-var EVENTBEHAVIOR = makebehaviour('EVENTACTOR');
-REGISTERDISPATCH('EVENTACTOR', EVENTBEHAVIOR);
+var EVENTBEHAVIOR;
 
 var STYLETABLEBLOCK = { current: Object.freeze({}) };
 
@@ -795,16 +760,9 @@ function ENSURESTYLESLICE(ENV) {
   });
 }
 
-var STYLEBEHAVIOR = makebehaviour('STYLERACTOR');
-REGISTERDISPATCH('STYLERACTOR', STYLEBEHAVIOR);
+var STYLEBEHAVIOR;
 
-var APPLYSTYLETYPE = messagetype('APPLYSTYLE', {
-  OBJECT: anytype(),
-  ENV: optionaltype(anytype()),
-  FN: optionaltype(anytype()),
-  RULES: optionaltype(anytype()),
-  AXES: optionaltype(anytype())
-});
+var APPLYSTYLETYPE;
 
 function STYLESNAPSHOTOF(EL) {
   var OUT = {};
@@ -847,7 +805,6 @@ function STYLEHANDLER_APPLYSTYLE(ENV, ARGS) {
   return { RESPONSE: { APPLIED: APPLIED, RULESAPPLIED: RULESAPPLIED, ENTRIES: ENTRIES } };
 }
 
-REGISTERACTORMESSAGE('STYLERACTOR', APPLYSTYLETYPE, STYLEHANDLER_APPLYSTYLE);
 
 var STYLERULEAXISOPS = Object.freeze(['self', 'parent', 'ancestor', 'child', 'descendant', 'nextsibling', 'previoussibling']);
 var STYLERULETRANSFORMKINDS = Object.freeze(['style', 'stylefn', 'tag', 'attrs', 'wrap', 'unwrap', 'text', 'children', 'replace']);
@@ -969,16 +926,9 @@ var STYLERULESTATE = (function () {
   };
 })();
 
-var STYLESETRULESTYPE = messagetype('STYLESETRULES', {
-  TARGET: stringtype(),
-  RULES: arraytype()
-});
-var STYLEDROPRULESTYPE = messagetype('STYLEDROPRULES', {
-  TARGET: stringtype()
-});
-var STYLERULESQUERYTYPE = messagetype('STYLERULESQUERY', {
-  TARGET: stringtype()
-});
+var STYLESETRULESTYPE;
+var STYLEDROPRULESTYPE;
+var STYLERULESQUERYTYPE;
 
 function STYLEHANDLER_SETRULES(ENV, ARGS) {
   var CHECK = STYLERULESVALIDATE(ARGS.RULES);
@@ -1027,9 +977,6 @@ function STYLERULESREAPPLY() {
   return OUT;
 }
 
-REGISTERACTORMESSAGE('STYLERACTOR', STYLESETRULESTYPE, STYLEHANDLER_SETRULES);
-REGISTERACTORMESSAGE('STYLERACTOR', STYLEDROPRULESTYPE, STYLEHANDLER_DROPRULES);
-REGISTERACTORMESSAGE('STYLERACTOR', STYLERULESQUERYTYPE, STYLEHANDLER_QUERYRULES);
 
 var LAYOUTTABLEBLOCK = { current: Object.freeze({}) };
 
@@ -1084,15 +1031,9 @@ function ENSURELAYOUTSLICE(ENV) {
   });
 }
 
-var LAYOUTBEHAVIOR = makebehaviour('LAYOUTACTOR');
-REGISTERDISPATCH('LAYOUTACTOR', LAYOUTBEHAVIOR);
+var LAYOUTBEHAVIOR;
 
-var APPLYLAYOUTTYPE = messagetype('APPLYLAYOUT', {
-  OBJECT: anytype(),
-  ENV: optionaltype(anytype()),
-  FN: optionaltype(anytype()),
-  RULES: optionaltype(anytype())
-});
+var APPLYLAYOUTTYPE;
 
 function LAYOUTSNAPSHOTOF(EL) {
   var OUT = {};
@@ -1145,7 +1086,6 @@ function LAYOUTHANDLER_APPLYLAYOUT(ENV, ARGS) {
   return { RESPONSE: { APPLIED: APPLIED, RULESAPPLIED: RULESAPPLIED } };
 }
 
-REGISTERACTORMESSAGE('LAYOUTACTOR', APPLYLAYOUTTYPE, LAYOUTHANDLER_APPLYLAYOUT);
 
 function SUGETANCESTORS(EL) {
     function climb(p, acc) {
@@ -2199,4 +2139,79 @@ function LCCORRECTOVERFLOWDOC(ROOT, VIEWPORT, BOXWIDTHS, STYLIZERCORE, FITTED) {
             wrapper.appendChild(EL);
             return true;
         });
+}
+
+function renderactorsregister() {
+EVENTLISTENERREGISTEREDTYPE = messagetype('EVENTLISTENERREGISTERED', {});
+REGISTERMESSAGETYPE(EVENTLISTENERREGISTEREDTYPE);
+REGISTERRESPONSETYPE('EVENTLISTENERREGISTERED');
+REGISTEREVENTLISTENERTYPE = messagetype('REGISTEREVENTLISTENER', {
+  PIPELINEID: stringtype(),
+  STAGEID: stringtype(),
+  STAGEPATH: arraytype(),
+  SOURCEID: optionaltype(stringtype()),
+  EVENT: optionaltype(stringtype()),
+  TRIGGER: optionaltype(objecttype()),
+  CONTROL: objecttype(),
+  ELEMENTS: arraytype(),
+  BRIEFCASE: optionaltype(objecttype()),
+  OPTIONS: optionaltype(objecttype()),
+  STAGE: objecttype(),
+  ENV: objecttype()
+});
+UNREGISTERTRIGGERTYPE = messagetype('UNREGISTERTRIGGER', {
+  PIPELINEID: stringtype(),
+  STAGEID: stringtype(),
+  BLOCKID: stringtype()
+});
+REGISTERACTORMESSAGE('EVENTACTOR', REGISTEREVENTLISTENERTYPE, EVENTHANDLER_REGISTEREVENTLISTENER);
+REGISTERACTORMESSAGE('EVENTACTOR', UNREGISTERTRIGGERTYPE, EVENTHANDLER_UNREGISTERTRIGGER);
+WATCHVARIABLETYPE = messagetype('WATCHVARIABLE', {
+  PIPELINEID: stringtype(),
+  STAGEID: stringtype(),
+  STAGEPATH: optionaltype(arraytype()),
+  TRIGGER: optionaltype(anytype()),
+  CONTROL: optionaltype(anytype()),
+  OPTIONS: optionaltype(objecttype()),
+  STAGE: optionaltype(anytype()),
+  ENV: optionaltype(anytype()),
+  VARIABLE: optionaltype(stringtype()),
+  INTERVAL: optionaltype(anytype()),
+  TIMEOUT: optionaltype(anytype())
+});
+REGISTERACTORMESSAGE('EVENTACTOR', WATCHVARIABLETYPE, EVENTHANDLER_WATCHVARIABLE);
+EVENTBEHAVIOR = makebehaviour('EVENTACTOR');
+REGISTERDISPATCH('EVENTACTOR', EVENTBEHAVIOR);
+STYLEBEHAVIOR = makebehaviour('STYLERACTOR');
+REGISTERDISPATCH('STYLERACTOR', STYLEBEHAVIOR);
+APPLYSTYLETYPE = messagetype('APPLYSTYLE', {
+  OBJECT: anytype(),
+  ENV: optionaltype(anytype()),
+  FN: optionaltype(anytype()),
+  RULES: optionaltype(anytype()),
+  AXES: optionaltype(anytype())
+});
+REGISTERACTORMESSAGE('STYLERACTOR', APPLYSTYLETYPE, STYLEHANDLER_APPLYSTYLE);
+STYLESETRULESTYPE = messagetype('STYLESETRULES', {
+  TARGET: stringtype(),
+  RULES: arraytype()
+});
+STYLEDROPRULESTYPE = messagetype('STYLEDROPRULES', {
+  TARGET: stringtype()
+});
+STYLERULESQUERYTYPE = messagetype('STYLERULESQUERY', {
+  TARGET: stringtype()
+});
+REGISTERACTORMESSAGE('STYLERACTOR', STYLESETRULESTYPE, STYLEHANDLER_SETRULES);
+REGISTERACTORMESSAGE('STYLERACTOR', STYLEDROPRULESTYPE, STYLEHANDLER_DROPRULES);
+REGISTERACTORMESSAGE('STYLERACTOR', STYLERULESQUERYTYPE, STYLEHANDLER_QUERYRULES);
+LAYOUTBEHAVIOR = makebehaviour('LAYOUTACTOR');
+REGISTERDISPATCH('LAYOUTACTOR', LAYOUTBEHAVIOR);
+APPLYLAYOUTTYPE = messagetype('APPLYLAYOUT', {
+  OBJECT: anytype(),
+  ENV: optionaltype(anytype()),
+  FN: optionaltype(anytype()),
+  RULES: optionaltype(anytype())
+});
+REGISTERACTORMESSAGE('LAYOUTACTOR', APPLYLAYOUTTYPE, LAYOUTHANDLER_APPLYLAYOUT);
 }

@@ -2650,8 +2650,6 @@ function compileasciigatherblock(MERGED, ID, SIG) {
   };
 }
 
-objectblock('asciigather', ['items', 'objectname'], { items: 'array', objectname: 'string' },
-  compileasciigatherblock);
 
 function compilewireblock(MERGED, ID, SIG) {
   var DIAGRAM = MERGED.diagram;
@@ -2686,5 +2684,9 @@ function compilewireblock(MERGED, ID, SIG) {
   };
 }
 
+function asciiregister() {
+objectblock('asciigather', ['items', 'objectname'], { items: 'array', objectname: 'string' },
+  compileasciigatherblock);
 objectblock('wire', ['diagram', 'spec', 'objectname'],
   { diagram: 'string', spec: 'string', objectname: 'string' }, compilewireblock);
+}

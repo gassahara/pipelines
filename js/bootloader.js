@@ -3440,6 +3440,7 @@ function loadwithwitness(files, witnesses, basepath, timeout) {
 function buildloadorder(map, sizes) {
   var FILES = Object.keys(map || {});
   var BASENAME = 'core.js';
+  var PREFIX = ['core.js', 'actors/mailactor.js', 'parser.js', 'actors/runtimeactors.js'];
   var OWNER = {};
   var PROBLEMS = [];
   var HREQ = {};
@@ -3504,6 +3505,13 @@ function buildloadorder(map, sizes) {
     var done = {};
     var remaining = FILES.slice();
     var out = [];
+    PREFIX.forEach(function (F) {
+      if (remaining.indexOf(F) !== -1) {
+        out.push([F]);
+        done[F] = true;
+        remaining = remaining.filter(function (G) { return G !== F; });
+      }
+    });
     while (remaining.length > 0) {
       var ready = remaining.filter(function (F) {
         return HDEPS[F].every(function (D) { return done[D] === true; });
@@ -3525,7 +3533,7 @@ function buildloadorder(map, sizes) {
       for (var i = 0; i < s.length - 1; i += 1) {
         var keep = [];
         s[i].forEach(function (F) {
-          if (F === BASENAME) { keep.push(F); return; }
+          if (F === BASENAME || PREFIX.indexOf(F) !== -1) { keep.push(F); return; }
           var here = CDEPS[F].filter(function (D) { return s[i].indexOf(D) !== -1; }).length;
           var there = CDEPS[F].filter(function (D) { return s[i + 1].indexOf(D) !== -1; }).length;
           if (there > here) { s[i + 1].push(F); moved = true; } else { keep.push(F); }
@@ -3597,27 +3605,155 @@ function buildloadorder(map, sizes) {
   return { slots: BEST, files: FLAT, rows: ROWS, violations: BESTSCORE.callBack, score: BESTSCORE, problems: [] };
 }
 
+var attachedscripts = {};
+var bootcapturederrors = [];
+if (typeof window !== 'undefined' && window.addEventListener === 'function') {
+  window.addEventListener('error', function (e) {
+    var message = String((e && e.message) || '');
+    var marker = ' is not defined';
+    var at = message.indexOf(marker);
+    if (at > 0) {
+      var before = message.slice(0, at);
+      var name = before.slice(before.lastIndexOf(' ') + 1);
+      if (name) bootcapturederrors.push({ identifier: name, message: message, src: String((e && e.filename) || '') });
+    }
+  }, true);
+}
+
+function registernamefor(F) {
+  var base = F.slice(F.lastIndexOf('/') + 1);
+  if (base.slice(base.length - 3) === '.js') base = base.slice(0, base.length - 3);
+  var clean = '';
+  for (var i = 0; i < base.length; i += 1) {
+    var c = base.charAt(i);
+    if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')) clean = clean + c;
+  }
+  return clean + 'register';
+}
+
 function runloadorder(slots, map, basepath, timeout, onentry, done) {
   var counted = {};
   var failures = [];
-  function slotwitness(S) {
+  function akey(F) { return basepath + '\n' + F; }
+  function slotwitness(pending) {
     var W = [];
-    S.forEach(function (F) {
+    pending.forEach(function (F) {
       ((map[F] || {}).provide || []).forEach(function (NAME) { if (W.indexOf(NAME) === -1) W.push(NAME); });
     });
     return W;
+  }
+  function ownerof(NAME) {
+    var found = null;
+    Object.keys(map || {}).forEach(function (F) {
+      if (found === null && ((map[F] || {}).provide || []).indexOf(NAME) !== -1) found = F;
+    });
+    return found;
+  }
+  function markcounted(F) {
+    if (counted[F] === true) return;
+    counted[F] = true;
+    if (typeof onentry === 'function') onentry({ src: F, witness: ((map[F] || {}).provide || []).slice() }, Object.keys(counted).length);
+  }
+  function runregisters(files) {
+    var root = getroot();
+    files.forEach(function (F) {
+      var fn = root[registernamefor(F)];
+      if (typeof fn === 'function') fn();
+    });
+  }
+  function waitwitnesses(W) {
+    var root = getroot();
+    var TIMEOUT = (typeof timeout === 'number' && timeout > 0) ? timeout : 5000;
+    var POLL = (typeof mailboxresolve === 'function') ? mailboxresolve('pollinterval') : 10;
+    if (typeof POLL !== 'number' || !(POLL > 0) || POLL > 500) POLL = 10;
+    return new Promise(function (resolve) {
+      var started = Date.now();
+      function check() {
+        var missing = W.filter(function (name) { return typeof root[name] === 'undefined'; });
+        if (missing.length === 0) { resolve({ ok: true, missing: [] }); return; }
+        if (Date.now() - started > TIMEOUT) { resolve({ ok: false, missing: missing }); return; }
+        setTimeout(check, POLL);
+      }
+      check();
+    });
+  }
+  function attachone(F) {
+    return loadwithwitness([F], [], basepath, timeout).then(function () {
+      attachedscripts[akey(F)] = true;
+      runregisters([F]);
+      return waitwitnesses(slotwitness([F])).then(function (v) {
+        if (v.ok !== true) throw { files: [F], missingglobals: v.missing };
+        markcounted(F);
+      });
+    });
+  }
+  function attachowners() {
+    var ids = [];
+    bootcapturederrors.forEach(function (cap) { if (ids.indexOf(cap.identifier) === -1) ids.push(cap.identifier); });
+    bootcapturederrors.length = 0;
+    var owners = [];
+    ids.forEach(function (NAME) {
+      var O = ownerof(NAME);
+      if (O !== null && attachedscripts[akey(O)] !== true && owners.indexOf(O) === -1) owners.push(O);
+    });
+    var chain = Promise.resolve();
+    var any = false;
+    owners.forEach(function (O) {
+      chain = chain.then(function () {
+        if (attachedscripts[akey(O)] === true) return;
+        return attachone(O).then(function () { any = true; });
+      });
+    });
+    return chain.then(function () { return any; }, function () { return false; });
+  }
+  function loadphase(pending) {
+    return loadwithwitness(pending, [], basepath, timeout).then(function () {
+      pending.forEach(function (F) { attachedscripts[akey(F)] = true; });
+      return { ok: true, fails: null };
+    }, function (f) { return { ok: false, fails: f }; });
+  }
+  function regphase(pending) {
+    return Promise.resolve().then(function () {
+      runregisters(pending);
+      return waitwitnesses(slotwitness(pending)).then(function (v) {
+        if (v.ok) return { ok: true, fails: null };
+        return { ok: false, fails: [{ files: pending.slice(), missingglobals: v.missing }] };
+      });
+    }).catch(function (err) {
+      return { ok: false, fails: [{ files: pending.slice(), error: String((err && err.message) || err) }] };
+    });
+  }
+  function finishslot(pending, rres) {
+    if (rres.ok) { pending.forEach(markcounted); return true; }
+    failures = failures.concat(rres.fails);
+    return false;
+  }
+  function processslot(S, tries) {
+    var pending = S.filter(function (F) { return attachedscripts[akey(F)] !== true; });
+    if (pending.length === 0) return Promise.resolve(true);
+    return loadphase(pending).then(function (res) {
+      if (res.ok) {
+        return regphase(pending).then(function (rres) {
+          if (rres.ok) { pending.forEach(markcounted); return true; }
+          if (tries >= 2) return finishslot(pending, rres);
+          return attachowners().then(function (any) {
+            if (any !== true) return finishslot(pending, rres);
+            return regphase(pending).then(function (r2) { return finishslot(pending, r2); });
+          });
+        });
+      }
+      if (tries >= 2) { failures = failures.concat(res.fails); return Promise.resolve(false); }
+      return attachowners().then(function (any) {
+        if (any !== true) { failures = failures.concat(res.fails); return false; }
+        return processslot(S, tries + 1);
+      });
+    });
   }
   var chain = Promise.resolve();
   slots.forEach(function (S) {
     chain = chain.then(function () {
       if (failures.length > 0) return;
-      return loadwithwitness(S, slotwitness(S), basepath, timeout).then(function () {
-        S.forEach(function (F) {
-          if (counted[F] === true) return;
-          counted[F] = true;
-          if (typeof onentry === 'function') onentry({ src: F, witness: ((map[F] || {}).provide || []).slice() }, Object.keys(counted).length);
-        });
-      }).catch(function (f) { failures = failures.concat(f); });
+      return processslot(S, 0);
     });
   });
   chain.then(function () {

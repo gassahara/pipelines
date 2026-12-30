@@ -1,23 +1,10 @@
-var STORETYPE = messagetype('STORE', {
-  KEY: stringtype(),
-  VALUE: anytype()
-});
-var RESTORETYPE = messagetype('RESTORE', {
-  KEY: stringtype()
-});
-var LISTTYPE = messagetype('LIST', {});
-var DELETETYPE = messagetype('DELETE', {
-  KEY: stringtype()
-});
-var DBRESULTTYPE = messagetype('DBRESULT', {});
+var STORETYPE;
+var RESTORETYPE;
+var LISTTYPE;
+var DELETETYPE;
+var DBRESULTTYPE;
 
-REGISTERMESSAGETYPE(STORETYPE);
-REGISTERMESSAGETYPE(RESTORETYPE);
-REGISTERMESSAGETYPE(LISTTYPE);
-REGISTERMESSAGETYPE(DELETETYPE);
-REGISTERMESSAGETYPE(DBRESULTTYPE);
 
-REGISTERRESPONSETYPE('DBRESULT');
 
 var DBTAGCOUNTER = 0;
 
@@ -46,8 +33,8 @@ function SENDDBINSTRUCTION(TYPE, PAYLOAD, RESPONSESPEC) {
   return Promise.resolve(RESULT);
 }
 
-var DBVERBOSITYCONSTANTS = createverbosityconstants();
-var DBSTATE = { level: DBVERBOSITYCONSTANTS.INFO };
+var DBVERBOSITYCONSTANTS;
+var DBSTATE;
 
 var ROOTKEY = 'FRAMEWORKDBACTORMAP';
 var MAXKEYS = 200;
@@ -246,7 +233,6 @@ function DBBEHAVIOR(ENV, MESSAGE) {
   return DBBEHAVIORDISPATCH(ENV, MESSAGE);
 }
 
-REGISTERDISPATCH('DBACTOR', DBBEHAVIOR);
 
 function makedbverb(verb, buildpayload, fallback) {
   return function(KEY, VALUE) {
@@ -277,31 +263,18 @@ function STARTDBACTOR(OPTIONS) {
     DISPATCH: function(MESSAGE) { return DISPATCHTOACTOR('DBACTOR', DBBEHAVIOR, MESSAGE); }
   };
 }
-var MAILVERBOSITYCONSTANTS = createverbosityconstants();
-var MAILSTATE = { level: MAILVERBOSITYCONSTANTS.INFO };
+var MAILVERBOSITYCONSTANTS;
+var MAILSTATE;
 
-var PINGTYPE = messagetype('PING', {
-  SENDER: optionaltype(stringtype()),
-  TAG: optionaltype(stringtype())
-});
-var RESPONSETYPE = messagetype('RESPONSE', {});
-var SENDTYPE = messagetype('SEND', {
-  RECIPIENT: stringtype(),
-  MESSAGE: objecttype()
-});
-var ACKTYPE = messagetype('ACK', {
-  RECIPIENT: stringtype(),
-  IDS: arraytype()
-});
+var PINGTYPE;
+var RESPONSETYPE;
+var SENDTYPE;
+var ACKTYPE;
 
-REGISTERMESSAGETYPE(RESPONSETYPE);
-REGISTERMESSAGETYPE(SENDTYPE);
-REGISTERMESSAGETYPE(ACKTYPE);
 
-REGISTERRESPONSETYPE('RESPONSE');
 var MAILACTORVOCABULARY = {};
 
-var MAILACTORENVELOPEKEYS = MESSAGEENVELOPEKEYS;
+var MAILACTORENVELOPEKEYS;
 
 function ACTORTYPEBOUND(ACTORNAME, TYPE) {
   if (typeof MAILACTORVOCABULARY === 'undefined' || !MAILACTORVOCABULARY) return false;
@@ -638,24 +611,9 @@ function REJECTEXPECTATION(TAG, ERROR) {
   });
 }
 
-var BLOCKEXECUTEDTYPE = messagetype('BLOCKEXECUTED', {
-  PIPELINEID: optionaltype(stringtype()),
-  STAGEPATH: optionaltype(arraytype()),
-  ELEMENTID: optionaltype(stringtype()),
-  TOKEN: optionaltype(stringtype()),
-  RESULT: objecttype()
-});
-REGISTERACTORMESSAGE('BROADCAST', BLOCKEXECUTEDTYPE, null);
+var BLOCKEXECUTEDTYPE;
 
-var BLOCKFAILEDTYPE = messagetype('BLOCKFAILED', {
-  PIPELINEID: optionaltype(stringtype()),
-  STAGEPATH: optionaltype(arraytype()),
-  ELEMENTID: optionaltype(stringtype()),
-  TOKEN: optionaltype(stringtype()),
-  ERROR: stringtype(),
-  DIAGNOSTIC: objecttype()
-});
-REGISTERACTORMESSAGE('BROADCAST', BLOCKFAILEDTYPE, null);
+var BLOCKFAILEDTYPE;
 
 function WAITFORMAILBOX(FILTER, TIMEOUT) {
   if (TIMEOUT === undefined) TIMEOUT = mailboxresolve('expectationtimeout');
@@ -934,4 +892,67 @@ function MAILCONSUMERSCHEDULE() {
   }, mailboxresolve('pollinterval'));
 }
 
-MAILCONSUMERSCHEDULE();
+function mailactorregister() {
+STORETYPE = messagetype('STORE', {
+  KEY: stringtype(),
+  VALUE: anytype()
+});
+RESTORETYPE = messagetype('RESTORE', {
+  KEY: stringtype()
+});
+LISTTYPE = messagetype('LIST', {});
+DELETETYPE = messagetype('DELETE', {
+  KEY: stringtype()
+});
+DBRESULTTYPE = messagetype('DBRESULT', {});
+REGISTERMESSAGETYPE(STORETYPE);
+REGISTERMESSAGETYPE(RESTORETYPE);
+REGISTERMESSAGETYPE(LISTTYPE);
+REGISTERMESSAGETYPE(DELETETYPE);
+REGISTERMESSAGETYPE(DBRESULTTYPE);
+REGISTERRESPONSETYPE('DBRESULT');
+DBVERBOSITYCONSTANTS = createverbosityconstants();
+DBSTATE = { level: DBVERBOSITYCONSTANTS.INFO };
+REGISTERDISPATCH('DBACTOR', DBBEHAVIOR);
+MAILVERBOSITYCONSTANTS = createverbosityconstants();
+MAILSTATE = { level: MAILVERBOSITYCONSTANTS.INFO };
+PINGTYPE = messagetype('PING', {
+  SENDER: optionaltype(stringtype()),
+  TAG: optionaltype(stringtype())
+});
+RESPONSETYPE = messagetype('RESPONSE', {});
+SENDTYPE = messagetype('SEND', {
+  RECIPIENT: stringtype(),
+  MESSAGE: objecttype()
+});
+ACKTYPE = messagetype('ACK', {
+  RECIPIENT: stringtype(),
+  IDS: arraytype()
+});
+REGISTERMESSAGETYPE(RESPONSETYPE);
+REGISTERMESSAGETYPE(SENDTYPE);
+REGISTERMESSAGETYPE(ACKTYPE);
+REGISTERRESPONSETYPE('RESPONSE');
+MAILACTORENVELOPEKEYS = MESSAGEENVELOPEKEYS;
+BLOCKEXECUTEDTYPE = messagetype('BLOCKEXECUTED', {
+  PIPELINEID: optionaltype(stringtype()),
+  STAGEPATH: optionaltype(arraytype()),
+  ELEMENTID: optionaltype(stringtype()),
+  TOKEN: optionaltype(stringtype()),
+  RESULT: objecttype()
+});
+REGISTERACTORMESSAGE('BROADCAST', BLOCKEXECUTEDTYPE, null);
+BLOCKFAILEDTYPE = messagetype('BLOCKFAILED', {
+  PIPELINEID: optionaltype(stringtype()),
+  STAGEPATH: optionaltype(arraytype()),
+  ELEMENTID: optionaltype(stringtype()),
+  TOKEN: optionaltype(stringtype()),
+  ERROR: stringtype(),
+  DIAGNOSTIC: objecttype()
+});
+REGISTERACTORMESSAGE('BROADCAST', BLOCKFAILEDTYPE, null);
+  (function startmailconsumer() {
+    if (typeof mailboxresolve === 'function') { MAILCONSUMERSCHEDULE(); }
+    else { setTimeout(function () { startmailconsumer(); }, 10); }
+  })();
+}

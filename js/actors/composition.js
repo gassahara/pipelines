@@ -653,18 +653,8 @@ var COMPILERMAKEANIMATION = COMPELEMENTCOMPILER('animation', 'svg', '-animation'
 
 
 
-var ELEMENTBUILDTYPE = messagetype('ELEMENTBUILD', {
-  ID: stringtype(),
-  MARKUP: stringtype(),
-  KIND: stringtype(),
-  STYLE: optionaltype(objecttype())
-});
-var ELEMENTINSERTTYPE = messagetype('ELEMENTINSERT', {
-  TARGET: anytype(),
-  TARGETID: stringtype(),
-  TARGETKIND: stringtype(),
-  ELEMENTS: arraytype()
-});
+var ELEMENTBUILDTYPE;
+var ELEMENTINSERTTYPE;
 function COMPNODEFROM(MARKUP, ID) {
   var CLEAN = (typeof WRITEHYGIENE === 'function') ? WRITEHYGIENE(MARKUP) : String(MARKUP);
   var SCRATCH = document.createElement('div');
@@ -1048,6 +1038,19 @@ function COMPILERINSERTELEMENT(MERGED, ID, SIG) {
   };
 }
 
+function compositionregister() {
+ELEMENTBUILDTYPE = messagetype('ELEMENTBUILD', {
+  ID: stringtype(),
+  MARKUP: stringtype(),
+  KIND: stringtype(),
+  STYLE: optionaltype(objecttype())
+});
+ELEMENTINSERTTYPE = messagetype('ELEMENTINSERT', {
+  TARGET: anytype(),
+  TARGETID: stringtype(),
+  TARGETKIND: stringtype(),
+  ELEMENTS: arraytype()
+});
 objectblock('maketext', [], {}, COMPILERMAKETEXT);
 objectblock('maketitle', [], {}, COMPILERMAKETITLE);
 objectblock('makebutton', [], {}, COMPILERMAKEBUTTON);
@@ -1063,6 +1066,6 @@ objectblock('board', ['objectname', 'id', 'label', 'width', 'height', 'x', 'y', 
   COMPILERBOARD);
 objectblock('modal', [], {}, COMPILERMODAL);
 objectblock('insertelement', [], {}, COMPILERINSERTELEMENT);
-
 REGISTERACTORMESSAGE('RENDERACTOR', ELEMENTBUILDTYPE, RENDERHANDLER_ELEMENTBUILD);
 REGISTERACTORMESSAGE('RENDERACTOR', ELEMENTINSERTTYPE, RENDERHANDLER_ELEMENTINSERT);
+}

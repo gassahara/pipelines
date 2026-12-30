@@ -4640,7 +4640,7 @@ function createblockcompilers(blocktypes, inheritedkeys) {
 
   return compilers;
 }
-var blockcompilerstate = { level: createverbosityconstants().INFO };
+var blockcompilerstate;
 
 var frontendbase = (typeof window !== 'undefined') ? window.location.origin + '/' : '';
 
@@ -6792,3 +6792,7 @@ optimizertype('legibility', {
     return SULEGIBILITYCORRECT(root, args.violations || [], args.profile, sc);
   }
 });
+
+function parserregister() {
+blockcompilerstate = { level: createverbosityconstants().INFO };
+}
