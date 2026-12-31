@@ -768,6 +768,27 @@ function asciiplan(TEXT, IDS, GIVENBOUNDS, GIVENRULES, VIEWPORT) {
       CELLS: (REGION === null) ? 1 : REGION.CELLS
     });
   });
+  var BANDSUMS = {};
+  TOKENS.forEach(function (TOKEN) {
+    TOKEN.STATED.WIDTH.forEach(function (M) {
+      if (M.UNIT !== 'percent') return;
+      var BKEY = 'W' + TOKEN.CELL.TOP;
+      var BEFORE = BANDSUMS[BKEY] || 0;
+      BANDSUMS[BKEY] = BEFORE + M.VALUE;
+      if (BEFORE <= 100 && BANDSUMS[BKEY] > 100) {
+        DIAG.ADD('MEASURE_OVERFLOW', 'width measures in this row band sum to ' + BANDSUMS[BKEY] + '% (>100%)', TOKEN.CELL.TOP, TOKEN.CELL.LEFT, TOKEN.ID);
+      }
+    });
+    TOKEN.STATED.HEIGHT.forEach(function (M) {
+      if (M.UNIT !== 'percent') return;
+      var HKEY = 'H' + TOKEN.CELL.LEFT;
+      var HBEFORE = BANDSUMS[HKEY] || 0;
+      BANDSUMS[HKEY] = HBEFORE + M.VALUE;
+      if (HBEFORE <= 100 && BANDSUMS[HKEY] > 100) {
+        DIAG.ADD('MEASURE_OVERFLOW', 'height measures in this column band sum to ' + BANDSUMS[HKEY] + '% (>100%)', TOKEN.CELL.TOP, TOKEN.CELL.LEFT, TOKEN.ID);
+      }
+    });
+  });
   var BOXES = {};
   var BOXORDER = [];
   TOKENS.forEach(function (TOKEN) {
