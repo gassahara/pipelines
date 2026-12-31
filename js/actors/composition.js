@@ -390,6 +390,16 @@ function MODALWIRE(HOST, OPENSTATE) {
 
 var CARDWIRED = {};
 
+var FITBUTTONICONS = Object.freeze({
+  fixed: '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>',
+  autofit: '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  refit: '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.4 1.8v3.4h-3.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+});
+
+function FITBUTTONHTML(MODE) {
+  return FITBUTTONICONS[MODE] || FITBUTTONICONS.autofit;
+}
+
 function CARDFITBUTTON(HOST) {
   var KIDS = Array.prototype.slice.call(HOST.children || []);
   return KIDS.reduce(function (ACC, KID) {
@@ -402,7 +412,7 @@ function CARDWIRE(HOST, FIT) {
   var BTN = CARDFITBUTTON(HOST);
   var MODE = (typeof FIT === 'string' && COMPFITMODES.indexOf(FIT) !== -1) ? FIT : (HOST.getAttribute('data-fit') || 'autofit');
   HOST.setAttribute('data-fit', MODE);
-  if (BTN) BTN.textContent = MODE;
+  if (BTN) { BTN.innerHTML = FITBUTTONHTML(MODE); BTN.setAttribute('aria-label', 'Change fit: ' + MODE); BTN.setAttribute('title', MODE); }
   if (CARDWIRED[ID] !== true && BTN) {
     BTN.addEventListener('click', function () {
       var CUR = HOST.getAttribute('data-fit') || 'autofit';
@@ -410,7 +420,7 @@ function CARDWIRE(HOST, FIT) {
       var NEXT = COMPFITMODES[(IX + 1) % COMPFITMODES.length];
       sendandawait('LAYOUTACTOR', 'LAYOUTFIT', { ID: ID, MODE: NEXT }, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT');
       HOST.setAttribute('data-fit', NEXT);
-      BTN.textContent = NEXT;
+      BTN.innerHTML = FITBUTTONHTML(NEXT); BTN.setAttribute('aria-label', 'Change fit: ' + NEXT); BTN.setAttribute('title', NEXT);
     });
     CARDWIRED[ID] = true;
   }
@@ -431,7 +441,7 @@ function COMPMARKUP(SPEC) {
   }
   if (SPEC.kind === 'card') {
     return OPEN + ' data-kind="card" style="position:relative;">'
-      + '<button type="button" data-fitbtn="true" aria-label="Change fit" style="position:absolute;top:4px;right:4px;z-index:3;">fit</button>'
+      + '<button type="button" data-fitbtn="true" aria-label="Change fit: autofit" title="autofit" style="position:absolute;top:4px;right:4px;z-index:3;display:inline-flex;align-items:center;justify-content:center;padding:4px;">' + FITBUTTONHTML('autofit') + '</button>'
       + '</' + SPEC.tag + '>';
   }
   return OPEN + '>' + COMTESCAPE(SPEC.text) + '</' + SPEC.tag + '>';
