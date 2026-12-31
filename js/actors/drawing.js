@@ -8,11 +8,15 @@ var CARDSSTATE = (function () {
       var OUT = [];
       Object.keys(TABLE).forEach(function (KEY) {
         var RECORD = TABLE[KEY];
-        if (BOARD !== undefined && BOARD !== null && BOARD !== '' && RECORD.PARENT !== null && String(RECORD.PARENT) !== String(BOARD)) return;
+        if (BOARD !== undefined && BOARD !== null && BOARD !== '') {
+          var OWNER = (typeof ELEMENTOWNERBOARD === 'function') ? ELEMENTOWNERBOARD(RECORD.ID) : null;
+          if (OWNER !== null && String(OWNER) !== String(BOARD)) return;
+        }
         OUT.push(RECORD);
       });
       return OUT;
-    }
+    },
+    reset: function () { TABLE = {}; }
   };
 })();
 
@@ -20,6 +24,20 @@ var CARDBUILDTYPE;
 var CARDASKTYPE;
 var CARDLISTTYPE;
 var CARDRELEASETYPE;
+var CARDDIMENSIONTYPE;
+var CARDMOVETYPE;
+var CARDRESIZETYPE;
+var CARDFITTYPE;
+
+function CARDNUM(V) {
+  if (V === undefined || V === null || V === '') return null;
+  if (typeof V === 'number' && isFinite(V)) return V;
+  if (typeof V === 'string' && V.indexOf('%') === -1) {
+    var N = parseFloat(V);
+    return isFinite(N) ? N : null;
+  }
+  return null;
+}
 
 function CARDACTORBUILD(ENV, ARGS) {
   var BYID = {};
@@ -37,9 +55,15 @@ function CARDACTORBUILD(ENV, ARGS) {
     var PRIOR = CARDSSTATE.get(KEY);
     if (PRIOR !== null && PRIOR.DECLARED === true && DECLARED !== true) continue;
     CARDSSTATE.set(KEY, {
-      ID: KEY, X: ENTRY.X, Y: ENTRY.Y,
-      WIDTH: ENTRY.WIDTH, HEIGHT: ENTRY.HEIGHT, Z: ENTRY.Z,
-      PARENT: (typeof GIVEN.PARENT === 'string' && GIVEN.PARENT.length > 0) ? GIVEN.PARENT : null,
+      ID: KEY,
+      X: ENTRY.X,
+      Y: ENTRY.Y,
+      WIDTH: ENTRY.WIDTH,
+      HEIGHT: ENTRY.HEIGHT,
+      Z: ENTRY.Z,
+      MODE: (GIVEN.MODE === 'flow' || GIVEN.MODE === 'placed') ? GIVEN.MODE : ((ENTRY.X !== undefined || ENTRY.Y !== undefined) ? 'placed' : 'flow'),
+      FIT: (typeof GIVEN.FIT === 'string') ? GIVEN.FIT : (PRIOR ? PRIOR.FIT : 'autofit'),
+      AXIS: (typeof GIVEN.AXIS === 'string') ? GIVEN.AXIS : (PRIOR ? PRIOR.AXIS : ''),
       DECLARED: DECLARED === true
     });
     APPLIED += 1;
@@ -50,9 +74,24 @@ function CARDACTORBUILD(ENV, ARGS) {
 function CARDACTORASK(ENV, ARGS) {
   var RECORD = CARDSSTATE.get(String(ARGS.ID));
   if (RECORD === null) return { RESPONSE: { FOUND: false } };
+  var OWNER = (typeof ELEMENTOWNERBOARD === 'function') ? ELEMENTOWNERBOARD(RECORD.ID) : null;
   if (ARGS.BOARD !== undefined && ARGS.BOARD !== null && ARGS.BOARD !== ''
-      && RECORD.PARENT !== null && String(RECORD.PARENT) !== String(ARGS.BOARD)) return { RESPONSE: { FOUND: false } };
-  return { RESPONSE: { FOUND: true, ID: RECORD.ID, X: RECORD.X, Y: RECORD.Y, WIDTH: RECORD.WIDTH, HEIGHT: RECORD.HEIGHT, Z: RECORD.Z, BOARD: RECORD.PARENT, DECLARED: RECORD.DECLARED } };
+      && OWNER !== null && String(OWNER) !== String(ARGS.BOARD)) return { RESPONSE: { FOUND: false } };
+  return {
+    RESPONSE: {
+      FOUND: true,
+      ID: RECORD.ID,
+      X: RECORD.X,
+      Y: RECORD.Y,
+      WIDTH: RECORD.WIDTH,
+      HEIGHT: RECORD.HEIGHT,
+      Z: RECORD.Z,
+      MODE: RECORD.MODE || 'flow',
+      FIT: RECORD.FIT || 'autofit',
+      BOARD: OWNER,
+      DECLARED: RECORD.DECLARED
+    }
+  };
 }
 
 function CARDACTORLIST(ENV, ARGS) {
@@ -61,67 +100,137 @@ function CARDACTORLIST(ENV, ARGS) {
 }
 
 function CARDACTORRELEASE(ENV, ARGS) {
-  var HAD = CARDSSTATE.del(String(ARGS.ID));
+  var ID = String(ARGS.ID);
+  var HAD = CARDSSTATE.del(ID);
+  if (typeof BOARDGEOMETRYSTATE !== 'undefined' && BOARDGEOMETRYSTATE && typeof BOARDGEOMETRYSTATE.dropChild === 'function') {
+    BOARDGEOMETRYSTATE.dropChild(ID);
+  }
   if (HAD === true && typeof SENDINSTRUCTION === 'function') {
-    SENDINSTRUCTION('LAYOUTACTOR', 'LAYOUTFORGET', { TARGET: String(ARGS.ID) }, undefined, 'CARDACTOR');
+    SENDINSTRUCTION('LAYOUTACTOR', 'LAYOUTFORGET', { TARGET: ID }, undefined, 'CARDACTOR');
   }
   return { RESPONSE: { APPLIED: HAD } };
 }
 
-var CARDDIMENSIONTYPE;
+function CARDFORWARDTOLAYOUT(INTENTPAYLOAD) {
+  if (typeof ACTORTYPEBOUND === 'function' && ACTORTYPEBOUND('LAYOUTACTOR', 'BOARDCHILDINTENT') === true
+      && typeof sendandawait === 'function') {
+    var TIMEOUT = (typeof mailboxresolve === 'function') ? mailboxresolve('mailboxwaittimeout') : 25000;
+    return sendandawait('LAYOUTACTOR', 'BOARDCHILDINTENT', INTENTPAYLOAD, TIMEOUT, 'DOMRESULT')
+      .then(function (REPLY) { return { RESPONSE: REPLY }; });
+  }
+  return { RESPONSE: { APPLIED: false, SKIPPED: 'LAYOUTACTOR.BOARDCHILDINTENT unbound', INTENT: INTENTPAYLOAD } };
+}
+
+function CARDACTORMOVE(ENV, ARGS) {
+  var ID = String(ARGS.ID);
+  var V = (ARGS.VALUE && typeof ARGS.VALUE === 'object') ? ARGS.VALUE : {};
+  var X = (ARGS.X !== undefined && ARGS.X !== null) ? CARDNUM(ARGS.X) : CARDNUM(V.left !== undefined ? V.left : V.x);
+  var Y = (ARGS.Y !== undefined && ARGS.Y !== null) ? CARDNUM(ARGS.Y) : CARDNUM(V.top !== undefined ? V.top : V.y);
+  var PRIOR = CARDSSTATE.get(ID) || { ID: ID, X: 0, Y: 0, WIDTH: null, HEIGHT: null, Z: 0, MODE: 'placed', FIT: 'autofit', AXIS: '', DECLARED: true };
+  var NEXT = {
+    ID: ID,
+    X: X !== null ? X : PRIOR.X,
+    Y: Y !== null ? Y : PRIOR.Y,
+    WIDTH: PRIOR.WIDTH,
+    HEIGHT: PRIOR.HEIGHT,
+    Z: PRIOR.Z,
+    MODE: 'placed',
+    FIT: PRIOR.FIT,
+    AXIS: PRIOR.AXIS,
+    DECLARED: PRIOR.DECLARED
+  };
+  CARDSSTATE.set(ID, NEXT);
+  var PAYLOAD = { ID: ID, INTENT: 'move', MODE: 'placed' };
+  if (typeof ARGS.BOARDID === 'string' && ARGS.BOARDID.length > 0) PAYLOAD.BOARDID = ARGS.BOARDID;
+  if (X !== null) PAYLOAD.X = X;
+  if (Y !== null) PAYLOAD.Y = Y;
+  return CARDFORWARDTOLAYOUT(PAYLOAD);
+}
+
+function CARDACTORRESIZE(ENV, ARGS) {
+  var ID = String(ARGS.ID);
+  var W = CARDNUM(ARGS.WIDTH);
+  var H = CARDNUM(ARGS.HEIGHT);
+  var PRIOR = CARDSSTATE.get(ID) || { ID: ID, X: 0, Y: 0, WIDTH: null, HEIGHT: null, Z: 0, MODE: 'flow', FIT: 'autofit', AXIS: '', DECLARED: true };
+  var NEXT = {
+    ID: ID,
+    X: PRIOR.X,
+    Y: PRIOR.Y,
+    WIDTH: W !== null ? W : PRIOR.WIDTH,
+    HEIGHT: H !== null ? H : PRIOR.HEIGHT,
+    Z: PRIOR.Z,
+    MODE: PRIOR.MODE,
+    FIT: PRIOR.FIT,
+    AXIS: PRIOR.AXIS,
+    DECLARED: PRIOR.DECLARED
+  };
+  CARDSSTATE.set(ID, NEXT);
+  var PAYLOAD = { ID: ID, INTENT: 'resize', MODE: NEXT.MODE };
+  if (typeof ARGS.BOARDID === 'string' && ARGS.BOARDID.length > 0) PAYLOAD.BOARDID = ARGS.BOARDID;
+  if (W !== null) PAYLOAD.WIDTH = W;
+  if (H !== null) PAYLOAD.HEIGHT = H;
+  return CARDFORWARDTOLAYOUT(PAYLOAD);
+}
+
+function CARDACTORFIT(ENV, ARGS) {
+  var ID = String(ARGS.ID);
+  var FIT = (typeof ARGS.MODE === 'string' && ARGS.MODE.length > 0) ? ARGS.MODE : ((typeof ARGS.ORDER === 'string' && ARGS.ORDER.length > 0) ? ARGS.ORDER : 'autofit');
+  var AXIS = (typeof ARGS.AXIS === 'string') ? ARGS.AXIS : '';
+  var PRIOR = CARDSSTATE.get(ID) || { ID: ID, X: 0, Y: 0, WIDTH: null, HEIGHT: null, Z: 0, MODE: 'flow', FIT: FIT, AXIS: AXIS, DECLARED: false };
+  CARDSSTATE.set(ID, {
+    ID: ID,
+    X: PRIOR.X,
+    Y: PRIOR.Y,
+    WIDTH: PRIOR.WIDTH,
+    HEIGHT: PRIOR.HEIGHT,
+    Z: PRIOR.Z,
+    MODE: PRIOR.MODE,
+    FIT: FIT,
+    AXIS: AXIS,
+    DECLARED: PRIOR.DECLARED
+  });
+  if (typeof FITREGISTER === 'function') FITREGISTER(ID, FIT, AXIS);
+  var PAYLOAD = { ID: ID, INTENT: 'fit', FIT: FIT };
+  if (AXIS.length > 0) PAYLOAD.AXIS = AXIS;
+  if (typeof ARGS.BOARDID === 'string' && ARGS.BOARDID.length > 0) PAYLOAD.BOARDID = ARGS.BOARDID;
+  return CARDFORWARDTOLAYOUT(PAYLOAD);
+}
 
 function CARDACTORDIMENSION(ENV, ARGS) {
   var RECAST = 0;
   var POSTED = 0;
   CARDSSTATE.list(null).forEach(function (REC) {
-    if (typeof document === 'undefined' || !document.getElementById) return;
-    var EL = document.getElementById(REC.ID);
-    if (!EL || EL.nodeType !== 1) return;
-    var R = (typeof EL.getBoundingClientRect === 'function') ? EL.getBoundingClientRect() : null;
-    if (!R) return;
     RECAST += 1;
-    var NUM = function (V, F) { var N = Number(V); return (typeof N === 'number' && isFinite(N)) ? N : F; };
-    var ANCHOR = EL.offsetParent ? EL.offsetParent.getBoundingClientRect() : { left: 0, top: 0 };
-    var CURL = NUM(parseFloat(EL.style.left), 0);
-    var CURT = NUM(parseFloat(EL.style.top), 0);
-    var CANPOST = typeof SENDINSTRUCTION === 'function';
-    if (CANPOST && REC.X !== undefined && REC.X !== null) {
-      var OFFX = Math.round(NUM(REC.X, 0) + NUM(ANCHOR.left, 0) - (NUM(R.left, 0) - CURL));
-      SENDINSTRUCTION('LAYOUTACTOR', 'LAYOUTSIGNAL', {
-        ORIGIN: 'draw', TARGET: REC.ID, PROPERTY: 'left', VALUE: OFFX, NEED: Math.abs(OFFX - CURL)
-      }, undefined, 'CARDACTOR');
-      POSTED += 1;
-    }
-    if (CANPOST && REC.Y !== undefined && REC.Y !== null) {
-      var OFFY = Math.round(NUM(REC.Y, 0) + NUM(ANCHOR.top, 0) - (NUM(R.top, 0) - CURT));
-      SENDINSTRUCTION('LAYOUTACTOR', 'LAYOUTSIGNAL', {
-        ORIGIN: 'draw', TARGET: REC.ID, PROPERTY: 'top', VALUE: OFFY, NEED: Math.abs(OFFY - CURT)
-      }, undefined, 'CARDACTOR');
-      POSTED += 1;
-    }
-    if (CANPOST && REC.WIDTH !== undefined && REC.WIDTH !== null && NUM(REC.WIDTH, 0) > 0) {
-      SENDINSTRUCTION('LAYOUTACTOR', 'LAYOUTSIGNAL', {
-        ORIGIN: 'draw', TARGET: REC.ID, PROPERTY: 'width', VALUE: REC.WIDTH, NEED: Math.abs(NUM(R.width, 0) - NUM(REC.WIDTH, 0))
-      }, undefined, 'CARDACTOR');
-      POSTED += 1;
-    }
-    if (CANPOST && REC.HEIGHT !== undefined && REC.HEIGHT !== null && NUM(REC.HEIGHT, 0) > 0) {
-      SENDINSTRUCTION('LAYOUTACTOR', 'LAYOUTSIGNAL', {
-        ORIGIN: 'draw', TARGET: REC.ID, PROPERTY: 'height', VALUE: REC.HEIGHT, NEED: Math.abs(NUM(R.height, 0) - NUM(REC.HEIGHT, 0))
-      }, undefined, 'CARDACTOR');
-      POSTED += 1;
+    if (typeof BOARDGEOMETRYSTATE !== 'undefined' && BOARDGEOMETRYSTATE && typeof BOARDGEOMETRYSTATE.getChild === 'function') {
+      var EXISTING = BOARDGEOMETRYSTATE.getChild(REC.ID);
+      if (!EXISTING && typeof ELEMENTOWNERBOARD === 'function') {
+        var OWNER = ELEMENTOWNERBOARD(REC.ID);
+        if (OWNER && typeof BOARDSOLVECHILD === 'function' && typeof LAYOUTRULESmerge === 'function') {
+          BOARDSOLVECHILD(OWNER, LAYOUTRULESmerge(OWNER), {
+            ID: REC.ID,
+            INTENT: 'draw',
+            MODE: REC.MODE || 'placed',
+            X: REC.X,
+            Y: REC.Y,
+            WIDTH: REC.WIDTH,
+            HEIGHT: REC.HEIGHT,
+            Z: REC.Z,
+            FIT: REC.FIT,
+            AXIS: REC.AXIS
+          });
+          POSTED += 1;
+        }
+      }
     }
   });
   return { RESPONSE: { RECAST: RECAST, POSTED: POSTED, BOARDWIDTH: ARGS.BOARDWIDTH, BOARDHEIGHT: ARGS.BOARDHEIGHT, VIEWPORTWIDTH: ARGS.VIEWPORTWIDTH, VIEWPORTHEIGHT: ARGS.VIEWPORTHEIGHT } };
 }
-
 
 function CARDBEHAVIOR(ENV, MESSAGE) {
   var OUT = INVOKEHANDLER('CARDACTOR', ENV, MESSAGE);
   if (OUT.matched !== true) return ENV;
   return OUT.result;
 }
-
 
 function STARTCARDACTOR(OPTIONS) {
   if (OPTIONS !== undefined) {
@@ -375,33 +484,11 @@ function HYPERVISORBEHAVIORACTIVATEACTORS(ENV, ARGS) {
   return ENV;
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 function HYPERVISORBEHAVIOR(ENV, MESSAGE) {
   var OUT = INVOKEHANDLER('HYPERVISORACTOR', ENV, MESSAGE);
   if (OUT.matched !== true) return ENV;
   return OUT.result;
 }
-
 
 function ENQUEUEHYPERVISOR(TYPE, PAYLOAD, RESPONSESPEC) {
   var TAG = GENERATETAG();
@@ -444,120 +531,130 @@ function PUBLISHHYPERSLICE(SLICE) {
 }
 
 function drawingregister() {
-CARDBUILDTYPE = messagetype('CARDBUILD', {
-  DRAWN: arraytype(),
-  OBJECTS: optionaltype(arraytype()),
-  DECLARED: optionaltype(booleantype())
-});
-CARDASKTYPE = messagetype('CARDASK', { ID: stringtype(), BOARD: optionaltype(stringtype()) });
-CARDLISTTYPE = messagetype('CARDLIST', { BOARD: optionaltype(stringtype()) });
-CARDRELEASETYPE = messagetype('CARDRELEASE', { ID: stringtype() });
-CARDDIMENSIONTYPE = messagetype('CARDDIMENSION', {
-  BOARDWIDTH: optionaltype(numbertype()),
-  BOARDHEIGHT: optionaltype(numbertype()),
-  VIEWPORTWIDTH: optionaltype(numbertype()),
-  VIEWPORTHEIGHT: optionaltype(numbertype())
-});
-REGISTERACTORMESSAGE('CARDACTOR', CARDBUILDTYPE, CARDACTORBUILD);
-REGISTERACTORMESSAGE('CARDACTOR', CARDASKTYPE, CARDACTORASK);
-REGISTERACTORMESSAGE('CARDACTOR', CARDLISTTYPE, CARDACTORLIST);
-REGISTERACTORMESSAGE('CARDACTOR', CARDRELEASETYPE, CARDACTORRELEASE);
-REGISTERACTORMESSAGE('CARDACTOR', CARDDIMENSIONTYPE, CARDACTORDIMENSION);
-REGISTERDISPATCH('CARDACTOR', CARDBEHAVIOR);
-LOADTYPE = messagetype('LOAD', {});
-SAVETYPE = messagetype('SAVE', {});
-SETENVTYPE = messagetype('SETENV', {
-  PIPELINEID: stringtype(),
-  ENV: objecttype(),
-  STAGEID: optionaltype(stringtype()),
-  ELEMENTID: optionaltype(stringtype())
-});
-GETLATESTENVTYPE = messagetype('GETLATESTENV', {
-  PIPELINEID: stringtype(),
-  STAGEID: stringtype(),
-  ELEMENTID: stringtype()
-});
-GETRENDERHTMLTYPE = messagetype('GETRENDERHTML', {});
-SETRENDERHTMLTYPE = messagetype('SETRENDERHTML', {
-  HTML: stringtype()
-});
-GETEXECUTIONSTACKTYPE = messagetype('GETEXECUTIONSTACK', {});
-SETEXECUTIONSTACKTYPE = messagetype('SETEXECUTIONSTACK', {
-  STACK: arraytype()
-});
-GETROUTETYPE = messagetype('GETROUTE', {
-  KEY: stringtype()
-});
-SETROUTETYPE = messagetype('SETROUTE', {
-  KEY: stringtype(),
-  ROUTE: optionaltype(objecttype())
-});
-GETACTIVEPIPELINESTYPE = messagetype('GETACTIVEPIPELINES', {});
-UNREGISTERPIPELINETYPE = messagetype('UNREGISTERPIPELINE', {
-  PIPELINEID: stringtype()
-});
-SETPROGRAMTYPE = messagetype('SETPROGRAM', {
-  PROGRAMKEY: stringtype(),
-  PROGRAMSOURCE: stringtype()
-});
-GETPROGRAMTYPE = messagetype('GETPROGRAM', {
-  PROGRAMKEY: stringtype()
-});
-MARKBOOTTYPE = messagetype('MARKBOOT', {
-  BOOT: optionaltype(booleantype()),
-  BOOLEAN: optionaltype(booleantype())
-});
-EVENTTRIGGEREDTYPE = messagetype('EVENTTRIGGERED', {
-  PIPELINEID: stringtype(),
-  STAGEID: stringtype(),
-  STAGEPATH: arraytype(),
-  EVENTPAYLOAD: objecttype(),
-  STAGE: objecttype(),
-  ENV: objecttype(),
-  OPTIONS: objecttype()
-});
-ACTIVATEACTORSTYPE = messagetype('ACTIVATEACTORS', {});
-REGISTERACTORMESSAGE('HYPERVISORACTOR', LOADTYPE,
-  HYPERVISORBEHAVIORLOAD);
-REGISTERACTORMESSAGE('HYPERVISORACTOR', SAVETYPE,
-  HYPERVISORBEHAVIORSAVE);
-REGISTERACTORMESSAGE('HYPERVISORACTOR', GETENVTYPE,
-  HYPERVISORBEHAVIORGETENV);
-REGISTERACTORMESSAGE('HYPERVISORACTOR', SETENVTYPE,
-  HYPERVISORBEHAVIORSETENV);
-REGISTERACTORMESSAGE('HYPERVISORACTOR', GETLATESTENVTYPE,
-  HYPERVISORBEHAVIORGETLATESTENV);
-REGISTERACTORMESSAGE('HYPERVISORACTOR', GETRENDERHTMLTYPE,
-  HYPERVISORBEHAVIORGETRENDERHTML);
-REGISTERACTORMESSAGE('HYPERVISORACTOR', SETRENDERHTMLTYPE,
-  HYPERVISORBEHAVIORSETRENDERHTML);
-REGISTERACTORMESSAGE('HYPERVISORACTOR', GETEXECUTIONSTACKTYPE,
-  HYPERVISORBEHAVIORGETEXECUTIONSTACK);
-REGISTERACTORMESSAGE('HYPERVISORACTOR', SETEXECUTIONSTACKTYPE,
-  HYPERVISORBEHAVIORSETEXECUTIONSTACK);
-REGISTERACTORMESSAGE('HYPERVISORACTOR', GETROUTETYPE,
-  HYPERVISORBEHAVIORGETROUTE);
-REGISTERACTORMESSAGE('HYPERVISORACTOR', SETROUTETYPE,
-  HYPERVISORBEHAVIORSETROUTE);
-REGISTERACTORMESSAGE('HYPERVISORACTOR', GETACTIVEPIPELINESTYPE,
-  HYPERVISORBEHAVIORGETACTIVEPIPELINES);
-REGISTERACTORMESSAGE('HYPERVISORACTOR', REGISTERPIPELINETYPE,
-  HYPERVISORBEHAVIORREGISTERPIPELINE);
-REGISTERACTORMESSAGE('HYPERVISORACTOR', UNREGISTERPIPELINETYPE,
-  HYPERVISORBEHAVIORUNREGISTERPIPELINE);
-REGISTERACTORMESSAGE('HYPERVISORACTOR', SETPROGRAMTYPE,
-  HYPERVISORBEHAVIORSETPROGRAM);
-REGISTERACTORMESSAGE('HYPERVISORACTOR', GETPROGRAMTYPE,
-  HYPERVISORBEHAVIORGETPROGRAM);
-REGISTERACTORMESSAGE('HYPERVISORACTOR', MARKBOOTTYPE,
-  HYPERVISORBEHAVIORMARKBOOT);
-REGISTERACTORMESSAGE('HYPERVISORACTOR', EVENTTRIGGEREDTYPE,
-  HYPERVISORBEHAVIOREVENTTRIGGERED);
-REGISTERACTORMESSAGE('HYPERVISORACTOR', PINGTYPE,
-  HYPERVISORBEHAVIORPING);
-REGISTERACTORMESSAGE('HYPERVISORACTOR', RECOVERTYPE,
-  HYPERVISORBEHAVIORRECOVER);
-REGISTERACTORMESSAGE('HYPERVISORACTOR', ACTIVATEACTORSTYPE,
-  HYPERVISORBEHAVIORACTIVATEACTORS);
-REGISTERDISPATCH('HYPERVISORACTOR', HYPERVISORBEHAVIOR);
+  CARDBUILDTYPE = messagetype('CARDBUILD', {
+    DRAWN: arraytype(),
+    OBJECTS: optionaltype(arraytype()),
+    DECLARED: optionaltype(booleantype())
+  });
+  CARDASKTYPE = messagetype('CARDASK', { ID: stringtype(), BOARD: optionaltype(stringtype()) });
+  CARDLISTTYPE = messagetype('CARDLIST', { BOARD: optionaltype(stringtype()) });
+  CARDRELEASETYPE = messagetype('CARDRELEASE', { ID: stringtype() });
+  CARDDIMENSIONTYPE = messagetype('CARDDIMENSION', {
+    BOARDWIDTH: optionaltype(numbertype()),
+    BOARDHEIGHT: optionaltype(numbertype()),
+    VIEWPORTWIDTH: optionaltype(numbertype()),
+    VIEWPORTHEIGHT: optionaltype(numbertype())
+  });
+  CARDMOVETYPE = messagetype('CARDMOVE', {
+    ID: stringtype(),
+    BOARDID: optionaltype(stringtype()),
+    X: optionaltype(numbertype()),
+    Y: optionaltype(numbertype()),
+    VALUE: optionaltype(objecttype()),
+    OVERLAP: optionaltype(anytype())
+  });
+  CARDRESIZETYPE = messagetype('CARDRESIZE', {
+    ID: stringtype(),
+    BOARDID: optionaltype(stringtype()),
+    WIDTH: optionaltype(anytype()),
+    HEIGHT: optionaltype(anytype()),
+    MINWIDTH: optionaltype(anytype()),
+    MAXWIDTH: optionaltype(anytype()),
+    MINHEIGHT: optionaltype(anytype()),
+    MAXHEIGHT: optionaltype(anytype()),
+    OVERLAP: optionaltype(anytype())
+  });
+  CARDFITTYPE = messagetype('CARDFIT', {
+    ID: stringtype(),
+    BOARDID: optionaltype(stringtype()),
+    MODE: optionaltype(stringtype()),
+    ORDER: optionaltype(stringtype()),
+    AXIS: optionaltype(stringtype())
+  });
+
+  REGISTERACTORMESSAGE('CARDACTOR', CARDBUILDTYPE, CARDACTORBUILD);
+  REGISTERACTORMESSAGE('CARDACTOR', CARDASKTYPE, CARDACTORASK);
+  REGISTERACTORMESSAGE('CARDACTOR', CARDLISTTYPE, CARDACTORLIST);
+  REGISTERACTORMESSAGE('CARDACTOR', CARDRELEASETYPE, CARDACTORRELEASE);
+  REGISTERACTORMESSAGE('CARDACTOR', CARDDIMENSIONTYPE, CARDACTORDIMENSION);
+  REGISTERACTORMESSAGE('CARDACTOR', CARDMOVETYPE, CARDACTORMOVE);
+  REGISTERACTORMESSAGE('CARDACTOR', CARDRESIZETYPE, CARDACTORRESIZE);
+  REGISTERACTORMESSAGE('CARDACTOR', CARDFITTYPE, CARDACTORFIT);
+  REGISTERDISPATCH('CARDACTOR', CARDBEHAVIOR);
+
+  LOADTYPE = messagetype('LOAD', {});
+  SAVETYPE = messagetype('SAVE', {});
+  SETENVTYPE = messagetype('SETENV', {
+    PIPELINEID: stringtype(),
+    ENV: objecttype(),
+    STAGEID: optionaltype(stringtype()),
+    ELEMENTID: optionaltype(stringtype())
+  });
+  GETLATESTENVTYPE = messagetype('GETLATESTENV', {
+    PIPELINEID: stringtype(),
+    STAGEID: stringtype(),
+    ELEMENTID: stringtype()
+  });
+  GETRENDERHTMLTYPE = messagetype('GETRENDERHTML', {});
+  SETRENDERHTMLTYPE = messagetype('SETRENDERHTML', {
+    HTML: stringtype()
+  });
+  GETEXECUTIONSTACKTYPE = messagetype('GETEXECUTIONSTACK', {});
+  SETEXECUTIONSTACKTYPE = messagetype('SETEXECUTIONSTACK', {
+    STACK: arraytype()
+  });
+  GETROUTETYPE = messagetype('GETROUTE', {
+    KEY: stringtype()
+  });
+  SETROUTETYPE = messagetype('SETROUTE', {
+    KEY: stringtype(),
+    ROUTE: optionaltype(objecttype())
+  });
+  GETACTIVEPIPELINESTYPE = messagetype('GETACTIVEPIPELINES', {});
+  UNREGISTERPIPELINETYPE = messagetype('UNREGISTERPIPELINE', {
+    PIPELINEID: stringtype()
+  });
+  SETPROGRAMTYPE = messagetype('SETPROGRAM', {
+    PROGRAMKEY: stringtype(),
+    PROGRAMSOURCE: stringtype()
+  });
+  GETPROGRAMTYPE = messagetype('GETPROGRAM', {
+    PROGRAMKEY: stringtype()
+  });
+  MARKBOOTTYPE = messagetype('MARKBOOT', {
+    BOOT: optionaltype(booleantype()),
+    BOOLEAN: optionaltype(booleantype())
+  });
+  EVENTTRIGGEREDTYPE = messagetype('EVENTTRIGGERED', {
+    PIPELINEID: stringtype(),
+    STAGEID: stringtype(),
+    STAGEPATH: arraytype(),
+    EVENTPAYLOAD: objecttype(),
+    STAGE: objecttype(),
+    ENV: objecttype(),
+    OPTIONS: objecttype()
+  });
+  ACTIVATEACTORSTYPE = messagetype('ACTIVATEACTORS', {});
+  REGISTERACTORMESSAGE('HYPERVISORACTOR', LOADTYPE, HYPERVISORBEHAVIORLOAD);
+  REGISTERACTORMESSAGE('HYPERVISORACTOR', SAVETYPE, HYPERVISORBEHAVIORSAVE);
+  REGISTERACTORMESSAGE('HYPERVISORACTOR', GETENVTYPE, HYPERVISORBEHAVIORGETENV);
+  REGISTERACTORMESSAGE('HYPERVISORACTOR', SETENVTYPE, HYPERVISORBEHAVIORSETENV);
+  REGISTERACTORMESSAGE('HYPERVISORACTOR', GETLATESTENVTYPE, HYPERVISORBEHAVIORGETLATESTENV);
+  REGISTERACTORMESSAGE('HYPERVISORACTOR', GETRENDERHTMLTYPE, HYPERVISORBEHAVIORGETRENDERHTML);
+  REGISTERACTORMESSAGE('HYPERVISORACTOR', SETRENDERHTMLTYPE, HYPERVISORBEHAVIORSETRENDERHTML);
+  REGISTERACTORMESSAGE('HYPERVISORACTOR', GETEXECUTIONSTACKTYPE, HYPERVISORBEHAVIORGETEXECUTIONSTACK);
+  REGISTERACTORMESSAGE('HYPERVISORACTOR', SETEXECUTIONSTACKTYPE, HYPERVISORBEHAVIORSETEXECUTIONSTACK);
+  REGISTERACTORMESSAGE('HYPERVISORACTOR', GETROUTETYPE, HYPERVISORBEHAVIORGETROUTE);
+  REGISTERACTORMESSAGE('HYPERVISORACTOR', SETROUTETYPE, HYPERVISORBEHAVIORSETROUTE);
+  REGISTERACTORMESSAGE('HYPERVISORACTOR', GETACTIVEPIPELINESTYPE, HYPERVISORBEHAVIORGETACTIVEPIPELINES);
+  REGISTERACTORMESSAGE('HYPERVISORACTOR', REGISTERPIPELINETYPE, HYPERVISORBEHAVIORREGISTERPIPELINE);
+  REGISTERACTORMESSAGE('HYPERVISORACTOR', UNREGISTERPIPELINETYPE, HYPERVISORBEHAVIORUNREGISTERPIPELINE);
+  REGISTERACTORMESSAGE('HYPERVISORACTOR', SETPROGRAMTYPE, HYPERVISORBEHAVIORSETPROGRAM);
+  REGISTERACTORMESSAGE('HYPERVISORACTOR', GETPROGRAMTYPE, HYPERVISORBEHAVIORGETPROGRAM);
+  REGISTERACTORMESSAGE('HYPERVISORACTOR', MARKBOOTTYPE, HYPERVISORBEHAVIORMARKBOOT);
+  REGISTERACTORMESSAGE('HYPERVISORACTOR', EVENTTRIGGEREDTYPE, HYPERVISORBEHAVIOREVENTTRIGGERED);
+  REGISTERACTORMESSAGE('HYPERVISORACTOR', PINGTYPE, HYPERVISORBEHAVIORPING);
+  REGISTERACTORMESSAGE('HYPERVISORACTOR', RECOVERTYPE, HYPERVISORBEHAVIORRECOVER);
+  REGISTERACTORMESSAGE('HYPERVISORACTOR', ACTIVATEACTORSTYPE, HYPERVISORBEHAVIORACTIVATEACTORS);
+  REGISTERDISPATCH('HYPERVISORACTOR', HYPERVISORBEHAVIOR);
 }

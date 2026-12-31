@@ -100,6 +100,8 @@ function RELAYOUTAPPLY() {
           }
         }
         if (EL.style.position !== 'fixed' && EL.style.position !== 'absolute') EL.style.position = 'relative';
+        EL.style.marginLeft = '';
+        EL.style.marginRight = '';
         EL.style[PROP] = String(Math.round(WANT)) + 'px';
         if (BOUNDS.overlap === 'ban' && RELAYOUTCROSS(EL)) {
           EL.style[PROP] = String(CURP) + 'px';
@@ -110,7 +112,11 @@ function RELAYOUTAPPLY() {
       } else if (PROP === 'width' || PROP === 'height') {
         var DIM = RELAYOUTNUM(Number(VALUE), null);
         if (DIM === null) return;
-        var CURD = RELAYOUTNUM(parseFloat(EL.style[PROP]), 0);
+        var RAWSTYLE = EL.style[PROP] ? String(EL.style[PROP]) : '';
+        var RECTNOW = (typeof EL.getBoundingClientRect === 'function') ? EL.getBoundingClientRect() : null;
+        var CURD = (RAWSTYLE.indexOf('%') !== -1 && RECTNOW)
+          ? RELAYOUTNUM(RECTNOW[PROP], 0)
+          : RELAYOUTNUM(parseFloat(RAWSTYLE), 0);
         var BASEPARENT = PROP === 'width' ? PCW : PCH;
         if (PROP === 'width' && typeof RULE.span === 'number' && RULE.span > 0 && RULE.span < 100 && BASEPARENT > 0) {
           var SPANLIM = Math.round(BASEPARENT * RULE.span / 100);
@@ -122,11 +128,9 @@ function RELAYOUTAPPLY() {
         }
         if (BOUNDS.growcap > 0 && BASEPARENT > 0) {
           var BLIM = Math.round(BASEPARENT * BOUNDS.growcap);
-          if (DIM > BLIM) {
-            if (BOUNDS.overflow === 'clamp') {
-              DIM = BLIM;
-              POLICY = POLICY === null ? 'bounds-clamped' : POLICY + '+bounds-clamped';
-            }
+          if (DIM > BLIM && BOUNDS.overflow === 'clamp') {
+            DIM = BLIM;
+            POLICY = POLICY === null ? 'bounds-clamped' : POLICY + '+bounds-clamped';
           }
         }
         var FLOOR = LAYOUTHARDRULES.MINPX;
@@ -153,6 +157,7 @@ function RELAYOUTAPPLY() {
   });
   return MOVES;
 }
+
 var RELAYOUTTRIGGERTYPES = Object.freeze({
   RENDER: 1, CLEAR: 1, HTML: 1, REMOVE: 1, SETSTYLES: 1, SETATTR: 1, TOGGLECLASS: 1,
   CREATEELEMENT: 1, CREATEDIV: 1, CREATEFROMHTML: 1, SETHTML: 1, SETPOSITION: 1,
@@ -488,6 +493,13 @@ function RELAYOUTVIOLATIONCOUNT(ROOT, SC, OPTS, CTXPIN) {
   return N;
 }
 
+function RELAYOUTISBOARD(EL) {
+  if (!EL) return false;
+  if (EL.id && typeof ELEMENTTYPEOF === 'function' && ELEMENTTYPEOF(EL.id) === 'BOARD') return true;
+  if (typeof EL.getAttribute === 'function' && EL.getAttribute('data-kind') === 'board') return true;
+  return false;
+}
+
 function RELAYOUTPROPOSALS(MEASURED, OPTS, FITTED) {
   var OUT = [];
   var ROWS = MEASURED.ROWS;
@@ -495,6 +507,7 @@ function RELAYOUTPROPOSALS(MEASURED, OPTS, FITTED) {
     var R = ROWS[i];
     if (!R.EL || !R.EL.id) { continue; }
     if (FITTED && FITTED[R.EL.id]) continue;
+    if (RELAYOUTISBOARD(R.EL)) continue;
     var ROWVETO = LAYOUTRULESfor(R.EL, 'veto');
     if (R.FIXED && ROWVETO.fixed !== false) continue;
     if (R.STRETCHABLE === false && ROWVETO.control !== false) continue;
@@ -507,6 +520,7 @@ function RELAYOUTPROPOSALS(MEASURED, OPTS, FITTED) {
     if (!E.ELEMENTID) continue;
     var EL = RELAYOUTROOT(E.ELEMENTID);
     if (!EL || EL.nodeType !== 1) continue;
+    if (RELAYOUTISBOARD(EL)) continue;
     var BOX = RELAYOUTPARENTBOX(EL);
     var CUR = RELAYOUTNUM((EL.getBoundingClientRect ? EL.getBoundingClientRect().width : 0), 0);
     if (E.PROPERTY === 'width' && BOX.W > 0 && CUR > BOX.W) {
@@ -586,11 +600,17 @@ function FITCONTENT(EL) {
   var SW = RELAYOUTNUM(EL.scrollWidth, R.width);
   var SH = RELAYOUTNUM(EL.scrollHeight, R.height);
   var S = EL.style || {};
-  var BW = RELAYOUTNUM(parseFloat(S.borderLeftWidth), 0) + RELAYOUTNUM(parseFloat(S.borderRightWidth), 0);
-  var BH = RELAYOUTNUM(parseFloat(S.borderTopWidth), 0) + RELAYOUTNUM(parseFloat(S.borderBottomWidth), 0);
+  var CS = (typeof getComputedStyle === 'function' && EL.nodeType === 1) ? getComputedStyle(EL) : S;
+  var ISBORDERBOX = (CS && CS.boxSizing === 'content-box') ? false : true;
+  var BW = RELAYOUTNUM(parseFloat((CS && CS.borderLeftWidth) || S.borderLeftWidth), 0) +
+    RELAYOUTNUM(parseFloat((CS && CS.borderRightWidth) || S.borderRightWidth), 0);
+  var BH = RELAYOUTNUM(parseFloat((CS && CS.borderTopWidth) || S.borderTopWidth), 0) +
+    RELAYOUTNUM(parseFloat((CS && CS.borderBottomWidth) || S.borderBottomWidth), 0);
+  var SCROLLW = ISBORDERBOX ? (SW + BW) : SW;
+  var SCROLLH = ISBORDERBOX ? (SH + BH) : SH;
   return {
-    W: Math.ceil(Math.max(RELAYOUTNUM(R.width, 0), SW) + BW),
-    H: Math.ceil(Math.max(RELAYOUTNUM(R.height, 0), SH) + BH),
+    W: Math.ceil(Math.max(RELAYOUTNUM(R.width, 0), SCROLLW)),
+    H: Math.ceil(Math.max(RELAYOUTNUM(R.height, 0), SCROLLH)),
     LEFT: RELAYOUTNUM(R.left, 0), TOP: RELAYOUTNUM(R.top, 0),
     RIGHT: RELAYOUTNUM(R.right, 0), BOTTOM: RELAYOUTNUM(R.bottom, 0),
     CURW: RELAYOUTNUM(R.width, 0), CURH: RELAYOUTNUM(R.height, 0)
@@ -611,16 +631,20 @@ function FITAUTOFIT(EL, AXIS, CTX, FITRULES) {
     }
   }
   var CLAMP = !FITRULES || FITRULES.clampviewport !== false;
+  var RAWW = EL.style.width ? String(EL.style.width) : '';
+  var RAWH = EL.style.height ? String(EL.style.height) : '';
+  var CURW = (RAWW.indexOf('%') !== -1) ? C.CURW : RELAYOUTNUM(parseFloat(RAWW), C.CURW);
+  var CURH = (RAWH.indexOf('%') !== -1) ? C.CURH : RELAYOUTNUM(parseFloat(RAWH), C.CURH);
   var WANT = [];
   if (AXIS === 'horizontal' || AXIS === 'both') {
     var W = Math.round(Math.max(1, (CLAMP && availW > 0) ? Math.min(C.W, availW) : C.W));
-    if (Math.abs(W - RELAYOUTNUM(parseFloat(EL.style.width), C.CURW)) > 0.5) {
+    if (Math.abs(W - CURW) > 1) {
       if (LAYOUTSIGNALPOST('fit', EL.id, 'width', W, Math.max(0, Math.round(C.W - C.CURW)))) WANT.push('want-width:' + W);
     }
   }
   if (AXIS === 'vertical' || AXIS === 'both') {
     var H = Math.round(Math.max(1, C.H));
-    if (Math.abs(H - RELAYOUTNUM(parseFloat(EL.style.height), C.CURH)) > 0.5) {
+    if (Math.abs(H - CURH) > 1) {
       if (LAYOUTSIGNALPOST('fit', EL.id, 'height', H, Math.max(0, Math.round(C.H - C.CURH)))) WANT.push('want-height:' + H);
     }
   }
@@ -778,7 +802,6 @@ function RENDERHANDLER_FITLIST(ENV, ARGS) {
   return { RESPONSE: { CARDS: LAYOUTSTATE.fitlist(), COUNT: LAYOUTSTATE.fitlist().length } };
 }
 
-
 function RELAYOUTEMPTYREPORT(ROOTLABEL, TRIGGER) {
   return {
     PASS: LAYOUTSTATE.pass(), ROOT: ROOTLABEL, TRIGGER: TRIGGER, DURATIONMS: 0,
@@ -810,39 +833,42 @@ function RELAYOUTCONTEXTFROMPIN(PIN, ROOT) {
 }
 
 function RELAYOUTRUN(ROOTORID, OPTS, CTXPIN, DRAWN, START) {
-    var ROOT = RELAYOUTROOT(ROOTORID);
-    var REPORT = RELAYOUTEMPTYREPORT((typeof ROOTORID === 'string') ? ROOTORID : 'body', String(OPTS.trigger || 'direct'));
-    REPORT.PASS = LAYOUTSTATE.pass();
-    if (!ROOT) {
-      REPORT.REMAINING = [{ KIND: 'root-absent', ELEMENT: String(ROOTORID || ''), DETAIL: 'no element' }];
-      REPORT.REMAININGTOTAL = 1;
-      REPORT.DURATIONMS = RELAYOUTNOW() - START;
-      LAYOUTSTATE.last(REPORT);
-      return REPORT;
-    }
-    LAYOUTSTATE.lastroot(ROOT);
-    var RULES = LAYOUTRULESmerge(ROOT);
-    LAYOUTSIGNALRESET();
-    var BUDGET = RULES.budget;
-    var PASSOPTS = {};
-    Object.keys(OPTS).forEach(function (K) { PASSOPTS[K] = OPTS[K]; });
-    ['slack', 'mingap', 'mingain', 'minfill', 'passes'].forEach(function (K) {
-      if (PASSOPTS[K] === undefined) PASSOPTS[K] = BUDGET[K];
-    });
-    OPTS = PASSOPTS;
-    var SC = (typeof getstylizercore === 'function') ? getstylizercore() : null;
-    var CTX = CTXPIN || RELAYOUTCONTEXT(ROOT);
-    var RECAST = {
-      BOARDWIDTH: RELAYOUTNUM(CTX.ROOTWIDTH, 0),
-      BOARDHEIGHT: RELAYOUTNUM(CTX.ROOTHEIGHT, 0),
-      VIEWPORTWIDTH: RELAYOUTNUM(CTX.VIEWPORTWIDTH, 0),
-      VIEWPORTHEIGHT: RELAYOUTNUM(CTX.VIEWPORTHEIGHT, 0)
-    };
-    return (typeof sendandawait === 'function'
-      ? sendandawait('CARDACTOR', 'CARDDIMENSION', RECAST, 2000, 'RESPONSE')
-      : Promise.resolve(null)
-    ).then(function (ANSWER) {
+  var ROOT = RELAYOUTROOT(ROOTORID);
+  var REPORT = RELAYOUTEMPTYREPORT((typeof ROOTORID === 'string') ? ROOTORID : 'body', String(OPTS.trigger || 'direct'));
+  REPORT.PASS = LAYOUTSTATE.pass();
+  if (!ROOT) {
+    REPORT.REMAINING = [{ KIND: 'root-absent', ELEMENT: String(ROOTORID || ''), DETAIL: 'no element' }];
+    REPORT.REMAININGTOTAL = 1;
+    REPORT.DURATIONMS = RELAYOUTNOW() - START;
+    LAYOUTSTATE.last(REPORT);
+    return REPORT;
+  }
+  LAYOUTSTATE.lastroot(ROOT);
+  var RULES = LAYOUTRULESmerge(ROOT);
+  LAYOUTSIGNALRESET();
+  var BUDGET = RULES.budget;
+  var PASSOPTS = {};
+  Object.keys(OPTS).forEach(function (K) { PASSOPTS[K] = OPTS[K]; });
+  ['slack', 'mingap', 'mingain', 'minfill', 'passes'].forEach(function (K) {
+    if (PASSOPTS[K] === undefined) PASSOPTS[K] = BUDGET[K];
+  });
+  OPTS = PASSOPTS;
+  var SC = (typeof getstylizercore === 'function') ? getstylizercore() : null;
+  var CTX = CTXPIN || RELAYOUTCONTEXT(ROOT);
+  var RECAST = {
+    BOARDWIDTH: RELAYOUTNUM(CTX.ROOTWIDTH, 0),
+    BOARDHEIGHT: RELAYOUTNUM(CTX.ROOTHEIGHT, 0),
+    VIEWPORTWIDTH: RELAYOUTNUM(CTX.VIEWPORTWIDTH, 0),
+    VIEWPORTHEIGHT: RELAYOUTNUM(CTX.VIEWPORTHEIGHT, 0)
+  };
+  return (typeof sendandawait === 'function'
+    ? sendandawait('CARDACTOR', 'CARDDIMENSION', RECAST, 2000, 'RESPONSE')
+    : Promise.resolve(null)
+  ).then(function (ANSWER) {
     REPORT.RECAST = (ANSWER && typeof ANSWER === 'object') ? ANSWER : { RECAST: 0 };
+    if (ROOT.id && typeof BOARDTRICKLEDOWN === 'function' && typeof ELEMENTTYPEOF === 'function' && ELEMENTTYPEOF(ROOT.id) === 'BOARD') {
+      BOARDTRICKLEDOWN(ROOT.id);
+    }
     var FITLIST = LAYOUTSTATE.fitlist();
     var FITTED = {};
     FITLIST.forEach(function (F) { FITTED[String(F.ID)] = F; });
@@ -929,7 +955,7 @@ function RELAYOUTRUN(ROOTORID, OPTS, CTXPIN, DRAWN, START) {
     REPORT.DURATIONMS = RELAYOUTNOW() - START;
     LAYOUTSTATE.last(REPORT);
     return REPORT;
-    });
+  });
 }
 
 function RELAYOUTPASS(ROOTORID, OPTIONS, CTXPIN) {
@@ -977,8 +1003,8 @@ function RENDERRELAYOUTAFTER(ENV, MESSAGE, OUT) {
   var TYPE = String(MESSAGE.TYPE || '');
   if (RELAYOUTTRIGGERTYPES[TYPE] !== 1) return ENV;
   if (MESSAGE.RELAYOUT === 'off') return ENV;
-  var REPLACESROOT = { HTML: 1, SETHTML: 1, RESTOREBODYHTML: 1, CLEAR: 1, REMOVE: 1 };
-  if (REPLACESROOT[TYPE] === 1) RELAYOUTRECORDCLEAR();
+  var REPLACESROOT = { SETHTML: 1, RESTOREBODYHTML: 1, CLEAR: 1, REMOVE: 1 };
+  if (REPLACESROOT[TYPE] === 1 || (TYPE === 'HTML' && MESSAGE.APPEND !== true)) RELAYOUTRECORDCLEAR();
   if (typeof document !== 'undefined' && document && document.readyState === 'loading') return ENV;
   var OPTS = { trigger: TYPE };
   if (MESSAGE.RELAYOUTOPTIONS && typeof MESSAGE.RELAYOUTOPTIONS === 'object') OPTS = MESSAGE.RELAYOUTOPTIONS;
@@ -1000,7 +1026,7 @@ function RENDERRELAYOUTWATCH() {
     var NOWW = RELAYOUTVIEWPORT().VIEWPORTWIDTH;
     if (Math.abs(NOWW - LASTW) < 8) return;
     LASTW = NOWW;
-    RELAYOUTSCHEDULE(LAYOUTSTATE.lastroot() || "body", { trigger: 'viewport' });
+    RELAYOUTSCHEDULE(LAYOUTSTATE.lastroot() || 'body', { trigger: 'viewport' });
   };
   window.addEventListener('resize', ONCHANGE);
   window.addEventListener('orientationchange', ONCHANGE);
@@ -1026,13 +1052,10 @@ function RENDERHANDLER_RELAYOUT(ENV, ARGS) {
 var DOMRESULTTYPE;
 var SCRIPTLOADEDTYPE;
 
-
 var RENDERBEHAVIOR;
 
-
-
 function CREATEENQUEUER(TYPE, IDREQUIRED, EXTRAPAYLOADFN) {
-  return function() {
+  return function () {
     var ARGS = Array.prototype.slice.call(arguments);
     var ID, REST;
     if (IDREQUIRED) { ID = ARGS[0]; REST = ARGS.slice(1); } else { ID = undefined; REST = ARGS; }
@@ -1040,7 +1063,7 @@ function CREATEENQUEUER(TYPE, IDREQUIRED, EXTRAPAYLOADFN) {
     var PAYLOAD = IDREQUIRED ? { ID: ID } : {};
     if (EXTRAPAYLOADFN) {
       var EXTRA = EXTRAPAYLOADFN(REST);
-      Object.keys(EXTRA).forEach(function(KEY) { PAYLOAD[KEY] = EXTRA[KEY]; });
+      Object.keys(EXTRA).forEach(function (KEY) { PAYLOAD[KEY] = EXTRA[KEY]; });
     }
     var RESPONSESPEC = undefined;
     if (arguments.length > 0) {
@@ -1051,48 +1074,47 @@ function CREATEENQUEUER(TYPE, IDREQUIRED, EXTRAPAYLOADFN) {
   };
 }
 
-var ENQUEUERENDER = CREATEENQUEUER('RENDER', true, function(REST) { return { RENDERER: REST[0], DATA: REST[1], ENV: REST[2] }; });
+var ENQUEUERENDER = CREATEENQUEUER('RENDER', true, function (REST) { return { RENDERER: REST[0], DATA: REST[1], ENV: REST[2] }; });
 var ENQUEUECLEAR = CREATEENQUEUER('CLEAR', true);
-var ENQUEUEHTML = CREATEENQUEUER('HTML', true, function(REST) { return { MARKUP: REST[0], APPEND: REST[1] }; });
+var ENQUEUEHTML = CREATEENQUEUER('HTML', true, function (REST) { return { MARKUP: REST[0], APPEND: REST[1] }; });
 var ENQUEUEREMOVE = CREATEENQUEUER('REMOVE', true);
-var ENQUEUESTYLES = CREATEENQUEUER('SETSTYLES', true, function(REST) { return { STYLES: REST[0] }; });
-var ENQUEUESETATTR = CREATEENQUEUER('SETATTR', true, function(REST) { return { NAME: REST[0], VALUE: REST[1] }; });
-var ENQUEUETOGGLECLASS = CREATEENQUEUER('TOGGLECLASS', true, function(REST) { return { CLASSNAME: REST[0], FORCE: REST[1] }; });
-var ENQUEUECREATEELEMENT = CREATEENQUEUER('CREATEELEMENT', false, function(REST) { return { TAG: REST[0], PROPS: REST[1] }; });
+var ENQUEUESTYLES = CREATEENQUEUER('SETSTYLES', true, function (REST) { return { STYLES: REST[0] }; });
+var ENQUEUESETATTR = CREATEENQUEUER('SETATTR', true, function (REST) { return { NAME: REST[0], VALUE: REST[1] }; });
+var ENQUEUETOGGLECLASS = CREATEENQUEUER('TOGGLECLASS', true, function (REST) { return { CLASSNAME: REST[0], FORCE: REST[1] }; });
+var ENQUEUECREATEELEMENT = CREATEENQUEUER('CREATEELEMENT', false, function (REST) { return { TAG: REST[0], PROPS: REST[1] }; });
 var ENQUEUECREATEDIV = CREATEENQUEUER('CREATEDIV', false);
-var ENQUEUECREATEFROMHTML = CREATEENQUEUER('CREATEFROMHTML', false, function(REST) { return { HTML: REST[0] }; });
+var ENQUEUECREATEFROMHTML = CREATEENQUEUER('CREATEFROMHTML', false, function (REST) { return { HTML: REST[0] }; });
 var ENQUEUEGETHTML = CREATEENQUEUER('GETHTML', true);
 var ENQUEUEGETVALUE = CREATEENQUEUER('GETVALUE', true);
 var ENQUEUEGETSTYLE = CREATEENQUEUER('GETSTYLE', true);
 var ENQUEUEGETPOSITION = CREATEENQUEUER('GETPOSITION', true);
 var ENQUEUEGETLAYOUT = CREATEENQUEUER('GETLAYOUT', true);
-var ENQUEUESETHTML = CREATEENQUEUER('SETHTML', true, function(REST) { return { VALUE: REST[0] }; });
-var ENQUEUESETPOSITION = CREATEENQUEUER('SETPOSITION', true, function(REST) { return { VALUE: REST[0] }; });
-var ENQUEUESETSTYLE = CREATEENQUEUER('SETSTYLE', true, function(REST) { return { VALUE: REST[0] }; });
-var ENQUEUESETVALUE = CREATEENQUEUER('SETVALUE', true, function(REST) { return { VALUE: REST[0] }; });
-var ENQUEUEPROPERTY = CREATEENQUEUER('PROPERTY', true, function(REST) { return { NAME: REST[0], ARGUMENTS: REST[1] }; });
-var ENQUEUESETLAYOUT = CREATEENQUEUER('SETLAYOUT', true, function(REST) { return { VALUE: REST[0] }; });
+var ENQUEUESETHTML = CREATEENQUEUER('SETHTML', true, function (REST) { return { VALUE: REST[0] }; });
+var ENQUEUESETPOSITION = CREATEENQUEUER('SETPOSITION', true, function (REST) { return { VALUE: REST[0] }; });
+var ENQUEUESETSTYLE = CREATEENQUEUER('SETSTYLE', true, function (REST) { return { VALUE: REST[0] }; });
+var ENQUEUESETVALUE = CREATEENQUEUER('SETVALUE', true, function (REST) { return { VALUE: REST[0] }; });
+var ENQUEUEPROPERTY = CREATEENQUEUER('PROPERTY', true, function (REST) { return { NAME: REST[0], ARGUMENTS: REST[1] }; });
+var ENQUEUESETLAYOUT = CREATEENQUEUER('SETLAYOUT', true, function (REST) { return { VALUE: REST[0] }; });
 var ENQUEUEGETVIEWPORT = CREATEENQUEUER('GETVIEWPORT', false);
 var ENQUEUEGETSCREEN = CREATEENQUEUER('GETSCREEN', false);
-var ENQUEUEMATCHMEDIA = CREATEENQUEUER('MATCHMEDIA', false, function(REST) { return { QUERY: REST[0] }; });
+var ENQUEUEMATCHMEDIA = CREATEENQUEUER('MATCHMEDIA', false, function (REST) { return { QUERY: REST[0] }; });
 
-var STARTRENDERACTOR = function(OPTIONS) {
+var STARTRENDERACTOR = function (OPTIONS) {
   if (OPTIONS !== undefined) {
     var LVL = typeof OPTIONS === 'number' ? OPTIONS : (OPTIONS && OPTIONS.VERBOSITY !== undefined ? OPTIONS.VERBOSITY : (OPTIONS && OPTIONS.VERBOSITYLEVEL));
     if (LVL !== undefined) SETWORLDMAPVERBOSITY(LVL);
   }
   return {
-    GETSTATE: function() { return GETACTORSTATE('WORLDMAPACTOR'); },
-    DISPATCH: function(MESSAGE) { return DISPATCHTOACTOR('RENDERACTOR', RENDERBEHAVIOR, MESSAGE); }
+    GETSTATE: function () { return GETACTORSTATE('WORLDMAPACTOR'); },
+    DISPATCH: function (MESSAGE) { return DISPATCHTOACTOR('RENDERACTOR', RENDERBEHAVIOR, MESSAGE); }
   };
 };
 
-var EXPECTELEMENT = function(ID, TIMEOUT, INTERVAL) {
+var EXPECTELEMENT = function (ID, TIMEOUT, INTERVAL) {
   if (TIMEOUT === undefined) TIMEOUT = 30000;
   if (INTERVAL === undefined) INTERVAL = 500;
-  return new Promise(function(RESOLVE, REJECT) {
-    var DOMREFFN = (typeof createdomref === 'function') ? createdomref : function(E) { return E; };
-
+  return new Promise(function (RESOLVE, REJECT) {
+    var DOMREFFN = (typeof createdomref === 'function') ? createdomref : function (E) { return E; };
     var EXISTING = document.getElementById(ID);
     if (EXISTING) {
       var ENV = GETACTORSTATE('WORLDMAPACTOR');
@@ -1100,16 +1122,13 @@ var EXPECTELEMENT = function(ID, TIMEOUT, INTERVAL) {
       RESOLVE(DOMREFFN(EXISTING, REG));
       return;
     }
-
     var SAMPLES = 0;
     var INTERVALID = null;
     var TIMEOUTID = null;
-
     function clearhandles() {
       if (INTERVALID !== null) { clearInterval(INTERVALID); INTERVALID = null; }
       if (TIMEOUTID !== null) { clearTimeout(TIMEOUTID); TIMEOUTID = null; }
     }
-
     function tick() {
       SAMPLES = SAMPLES + 1;
       var EL = document.getElementById(ID);
@@ -1120,7 +1139,6 @@ var EXPECTELEMENT = function(ID, TIMEOUT, INTERVAL) {
         RESOLVE(DOMREFFN(EL, REGNOW));
       }
     }
-
     function onTimeout() {
       clearhandles();
       var ERR = new Error('[EXPECTELEMENT] ELEMENT NOT FOUND: ' + ID);
@@ -1137,41 +1155,40 @@ var EXPECTELEMENT = function(ID, TIMEOUT, INTERVAL) {
       };
       REJECT(ERR);
     }
-
     INTERVALID = setInterval(tick, INTERVAL);
     TIMEOUTID = setTimeout(onTimeout, TIMEOUT);
   });
 };
 
 function renderactorregister() {
-FITMONITORTYPE = messagetype('FITMONITOR', {
-  ID: stringtype(),
-  ORDER: stringtype(),
-  AXIS: optionaltype(stringtype())
-});
-LAYOUTFITTYPE = messagetype('LAYOUTFIT', {
-  ID: stringtype(),
-  MODE: stringtype(),
-  AXIS: optionaltype(stringtype())
-});
-FITLISTTYPE = messagetype('FITLIST', {});
-REGISTERACTORMESSAGE('LAYOUTACTOR', FITMONITORTYPE, RENDERHANDLER_FITMONITOR);
-REGISTERACTORMESSAGE('LAYOUTACTOR', LAYOUTFITTYPE, RENDERHANDLER_LAYOUTFIT);
-REGISTERACTORMESSAGE('LAYOUTACTOR', FITLISTTYPE, RENDERHANDLER_FITLIST);
-RELAYOUTTYPE = messagetype('RELAYOUT', {
-  ID: stringtype(),
-  OPTIONS: optionaltype(objecttype()),
-  VIEWPORT: optionaltype(objecttype())
-});
-REGISTERACTORMESSAGE('LAYOUTACTOR', RELAYOUTTYPE, RENDERHANDLER_RELAYOUT);
-DOMRESULTTYPE = messagetype('DOMRESULT', {});
-SCRIPTLOADEDTYPE = messagetype('SCRIPTLOADED', {});
-REGISTERMESSAGETYPE(DOMRESULTTYPE);
-REGISTERRESPONSETYPE('DOMRESULT');
-REGISTERMESSAGETYPE(SCRIPTLOADEDTYPE);
-REGISTERRESPONSETYPE('SCRIPTLOADED');
-RENDERBEHAVIOR = makebehaviour('RENDERACTOR');
-REGISTERDISPATCH('RENDERACTOR', RENDERBEHAVIOR);
-REGISTERACTORAFTERHOOK('RENDERACTOR', RENDERRELAYOUTAFTER);
-RENDERRELAYOUTWATCH();
+  FITMONITORTYPE = messagetype('FITMONITOR', {
+    ID: stringtype(),
+    ORDER: stringtype(),
+    AXIS: optionaltype(stringtype())
+  });
+  LAYOUTFITTYPE = messagetype('LAYOUTFIT', {
+    ID: stringtype(),
+    MODE: stringtype(),
+    AXIS: optionaltype(stringtype())
+  });
+  FITLISTTYPE = messagetype('FITLIST', {});
+  REGISTERACTORMESSAGE('LAYOUTACTOR', FITMONITORTYPE, RENDERHANDLER_FITMONITOR);
+  REGISTERACTORMESSAGE('LAYOUTACTOR', LAYOUTFITTYPE, RENDERHANDLER_LAYOUTFIT);
+  REGISTERACTORMESSAGE('LAYOUTACTOR', FITLISTTYPE, RENDERHANDLER_FITLIST);
+  RELAYOUTTYPE = messagetype('RELAYOUT', {
+    ID: stringtype(),
+    OPTIONS: optionaltype(objecttype()),
+    VIEWPORT: optionaltype(objecttype())
+  });
+  REGISTERACTORMESSAGE('LAYOUTACTOR', RELAYOUTTYPE, RENDERHANDLER_RELAYOUT);
+  DOMRESULTTYPE = messagetype('DOMRESULT', {});
+  SCRIPTLOADEDTYPE = messagetype('SCRIPTLOADED', {});
+  REGISTERMESSAGETYPE(DOMRESULTTYPE);
+  REGISTERRESPONSETYPE('DOMRESULT');
+  REGISTERMESSAGETYPE(SCRIPTLOADEDTYPE);
+  REGISTERRESPONSETYPE('SCRIPTLOADED');
+  RENDERBEHAVIOR = makebehaviour('RENDERACTOR');
+  REGISTERDISPATCH('RENDERACTOR', RENDERBEHAVIOR);
+  REGISTERACTORAFTERHOOK('RENDERACTOR', RENDERRELAYOUTAFTER);
+  RENDERRELAYOUTWATCH();
 }

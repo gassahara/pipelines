@@ -4356,7 +4356,13 @@ function createblockcompilers(blocktypes, inheritedkeys) {
         if (Object.prototype.hasOwnProperty.call(CANDIDATE, FK)) outbound[FK] = CANDIDATE[FK];
       });
 
-      return sendandawait(DOMQUERYACTORFOR(msgtype), msgtype, outbound, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT', { BLOCKID: id, CMD: cmd, ORIGIN: 'domquery' })
+      var useElementDispatch = (typeof resolvedid === 'string' && resolvedid.length > 0 &&
+        typeof ELEMENTCOMMANDRULES !== 'undefined' && Object.prototype.hasOwnProperty.call(ELEMENTCOMMANDRULES, cmd) &&
+        typeof ACTORTYPEBOUND === 'function' && ACTORTYPEBOUND('ELEMENTACTOR', 'ELEMENTDISPATCH') === true);
+      var domqPromise = useElementDispatch
+        ? sendandawait('ELEMENTACTOR', 'ELEMENTDISPATCH', { ID: resolvedid, COMMAND: cmd, PAYLOAD: outbound }, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT', { BLOCKID: id, CMD: cmd, ORIGIN: 'domquery' })
+        : sendandawait(DOMQUERYACTORFOR(msgtype), msgtype, outbound, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT', { BLOCKID: id, CMD: cmd, ORIGIN: 'domquery' });
+      return domqPromise
         .then(function(r) {
           if (r && typeof r === 'object' && !Array.isArray(r) &&
               Object.prototype.hasOwnProperty.call(r, 'HTML') &&
@@ -5780,6 +5786,9 @@ function compileresizeblock(MERGED, ID, SIG) {
       var V = OPTIONVALUE(PARAMS[K], env, SIG);
       if (V !== undefined && V !== null && V !== '') PAYLOAD[K.toUpperCase()] = V;
     });
+    if (typeof ACTORTYPEBOUND === 'function' && ACTORTYPEBOUND('ELEMENTACTOR', 'ELEMENTDISPATCH') === true) {
+      return sendandawait('ELEMENTACTOR', 'ELEMENTDISPATCH', { ID: TARGET, COMMAND: 'resize', PAYLOAD: PAYLOAD }, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT');
+    }
     return sendandawait('LAYOUTACTOR', 'LAYOUTRESIZE', PAYLOAD, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT');
   };
 }
@@ -5806,6 +5815,9 @@ function compilehideblock(MERGED, ID, SIG) {
     var MODE = OPTIONVALUE(PARAMS.mode, env, SIG);
     var PAYLOAD = { ID: TARGET };
     if (typeof MODE === 'string' && MODE.length > 0) PAYLOAD.MODE = MODE;
+    if (typeof ACTORTYPEBOUND === 'function' && ACTORTYPEBOUND('ELEMENTACTOR', 'ELEMENTDISPATCH') === true) {
+      return sendandawait('ELEMENTACTOR', 'ELEMENTDISPATCH', { ID: TARGET, COMMAND: 'hide', PAYLOAD: PAYLOAD }, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT');
+    }
     return sendandawait('LAYOUTACTOR', 'LAYOUTHIDE', PAYLOAD, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT');
   };
 }
@@ -5829,6 +5841,9 @@ function compileshowblock(MERGED, ID, SIG) {
     var DISPLAY = OPTIONVALUE(PARAMS.display, env, SIG);
     var PAYLOAD = { ID: TARGET };
     if (typeof DISPLAY === 'string' && DISPLAY.length > 0) PAYLOAD.DISPLAY = DISPLAY;
+    if (typeof ACTORTYPEBOUND === 'function' && ACTORTYPEBOUND('ELEMENTACTOR', 'ELEMENTDISPATCH') === true) {
+      return sendandawait('ELEMENTACTOR', 'ELEMENTDISPATCH', { ID: TARGET, COMMAND: 'show', PAYLOAD: PAYLOAD }, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT');
+    }
     return sendandawait('LAYOUTACTOR', 'LAYOUTSHOW', PAYLOAD, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT');
   };
 }
@@ -5954,6 +5969,20 @@ function compilepolicyblock(MERGED, ID, SIG) {
     var VERBS = POLICYVERBS(KIND);
     var applied = 0;
     var rejected = [];
+    var overwrites = [];
+    var contradictions = [];
+    var compiled = false;
+    var USEELEMENT = (typeof ACTORTYPEBOUND === 'function' && ACTORTYPEBOUND('ELEMENTACTOR', 'ELEMENTDISPATCH') === true);
+    function sendPolicy(OP, OPMODE, RULESARG) {
+      if (USEELEMENT) {
+        var PL = { TARGET: TARGET, KIND: KIND, MODE: OPMODE };
+        if (RULESARG !== undefined) PL.RULES = RULESARG;
+        return sendandawait('ELEMENTACTOR', 'ELEMENTDISPATCH', { ID: TARGET, COMMAND: 'policy', PAYLOAD: PL }, mailboxresolve('mailboxwaittimeout'), 'RESPONSE');
+      }
+      var MSG = { TARGET: TARGET };
+      if (RULESARG !== undefined) MSG.RULES = RULESARG;
+      return sendandawait(VERBS.actor, OP, MSG, mailboxresolve('mailboxwaittimeout'), 'RESPONSE');
+    }
     var chain = Promise.resolve(null);
     if (MODE === 'install') {
       var RULES = PARAMRESOLVE(PARAMS.rules, env, SIG);
@@ -5964,23 +5993,43 @@ function compilepolicyblock(MERGED, ID, SIG) {
       }
       var CHECK = POLICYREJECT(KIND, RULES, ID);
       applied = CHECK.APPLIED.length;
-      chain = sendandawait(VERBS.actor, VERBS.set, { TARGET: TARGET, RULES: RULES }, mailboxresolve('mailboxwaittimeout'), 'RESPONSE')
+      chain = sendPolicy(VERBS.set, 'install', RULES)
         .then(function (SETREPLY) {
           var REPLY = (SETREPLY && typeof SETREPLY === 'object') ? SETREPLY : {};
           applied = (REPLY.APPLIED === undefined ? applied : REPLY.APPLIED);
           rejected = REPLY.REJECTED || [];
+          overwrites = Array.isArray(REPLY.OVERWRITES) ? REPLY.OVERWRITES : [];
+          contradictions = Array.isArray(REPLY.CONTRADICTIONS) ? REPLY.CONTRADICTIONS : [];
+          compiled = REPLY.COMPILED === true || (contradictions.length === 0 && rejected.length === 0 && !REPLY.ERROR);
+          if (contradictions.length > 0 || REPLY.ERROR !== undefined) {
+            var FIRST = contradictions[0] || null;
+            var CERR = new Error('[POLICY] block "' + ID + '" ' + KIND + ' policy failed compile on "' + TARGET + '": ' +
+              (FIRST ? (FIRST.CODE + ' on ' + String(FIRST.PARAM || FIRST.PROPERTY || FIRST.SELECTOR || '')) : String(REPLY.ERROR)));
+            CERR.diagnostic = {
+              KIND: 'policy-contradiction',
+              BLOCKID: ID,
+              BOARD: TARGET,
+              POLICYKIND: KIND,
+              CONTRADICTIONS: contradictions,
+              OVERWRITES: overwrites,
+              REJECTED: rejected,
+              RESPONSE: REPLY
+            };
+            throw CERR;
+          }
           return null;
         });
     }
     if (MODE === 'drop') {
-      chain = sendandawait(VERBS.actor, VERBS.drop, { TARGET: TARGET }, mailboxresolve('mailboxwaittimeout'), 'RESPONSE')
+      chain = sendPolicy(VERBS.drop, 'drop', undefined)
         .then(function (DROPREPLY) {
           applied = (DROPREPLY && typeof DROPREPLY === 'object' && DROPREPLY.APPLIED === true) ? 1 : 0;
+          overwrites = (DROPREPLY && Array.isArray(DROPREPLY.OVERWRITES)) ? DROPREPLY.OVERWRITES : [];
           return null;
         });
     }
     return chain.then(function () {
-      return sendandawait(VERBS.actor, VERBS.query, { TARGET: TARGET }, mailboxresolve('mailboxwaittimeout'), 'RESPONSE');
+      return sendPolicy(VERBS.query, 'query', undefined);
     }).then(function (QUERYREPLY) {
       var REPLY = (QUERYREPLY && typeof QUERYREPLY === 'object') ? QUERYREPLY : {};
       POLICYRAISED('POLICY', TARGET);
@@ -5990,6 +6039,9 @@ function compilepolicyblock(MERGED, ID, SIG) {
         mode: MODE,
         applied: applied,
         rejected: rejected,
+        overwrites: overwrites,
+        contradictions: contradictions,
+        compiled: compiled || REPLY.COMPILED === true,
         declared: (REPLY.DECLARED === undefined ? null : REPLY.DECLARED),
         effective: (REPLY.EFFECTIVE === undefined ? null : REPLY.EFFECTIVE)
       }, SIG);

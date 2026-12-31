@@ -157,6 +157,8 @@ REASONE*
 LEDGER_*
 terms*
 check
+*.png
+u.sh
 
 .fuse_hidden*
 

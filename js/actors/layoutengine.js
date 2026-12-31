@@ -8,9 +8,9 @@ var CHECKSCROLLABILITYTYPE;
 var CORRECTSCROLLABILITYTYPE;
 var CHECKCONTROLLEDOVERLAYTYPE;
 var CORRECTCONTROLLEDOVERLAYTYPE;
-var REWRITESTYLEATTRSTYPE;
-var CONSOLIDATESTYLESTYPE;
 var BOARDLAYOUTTYPE;
+var BOARDCHILDINTENTTYPE;
+var BOARDQUERYTYPE;
 
 var RENDERHANDLER_CHECKOVERFLOW;
 var RENDERHANDLER_CORRECTOVERFLOW;
@@ -22,8 +22,77 @@ var RENDERHANDLER_CHECKSCROLLABILITY;
 var RENDERHANDLER_CORRECTSCROLLABILITY;
 var RENDERHANDLER_CHECKCONTROLLEDOVERLAY;
 var RENDERHANDLER_CORRECTCONTROLLEDOVERLAY;
-var RENDERHANDLER_REWRITESTYLEATTRS;
-var RENDERHANDLER_CONSOLIDATESTYLES;
+
+var BOARDLAYOUTSTATE = (function () {
+  var BOARDS = {};
+  return {
+    set: function (BOARDID, ENTRY) {
+      BOARDS[String(BOARDID)] = ENTRY;
+      return ENTRY;
+    },
+    get: function (BOARDID) {
+      var KEY = String(BOARDID);
+      return Object.prototype.hasOwnProperty.call(BOARDS, KEY) ? BOARDS[KEY] : null;
+    },
+    childMode: function (BOARDID, CHILDID, MODE) {
+      var KEY = String(BOARDID);
+      var B = BOARDS[KEY] || (BOARDS[KEY] = { BOARDID: KEY, MODE: 'flow', SHAPE: 'stack', COLS: 1, GAP: 16, CHILDRULES: {} });
+      if (!B.CHILDRULES) B.CHILDRULES = {};
+      if (MODE !== undefined) {
+        var PREV = B.CHILDRULES[String(CHILDID)] || {};
+        B.CHILDRULES[String(CHILDID)] = {
+          participation: MODE.participation || PREV.participation || 'flow',
+          fitMode: MODE.fitMode || PREV.fitMode || 'autofit',
+          axis: MODE.axis !== undefined ? MODE.axis : (PREV.axis || '')
+        };
+      }
+      return B.CHILDRULES[String(CHILDID)] || { participation: 'flow', fitMode: 'autofit', axis: '' };
+    },
+    list: function () { return Object.keys(BOARDS).map(function (K) { return BOARDS[K]; }); },
+    reset: function () { BOARDS = {}; }
+  };
+})();
+
+var BOARDGEOMETRYSTATE = (function () {
+  var BOARDS = {};
+  var CHILDREN = {};
+  return {
+    setBoard: function (BOARDID, BOX) {
+      BOARDS[String(BOARDID)] = BOX;
+      return BOX;
+    },
+    getBoard: function (BOARDID) {
+      var KEY = String(BOARDID);
+      return Object.prototype.hasOwnProperty.call(BOARDS, KEY) ? BOARDS[KEY] : null;
+    },
+    setChild: function (CHILDID, GEOM) {
+      CHILDREN[String(CHILDID)] = GEOM;
+      return GEOM;
+    },
+    getChild: function (CHILDID) {
+      var KEY = String(CHILDID);
+      return Object.prototype.hasOwnProperty.call(CHILDREN, KEY) ? CHILDREN[KEY] : null;
+    },
+    dropChild: function (CHILDID) {
+      delete CHILDREN[String(CHILDID)];
+    },
+    forBoard: function (BOARDID) {
+      var OUT = {};
+      var KEY = String(BOARDID);
+      Object.keys(CHILDREN).forEach(function (CID) {
+        var C = CHILDREN[CID];
+        if (C && C.boardId === KEY) OUT[CID] = C;
+      });
+      return OUT;
+    },
+    reset: function () { BOARDS = {}; CHILDREN = {}; }
+  };
+})();
+
+function BOARDLAYOUTNUM(VALUE, FALLBACK) {
+  var N = Number(VALUE);
+  return (typeof N === 'number' && isFinite(N)) ? N : FALLBACK;
+}
 
 function layoutmaxwidthpx(VALUE, VIEWPORTWIDTH) {
   if (typeof VALUE === 'number' && isFinite(VALUE)) return Math.round(VALUE);
@@ -88,9 +157,263 @@ function layoutdeclaredrect(ARGS, ID, VW, VH, ROLE, SC, GAP) {
   return { ID: BASE.ID, LEFT: LEFT, TOP: TOP + OH + G, WIDTH: BASE.WIDTH, HEIGHT: 0, Z: BASE.Z, WANTEDHEIGHT: BASE.WANTEDHEIGHT };
 }
 
-function BOARDLAYOUTNUM(VALUE, FALLBACK) {
-  var N = Number(VALUE);
-  return (typeof N === 'number' && isFinite(N)) ? N : FALLBACK;
+function BOARDCOMMITGEOMETRY(EL, BOARDEL, GEOM) {
+  if (!EL || !EL.style || !GEOM) return false;
+  if (GEOM.mode === 'placed') {
+    if (EL.style.position !== 'fixed' && EL.style.position !== 'absolute') {
+      EL.style.position = 'relative';
+    }
+    EL.style.marginLeft = '';
+    EL.style.marginRight = '';
+    EL.style.left = '';
+    EL.style.top = '';
+    if (GEOM.width !== null && GEOM.width !== undefined) EL.style.width = String(Math.round(GEOM.width)) + 'px';
+    if (GEOM.height !== null && GEOM.height !== undefined) EL.style.height = String(Math.round(GEOM.height)) + 'px';
+    if (GEOM.z !== null && GEOM.z !== undefined) EL.style.zIndex = String(GEOM.z);
+    var FLOW = (typeof EL.getBoundingClientRect === 'function') ? EL.getBoundingClientRect() : { left: 0, top: 0 };
+    var ANCHOR = (BOARDEL && typeof BOARDEL.getBoundingClientRect === 'function')
+      ? BOARDEL.getBoundingClientRect()
+      : (EL.offsetParent && typeof EL.offsetParent.getBoundingClientRect === 'function' ? EL.offsetParent.getBoundingClientRect() : { left: 0, top: 0 });
+    if (GEOM.x !== null && GEOM.x !== undefined) {
+      EL.style.left = String(Math.round(GEOM.x + BOARDLAYOUTNUM(ANCHOR.left, 0) - BOARDLAYOUTNUM(FLOW.left, 0))) + 'px';
+    }
+    if (GEOM.y !== null && GEOM.y !== undefined) {
+      EL.style.top = String(Math.round(GEOM.y + BOARDLAYOUTNUM(ANCHOR.top, 0) - BOARDLAYOUTNUM(FLOW.top, 0))) + 'px';
+    }
+  } else {
+    EL.style.left = '';
+    EL.style.top = '';
+    if (GEOM.width !== null && GEOM.width !== undefined) EL.style.width = String(Math.round(GEOM.width)) + 'px';
+    if (GEOM.height !== null && GEOM.height !== undefined) EL.style.height = String(Math.round(GEOM.height)) + 'px';
+  }
+  if (typeof LAYOUTTABLERECORD === 'function') {
+    LAYOUTTABLERECORD(EL, {
+      KIND: 'geometry',
+      PROPS: {
+        position: EL.style.position,
+        left: EL.style.left,
+        top: EL.style.top,
+        width: EL.style.width,
+        height: EL.style.height,
+        zIndex: EL.style.zIndex
+      }
+    });
+  }
+  return true;
+}
+
+function BOARDMEASUREBOX(BOARDID) {
+  var RECORDED = BOARDGEOMETRYSTATE.getBoard(BOARDID);
+  var EL = (typeof document !== 'undefined' && typeof document.getElementById === 'function')
+    ? document.getElementById(String(BOARDID))
+    : null;
+  var W = 0;
+  var H = 0;
+  if (EL) {
+    var R = (typeof EL.getBoundingClientRect === 'function') ? EL.getBoundingClientRect() : { width: 0, height: 0 };
+    W = BOARDLAYOUTNUM(EL.clientWidth, 0) || BOARDLAYOUTNUM(R.width, 0);
+    H = BOARDLAYOUTNUM(EL.clientHeight, 0) || BOARDLAYOUTNUM(R.height, 0);
+  }
+  if (RECORDED) {
+    if (!(W > 0) && RECORDED.width > 0) W = RECORDED.width;
+    if (!(H > 0) && RECORDED.height > 0) H = RECORDED.height;
+  }
+  return { id: String(BOARDID), el: EL, width: Math.round(W), height: Math.round(H) };
+}
+
+function BOARDPLACEMENTRULEFOR(POLICY, TAG) {
+  var PL = POLICY && POLICY.placement && Array.isArray(POLICY.placement.rules) ? POLICY.placement.rules : [];
+  var MATCH = null;
+  for (var I = 0; I < PL.length; I += 1) {
+    if (PL[I].tag === TAG) return PL[I];
+    if (PL[I].tag === '*' && MATCH === null) MATCH = PL[I];
+  }
+  return MATCH;
+}
+
+function BOARDINTERSECTSLOCAL(A, B, GAP) {
+  var G = BOARDLAYOUTNUM(GAP, 0);
+  return A.x < B.x + B.width + G &&
+    A.x + A.width + G > B.x &&
+    A.y < B.y + B.height + G &&
+    A.y + A.height + G > B.y;
+}
+
+function BOARDSOLVECHILD(BOARDID, POLICY, INTENT) {
+  var CHILDID = String(INTENT.ID);
+  var BOX = BOARDMEASUREBOX(BOARDID);
+  var EL = (typeof document !== 'undefined' && typeof document.getElementById === 'function')
+    ? document.getElementById(CHILDID)
+    : null;
+  var TAG = EL && EL.tagName ? String(EL.tagName).toLowerCase() : 'div';
+  var PLACE = BOARDPLACEMENTRULEFOR(POLICY, TAG) || {};
+  var BOUNDS = (POLICY && POLICY.bounds) ? POLICY.bounds : { growcap: 0, overflow: 'allow', overlap: 'allow' };
+  var ARRANGE = (POLICY && POLICY.arrange) ? POLICY.arrange : { gap: 16 };
+  var FIT = (POLICY && POLICY.fit) ? POLICY.fit : { reflowgap: 8, clampviewport: true };
+  var PRIOR = BOARDGEOMETRYSTATE.getChild(CHILDID) || { boardId: BOARDID, mode: 'flow', x: 0, y: 0, width: null, height: null, z: 0 };
+
+  var HASXY = (INTENT.X !== undefined && INTENT.X !== null) || (INTENT.Y !== undefined && INTENT.Y !== null);
+  var MODE = (INTENT.MODE === 'flow' || INTENT.MODE === 'placed')
+    ? INTENT.MODE
+    : (HASXY ? 'placed' : PRIOR.mode);
+
+  var CURW = EL && typeof EL.getBoundingClientRect === 'function' ? BOARDLAYOUTNUM(EL.getBoundingClientRect().width, 0) : 0;
+  var CURH = EL && typeof EL.getBoundingClientRect === 'function' ? BOARDLAYOUTNUM(EL.getBoundingClientRect().height, 0) : 0;
+
+  var W = (INTENT.WIDTH !== undefined && INTENT.WIDTH !== null) ? BOARDLAYOUTNUM(INTENT.WIDTH, CURW) : (PRIOR.width !== null ? PRIOR.width : (CURW > 0 ? CURW : null));
+  var H = (INTENT.HEIGHT !== undefined && INTENT.HEIGHT !== null) ? BOARDLAYOUTNUM(INTENT.HEIGHT, CURH) : (PRIOR.height !== null ? PRIOR.height : (CURH > 0 ? CURH : null));
+  var X = (INTENT.X !== undefined && INTENT.X !== null) ? BOARDLAYOUTNUM(INTENT.X, 0) : BOARDLAYOUTNUM(PRIOR.x, 0);
+  var Y = (INTENT.Y !== undefined && INTENT.Y !== null) ? BOARDLAYOUTNUM(INTENT.Y, 0) : BOARDLAYOUTNUM(PRIOR.y, 0);
+  var Z = (INTENT.Z !== undefined && INTENT.Z !== null) ? BOARDLAYOUTNUM(INTENT.Z, 0) : BOARDLAYOUTNUM(PRIOR.z, 0);
+
+  var POLICIES = [];
+
+  if (W !== null) {
+    if (typeof PLACE.span === 'number' && PLACE.span > 0 && PLACE.span < 100 && BOX.width > 0) {
+      var SPANLIM = Math.round(BOX.width * PLACE.span / 100);
+      if (W > SPANLIM) { W = SPANLIM; POLICIES.push('span-clamped'); }
+    }
+    if (typeof PLACE.cap === 'number' && PLACE.cap > 0 && W > PLACE.cap) {
+      W = PLACE.cap; POLICIES.push('cap-clamped');
+    }
+    if (BOUNDS.growcap > 0 && BOX.width > 0 && BOUNDS.overflow === 'clamp') {
+      var BLIMW = Math.round(BOX.width * BOUNDS.growcap);
+      if (W > BLIMW) { W = BLIMW; POLICIES.push('bounds-width-clamped'); }
+    }
+    var FLOORW = (typeof LAYOUTHARDINTERACTIVE === 'function' && EL && LAYOUTHARDINTERACTIVE(EL)) ? LAYOUTHARDRULES.TARGETPX : LAYOUTHARDRULES.MINPX;
+    if (W < FLOORW) { W = FLOORW; POLICIES.push('hard-floor-w'); }
+    W = Math.round(W);
+  }
+
+  if (H !== null) {
+    if (BOUNDS.growcap > 0 && BOX.height > 0 && BOUNDS.overflow === 'clamp') {
+      var BLIMH = Math.round(BOX.height * BOUNDS.growcap);
+      if (H > BLIMH) { H = BLIMH; POLICIES.push('bounds-height-clamped'); }
+    }
+    var FLOORH = (typeof LAYOUTHARDINTERACTIVE === 'function' && EL && LAYOUTHARDINTERACTIVE(EL)) ? LAYOUTHARDRULES.TARGETPX : LAYOUTHARDRULES.MINPX;
+    if (H < FLOORH) { H = FLOORH; POLICIES.push('hard-floor-h'); }
+    H = Math.round(H);
+  }
+
+  if (MODE === 'placed') {
+    var MARGIN = (typeof PLACE.margin === 'number' && PLACE.margin > 0) ? PLACE.margin : 0;
+    if (X < MARGIN) { X = MARGIN; POLICIES.push('margin-left'); }
+    if (Y < MARGIN) { Y = MARGIN; POLICIES.push('margin-top'); }
+    if (BOX.width > 0 && W !== null && X + W > BOX.width - MARGIN) {
+      X = Math.max(MARGIN, Math.round(BOX.width - W - MARGIN));
+      POLICIES.push('margin-right');
+    }
+    if (BOX.height > 0 && H !== null && Y + H > BOX.height - MARGIN) {
+      Y = Math.max(MARGIN, Math.round(BOX.height - H - MARGIN));
+      POLICIES.push('margin-bottom');
+    }
+
+    if (BOUNDS.overlap === 'ban') {
+      var SIBLINGS = BOARDGEOMETRYSTATE.forBoard(BOARDID);
+      var GAP = (typeof PLACE.gap === 'number') ? PLACE.gap : BOARDLAYOUTNUM(FIT.reflowgap, BOARDLAYOUTNUM(ARRANGE.gap, 8));
+      var CANDIDATE = { x: X, y: Y, width: W || CURW, height: H || CURH };
+      Object.keys(SIBLINGS).forEach(function (SID) {
+        if (SID === CHILDID) return;
+        var SIB = SIBLINGS[SID];
+        if (!SIB || SIB.mode !== 'placed') return;
+        var SB = { x: SIB.x, y: SIB.y, width: SIB.width || 0, height: SIB.height || 0 };
+        if (BOARDINTERSECTSLOCAL(CANDIDATE, SB, GAP)) {
+          Y = Math.round(SB.y + SB.height + GAP);
+          CANDIDATE.y = Y;
+          POLICIES.push('overlap-pushed-below:' + SID);
+        }
+      });
+    }
+  }
+
+  var SOLVED = {
+    boardId: BOARDID,
+    mode: MODE,
+    x: MODE === 'placed' ? Math.round(X) : 0,
+    y: MODE === 'placed' ? Math.round(Y) : 0,
+    width: W,
+    height: H,
+    z: Z,
+    policies: POLICIES
+  };
+  BOARDGEOMETRYSTATE.setChild(CHILDID, SOLVED);
+  BOARDLAYOUTSTATE.childMode(BOARDID, CHILDID, {
+    participation: MODE,
+    fitMode: INTENT.FIT || undefined,
+    axis: INTENT.AXIS !== undefined ? INTENT.AXIS : undefined
+  });
+
+  if (EL) BOARDCOMMITGEOMETRY(EL, BOX.el, SOLVED);
+  return SOLVED;
+}
+
+function BOARDTRICKLEDOWN(BOARDID) {
+  var TREE = (typeof ELEMENTBOARDTREE === 'function') ? ELEMENTBOARDTREE(BOARDID) : null;
+  if (!TREE) return [];
+  var APPLIED = [];
+  var POLICY = LAYOUTRULESmerge(BOARDID);
+  var BOX = BOARDMEASUREBOX(BOARDID);
+  BOARDGEOMETRYSTATE.setBoard(BOARDID, { width: BOX.width, height: BOX.height });
+
+  (TREE.CHILDREN || []).forEach(function (CID) {
+    var GEOM = BOARDGEOMETRYSTATE.getChild(CID);
+    if (GEOM && GEOM.boardId === BOARDID) {
+      var UPDATED = BOARDSOLVECHILD(BOARDID, POLICY, {
+        ID: CID,
+        MODE: GEOM.mode,
+        X: GEOM.mode === 'placed' ? GEOM.x : null,
+        Y: GEOM.mode === 'placed' ? GEOM.y : null,
+        WIDTH: GEOM.width,
+        HEIGHT: GEOM.height,
+        Z: GEOM.z
+      });
+      APPLIED.push({ ID: CID, BOARDID: BOARDID, GEOM: UPDATED });
+    }
+  });
+
+  (TREE.SUBBOARDS || []).forEach(function (SUB) {
+    APPLIED = APPLIED.concat(BOARDTRICKLEDOWN(SUB.ID));
+  });
+  return APPLIED;
+}
+
+function LAYOUTHANDLER_BOARDCHILDINTENT(ENV, ARGS) {
+  var ID = String(ARGS.ID);
+  var BOARDID = (typeof ARGS.BOARDID === 'string' && ARGS.BOARDID.length > 0)
+    ? ARGS.BOARDID
+    : ((typeof ELEMENTOWNERBOARD === 'function') ? ELEMENTOWNERBOARD(ID) : null);
+  if (!BOARDID) {
+    return { RESPONSE: { ERROR: '[LAYOUTACTOR] element "' + ID + '" has no owning BOARD', CODE: 'BOARD_ABSENT', ID: ID } };
+  }
+  var POLICY = LAYOUTRULESmerge(BOARDID);
+  var SOLVED = BOARDSOLVECHILD(BOARDID, POLICY, ARGS);
+  var TRICKLED = (typeof ELEMENTTYPEOF === 'function' && ELEMENTTYPEOF(ID) === 'BOARD')
+    ? BOARDTRICKLEDOWN(ID)
+    : [];
+  return {
+    RESPONSE: {
+      APPLIED: true,
+      ID: ID,
+      BOARDID: BOARDID,
+      GEOMETRY: SOLVED,
+      TRICKLED: TRICKLED
+    }
+  };
+}
+
+function LAYOUTHANDLER_BOARDQUERY(ENV, ARGS) {
+  var ID = String(ARGS.ID);
+  return {
+    RESPONSE: {
+      ID: ID,
+      LAYOUT: BOARDLAYOUTSTATE.get(ID),
+      GEOMETRY: {
+        BOARD: BOARDGEOMETRYSTATE.getBoard(ID),
+        CHILDREN: BOARDGEOMETRYSTATE.forBoard(ID)
+      },
+      POLICY: LAYOUTRULESmerge(ID)
+    }
+  };
 }
 
 function BOARDLAYOUTPOSITIONOF(EL) {
@@ -110,6 +433,8 @@ function BOARDLAYOUTCARDSOF(PARENT, DRAWN) {
     if (!CHILD || CHILD.nodeType !== 1 || !CHILD.id) return;
     var POS = BOARDLAYOUTPOSITIONOF(CHILD);
     if (POS === 'absolute' || POS === 'fixed') return;
+    var GEOM = BOARDGEOMETRYSTATE.getChild(String(CHILD.id));
+    if (GEOM && GEOM.mode === 'placed') return;
     if (DRAWN && DRAWN[String(CHILD.id)]) return;
     var INT = RELAYOUTINTRINSIC(CHILD, null);
     var CENSUS = RELAYOUTCENSUS(CHILD);
@@ -155,6 +480,18 @@ function BOARDLAYOUTGRID(EL, WINNER, GAP, EDGE) {
     MAYBE('display', 'grid', function () { EL.style.display = 'grid'; });
     MAYBE('gap', GAP, function () { EL.style.gap = String(GAP) + 'px'; });
     MAYBE('grid-template-columns', TRACKS.join(' '), function () { EL.style.gridTemplateColumns = TRACKS.join(' '); });
+  }
+  if (EL.id) {
+    BOARDLAYOUTSTATE.set(EL.id, {
+      BOARDID: EL.id,
+      MODE: 'grid',
+      SHAPE: WINNER.NAME,
+      COLS: WINNER.COLS || 1,
+      GAP: GAP,
+      NARROW: WINNER.NARROW || null,
+      EDGE: EDGE || 'first',
+      CHILDRULES: (BOARDLAYOUTSTATE.get(EL.id) || {}).CHILDRULES || {}
+    });
   }
 }
 
@@ -221,6 +558,7 @@ function RENDERHANDLER_BOARDLAYOUTARRACED(ARGS, EL, DRAWNSET) {
                          }) } };
   }
   BOARDLAYOUTGRID(EL, WINNER, DECISION.GAP, (DECISION.CONTENT && DECISION.CONTENT.EDGE) || 'first');
+  BOARDTRICKLEDOWN(String(ARGS.ID));
   if (typeof LAYOUTTABLERECORD === 'function') {
     LAYOUTTABLERECORD(EL, {
       KIND: 'boardlayout',
@@ -244,7 +582,7 @@ function RENDERHANDLER_BOARDLAYOUTARRACED(ARGS, EL, DRAWNSET) {
 }
 
 function RENDERHANDLER_BOARDLAYOUT(ENV, ARGS) {
-  var EL = requireelement(ARGS.ID, function() { return null; });
+  var EL = requireelement(ARGS.ID, function () { return null; });
   if (!EL) return { RESPONSE: { APPLIED: false, SKIPPED: 'element not found: ' + ARGS.ID } };
   if (ARGS.ARRANGE === true || ARGS.ARRANGE === 1 || ARGS.ARRANGE === 'true') {
     return RENDERHANDLER_BOARDLAYOUTARRANGE(ENV, ARGS, EL);
@@ -266,22 +604,18 @@ function RENDERHANDLER_BOARDLAYOUT(ENV, ARGS) {
   });
   var PLACED = optimizerapply('layoutrectify', SUBJECT, { normalised: NORMALISED }, null);
   var HEIGHT = (SUBJECT.WANTEDHEIGHT === null) ? null : PLACED.HEIGHT;
-  EL.style.position = 'relative';
-  EL.style.left = '';
-  EL.style.top = '';
-  var FLOWBOX = (typeof EL.getBoundingClientRect === 'function') ? EL.getBoundingClientRect() : { left: 0, top: 0 };
-  var ANCHORBOX = EL.offsetParent ? EL.offsetParent.getBoundingClientRect() : { left: 0, top: 0 };
-  EL.style.left = String(Math.round(PLACED.LEFT + BOARDLAYOUTNUM(ANCHORBOX.left, 0) - BOARDLAYOUTNUM(FLOWBOX.left, 0))) + 'px';
-  EL.style.top = String(Math.round(PLACED.TOP + BOARDLAYOUTNUM(ANCHORBOX.top, 0) - BOARDLAYOUTNUM(FLOWBOX.top, 0))) + 'px';
-  EL.style.width = String(PLACED.WIDTH) + 'px';
-  if (HEIGHT !== null) EL.style.height = String(HEIGHT) + 'px';
-  if (typeof LAYOUTTABLERECORD === 'function') {
-    LAYOUTTABLERECORD(EL, {
-      KIND: 'boardlayout',
-      PROPS: { position: EL.style.position, left: EL.style.left, top: EL.style.top,
-               width: EL.style.width, height: EL.style.height }
-    });
-  }
+  var OWNERID = (typeof ELEMENTOWNERBOARD === 'function') ? ELEMENTOWNERBOARD(String(ARGS.ID)) : null;
+  var BOARDEL = OWNERID && typeof document !== 'undefined' ? document.getElementById(OWNERID) : (EL.parentElement || null);
+  BOARDCOMMITGEOMETRY(EL, BOARDEL, {
+    mode: 'placed',
+    x: PLACED.LEFT,
+    y: PLACED.TOP,
+    width: PLACED.WIDTH,
+    height: HEIGHT,
+    z: PLACED.Z
+  });
+  BOARDGEOMETRYSTATE.setBoard(String(ARGS.ID), { width: PLACED.WIDTH, height: HEIGHT || 0 });
+  BOARDTRICKLEDOWN(String(ARGS.ID));
   return { RESPONSE: { APPLIED: true, MAXWIDTH: PLACED.WIDTH, SHAPE: STACK, ROLE: ROLE,
                        HEIGHT: HEIGHT, RECT: { ID: PLACED.ID, X: PLACED.LEFT, Y: PLACED.TOP,
                                               WIDTH: PLACED.WIDTH, HEIGHT: (HEIGHT === null) ? 0 : HEIGHT, Z: PLACED.Z } } };
@@ -686,8 +1020,6 @@ function RENDERHANDLER_LAYOUTRECTIFY(ENV, ARGS) {
     };
 }
 
-var LEGIBILITYAUDITTYPE;
-
 function LEGIBILITYNUMBER(value, fallback) {
   var parsed = parseFloat(value);
   if (!isFinite(parsed)) return fallback;
@@ -862,7 +1194,7 @@ function LEGIBILITYFINDING(row, EL, measured) {
 function LEGIBILITYBINDREPORT(root, findings) {
   var violations = [];
   var unmeasured = [];
-  findings.forEach(function(finding) {
+  findings.forEach(function (finding) {
     finding.PATH = LEGIBILITYPATH(root, finding.REF);
     var kind = 'VIOLATION';
     if (finding.STATUS === 'PROXY' || finding.MEASURED === null) kind = 'UNMEASURABLE';
@@ -879,10 +1211,10 @@ function LEGIBILITYBINDREPORT(root, findings) {
 function SUCHECKTEXTCONTRAST(root, rows, sc) {
   var found = [];
   var elements = LEGIBILITYELEMENTS(root);
-  rows.forEach(function(row) {
+  rows.forEach(function (row) {
     if (row.METRIC !== 'wcag2-ratio') return;
     var localthreshold = row.THRESHOLD;
-    elements.forEach(function(EL) {
+    elements.forEach(function (EL) {
       if (!LEGIBILITYHASTEXT(EL)) return;
       if (LEGIBILITYEXEMPT(EL, row)) return;
       var large = LEGIBILITYISLARGE(EL, sc);
@@ -900,9 +1232,9 @@ function SUCHECKTEXTCONTRAST(root, rows, sc) {
 function SUCHECKNONTEXTCONTRAST(root, rows, sc) {
   var found = [];
   var elements = LEGIBILITYELEMENTS(root);
-  rows.forEach(function(row) {
+  rows.forEach(function (row) {
     if (row.METRIC !== 'wcag2-ratio-nontext') return;
-    elements.forEach(function(EL) {
+    elements.forEach(function (EL) {
       if (!EL.tagName) return;
       var tag = EL.tagName.toLowerCase();
       var iscontrol = tag === 'button' || tag === 'input' || tag === 'select' || tag === 'textarea' ||
@@ -930,9 +1262,9 @@ function LCPARAGRAPHGAP(EL) {
 function SUCHECKTEXTSPACING(root, rows, sc) {
   var found = [];
   var elements = LEGIBILITYELEMENTS(root);
-  rows.forEach(function(row) {
+  rows.forEach(function (row) {
     if (row.METRIC !== 'spacing') return;
-    elements.forEach(function(EL) {
+    elements.forEach(function (EL) {
       if (!LEGIBILITYHASTEXT(EL)) return;
       if (LEGIBILITYEXEMPT(EL, row)) return;
       var size = LEGIBILITYFONTSIZE(EL, sc);
@@ -959,7 +1291,7 @@ function SUCHECKTEXTSPACING(root, rows, sc) {
       if (row.ROW === 'L12') {
         var text = EL.textContent || '';
         var longest = 0;
-        text.split('\n').forEach(function(line) {
+        text.split('\n').forEach(function (line) {
           if (line.length > longest) longest = line.length;
         });
         if (longest > row.THRESHOLD) found.push(LEGIBILITYFINDING(row, EL, longest));
@@ -989,9 +1321,9 @@ function LEGIBILITYINLINE(EL) {
 function SUCHECKTARGETSIZE(root, rows, sc) {
   var found = [];
   var elements = LEGIBILITYELEMENTS(root);
-  rows.forEach(function(row) {
+  rows.forEach(function (row) {
     if (row.METRIC !== 'target') return;
-    elements.forEach(function(EL) {
+    elements.forEach(function (EL) {
       if (!EL.tagName) return;
       var tag = EL.tagName.toLowerCase();
       var iscontrol = tag === 'button' || tag === 'select' || tag === 'textarea' ||
@@ -1011,9 +1343,9 @@ function SUCHECKTARGETSIZE(root, rows, sc) {
 function SUCHECKFOCUS(root, rows, sc) {
   var found = [];
   var elements = LEGIBILITYELEMENTS(root);
-  rows.forEach(function(row) {
+  rows.forEach(function (row) {
     if (row.METRIC !== 'focus') return;
-    elements.forEach(function(EL) {
+    elements.forEach(function (EL) {
       if (!EL.tagName) return;
       var tag = EL.tagName.toLowerCase();
       var isfocusable = tag === 'button' || tag === 'input' || tag === 'select' || tag === 'textarea' ||
@@ -1039,28 +1371,28 @@ function SUCHECKFOCUS(root, rows, sc) {
 function SUCHECKSTRUCTURE(root, rows, sc) {
   var found = [];
   var doc = (typeof document !== 'undefined') ? document : null;
-  rows.forEach(function(row) {
+  rows.forEach(function (row) {
     if (row.METRIC !== 'structure') return;
     if (row.ROW === 'L16') {
-      LCCHECKSPACINGDOC(root, row.THRESHOLD, sc).forEach(function(violation) {
+      LCCHECKSPACINGDOC(root, row.THRESHOLD, sc).forEach(function (violation) {
         found.push(LEGIBILITYFINDING(row, violation.elementa || root, violation.gap));
       });
       return;
     }
     if (row.ROW === 'L17') {
-      LCCHECKOVERLAPDOC(root).forEach(function(violation) {
+      LCCHECKOVERLAPDOC(root).forEach(function (violation) {
         found.push(LEGIBILITYFINDING(row, violation.elementbref || root, 1));
       });
       return;
     }
     if (row.ROW === 'L18') {
-      LCCHECKCONTROLLEDOVERLAYDOC(root).forEach(function(violation) {
+      LCCHECKCONTROLLEDOVERLAYDOC(root).forEach(function (violation) {
         found.push(LEGIBILITYFINDING(row, violation.elementref || root, 1));
       });
       return;
     }
     if (row.ROW === 'L15') {
-      LCCHECKOVERFLOWDOC(root, null, null, sc).forEach(function(violation) {
+      LCCHECKOVERFLOWDOC(root, null, null, sc).forEach(function (violation) {
         found.push(LEGIBILITYFINDING(row, (violation && violation.elementref) || violation, 1));
       });
       return;
@@ -1071,7 +1403,7 @@ function SUCHECKSTRUCTURE(root, rows, sc) {
       return;
     }
     if (row.ROW === 'L06') {
-      LEGIBILITYELEMENTS(root).forEach(function(EL) {
+      LEGIBILITYELEMENTS(root).forEach(function (EL) {
         if (!EL.tagName) return;
         var tag = EL.tagName.toLowerCase();
         if (tag !== 'a') return;
@@ -1082,7 +1414,7 @@ function SUCHECKSTRUCTURE(root, rows, sc) {
     }
     if (row.ROW === 'L23') {
       var previous = 0;
-      LEGIBILITYELEMENTS(root).forEach(function(EL) {
+      LEGIBILITYELEMENTS(root).forEach(function (EL) {
         if (!EL.tagName) return;
         var tag = EL.tagName.toLowerCase();
         if (tag.length !== 2 || tag.charAt(0) !== 'h') return;
@@ -1098,7 +1430,7 @@ function SUCHECKSTRUCTURE(root, rows, sc) {
       return;
     }
     if (row.ROW === 'L25') {
-      LEGIBILITYELEMENTS(root).forEach(function(EL) {
+      LEGIBILITYELEMENTS(root).forEach(function (EL) {
         if (!EL.tagName || EL.tagName.toLowerCase() !== 'li') return;
         var parent = EL.parentNode;
         var parenttag = parent && parent.tagName ? parent.tagName.toLowerCase() : '';
@@ -1107,7 +1439,7 @@ function SUCHECKSTRUCTURE(root, rows, sc) {
       return;
     }
     if (row.ROW === 'L26') {
-      LEGIBILITYELEMENTS(root).forEach(function(EL) {
+      LEGIBILITYELEMENTS(root).forEach(function (EL) {
         if (!EL.tagName || EL.tagName.toLowerCase() !== 'table') return;
         if (EL.getElementsByTagName('th').length === 0) found.push(LEGIBILITYFINDING(row, EL, 0));
       });
@@ -1143,10 +1475,10 @@ function LEGIBILITYACCESSIBLENAME(EL) {
 function SUCHECKSEMANTICS(root, rows, sc) {
   var found = [];
   var elements = LEGIBILITYELEMENTS(root);
-  rows.forEach(function(row) {
+  rows.forEach(function (row) {
     if (row.METRIC !== 'semantics') return;
     if (row.ROW === 'L30') {
-      elements.forEach(function(EL) {
+      elements.forEach(function (EL) {
         if (!EL.tagName) return;
         var tag = EL.tagName.toLowerCase();
         var iscontrol = tag === 'button' || tag === 'input' || tag === 'select' || tag === 'textarea' || tag === 'a';
@@ -1156,7 +1488,7 @@ function SUCHECKSEMANTICS(root, rows, sc) {
       return;
     }
     if (row.ROW === 'L29') {
-      elements.forEach(function(EL) {
+      elements.forEach(function (EL) {
         if (!EL.tagName) return;
         var declared = EL.getAttribute ? EL.getAttribute('class') : null;
         if (!declared) found.push(LEGIBILITYFINDING(row, EL, 0));
@@ -1176,8 +1508,8 @@ function LEGIBILITYTEXTOF(EL) {
 function SUCHECKCONTENT(root, rows, sc) {
   var found = [];
   var elements = LEGIBILITYELEMENTS(root);
-  rows.forEach(function(row) {
-    elements.forEach(function(EL) {
+  rows.forEach(function (row) {
+    elements.forEach(function (EL) {
       if (!EL || !EL.tagName) return;
       var tag = EL.tagName.toLowerCase();
       if (LEGIBILITYEXEMPT(EL, row)) return;
@@ -1272,12 +1604,12 @@ function SULEGIBILITYCHECK(root, rows, profile, sc) {
   }
   var findings = [];
   var metrics = [];
-  rows.forEach(function(row) {
+  rows.forEach(function (row) {
     if (row.SCOPE === 'PROCESS') return;
     if (metrics.indexOf(row.METRIC) === -1) metrics.push(row.METRIC);
   });
-  metrics.forEach(function(metric) {
-    var subset = rows.filter(function(row) { return row.METRIC === metric && row.SCOPE !== 'PROCESS'; });
+  metrics.forEach(function (metric) {
+    var subset = rows.filter(function (row) { return row.METRIC === metric && row.SCOPE !== 'PROCESS'; });
     var checker = LEGIBILITYCHECKDISPATCH(metric);
     if (checker === null) {
       var MERR = new Error('[LEGIBILITY] unknown METRIC "' + String(metric) + '"');
@@ -1307,7 +1639,7 @@ function LEGIBILITYAPPLY(EL, key, value) {
 
 function SULEGIBILITYCORRECT(root, violations, profile, sc) {
   var applied = 0;
-  violations.forEach(function(finding) {
+  violations.forEach(function (finding) {
     var EL = LEGIBILITYAT(root, finding.PATH);
     if (!EL) return;
     if (finding.FIX === null) return;
@@ -1336,7 +1668,6 @@ function SULEGIBILITYCORRECT(root, violations, profile, sc) {
     if (finding.FIX === 'paragraph-spacing') {
       var size = LEGIBILITYFONTSIZE(EL, sc);
       var need = Math.round(row.THRESHOLD * size);
-
       var next = EL.nextElementSibling;
       if (!next || !next.style || next.style.display === 'none') return;
       if (!LCLAYERSAME(EL, next)) return;
@@ -1417,10 +1748,10 @@ function LEGIBILITYPATHEQUAL(a, b) {
 
 function SULEGIBILITYSEMANTICS(root, violations) {
   var elements = LEGIBILITYELEMENTS(root);
-  return elements.map(function(EL) {
+  return elements.map(function (EL) {
     var path = LEGIBILITYPATH(root, EL);
     var rows = [];
-    violations.forEach(function(finding) {
+    violations.forEach(function (finding) {
       if (finding.PATH && LEGIBILITYPATHEQUAL(finding.PATH, path)) rows.push(finding.ROW);
     });
     var role = (EL && typeof EL.getAttribute === 'function') ? EL.getAttribute('role') : null;
@@ -1432,13 +1763,13 @@ function SULEGIBILITYSEMANTICS(root, violations) {
 
 function LEGIBILITYFAMILYVERDICTS(report, profile) {
   var verdicts = [];
-  legibilityprofile.families.forEach(function(family) {
+  legibilityprofile.families.forEach(function (family) {
     var state = legibilityfamilystate(family, profile);
     var verdict = state;
     if (state === 'CHECKED') {
       verdict = 'PASS';
-      family.ROWS.forEach(function(rowid) {
-        report.violations.forEach(function(finding) {
+      family.ROWS.forEach(function (rowid) {
+        report.violations.forEach(function (finding) {
           if (finding.ROW === rowid) verdict = 'VIOLATION';
         });
       });
@@ -1446,6 +1777,31 @@ function LEGIBILITYFAMILYVERDICTS(report, profile) {
     verdicts.push({ FAMILY: family.FAMILY, STATE: state, BINDING: family.STATE, verdict: verdict, rows: family.ROWS });
   });
   return verdicts;
+}
+
+function LEGIBILITYOBJECTROOT(value, sc) {
+  if (typeof document === 'undefined' || !document.body) return null;
+  if (value.host !== undefined && typeof document.getElementById === 'function') {
+    var host = document.getElementById(String(value.host));
+    if (host) return host;
+  }
+  return document.body;
+}
+
+function LEGIBILITYOBJECTEXPORT(value, report, semantics) {
+  var out = {};
+  Object.keys(value).forEach(function (key) { out[key] = value[key]; });
+  out.semantics = semantics;
+  out.meta = {
+    profile: report.profile,
+    version: report.version,
+    pass: report.pass,
+    conforms: report.conforms,
+    violations: report.violations.map(function (finding) { return finding.ROW; }),
+    unmeasured: report.unmeasured.map(function (finding) { return finding.ROW; }),
+    score: (report.violations.length === 0 && report.unmeasured.length === 0) ? 1 : 0
+  };
+  return out;
 }
 
 function RENDERHANDLER_LEGIBILITYAUDIT(ENV, ARGS) {
@@ -1459,12 +1815,12 @@ function RENDERHANDLER_LEGIBILITYAUDIT(ENV, ARGS) {
   var CENSUS = (ARGS.CENSUS && typeof ARGS.CENSUS === 'object') ? ARGS.CENSUS : null;
   var ROOT = null;
   if (CENSUS !== null && typeof CENSUS.SUBJECTID === 'string' && CENSUS.SUBJECTID.length > 0) {
-    ROOT = requireelement(CENSUS.SUBJECTID, function() { return null; });
+    ROOT = requireelement(CENSUS.SUBJECTID, function () { return null; });
     if (!ROOT) return FAILEDELEMENT(CENSUS.SUBJECTID);
   } else if (ARGS.VALUE !== undefined && ARGS.VALUE !== null && typeof ARGS.VALUE === 'object') {
     ROOT = LEGIBILITYOBJECTROOT(ARGS.VALUE, SC);
   } else if (typeof ARGS.ID === 'string' && ARGS.ID.length > 0) {
-    ROOT = requireelement(ARGS.ID, function() { return null; });
+    ROOT = requireelement(ARGS.ID, function () { return null; });
     if (!ROOT) return FAILEDELEMENT(ARGS.ID);
   } else {
     return { RESPONSE: { ERROR: 'legibility audit requires a VALUE object or an ID' } };
@@ -1491,7 +1847,7 @@ function RENDERHANDLER_LEGIBILITYAUDIT(ENV, ARGS) {
     applied: applied,
     violations: violations,
     unmeasured: unmeasured,
-    blockers: violations.filter(function(finding) { return finding.KIND === 'BLOCKER'; }),
+    blockers: violations.filter(function (finding) { return finding.KIND === 'BLOCKER'; }),
     families: [],
     profile: profile,
     version: legibilityprofile.version,
@@ -1514,134 +1870,107 @@ function RENDERHANDLER_LEGIBILITYAUDIT(ENV, ARGS) {
   };
 }
 
-function LEGIBILITYOBJECTROOT(value, sc) {
-  if (typeof document === 'undefined' || !document.body) return null;
-  if (value.host !== undefined && typeof document.getElementById === 'function') {
-    var host = document.getElementById(String(value.host));
-    if (host) return host;
-  }
-  return document.body;
-}
-
-function LEGIBILITYOBJECTEXPORT(value, report, semantics) {
-  var out = {};
-  Object.keys(value).forEach(function(key) { out[key] = value[key]; });
-  out.semantics = semantics;
-  out.meta = {
-    profile: report.profile,
-    version: report.version,
-    pass: report.pass,
-    conforms: report.conforms,
-    violations: report.violations.map(function(finding) { return finding.ROW; }),
-    unmeasured: report.unmeasured.map(function(finding) { return finding.ROW; }),
-    score: (report.violations.length === 0 && report.unmeasured.length === 0) ? 1 : 0
-  };
-  return out;
-}
-
 function layoutengineregister() {
-CHECKOVERFLOWTYPE = messagetype('CHECKOVERFLOW', {
-  ID: stringtype(),
-  OPTIONS: optionaltype(objecttype())
-});
-CORRECTOVERFLOWTYPE = messagetype('CORRECTOVERFLOW', {
-  ID: stringtype(),
-  OPTIONS: optionaltype(objecttype())
-});
-CHECKSPACINGTYPE = messagetype('CHECKSPACING', {
-  ID: stringtype(),
-  OPTIONS: optionaltype(objecttype())
-});
-CORRECTSPACINGTYPE = messagetype('CORRECTSPACING', {
-  ID: stringtype(),
-  OPTIONS: optionaltype(objecttype())
-});
-CHECKOVERLAPTYPE = messagetype('CHECKOVERLAP', {
-  ID: stringtype(),
-  OPTIONS: optionaltype(objecttype())
-});
-CORRECTOVERLAPTYPE = messagetype('CORRECTOVERLAP', {
-  ID: stringtype(),
-  OPTIONS: optionaltype(objecttype())
-});
-CHECKSCROLLABILITYTYPE = messagetype('CHECKSCROLLABILITY', {
-  ID: stringtype(),
-  OPTIONS: optionaltype(objecttype())
-});
-CORRECTSCROLLABILITYTYPE = messagetype('CORRECTSCROLLABILITY', {
-  ID: stringtype(),
-  OPTIONS: optionaltype(objecttype())
-});
-CHECKCONTROLLEDOVERLAYTYPE = messagetype('CHECKCONTROLLEDOVERLAY', {
-  ID: stringtype(),
-  OPTIONS: optionaltype(objecttype())
-});
-CORRECTCONTROLLEDOVERLAYTYPE = messagetype('CORRECTCONTROLLEDOVERLAY', {
-  ID: stringtype(),
-  OPTIONS: optionaltype(objecttype())
-});
-REWRITESTYLEATTRSTYPE = messagetype('REWRITESTYLEATTRS', {
-  ID: stringtype(),
-  RULES: arraytype(),
-  AXES: optionaltype(arraytype())
-});
-CONSOLIDATESTYLESTYPE = messagetype('CONSOLIDATESTYLES', {
-  ID: stringtype(),
-  SAFEPROPS: optionaltype(arraytype())
-});
-BOARDLAYOUTTYPE = messagetype('BOARDLAYOUT', {
-  ID: stringtype(),
-  STACK: optionaltype(stringtype()),
-  RECT: optionaltype(objecttype()),
-  AGAINST: optionaltype(stringtype()),
-  RELATION: optionaltype(stringtype()),
-  VIEWPORT: optionaltype(objecttype()),
-  FORCE: optionaltype(booleantype()),
-  ARRANGE: optionaltype(anytype()),
-  GAP: optionaltype(anytype()),
-  LATCH: optionaltype(objecttype()),
-  MEMORY: optionaltype(anytype())
-});
-RENDERHANDLER_CHECKOVERFLOW = OPTIMIZERHANDLERFOR('checkoverflow');
-RENDERHANDLER_CORRECTOVERFLOW = OPTIMIZERHANDLERFOR('correctoverflow');
-RENDERHANDLER_CHECKSPACING = OPTIMIZERHANDLERFOR('checkspacing');
-RENDERHANDLER_CORRECTSPACING = OPTIMIZERHANDLERFOR('correctspacing');
-RENDERHANDLER_CHECKOVERLAP = OPTIMIZERHANDLERFOR('checkoverlap');
-RENDERHANDLER_CORRECTOVERLAP = OPTIMIZERHANDLERFOR('correctoverlap');
-RENDERHANDLER_CHECKSCROLLABILITY = OPTIMIZERHANDLERFOR('checkscrollability');
-RENDERHANDLER_CORRECTSCROLLABILITY = OPTIMIZERHANDLERFOR('correctscrollability');
-RENDERHANDLER_CHECKCONTROLLEDOVERLAY = OPTIMIZERHANDLERFOR('checkcontrolledoverlay');
-RENDERHANDLER_CORRECTCONTROLLEDOVERLAY = OPTIMIZERHANDLERFOR('correctcontrolledoverlay');
-RENDERHANDLER_REWRITESTYLEATTRS = OPTIMIZERHANDLERFOR('rewritestyleattrs');
-RENDERHANDLER_CONSOLIDATESTYLES = OPTIMIZERHANDLERFOR('consolidatestyles');
-REGISTERLAYOUTCHECK(CHECKOVERFLOWTYPE, RENDERHANDLER_CHECKOVERFLOW);
-REGISTERLAYOUTCHECK(CORRECTOVERFLOWTYPE, RENDERHANDLER_CORRECTOVERFLOW);
-REGISTERLAYOUTCHECK(CHECKSPACINGTYPE, RENDERHANDLER_CHECKSPACING);
-REGISTERLAYOUTCHECK(CORRECTSPACINGTYPE, RENDERHANDLER_CORRECTSPACING);
-REGISTERLAYOUTCHECK(CHECKOVERLAPTYPE, RENDERHANDLER_CHECKOVERLAP);
-REGISTERLAYOUTCHECK(CORRECTOVERLAPTYPE, RENDERHANDLER_CORRECTOVERLAP);
-REGISTERLAYOUTCHECK(CHECKSCROLLABILITYTYPE, RENDERHANDLER_CHECKSCROLLABILITY);
-REGISTERLAYOUTCHECK(CORRECTSCROLLABILITYTYPE, RENDERHANDLER_CORRECTSCROLLABILITY);
-REGISTERLAYOUTCHECK(CHECKCONTROLLEDOVERLAYTYPE, RENDERHANDLER_CHECKCONTROLLEDOVERLAY);
-REGISTERLAYOUTCHECK(CORRECTCONTROLLEDOVERLAYTYPE, RENDERHANDLER_CORRECTCONTROLLEDOVERLAY);
-REGISTERACTORMESSAGE('STYLERACTOR', REWRITESTYLEATTRSTYPE, RENDERHANDLER_REWRITESTYLEATTRS);
-REGISTERACTORMESSAGE('STYLERACTOR', CONSOLIDATESTYLESTYPE, RENDERHANDLER_CONSOLIDATESTYLES);
-REGISTERACTORMESSAGE('LAYOUTACTOR', BOARDLAYOUTTYPE, RENDERHANDLER_BOARDLAYOUT);
-LAYOUTRECTIFYTYPE = messagetype('LAYOUTRECTIFY', {
-  RULES: optionaltype(objecttype()),
-  CENSUS: optionaltype(objecttype()),
-  VALUE: optionaltype(objecttype()),
-  PASS: optionaltype(numbertype())
-});
-REGISTERACTORMESSAGE('LAYOUTACTOR', LAYOUTRECTIFYTYPE, RENDERHANDLER_LAYOUTRECTIFY);
-LEGIBILITYAUDITTYPE = messagetype('LEGIBILITYAUDIT', {
-  ID: optionaltype(stringtype()),
-  SUBJECT: optionaltype(objecttype()),
-  VALUE: optionaltype(anytype()),
-  OPTIONS: optionaltype(objecttype()),
-  PASS: optionaltype(numbertype()),
-  CORRECT: optionaltype(booleantype()),
-  CENSUS: optionaltype(objecttype())
-});
-REGISTERACTORMESSAGE('STYLERACTOR', LEGIBILITYAUDITTYPE, RENDERHANDLER_LEGIBILITYAUDIT);
+  CHECKOVERFLOWTYPE = messagetype('CHECKOVERFLOW', {
+    ID: stringtype(),
+    OPTIONS: optionaltype(objecttype())
+  });
+  CORRECTOVERFLOWTYPE = messagetype('CORRECTOVERFLOW', {
+    ID: stringtype(),
+    OPTIONS: optionaltype(objecttype())
+  });
+  CHECKSPACINGTYPE = messagetype('CHECKSPACING', {
+    ID: stringtype(),
+    OPTIONS: optionaltype(objecttype())
+  });
+  CORRECTSPACINGTYPE = messagetype('CORRECTSPACING', {
+    ID: stringtype(),
+    OPTIONS: optionaltype(objecttype())
+  });
+  CHECKOVERLAPTYPE = messagetype('CHECKOVERLAP', {
+    ID: stringtype(),
+    OPTIONS: optionaltype(objecttype())
+  });
+  CORRECTOVERLAPTYPE = messagetype('CORRECTOVERLAP', {
+    ID: stringtype(),
+    OPTIONS: optionaltype(objecttype())
+  });
+  CHECKSCROLLABILITYTYPE = messagetype('CHECKSCROLLABILITY', {
+    ID: stringtype(),
+    OPTIONS: optionaltype(objecttype())
+  });
+  CORRECTSCROLLABILITYTYPE = messagetype('CORRECTSCROLLABILITY', {
+    ID: stringtype(),
+    OPTIONS: optionaltype(objecttype())
+  });
+  CHECKCONTROLLEDOVERLAYTYPE = messagetype('CHECKCONTROLLEDOVERLAY', {
+    ID: stringtype(),
+    OPTIONS: optionaltype(objecttype())
+  });
+  CORRECTCONTROLLEDOVERLAYTYPE = messagetype('CORRECTCONTROLLEDOVERLAY', {
+    ID: stringtype(),
+    OPTIONS: optionaltype(objecttype())
+  });
+  BOARDLAYOUTTYPE = messagetype('BOARDLAYOUT', {
+    ID: stringtype(),
+    STACK: optionaltype(stringtype()),
+    RECT: optionaltype(objecttype()),
+    AGAINST: optionaltype(stringtype()),
+    RELATION: optionaltype(stringtype()),
+    VIEWPORT: optionaltype(objecttype()),
+    FORCE: optionaltype(booleantype()),
+    ARRANGE: optionaltype(anytype()),
+    GAP: optionaltype(anytype()),
+    LATCH: optionaltype(objecttype()),
+    MEMORY: optionaltype(anytype())
+  });
+  BOARDCHILDINTENTTYPE = messagetype('BOARDCHILDINTENT', {
+    ID: stringtype(),
+    BOARDID: optionaltype(stringtype()),
+    INTENT: optionaltype(stringtype()),
+    MODE: optionaltype(stringtype()),
+    X: optionaltype(numbertype()),
+    Y: optionaltype(numbertype()),
+    WIDTH: optionaltype(numbertype()),
+    HEIGHT: optionaltype(numbertype()),
+    Z: optionaltype(numbertype()),
+    FIT: optionaltype(stringtype()),
+    AXIS: optionaltype(stringtype())
+  });
+  BOARDQUERYTYPE = messagetype('BOARDQUERY', {
+    ID: stringtype()
+  });
+
+  RENDERHANDLER_CHECKOVERFLOW = OPTIMIZERHANDLERFOR('checkoverflow');
+  RENDERHANDLER_CORRECTOVERFLOW = OPTIMIZERHANDLERFOR('correctoverflow');
+  RENDERHANDLER_CHECKSPACING = OPTIMIZERHANDLERFOR('checkspacing');
+  RENDERHANDLER_CORRECTSPACING = OPTIMIZERHANDLERFOR('correctspacing');
+  RENDERHANDLER_CHECKOVERLAP = OPTIMIZERHANDLERFOR('checkoverlap');
+  RENDERHANDLER_CORRECTOVERLAP = OPTIMIZERHANDLERFOR('correctoverlap');
+  RENDERHANDLER_CHECKSCROLLABILITY = OPTIMIZERHANDLERFOR('checkscrollability');
+  RENDERHANDLER_CORRECTSCROLLABILITY = OPTIMIZERHANDLERFOR('correctscrollability');
+  RENDERHANDLER_CHECKCONTROLLEDOVERLAY = OPTIMIZERHANDLERFOR('checkcontrolledoverlay');
+  RENDERHANDLER_CORRECTCONTROLLEDOVERLAY = OPTIMIZERHANDLERFOR('correctcontrolledoverlay');
+
+  REGISTERLAYOUTCHECK(CHECKOVERFLOWTYPE, RENDERHANDLER_CHECKOVERFLOW);
+  REGISTERLAYOUTCHECK(CORRECTOVERFLOWTYPE, RENDERHANDLER_CORRECTOVERFLOW);
+  REGISTERLAYOUTCHECK(CHECKSPACINGTYPE, RENDERHANDLER_CHECKSPACING);
+  REGISTERLAYOUTCHECK(CORRECTSPACINGTYPE, RENDERHANDLER_CORRECTSPACING);
+  REGISTERLAYOUTCHECK(CHECKOVERLAPTYPE, RENDERHANDLER_CHECKOVERLAP);
+  REGISTERLAYOUTCHECK(CORRECTOVERLAPTYPE, RENDERHANDLER_CORRECTOVERLAP);
+  REGISTERLAYOUTCHECK(CHECKSCROLLABILITYTYPE, RENDERHANDLER_CHECKSCROLLABILITY);
+  REGISTERLAYOUTCHECK(CORRECTSCROLLABILITYTYPE, RENDERHANDLER_CORRECTSCROLLABILITY);
+  REGISTERLAYOUTCHECK(CHECKCONTROLLEDOVERLAYTYPE, RENDERHANDLER_CHECKCONTROLLEDOVERLAY);
+  REGISTERLAYOUTCHECK(CORRECTCONTROLLEDOVERLAYTYPE, RENDERHANDLER_CORRECTCONTROLLEDOVERLAY);
+  REGISTERACTORMESSAGE('LAYOUTACTOR', BOARDLAYOUTTYPE, RENDERHANDLER_BOARDLAYOUT);
+  REGISTERACTORMESSAGE('LAYOUTACTOR', BOARDCHILDINTENTTYPE, LAYOUTHANDLER_BOARDCHILDINTENT);
+  REGISTERACTORMESSAGE('LAYOUTACTOR', BOARDQUERYTYPE, LAYOUTHANDLER_BOARDQUERY);
+
+  LAYOUTRECTIFYTYPE = messagetype('LAYOUTRECTIFY', {
+    RULES: optionaltype(objecttype()),
+    CENSUS: optionaltype(objecttype()),
+    VALUE: optionaltype(objecttype()),
+    PASS: optionaltype(numbertype())
+  });
+  REGISTERACTORMESSAGE('LAYOUTACTOR', LAYOUTRECTIFYTYPE, RENDERHANDLER_LAYOUTRECTIFY);
 }

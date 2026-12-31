@@ -1,12 +1,46 @@
 var COMPSHAPES = Object.freeze({ container: 'container', element: 'element', written: 'written' });
 var COMPCONTAINERS = Object.freeze(['card', 'board', 'modal']);
 var COMPINSERTABLE = Object.freeze(['card', 'board', 'modal', 'text', 'title', 'button', 'label', 'input',
-                                   'select', 'animation', 'writer']);
+                                    'select', 'animation', 'writer']);
 var COMPGROUNDTYPES = Object.freeze(['text', 'password', 'number', 'date', 'time', 'datetime-local', 'email', 'search']);
 var MODALSTATES = {};
 
 function COMPISTYPEABLE(KIND, LIST) {
   return LIST.reduce(function (HIT, ENTRY) { return HIT || ENTRY === KIND; }, false);
+}
+
+function COMPREGISTERELEMENT(ID, KIND, TAG, REF) {
+  if (typeof ACTORTYPEBOUND === 'function' && ACTORTYPEBOUND('ELEMENTACTOR', 'ELEMENTREGISTER') === true
+      && typeof sendandawait === 'function') {
+    var TYPE = (KIND === 'board' || KIND === 'modal') ? 'BOARD' : (KIND === 'card' ? 'CARD' : 'ELEMENT');
+    return sendandawait('ELEMENTACTOR', 'ELEMENTREGISTER', {
+      ID: String(ID),
+      KIND: String(KIND),
+      TYPE: TYPE,
+      TAG: String(TAG || 'div').toLowerCase(),
+      REF: REF || null
+    }, mailboxresolve('mailboxwaittimeout'), 'RESPONSE').catch(function () { return null; });
+  }
+  return Promise.resolve(null);
+}
+
+function COMPATTACHELEMENTS(TARGETID, ELEMENTS) {
+  if (!TARGETID || !Array.isArray(ELEMENTS) || ELEMENTS.length === 0) return Promise.resolve(null);
+  if (typeof ACTORTYPEBOUND === 'function' && ACTORTYPEBOUND('ELEMENTACTOR', 'ELEMENTATTACH') === true
+      && typeof sendandawait === 'function') {
+    var LIST = ELEMENTS.map(function (E) {
+      return {
+        ID: String(E.ID),
+        KIND: String(E.KIND || 'element'),
+        TYPE: (E.KIND === 'board' || E.KIND === 'modal') ? 'BOARD' : (E.KIND === 'card' ? 'CARD' : 'ELEMENT')
+      };
+    });
+    return sendandawait('ELEMENTACTOR', 'ELEMENTATTACH', {
+      TARGET: String(TARGETID),
+      CHILDREN: LIST
+    }, mailboxresolve('mailboxwaittimeout'), 'RESPONSE').catch(function () { return null; });
+  }
+  return Promise.resolve(null);
 }
 
 function COMPMOTION(PROPS, ENV, SIG, BLOCKID, ANIMATIONID) {
@@ -418,7 +452,11 @@ function CARDWIRE(HOST, FIT) {
       var CUR = HOST.getAttribute('data-fit') || 'autofit';
       var IX = COMPFITMODES.indexOf(CUR);
       var NEXT = COMPFITMODES[(IX + 1) % COMPFITMODES.length];
-      sendandawait('LAYOUTACTOR', 'LAYOUTFIT', { ID: ID, MODE: NEXT }, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT');
+      if (typeof ACTORTYPEBOUND === 'function' && ACTORTYPEBOUND('CARDACTOR', 'CARDFIT') === true) {
+        sendandawait('CARDACTOR', 'CARDFIT', { ID: ID, MODE: NEXT }, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT');
+      } else {
+        sendandawait('LAYOUTACTOR', 'LAYOUTFIT', { ID: ID, MODE: NEXT }, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT');
+      }
       HOST.setAttribute('data-fit', NEXT);
       BTN.innerHTML = FITBUTTONHTML(NEXT); BTN.setAttribute('aria-label', 'Change fit: ' + NEXT); BTN.setAttribute('title', NEXT);
     });
@@ -519,61 +557,65 @@ function COMPELEMENTCOMPILER(KIND, TAG, SUFFIX, CHECK) {
         OUT[NAME] = OBJECT;
         OUT[NAME + 'id'] = OBJECT.id;
         OUT[NAME + 'html'] = MARKUP;
-        if (KIND === 'modal') {
-          OUT[NAME + 'open'] = function () { return Promise.resolve(COMPHIDE(OBJECT.id, false)); };
-          OUT[NAME + 'close'] = function () { return Promise.resolve(COMPHIDE(OBJECT.id, true)); };
-          OUT[NAME + 'shown'] = function () { return COMPSHOWN(OBJECT.id); };
-          OUT[NAME + 'isshown'] = MODALSTATES[OBJECT.id] === true;
-          return wrapblockresult(OUT, SIG);
-        }
-        if (KIND === 'board') return wrapblockresult(OUT, SIG);
-        if (KIND === 'card') {
-          var FIT = COMPFITVALUE(PROPS, env, SIG);
-          if (COMPFITMODES.indexOf(FIT) === -1) {
-            throw COMPOSITIONERROR('block "' + String(ID) + '" fit must be one of ' + COMPFITMODES.join(', '),
-              'composition-argument', { BLOCKID: ID, ARGUMENT: 'fit', RECEIVED: String(FIT) });
+        return COMPREGISTERELEMENT(OBJECT.id, KIND, SPEC.tag, BUILT.REF).then(function () {
+          if (KIND === 'modal') {
+            OUT[NAME + 'open'] = function () { return Promise.resolve(COMPHIDE(OBJECT.id, false)); };
+            OUT[NAME + 'close'] = function () { return Promise.resolve(COMPHIDE(OBJECT.id, true)); };
+            OUT[NAME + 'shown'] = function () { return COMPSHOWN(OBJECT.id); };
+            OUT[NAME + 'isshown'] = MODALSTATES[OBJECT.id] === true;
+            return wrapblockresult(OUT, SIG);
           }
-          var FITAXIS = COMPOSITIONOPTION(PROPS.axis, env, SIG);
-          var FITPAYLOAD = { ID: OBJECT.id, MODE: FIT };
-          if (FIT === 'autofit' && typeof FITAXIS === 'string' && FITAXIS.length > 0) FITPAYLOAD.AXIS = FITAXIS;
-          OBJECT.fit = FIT;
-          return sendandawait('LAYOUTACTOR', 'LAYOUTFIT', FITPAYLOAD,
-            mailboxresolve('mailboxwaittimeout'), 'DOMRESULT').then(function () {
-              return wrapblockresult(OUT, SIG);
+          if (KIND === 'board') return wrapblockresult(OUT, SIG);
+          if (KIND === 'card') {
+            var FIT = COMPFITVALUE(PROPS, env, SIG);
+            if (COMPFITMODES.indexOf(FIT) === -1) {
+              throw COMPOSITIONERROR('block "' + String(ID) + '" fit must be one of ' + COMPFITMODES.join(', '),
+                'composition-argument', { BLOCKID: ID, ARGUMENT: 'fit', RECEIVED: String(FIT) });
+            }
+            var FITAXIS = COMPOSITIONOPTION(PROPS.axis, env, SIG);
+            var FITPAYLOAD = { ID: OBJECT.id, MODE: FIT };
+            if (FIT === 'autofit' && typeof FITAXIS === 'string' && FITAXIS.length > 0) FITPAYLOAD.AXIS = FITAXIS;
+            OBJECT.fit = FIT;
+            var FITACTOR = (typeof ACTORTYPEBOUND === 'function' && ACTORTYPEBOUND('CARDACTOR', 'CARDFIT') === true) ? 'CARDACTOR' : 'LAYOUTACTOR';
+            var FITMSG = FITACTOR === 'CARDACTOR' ? 'CARDFIT' : 'LAYOUTFIT';
+            return sendandawait(FITACTOR, FITMSG, FITPAYLOAD,
+              mailboxresolve('mailboxwaittimeout'), 'DOMRESULT').then(function () {
+                return wrapblockresult(OUT, SIG);
+              });
+          }
+          if (KIND !== 'animation') return wrapblockresult(OUT, SIG);
+          var CONDITION = COMPCOND(PROPS, env, SIG, ID);
+          OBJECT.autostart = (PROPS.autostart !== false) && COMPGATE(OBJECT.id, CONDITION, env, MOTION.interval);
+          OUT[NAME + 'motionids'] = OBJECT.motionids;
+          OUT[NAME + 'start'] = function () {
+            if (COMPGATE(OBJECT.id, CONDITION, env, MOTION.interval) === false) {
+              return Promise.resolve({ animationid: OBJECT.id, phase: 'gated' });
+            }
+            return COMPSIGNAL(OBJECT.id, MOTION, 'START', null).then(function (REPLY) {
+              return COMPREPORT(REPLY, OBJECT.motionids);
             });
-        }
-        if (KIND !== 'animation') return wrapblockresult(OUT, SIG);
-        var CONDITION = COMPCOND(PROPS, env, SIG, ID);
-        OBJECT.autostart = (PROPS.autostart !== false) && COMPGATE(OBJECT.id, CONDITION, env, MOTION.interval);
-        OUT[NAME + 'motionids'] = OBJECT.motionids;
-        OUT[NAME + 'start'] = function () {
-          if (COMPGATE(OBJECT.id, CONDITION, env, MOTION.interval) === false) {
-            return Promise.resolve({ animationid: OBJECT.id, phase: 'gated' });
-          }
-          return COMPSIGNAL(OBJECT.id, MOTION, 'START', null).then(function (REPLY) {
-            return COMPREPORT(REPLY, OBJECT.motionids);
-          });
-        };
-        var ALLOWED = ['motion', 'interval', 'timeout', 'dwell', 'restart'];
-        OUT[NAME + 'update'] = function (PATCH) {
-          var KEYS = (PATCH && typeof PATCH === 'object') ? Object.keys(PATCH) : [];
-          var UNKNOWN = KEYS.reduce(function (ACC, KEY) {
-            return (ALLOWED.indexOf(KEY) === -1) ? ACC.concat([KEY]) : ACC;
-          }, []);
-          if (UNKNOWN.length > 0) {
-            return Promise.reject(COMPOSITIONERROR('update patches ' + ALLOWED.join(', ') + ' only; this animation '
-              + 'owns no ' + UNKNOWN.join(', ') + ' — a composed animation has no surface to write into',
-              'composition-argument', { BLOCKID: ID, FIELDS: UNKNOWN }));
-          }
-          if (KEYS.length === 0) {
-            return Promise.reject(COMPOSITIONERROR('update requires at least one of ' + ALLOWED.join(', '),
-              'composition-argument', { BLOCKID: ID }));
-          }
-          return COMPSIGNAL(OBJECT.id, MOTION, 'UPDATE', PATCH).then(function (REPLY) {
-            return COMPREPORT(REPLY, OBJECT.motionids);
-          });
-        };
-        return wrapblockresult(OUT, SIG);
+          };
+          var ALLOWED = ['motion', 'interval', 'timeout', 'dwell', 'restart'];
+          OUT[NAME + 'update'] = function (PATCH) {
+            var KEYS = (PATCH && typeof PATCH === 'object') ? Object.keys(PATCH) : [];
+            var UNKNOWN = KEYS.reduce(function (ACC, KEY) {
+              return (ALLOWED.indexOf(KEY) === -1) ? ACC.concat([KEY]) : ACC;
+            }, []);
+            if (UNKNOWN.length > 0) {
+              return Promise.reject(COMPOSITIONERROR('update patches ' + ALLOWED.join(', ') + ' only; this animation '
+                + 'owns no ' + UNKNOWN.join(', ') + ' — a composed animation has no surface to write into',
+                'composition-argument', { BLOCKID: ID, FIELDS: UNKNOWN }));
+            }
+            if (KEYS.length === 0) {
+              return Promise.reject(COMPOSITIONERROR('update requires at least one of ' + ALLOWED.join(', '),
+                'composition-argument', { BLOCKID: ID }));
+            }
+            return COMPSIGNAL(OBJECT.id, MOTION, 'UPDATE', PATCH).then(function (REPLY) {
+              return COMPREPORT(REPLY, OBJECT.motionids);
+            });
+          };
+          return wrapblockresult(OUT, SIG);
+        });
       });
     };
   };
@@ -661,10 +703,9 @@ var COMPILERMAKEANIMATION = COMPELEMENTCOMPILER('animation', 'svg', '-animation'
   COMPREQUIREDOUTPUTS(SIG, ID, NAME, ['start', 'update', 'motionids', 'html']);
 });
 
-
-
 var ELEMENTBUILDTYPE;
 var ELEMENTINSERTTYPE;
+
 function COMPNODEFROM(MARKUP, ID) {
   var CLEAN = (typeof WRITEHYGIENE === 'function') ? WRITEHYGIENE(MARKUP) : String(MARKUP);
   var SCRATCH = document.createElement('div');
@@ -725,10 +766,11 @@ function COMPCONTEXT(TARGET) {
   if (TARGET.style) TARGET.style.position = 'relative';
 }
 
-function COMPOFFSET(NODE, TARGETX, TARGETY) {
+function COMPOFFSET(NODE, TARGETX, TARGETY, HOST) {
   var NUM = function (V) { var N = Number(V); return (isFinite(N)) ? N : 0; };
   var FLOW = (typeof NODE.getBoundingClientRect === 'function') ? NODE.getBoundingClientRect() : { left: 0, top: 0 };
-  var ANCHOR = NODE.offsetParent ? NODE.offsetParent.getBoundingClientRect() : { left: 0, top: 0 };
+  var ANCHOREL = HOST || NODE.offsetParent;
+  var ANCHOR = (ANCHOREL && typeof ANCHOREL.getBoundingClientRect === 'function') ? ANCHOREL.getBoundingClientRect() : { left: 0, top: 0 };
   return { X: Math.round(TARGETX + NUM(ANCHOR.left) - NUM(FLOW.left)), Y: Math.round(TARGETY + NUM(ANCHOR.top) - NUM(FLOW.top)) };
 }
 
@@ -763,12 +805,14 @@ function COMPPLACEONINSERT(NODE, PLACE, KIND) {
     var Yv = HASY ? COMPRESPCT(P.y, RECT.height) : 0;
     var X = (Xv !== null && isFinite(Xv));
     var Y = (Yv !== null && isFinite(Yv));
-    var TARGET = COMPOFFSET(NODE, X ? Xv : 0, Y ? Yv : 0);
     if (NODE.style.position !== 'fixed') NODE.style.position = 'relative';
-    if (X) NODE.style.left = String(TARGET.X) + 'px';
-    if (Y) NODE.style.top = String(TARGET.Y) + 'px';
     NODE.style.marginLeft = '';
     NODE.style.marginRight = '';
+    NODE.style.left = '';
+    NODE.style.top = '';
+    var TARGET = COMPOFFSET(NODE, X ? Xv : 0, Y ? Yv : 0, HOST);
+    if (X) NODE.style.left = String(TARGET.X) + 'px';
+    if (Y) NODE.style.top = String(TARGET.Y) + 'px';
     return;
   }
   if (KIND === 'modal') return;
@@ -799,6 +843,7 @@ function RENDERHANDLER_ELEMENTINSERT(ENV, ARGS) {
   }
   COMPCONTEXT(TARGET);
   var INSERTED = [];
+  var ATTACHED = [];
   var REPLACED = [];
   var STARTED = [];
   var OPENED = [];
@@ -820,6 +865,7 @@ function RENDERHANDLER_ELEMENTINSERT(ENV, ARGS) {
     TARGET.appendChild(NODE);
     COMPPLACEONINSERT(NODE, ENTRY.PLACE, String(ENTRY.KIND || ''));
     INSERTED.push(ID);
+    ATTACHED.push({ ID: ID, KIND: String(ENTRY.KIND || 'element') });
     if (ENTRY.RUN && typeof GRAPHICSTART === 'function') {
       var BEGAN = GRAPHICSTART(ID, ENTRY.RUN);
       if (BEGAN && BEGAN.ERROR === undefined) STARTED.push(ID);
@@ -833,10 +879,12 @@ function RENDERHANDLER_ELEMENTINSERT(ENV, ARGS) {
       NODE.setAttribute('data-overlap', String(ENTRY.OVERLAP === 1 ? 1 : 0));
     }
   });
-  return { RESPONSE: {
-    APPLIED: INSERTED.length, TARGETID: TARGETID, INSERTED: INSERTED,
-    REPLACED: REPLACED, STARTED: STARTED, OPENED: OPENED, UNRESOLVED: UNRESOLVED
-  } };
+  return COMPATTACHELEMENTS(TARGETID, ATTACHED).then(function () {
+    return { RESPONSE: {
+      APPLIED: INSERTED.length, TARGETID: TARGETID, INSERTED: INSERTED,
+      REPLACED: REPLACED, STARTED: STARTED, OPENED: OPENED, UNRESOLVED: UNRESOLVED
+    } };
+  });
 }
 
 function COMPBODYID() {
@@ -1049,33 +1097,33 @@ function COMPILERINSERTELEMENT(MERGED, ID, SIG) {
 }
 
 function compositionregister() {
-ELEMENTBUILDTYPE = messagetype('ELEMENTBUILD', {
-  ID: stringtype(),
-  MARKUP: stringtype(),
-  KIND: stringtype(),
-  STYLE: optionaltype(objecttype())
-});
-ELEMENTINSERTTYPE = messagetype('ELEMENTINSERT', {
-  TARGET: anytype(),
-  TARGETID: stringtype(),
-  TARGETKIND: stringtype(),
-  ELEMENTS: arraytype()
-});
-objectblock('maketext', [], {}, COMPILERMAKETEXT);
-objectblock('maketitle', [], {}, COMPILERMAKETITLE);
-objectblock('makebutton', [], {}, COMPILERMAKEBUTTON);
-objectblock('makelabel', [], {}, COMPILERMAKELABEL);
-objectblock('makeinput', [], {}, COMPILERMAKEINPUT);
-objectblock('makeselect', [], {}, COMPILERMAKESELECT);
-objectblock('makecard', ['objectname', 'id', 'label', 'fit', 'axis', 'width', 'height', 'x', 'y', 'overlap', 'place'],
-  { objectname: 'string', id: 'string', label: 'string', fit: 'string', axis: 'string', width: 'any', height: 'any', x: 'number', y: 'number', overlap: 'number', place: 'object' },
-  COMPILERMAKECARD);
-objectblock('makeanimation', [], {}, COMPILERMAKEANIMATION);
-objectblock('board', ['objectname', 'id', 'label', 'width', 'height', 'x', 'y', 'place'],
-  { objectname: 'string', id: 'string', label: 'string', width: 'any', height: 'any', x: 'number', y: 'number', place: 'object' },
-  COMPILERBOARD);
-objectblock('modal', [], {}, COMPILERMODAL);
-objectblock('insertelement', [], {}, COMPILERINSERTELEMENT);
-REGISTERACTORMESSAGE('RENDERACTOR', ELEMENTBUILDTYPE, RENDERHANDLER_ELEMENTBUILD);
-REGISTERACTORMESSAGE('RENDERACTOR', ELEMENTINSERTTYPE, RENDERHANDLER_ELEMENTINSERT);
+  ELEMENTBUILDTYPE = messagetype('ELEMENTBUILD', {
+    ID: stringtype(),
+    MARKUP: stringtype(),
+    KIND: stringtype(),
+    STYLE: optionaltype(objecttype())
+  });
+  ELEMENTINSERTTYPE = messagetype('ELEMENTINSERT', {
+    TARGET: anytype(),
+    TARGETID: stringtype(),
+    TARGETKIND: stringtype(),
+    ELEMENTS: arraytype()
+  });
+  objectblock('maketext', [], {}, COMPILERMAKETEXT);
+  objectblock('maketitle', [], {}, COMPILERMAKETITLE);
+  objectblock('makebutton', [], {}, COMPILERMAKEBUTTON);
+  objectblock('makelabel', [], {}, COMPILERMAKELABEL);
+  objectblock('makeinput', [], {}, COMPILERMAKEINPUT);
+  objectblock('makeselect', [], {}, COMPILERMAKESELECT);
+  objectblock('makecard', ['objectname', 'id', 'label', 'fit', 'axis', 'width', 'height', 'x', 'y', 'overlap', 'place'],
+    { objectname: 'string', id: 'string', label: 'string', fit: 'string', axis: 'string', width: 'any', height: 'any', x: 'number', y: 'number', overlap: 'number', place: 'object' },
+    COMPILERMAKECARD);
+  objectblock('makeanimation', [], {}, COMPILERMAKEANIMATION);
+  objectblock('board', ['objectname', 'id', 'label', 'width', 'height', 'x', 'y', 'place'],
+    { objectname: 'string', id: 'string', label: 'string', width: 'any', height: 'any', x: 'number', y: 'number', place: 'object' },
+    COMPILERBOARD);
+  objectblock('modal', [], {}, COMPILERMODAL);
+  objectblock('insertelement', [], {}, COMPILERINSERTELEMENT);
+  REGISTERACTORMESSAGE('RENDERACTOR', ELEMENTBUILDTYPE, RENDERHANDLER_ELEMENTBUILD);
+  REGISTERACTORMESSAGE('RENDERACTOR', ELEMENTINSERTTYPE, RENDERHANDLER_ELEMENTINSERT);
 }

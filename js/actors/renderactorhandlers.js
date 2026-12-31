@@ -1,6 +1,5 @@
 var GETHTMLTYPE;
 var GETVALUETYPE;
-var GETSTYLETYPE;
 var GETPOSITIONTYPE;
 var GETLAYOUTTYPE;
 var GETVIEWPORTTYPE;
@@ -8,17 +7,16 @@ var GETSCREENTYPE;
 var MATCHMEDIATYPE;
 var GETBODYHTMLTYPE;
 var GETELEMENTSTYPE;
-
 var GETELEMENTTYPE;
 
 function RENDERHANDLER_GETHTML(ENV, ARGS) {
-  var EL = requireelement(ARGS.ID, function() { return null; });
+  var EL = requireelement(ARGS.ID, function () { return null; });
   if (!EL) return FAILEDELEMENT(ARGS.ID);
   return { RESPONSE: { TAG: EL.tagName.toLowerCase(), INNERHTML: EL.innerHTML } };
 }
 
 function RENDERHANDLER_GETVALUE(ENV, ARGS) {
-  var EL = requireelement(ARGS.ID, function() { return null; });
+  var EL = requireelement(ARGS.ID, function () { return null; });
   if (!EL) return FAILEDELEMENT(ARGS.ID);
   var TAG = EL.tagName ? EL.tagName.toLowerCase() : '';
   var KIND = (EL.getAttribute && EL.getAttribute('type')) || '';
@@ -27,10 +25,10 @@ function RENDERHANDLER_GETVALUE(ENV, ARGS) {
 }
 
 function RENDERHANDLER_GETSTYLE(ENV, ARGS) {
-  var EL = requireelement(ARGS.ID, function() { return null; });
+  var EL = requireelement(ARGS.ID, function () { return null; });
   if (!EL) return FAILEDELEMENT(ARGS.ID);
   var COMPUTED = window.getComputedStyle(EL);
-  var STYLEOBJ = Array.prototype.slice.call(COMPUTED).reduce(function(ACC, PROP) {
+  var STYLEOBJ = Array.prototype.slice.call(COMPUTED).reduce(function (ACC, PROP) {
     ACC[PROP] = COMPUTED.getPropertyValue(PROP);
     return ACC;
   }, {});
@@ -38,14 +36,14 @@ function RENDERHANDLER_GETSTYLE(ENV, ARGS) {
 }
 
 function RENDERHANDLER_GETPOSITION(ENV, ARGS) {
-  var EL = requireelement(ARGS.ID, function() { return null; });
+  var EL = requireelement(ARGS.ID, function () { return null; });
   if (!EL) return FAILEDELEMENT(ARGS.ID);
   var RECT = EL.getBoundingClientRect();
   return { RESPONSE: { X: RECT.x, Y: RECT.y, WIDTH: RECT.width, HEIGHT: RECT.height, TOP: RECT.top, RIGHT: RECT.right, BOTTOM: RECT.bottom, LEFT: RECT.left } };
 }
 
 function RENDERHANDLER_GETLAYOUT(ENV, ARGS) {
-  var EL = requireelement(ARGS.ID, function() { return null; });
+  var EL = requireelement(ARGS.ID, function () { return null; });
   if (!EL) return FAILEDELEMENT(ARGS.ID);
   return { RESPONSE: {
     OFFSETWIDTH: EL.offsetWidth, OFFSETHEIGHT: EL.offsetHeight,
@@ -74,7 +72,7 @@ function RENDERHANDLER_GETBODYHTML(ENV, ARGS) {
 }
 
 function RENDERHANDLER_GETELEMENTS(ENV, ARGS) {
-  var ROOT = requireelement(ARGS.ID, function() { return null; });
+  var ROOT = requireelement(ARGS.ID, function () { return null; });
   if (!ROOT) return FAILEDELEMENT(ARGS.ID);
   var TAGFILTER = ARGS.TAGNAME ? String(ARGS.TAGNAME).toLowerCase() : null;
   var LIMIT = (typeof ARGS.LIMIT === 'number' && ARGS.LIMIT > 0) ? ARGS.LIMIT : Infinity;
@@ -96,15 +94,6 @@ function RENDERHANDLER_GETELEMENTS(ENV, ARGS) {
   return { RESPONSE: { DESCRIPTORS: DESCRIPTORS } };
 }
 
-
-
-
-
-
-
-
-
-
 var BOARDRECORDS = {};
 
 function BOARDOFOBJECT(EL, LABEL, REFFN) {
@@ -114,6 +103,15 @@ function BOARDOFOBJECT(EL, LABEL, REFFN) {
   if (!EL.getAttribute('role')) EL.setAttribute('role', 'group');
   var ID = String(EL.id || '');
   BOARDRECORDS[ID] = true;
+  if (typeof ELEMENTSTATE !== 'undefined' && ELEMENTSTATE && typeof ELEMENTSTATE.register === 'function' && ID.length > 0) {
+    ELEMENTSTATE.register({
+      ID: ID,
+      KIND: 'board',
+      TYPE: 'BOARD',
+      TAG: EL.tagName ? String(EL.tagName).toLowerCase() : 'div',
+      META: { adopted: true, label: LABEL || null }
+    });
+  }
   return {
     id: ID, kind: 'board', shape: 'container', element: REFFN(EL),
     html: String(EL.outerHTML || ''), adopted: true
@@ -123,7 +121,7 @@ function BOARDOFOBJECT(EL, LABEL, REFFN) {
 var BOARDOFTYPE;
 
 function RENDERHANDLER_BOARDOF(ENV, ARGS) {
-  var EL = requireelement(ARGS.ID, function() { return null; });
+  var EL = requireelement(ARGS.ID, function () { return null; });
   if (!EL) return FAILEDELEMENT(ARGS.ID);
   var REG = ENV.RENDER && ENV.RENDER.ACTORREGISTRY;
   var REFFN = (typeof createdomref === 'function')
@@ -132,24 +130,23 @@ function RENDERHANDLER_BOARDOF(ENV, ARGS) {
   return { RESPONSE: BOARDOFOBJECT(EL, ARGS.LABEL, REFFN) };
 }
 
-
 function RENDERHANDLER_GETELEMENT(ENV, ARGS) {
-  var EL = requireelement(ARGS.ID, function() { return null; });
+  var EL = requireelement(ARGS.ID, function () { return null; });
   if (!EL) return FAILEDELEMENT(ARGS.ID);
   var REG = ENV.RENDER && ENV.RENDER.ACTORREGISTRY;
-  if (BOARDRECORDS[String(EL.id || '')] === true) {
+  var EID = String(EL.id || '');
+  var ISBOARD = BOARDRECORDS[EID] === true || (typeof ELEMENTTYPEOF === 'function' && ELEMENTTYPEOF(EID) === 'BOARD');
+  if (ISBOARD) {
     var REFFN = (typeof createdomref === 'function')
       ? function (E) { return createdomref(E, REG); }
       : function (E) { return E; };
     return { RESPONSE: {
-      id: String(EL.id || ''), kind: 'board', shape: 'container', element: REFFN(EL),
+      id: EID, kind: 'board', shape: 'container', element: REFFN(EL),
       html: String(EL.outerHTML || ''), adopted: false
     } };
   }
   return { RESPONSE: EL };
 }
-
-
 
 var ELEMENTCENSUSTYPE;
 
@@ -266,7 +263,6 @@ function RENDERHANDLER_ELEMENTCENSUS(ENV, ARGS) {
   };
 }
 
-
 var DRAWTYPE;
 
 function DRAWNUMBER(VALUE, FALLBACK) {
@@ -286,11 +282,27 @@ function DRAWENSURE(RECORD, ROOT) {
   if (typeof RECORD.PARENT === 'string' && RECORD.PARENT.length > 0) {
     PARENT = document.getElementById(RECORD.PARENT) || ROOT;
   }
-
   if (PARENT === EL || (typeof EL.contains === 'function' && EL.contains(PARENT))) {
     return EL;
   }
   if (EL.parentNode !== PARENT) PARENT.appendChild(EL);
+  if (typeof ELEMENTSTATE !== 'undefined' && ELEMENTSTATE && typeof ELEMENTSTATE.register === 'function') {
+    var PRIOR = ELEMENTSTATE.get(ID);
+    var KIND = (typeof RECORD.KIND === 'string' && RECORD.KIND.length > 0)
+      ? RECORD.KIND
+      : (PRIOR ? PRIOR.KIND : 'card');
+    ELEMENTSTATE.register({
+      ID: ID,
+      KIND: KIND,
+      TAG: EL.tagName ? String(EL.tagName).toLowerCase() : 'div'
+    });
+    if (PARENT && PARENT.id && PARENT !== EL) {
+      if (!ELEMENTSTATE.get(String(PARENT.id))) {
+        ELEMENTSTATE.register({ ID: String(PARENT.id), KIND: 'board', TYPE: 'BOARD', TAG: PARENT.tagName ? String(PARENT.tagName).toLowerCase() : 'div' });
+      }
+      ELEMENTSTATE.attach(String(PARENT.id), [ID]);
+    }
+  }
   return EL;
 }
 
@@ -306,26 +318,41 @@ function DRAWWRITE(EL, RECORD) {
     if (WIDTH !== null && WIDTH < FLOOR) { WIDTH = FLOOR; WIT.push('width:' + FLOOR); }
     if (HEIGHT !== null && HEIGHT < FLOOR) { HEIGHT = FLOOR; WIT.push('height:' + FLOOR); }
   }
-  EL.style.position = 'relative';
-  EL.style.left = '';
-  EL.style.top = '';
-  var FLOW = (typeof EL.getBoundingClientRect === 'function') ? EL.getBoundingClientRect() : { left: 0, top: 0 };
-  var ANCHOR = EL.offsetParent ? EL.offsetParent.getBoundingClientRect() : { left: 0, top: 0 };
-  var OFFX = Math.round(X + DRAWNUMBER(ANCHOR.left, 0) - DRAWNUMBER(FLOW.left, 0));
-  var OFFY = Math.round(Y + DRAWNUMBER(ANCHOR.top, 0) - DRAWNUMBER(FLOW.top, 0));
-  EL.style.left = String(OFFX) + 'px';
-  EL.style.top = String(OFFY) + 'px';
-  if (OFFX !== 0 || OFFY !== 0) WIT.push('offset:' + OFFX + ',' + OFFY);
-  if (WIDTH !== null) EL.style.width = String(WIDTH) + 'px';
-  if (HEIGHT !== null) EL.style.height = String(HEIGHT) + 'px';
-  EL.style.zIndex = String(Z);
-  if (EL.id) {
-    LAYOUTSIGNALCLAIM('draw', EL.id, 'left', OFFX, 0);
-    LAYOUTSIGNALCLAIM('draw', EL.id, 'top', OFFY, 0);
-    if (WIDTH !== null) LAYOUTSIGNALCLAIM('draw', EL.id, 'width', WIDTH, 0);
-    if (HEIGHT !== null) LAYOUTSIGNALCLAIM('draw', EL.id, 'height', HEIGHT, 0);
-    if (RECORD.Z !== undefined && RECORD.Z !== null) LAYOUTSIGNALCLAIM('draw', EL.id, 'z', Z, 0);
+
+  var BOARDID = (EL.id && typeof ELEMENTOWNERBOARD === 'function') ? ELEMENTOWNERBOARD(EL.id) : null;
+  var BOARDEL = (BOARDID && typeof document !== 'undefined' && document.getElementById)
+    ? document.getElementById(BOARDID)
+    : (EL.parentElement || null);
+
+  if (typeof BOARDCOMMITGEOMETRY === 'function') {
+    BOARDCOMMITGEOMETRY(EL, BOARDEL, {
+      mode: (RECORD.MODE === 'flow') ? 'flow' : 'placed',
+      x: X,
+      y: Y,
+      width: WIDTH,
+      height: HEIGHT,
+      z: Z
+    });
+  } else {
+    EL.style.position = 'relative';
+    EL.style.marginLeft = '';
+    EL.style.marginRight = '';
+    EL.style.left = '';
+    EL.style.top = '';
+    if (WIDTH !== null) EL.style.width = String(WIDTH) + 'px';
+    if (HEIGHT !== null) EL.style.height = String(HEIGHT) + 'px';
+    EL.style.zIndex = String(Z);
+    var FLOW = (typeof EL.getBoundingClientRect === 'function') ? EL.getBoundingClientRect() : { left: 0, top: 0 };
+    var ANCHOR = (BOARDEL && typeof BOARDEL.getBoundingClientRect === 'function')
+      ? BOARDEL.getBoundingClientRect()
+      : (EL.offsetParent ? EL.offsetParent.getBoundingClientRect() : { left: 0, top: 0 });
+    var OFFX = Math.round(X + DRAWNUMBER(ANCHOR.left, 0) - DRAWNUMBER(FLOW.left, 0));
+    var OFFY = Math.round(Y + DRAWNUMBER(ANCHOR.top, 0) - DRAWNUMBER(FLOW.top, 0));
+    EL.style.left = String(OFFX) + 'px';
+    EL.style.top = String(OFFY) + 'px';
+    if (OFFX !== 0 || OFFY !== 0) WIT.push('offset:' + OFFX + ',' + OFFY);
   }
+
   if (Object.prototype.hasOwnProperty.call(RECORD, 'BACKGROUND')) {
     EL.style.background = (typeof RECORD.BACKGROUND === 'string') ? RECORD.BACKGROUND : '';
   }
@@ -350,19 +377,20 @@ function DRAWWRITE(EL, RECORD) {
   } else if (typeof RECORD.COLOR === 'string' && RECORD.COLOR.length > 0) {
     EL.style.color = RECORD.COLOR;
   }
-  if (RECORD.KIND === 'board') {
+
+  var EXISTINGKIND = (typeof EL.getAttribute === 'function') ? EL.getAttribute('data-kind') : null;
+  if (RECORD.KIND === 'board' && EXISTINGKIND !== 'card') {
     EL.setAttribute('data-kind', 'board');
     if (!RECORD.ROLE && !EL.getAttribute('role')) EL.setAttribute('role', 'group');
     EL.style.boxSizing = 'border-box';
-    if (typeof RECORD.PARENT === 'string' && RECORD.PARENT.length > 0) EL.setAttribute('data-subboard', 'true');
-  } else if (RECORD.KIND === 'card') {
+    if (BOARDID !== null) EL.setAttribute('data-subboard', 'true');
+  } else if (RECORD.KIND === 'card' || EXISTINGKIND === 'card') {
     EL.setAttribute('data-kind', 'card');
   }
   if (typeof RECORD.ROLE === 'string') EL.setAttribute('role', RECORD.ROLE);
   if (Object.prototype.hasOwnProperty.call(RECORD, 'HIDDEN')) {
     EL.style.display = (RECORD.HIDDEN === true) ? 'none' : '';
   }
-
   if (Object.prototype.hasOwnProperty.call(RECORD, 'CONTENT')) {
     EL.innerHTML = (typeof RECORD.CONTENT === 'string') ? RECORD.CONTENT : '';
   }
@@ -393,22 +421,18 @@ function RENDERHANDLER_DRAW(ENV, ARGS) {
   if (!ROOT) return { RESPONSE: { ERROR: 'draw root absent: ' + ROOTID } };
   var OBJECTS = (ARGS.OBJECTS && typeof ARGS.OBJECTS.length === 'number') ? ARGS.OBJECTS : [];
   var DRAWN = DRAWWALK(OBJECTS, 0, ROOT, []);
-
   SENDINSTRUCTION('CARDACTOR', 'CARDBUILD', { DRAWN: DRAWN, OBJECTS: OBJECTS, DECLARED: true }, GENERATETAG(), 'RENDERACTOR');
   return { RESPONSE: { ROOT: ROOTID, DRAWN: DRAWN, COUNT: DRAWN.length } };
 }
-
 
 var RENDERTYPE;
 var CLEARTYPE;
 var HTMLTYPE;
 var REMOVETYPE;
-var SETSTYLESTYPE;
 var SETATTRTYPE;
 var TOGGLECLASSTYPE;
 var SETHTMLTYPE;
 var SETPOSITIONTYPE;
-var SETSTYLETYPE;
 var SETVALUETYPE;
 var SETLAYOUTTYPE;
 var LAYOUTRESIZETYPE;
@@ -426,12 +450,15 @@ function RENDERHANDLER_RENDER(ENV, ARGS) {
 }
 
 function RENDERHANDLER_CLEAR(ENV, ARGS) {
-  WITHELEMENT(ARGS.ID, null, function(EL) { EL.innerHTML = ''; });
+  WITHELEMENT(ARGS.ID, null, function (EL) { EL.innerHTML = ''; });
   return true;
 }
 
 function RENDERHANDLER_REMOVE(ENV, ARGS) {
-  WITHELEMENT(ARGS.ID, null, function(EL) { EL.remove(); });
+  WITHELEMENT(ARGS.ID, null, function (EL) { EL.remove(); });
+  if (typeof ELEMENTSTATE !== 'undefined' && ELEMENTSTATE && typeof ELEMENTSTATE.detach === 'function' && ARGS.ID) {
+    ELEMENTSTATE.detach(String(ARGS.ID));
+  }
   return true;
 }
 
@@ -536,8 +563,8 @@ function WRITERENDERSOURCE(MARKUP, DOMCONTEXT, TRANSFORMERS) {
 
 function RENDERHANDLER_HTML(ENV, ARGS) {
   return WAITFORDOMREADY()
-    .then(function() {
-      return WITHELEMENTRETRY(ARGS.ID, null, function(EL) {
+    .then(function () {
+      return WITHELEMENTRETRY(ARGS.ID, null, function (EL) {
         var DOMCONTEXT = BUILDWRITERDOMCONTEXT(EL, ARGS.APPEND);
         var CLEAN = WRITERENDERSOURCE(ARGS.MARKUP, DOMCONTEXT, ARGS.TRANSFORMERS);
         var PROOF = WRITEPROOF(ARGS.PROOF);
@@ -546,14 +573,14 @@ function RENDERHANDLER_HTML(ENV, ARGS) {
         else EL.innerHTML = FINALMARKUP;
       });
     })
-    .then(function() { return { RESPONSE: true }; })
-    .catch(function(ERR) { return { RESPONSE: { ERROR: ERR.message || String(ERR) } }; });
+    .then(function () { return { RESPONSE: true }; })
+    .catch(function (ERR) { return { RESPONSE: { ERROR: ERR.message || String(ERR) } }; });
 }
 
 var WRITERDETACHTYPE;
 
 function RENDERHANDLER_WRITERDETACH(ENV, ARGS) {
-  return WAITFORDOMREADY().then(function() {
+  return WAITFORDOMREADY().then(function () {
     if (typeof document === 'undefined' || !document.createElement) {
       return { RESPONSE: { ERROR: '[RENDERACTOR] detached writer needs a document' } };
     }
@@ -573,78 +600,97 @@ function RENDERHANDLER_WRITERDETACH(ENV, ARGS) {
     }
     NODE.id = WANTED;
     var REG = ENV.RENDER && ENV.RENDER.ACTORREGISTRY;
-    var REFFN = (typeof createdomref === 'function') ? createdomref : function(E) { return E; };
+    var REFFN = (typeof createdomref === 'function') ? createdomref : function (E) { return E; };
     return { RESPONSE: { ID: WANTED, REF: REFFN(NODE, REG) } };
   })
-  .catch(function(ERR) { return { RESPONSE: { ERROR: ERR.message || String(ERR) } }; });
+  .catch(function (ERR) { return { RESPONSE: { ERROR: ERR.message || String(ERR) } }; });
 }
-
 
 function applystylemap(EL, MAP, TARGET) {
   var bag = TARGET === 'self' ? EL : EL.style;
-  Object.keys(MAP || {}).forEach(function(PROP) { bag[PROP] = MAP[PROP]; });
+  Object.keys(MAP || {}).forEach(function (PROP) { bag[PROP] = MAP[PROP]; });
   if (TARGET !== 'self' && typeof STYLETABLERECORD === 'function') STYLETABLERECORD(EL, MAP || {});
   if (TARGET === 'self' && typeof LAYOUTTABLERECORD === 'function') LAYOUTTABLERECORD(EL, { KIND: 'layout', PROPS: MAP || {} });
 }
 
 function RENDERHANDLER_SETSTYLES(ENV, ARGS) {
-  return WITHELEMENTRETRY(ARGS.ID, null, function(EL) {
+  if (typeof stylercheckstylemap === 'function' && ARGS && ARGS.STYLES && typeof ARGS.STYLES === 'object') {
+    stylercheckstylemap(ARGS.STYLES, 'setstyles.styles', ARGS.ID || 'unknown');
+  }
+  return WITHELEMENTRETRY(ARGS.ID, null, function (EL) {
     applystylemap(EL, ARGS.STYLES, 'style');
-  }).then(function() { return { RESPONSE: true }; })
-    .catch(function(ERR) { return { RESPONSE: { ERROR: ERR.message || String(ERR) } }; });
+  }).then(function () { return { RESPONSE: true }; })
+    .catch(function (ERR) { return { RESPONSE: { ERROR: ERR.message || String(ERR) } }; });
 }
 
 function RENDERHANDLER_SETATTR(ENV, ARGS) {
-  return WITHELEMENTRETRY(ARGS.ID, null, function(EL) { EL.setAttribute(ARGS.NAME, ARGS.VALUE); })
-    .then(function() { return { RESPONSE: true }; })
-    .catch(function(ERR) { return { RESPONSE: { ERROR: ERR.message || String(ERR) } }; });
+  return WITHELEMENTRETRY(ARGS.ID, null, function (EL) { EL.setAttribute(ARGS.NAME, ARGS.VALUE); })
+    .then(function () { return { RESPONSE: true }; })
+    .catch(function (ERR) { return { RESPONSE: { ERROR: ERR.message || String(ERR) } }; });
 }
 
 function RENDERHANDLER_TOGGLECLASS(ENV, ARGS) {
-  return WITHELEMENTRETRY(ARGS.ID, null, function(EL) { EL.classList.toggle(ARGS.CLASSNAME, ARGS.FORCE); })
-    .then(function() { return { RESPONSE: true }; })
-    .catch(function(ERR) { return { RESPONSE: { ERROR: ERR.message || String(ERR) } }; });
+  return WITHELEMENTRETRY(ARGS.ID, null, function (EL) { EL.classList.toggle(ARGS.CLASSNAME, ARGS.FORCE); })
+    .then(function () { return { RESPONSE: true }; })
+    .catch(function (ERR) { return { RESPONSE: { ERROR: ERR.message || String(ERR) } }; });
 }
 
 function RENDERHANDLER_SETHTML(ENV, ARGS) {
   return WAITFORDOMREADY()
-    .then(function() { return WITHELEMENTRETRY(ARGS.ID, null, function(EL) { EL.innerHTML = ARGS.VALUE; }); })
-    .then(function() { return { RESPONSE: true }; })
-    .catch(function(ERR) { return { RESPONSE: { ERROR: ERR.message || String(ERR) } }; });
+    .then(function () { return WITHELEMENTRETRY(ARGS.ID, null, function (EL) { EL.innerHTML = ARGS.VALUE; }); })
+    .then(function () { return { RESPONSE: true }; })
+    .catch(function (ERR) { return { RESPONSE: { ERROR: ERR.message || String(ERR) } }; });
 }
 
 function RENDERHANDLER_SETPOSITION(ENV, ARGS) {
-  return WITHELEMENTRETRY(ARGS.ID, null, function(EL) {
-    applystylemap(EL, ARGS.VALUE, 'style');
-    var V = (ARGS.VALUE && typeof ARGS.VALUE === 'object') ? ARGS.VALUE : {};
+  var V = (ARGS.VALUE && typeof ARGS.VALUE === 'object') ? ARGS.VALUE : {};
+  var OWNER = (typeof ELEMENTOWNERBOARD === 'function' && ARGS.ID) ? ELEMENTOWNERBOARD(String(ARGS.ID)) : null;
+  if (OWNER && typeof ACTORTYPEBOUND === 'function' && ACTORTYPEBOUND('CARDACTOR', 'CARDMOVE') === true
+      && typeof sendandawait === 'function' && (V.left !== undefined || V.top !== undefined || V.x !== undefined || V.y !== undefined)) {
+    return sendandawait('CARDACTOR', 'CARDMOVE', {
+      ID: String(ARGS.ID),
+      BOARDID: OWNER,
+      VALUE: V,
+      OVERLAP: ARGS.OVERLAP
+    }, (typeof mailboxresolve === 'function') ? mailboxresolve('mailboxwaittimeout') : 25000, 'DOMRESULT')
+      .then(function (REPLY) { return { RESPONSE: REPLY }; });
+  }
+  return WITHELEMENTRETRY(ARGS.ID, null, function (EL) {
+    if (V.left !== undefined || V.top !== undefined) {
+      EL.style.marginLeft = '';
+      EL.style.marginRight = '';
+    }
+    applystylemap(EL, V, 'style');
     var ISMOVE = (V.left !== undefined || V.top !== undefined);
     if (ISMOVE && typeof LAYOUTSIGNALPOST === 'function') {
       if (V.left !== undefined && String(V.left).indexOf('%') === -1) LAYOUTSIGNALPOST('move', EL.id, 'left', parseFloat(V.left), 0);
       if (V.top !== undefined && String(V.top).indexOf('%') === -1) LAYOUTSIGNALPOST('move', EL.id, 'top', parseFloat(V.top), 0);
     }
-    if (ISMOVE && !OVERLAPALLOWED(EL, ARGS) && EL.getAttribute && EL.getAttribute('data-kind') === 'card' && typeof RELAYOUTCARDREFLOW === 'function') RELAYOUTCARDREFLOW(EL);
-  }).then(function() { return { RESPONSE: true }; })
-    .catch(function(ERR) { return { RESPONSE: { ERROR: ERR.message || String(ERR) } }; });
+  }).then(function () { return { RESPONSE: true }; })
+    .catch(function (ERR) { return { RESPONSE: { ERROR: ERR.message || String(ERR) } }; });
 }
 
 function RENDERHANDLER_SETSTYLE(ENV, ARGS) {
   if (typeof stylercheckstylemap === 'function' && ARGS && ARGS.VALUE && typeof ARGS.VALUE === 'object') {
     stylercheckstylemap(ARGS.VALUE, 'setstyle.value', ARGS.ID || 'unknown');
   }
-  return RENDERHANDLER_SETPOSITION(ENV, ARGS);
+  return WITHELEMENTRETRY(ARGS.ID, null, function (EL) {
+    applystylemap(EL, ARGS.VALUE, 'style');
+  }).then(function () { return { RESPONSE: true }; })
+    .catch(function (ERR) { return { RESPONSE: { ERROR: ERR.message || String(ERR) } }; });
 }
 
 function RENDERHANDLER_SETVALUE(ENV, ARGS) {
-  return WITHELEMENTRETRY(ARGS.ID, null, function(EL) { EL.value = ARGS.VALUE; })
-    .then(function() { return { RESPONSE: true }; })
-    .catch(function(ERR) { return { RESPONSE: { ERROR: ERR.message || String(ERR) } }; });
+  return WITHELEMENTRETRY(ARGS.ID, null, function (EL) { EL.value = ARGS.VALUE; })
+    .then(function () { return { RESPONSE: true }; })
+    .catch(function (ERR) { return { RESPONSE: { ERROR: ERR.message || String(ERR) } }; });
 }
 
 function RENDERHANDLER_SETLAYOUT(ENV, ARGS) {
-  return WITHELEMENTRETRY(ARGS.ID, null, function(EL) {
+  return WITHELEMENTRETRY(ARGS.ID, null, function (EL) {
     applystylemap(EL, ARGS.VALUE, 'self');
-  }).then(function() { return { RESPONSE: true }; })
-    .catch(function(ERR) { return { RESPONSE: { ERROR: ERR.message || String(ERR) } }; });
+  }).then(function () { return { RESPONSE: true }; })
+    .catch(function (ERR) { return { RESPONSE: { ERROR: ERR.message || String(ERR) } }; });
 }
 
 function layoutdimvalue(V) {
@@ -669,28 +715,43 @@ function LAYOUTHANDLER_RESIZE(ENV, ARGS) {
     ['MINHEIGHT', 'minHeight'],
     ['MAXHEIGHT', 'maxHeight']
   ];
-  MAP.forEach(function(PAIR) {
+  MAP.forEach(function (PAIR) {
     var VAL = layoutdimvalue(ARGS[PAIR[0]]);
     if (VAL !== null) PROPS[PAIR[1]] = VAL;
   });
   if (Object.keys(PROPS).length === 0) {
     return { RESPONSE: { ERROR: '[LAYOUT] RESIZE requires at least one dimension (width, height, minwidth, maxwidth, minheight, maxheight)' } };
   }
-  return WITHELEMENTRETRY(ARGS.ID, null, function(EL) {
-    Object.keys(PROPS).forEach(function(K) { EL.style[K] = PROPS[K]; });
+  var OWNER = (typeof ELEMENTOWNERBOARD === 'function' && ARGS.ID) ? ELEMENTOWNERBOARD(String(ARGS.ID)) : null;
+  if (OWNER && typeof ACTORTYPEBOUND === 'function' && ACTORTYPEBOUND('CARDACTOR', 'CARDRESIZE') === true
+      && typeof sendandawait === 'function' && (ARGS.WIDTH !== undefined || ARGS.HEIGHT !== undefined)) {
+    return sendandawait('CARDACTOR', 'CARDRESIZE', {
+      ID: String(ARGS.ID),
+      BOARDID: OWNER,
+      WIDTH: ARGS.WIDTH,
+      HEIGHT: ARGS.HEIGHT,
+      MINWIDTH: ARGS.MINWIDTH,
+      MAXWIDTH: ARGS.MAXWIDTH,
+      MINHEIGHT: ARGS.MINHEIGHT,
+      MAXHEIGHT: ARGS.MAXHEIGHT,
+      OVERLAP: ARGS.OVERLAP
+    }, (typeof mailboxresolve === 'function') ? mailboxresolve('mailboxwaittimeout') : 25000, 'DOMRESULT')
+      .then(function (REPLY) { return { RESPONSE: REPLY }; });
+  }
+  return WITHELEMENTRETRY(ARGS.ID, null, function (EL) {
+    Object.keys(PROPS).forEach(function (K) { EL.style[K] = PROPS[K]; });
     if (typeof LAYOUTTABLERECORD === 'function') LAYOUTTABLERECORD(EL, { KIND: 'resize', PROPS: PROPS });
     if (typeof LAYOUTSIGNALPOST === 'function') {
       if (PROPS.width !== undefined && String(PROPS.width).indexOf('%') === -1) LAYOUTSIGNALPOST('resize', EL.id, 'width', parseFloat(PROPS.width), 0);
       if (PROPS.height !== undefined && String(PROPS.height).indexOf('%') === -1) LAYOUTSIGNALPOST('resize', EL.id, 'height', parseFloat(PROPS.height), 0);
     }
-    if (!OVERLAPALLOWED(EL, ARGS) && EL.getAttribute && EL.getAttribute('data-kind') === 'card' && typeof RELAYOUTCARDREFLOW === 'function') RELAYOUTCARDREFLOW(EL);
-  }).then(function() { return { RESPONSE: { APPLIED: true, ID: ARGS.ID, PROPS: PROPS } }; })
-    .catch(function(ERR) { return { RESPONSE: { ERROR: ERR.message || String(ERR) } }; });
+  }).then(function () { return { RESPONSE: { APPLIED: true, ID: ARGS.ID, PROPS: PROPS } }; })
+    .catch(function (ERR) { return { RESPONSE: { ERROR: ERR.message || String(ERR) } }; });
 }
 
 function LAYOUTHANDLER_HIDE(ENV, ARGS) {
   var MODE = ARGS.MODE === 'visibility' ? 'visibility' : 'display';
-  return WITHELEMENTRETRY(ARGS.ID, null, function(EL) {
+  return WITHELEMENTRETRY(ARGS.ID, null, function (EL) {
     if (MODE === 'visibility') {
       EL.style.visibility = 'hidden';
       EL.setAttribute('data-hide-mode', 'visibility');
@@ -703,12 +764,12 @@ function LAYOUTHANDLER_HIDE(ENV, ARGS) {
     }
     EL.setAttribute('aria-hidden', 'true');
     if (typeof LAYOUTTABLERECORD === 'function') LAYOUTTABLERECORD(EL, { KIND: 'hide', MODE: MODE });
-  }).then(function() { return { RESPONSE: { APPLIED: true, ID: ARGS.ID, HIDDEN: true, MODE: MODE } }; })
-    .catch(function(ERR) { return { RESPONSE: { ERROR: ERR.message || String(ERR) } }; });
+  }).then(function () { return { RESPONSE: { APPLIED: true, ID: ARGS.ID, HIDDEN: true, MODE: MODE } }; })
+    .catch(function (ERR) { return { RESPONSE: { ERROR: ERR.message || String(ERR) } }; });
 }
 
 function LAYOUTHANDLER_SHOW(ENV, ARGS) {
-  return WITHELEMENTRETRY(ARGS.ID, null, function(EL) {
+  return WITHELEMENTRETRY(ARGS.ID, null, function (EL) {
     var MODE = EL.getAttribute('data-hide-mode');
     if (MODE === 'visibility') {
       EL.style.visibility = '';
@@ -722,33 +783,18 @@ function LAYOUTHANDLER_SHOW(ENV, ARGS) {
     EL.removeAttribute('data-hide-mode');
     EL.setAttribute('aria-hidden', 'false');
     if (typeof LAYOUTTABLERECORD === 'function') LAYOUTTABLERECORD(EL, { KIND: 'show', DISPLAY: EL.style.display || '' });
-  }).then(function() { return { RESPONSE: { APPLIED: true, ID: ARGS.ID, SHOWN: true } }; })
-    .catch(function(ERR) { return { RESPONSE: { ERROR: ERR.message || String(ERR) } }; });
+  }).then(function () { return { RESPONSE: { APPLIED: true, ID: ARGS.ID, SHOWN: true } }; })
+    .catch(function (ERR) { return { RESPONSE: { ERROR: ERR.message || String(ERR) } }; });
 }
 
 function RENDERHANDLER_RESTOREBODYHTML(ENV, ARGS) {
   return WAITFORDOMREADY()
-    .then(function() {
+    .then(function () {
       if (document.body) document.body.innerHTML = ARGS.HTML;
       return { RESPONSE: true };
     })
-    .catch(function(ERR) { return { RESPONSE: { ERROR: ERR.message || String(ERR) } }; });
+    .catch(function (ERR) { return { RESPONSE: { ERROR: ERR.message || String(ERR) } }; });
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 function auditelementrect(EL) {
   if (!EL || typeof EL.getBoundingClientRect !== 'function') return null;
@@ -916,19 +962,6 @@ function RENDERHANDLER_ORGANIZATIONAUDIT(ENV, ARGS) {
   };
 }
 
-
-var PALETTEGENERATETYPE;
-var SETACCENTTYPE;
-var OPTIMIZECONTRASTTYPE;
-var OPTIMIZEHARMONYTYPE;
-var OPTIMIZETEXTVISIBILITYTYPE;
-var OPTIMIZEBUTTONVISIBILITYTYPE;
-var VERIFYCONTRASTTYPE;
-var VERIFYTEXTVISIBILITYTYPE;
-var VERIFYBUTTONVISIBILITYTYPE;
-var VERIFYHARMONYTYPE;
-var CHECKFOCUSVISIBILITYTYPE;
-
 function RENDERHANDLER_PALETTEGENERATE(ENV, ARGS) {
   if (typeof ARGS.RULESET !== 'function') return { RESPONSE: { ERROR: 'PALETTEGENERATE requires RULESET as a function' } };
   return { RESPONSE: { PALETTE: ARGS.RULESET(ARGS.OVERRIDES || {}) } };
@@ -1008,9 +1041,9 @@ function RENDERHANDLER_PERSISTENCE(ENV, ARGS) {
 function RENDERHANDLER_CREATEELEMENT(ENV, ARGS) {
   try {
     var EL = document.createElement(ARGS.TAG);
-    if (ARGS.PROPS) Object.keys(ARGS.PROPS).forEach(function(PROP) { EL[PROP] = ARGS.PROPS[PROP]; });
+    if (ARGS.PROPS) Object.keys(ARGS.PROPS).forEach(function (PROP) { EL[PROP] = ARGS.PROPS[PROP]; });
     var REG = ENV.RENDER && ENV.RENDER.ACTORREGISTRY;
-    var DOMREFFN = (typeof createdomref === 'function') ? createdomref : function(E) { return E; };
+    var DOMREFFN = (typeof createdomref === 'function') ? createdomref : function (E) { return E; };
     return { RESPONSE: DOMREFFN(EL, REG) };
   } catch (ERR) { return { RESPONSE: { ERROR: ERR.message } }; }
 }
@@ -1018,7 +1051,7 @@ function RENDERHANDLER_CREATEELEMENT(ENV, ARGS) {
 function RENDERHANDLER_CREATEDIV(ENV, ARGS) {
   try {
     var REG2 = ENV.RENDER && ENV.RENDER.ACTORREGISTRY;
-    var DOMREFFN2 = (typeof createdomref === 'function') ? createdomref : function(E) { return E; };
+    var DOMREFFN2 = (typeof createdomref === 'function') ? createdomref : function (E) { return E; };
     return { RESPONSE: DOMREFFN2(document.createElement('div'), REG2) };
   } catch (ERR) { return { RESPONSE: { ERROR: ERR.message } }; }
 }
@@ -1029,13 +1062,13 @@ function RENDERHANDLER_CREATEFROMHTML(ENV, ARGS) {
     WRAPPER.innerHTML = ARGS.HTML;
     var CHILD = WRAPPER.firstElementChild || WRAPPER;
     var REG3 = ENV.RENDER && ENV.RENDER.ACTORREGISTRY;
-    var DOMREFFN3 = (typeof createdomref === 'function') ? createdomref : function(E) { return E; };
+    var DOMREFFN3 = (typeof createdomref === 'function') ? createdomref : function (E) { return E; };
     return { RESPONSE: DOMREFFN3(CHILD, REG3) };
   } catch (ERR) { return { RESPONSE: { ERROR: ERR.message } }; }
 }
 
 function RENDERHANDLER_PROPERTY(ENV, ARGS) {
-  var EL = requireelement(ARGS.ID, function() { return null; });
+  var EL = requireelement(ARGS.ID, function () { return null; });
   if (!EL) return FAILEDELEMENT(ARGS.ID);
   var FN = EL[ARGS.NAME];
   if (typeof FN !== 'function') return { RESPONSE: { ERROR: 'property "' + ARGS.NAME + '" is not a function' } };
@@ -1043,20 +1076,20 @@ function RENDERHANDLER_PROPERTY(ENV, ARGS) {
 }
 
 function RENDERHANDLER_GEOLOCATION(ENV, ARGS) {
-  return new Promise(function(RESOLVE) {
+  return new Promise(function (RESOLVE) {
     var WIN = typeof window !== 'undefined' ? window : (typeof self !== 'undefined' ? self : (typeof global !== 'undefined' ? global : null));
     var GEO = WIN.navigator && WIN.navigator.geolocation;
     if (!GEO) { RESOLVE({ RESPONSE: { ERROR: 'geolocation API unavailable' } }); return; }
     GEO.getCurrentPosition(
-      function(POS) { RESOLVE({ RESPONSE: { LATITUDE: POS.coords.latitude, LONGITUDE: POS.coords.longitude, ACCURACY: POS.coords.accuracy } }); },
-      function(ERR) { RESOLVE({ RESPONSE: { ERROR: 'geolocation failed: ' + ERR.message } }); },
+      function (POS) { RESOLVE({ RESPONSE: { LATITUDE: POS.coords.latitude, LONGITUDE: POS.coords.longitude, ACCURACY: POS.coords.accuracy } }); },
+      function (ERR) { RESOLVE({ RESPONSE: { ERROR: 'geolocation failed: ' + ERR.message } }); },
       { enableHighAccuracy: ARGS.ENABLEHIGHACCURACY || false, timeout: ARGS.TIMEOUT || 5000 }
     );
   });
 }
 
 function RENDERHANDLER_LOADSCRIPT(ENV, ARGS) {
-  return new Promise(function(RESOLVE) {
+  return new Promise(function (RESOLVE) {
     if (!ARGS.SRC || typeof ARGS.SRC !== 'string') {
       RESOLVE({ RESPONSE: { LOADED: false, ERROR: 'LOADSCRIPT requires SRC as a non-empty string' } });
       return;
@@ -1075,9 +1108,9 @@ function RENDERHANDLER_LOADSCRIPT(ENV, ARGS) {
     }
     var S = document.createElement('script');
     S.src = ARGS.SRC;
-    S.addEventListener('load', function() { settle({ LOADED: true }); }, { once: true });
-    S.addEventListener('error', function() { settle({ LOADED: false, ERROR: 'failed to load ' + ARGS.SRC }); }, { once: true });
-    TIMER = setTimeout(function() {
+    S.addEventListener('load', function () { settle({ LOADED: true }); }, { once: true });
+    S.addEventListener('error', function () { settle({ LOADED: false, ERROR: 'failed to load ' + ARGS.SRC }); }, { once: true });
+    TIMER = setTimeout(function () {
       settle({ LOADED: false, ERROR: 'load-timeout: ' + ARGS.SRC });
     }, GETSCRIPTLOADTIMEOUT());
     document.head.appendChild(S);
@@ -1085,10 +1118,10 @@ function RENDERHANDLER_LOADSCRIPT(ENV, ARGS) {
 }
 
 function RENDERHANDLER_RECOVER(ENV, ARGS) {
-  return WAITFORDOMREADY().then(function() {
-    return DBRESTORE('actor:state:render').then(function(SAVED) {
+  return WAITFORDOMREADY().then(function () {
+    return DBRESTORE('actor:state:render').then(function (SAVED) {
       var NEXTENV = {};
-      Object.keys(ENV).forEach(function(K) { NEXTENV[K] = ENV[K]; });
+      Object.keys(ENV).forEach(function (K) { NEXTENV[K] = ENV[K]; });
       NEXTENV.RENDER = (SAVED !== null && SAVED !== undefined) ? SAVED : { HTML: '', VIEWPORT: null, ACTORREGISTRY: null, SCRIPTTAGS: [] };
       SCHEDULEGCCYCLE(NEXTENV.RENDER);
       REINJECTSCRIPTTAGS(NEXTENV.RENDER.SCRIPTTAGS || NEXTENV.RENDER.scriptTags || []);
@@ -1096,9 +1129,9 @@ function RENDERHANDLER_RECOVER(ENV, ARGS) {
         UPDATES: [{ PATH: 'RENDER', VALUE: NEXTENV.RENDER }]
       }, GENERATETAG(), 'RENDERACTOR');
       return NEXTENV;
-    }).catch(function(E) {
+    }).catch(function (E) {
       var NEXTENV = {};
-      Object.keys(ENV).forEach(function(K) { NEXTENV[K] = ENV[K]; });
+      Object.keys(ENV).forEach(function (K) { NEXTENV[K] = ENV[K]; });
       NEXTENV.RENDER = { HTML: '', VIEWPORT: null, ACTORREGISTRY: null, SCRIPTTAGS: [] };
       SENDINSTRUCTION('WORLDMAPACTOR', 'UPDATE', {
         UPDATES: [{ PATH: 'RENDER', VALUE: NEXTENV.RENDER }]
@@ -1132,17 +1165,6 @@ function RENDERHANDLER_LOADINGINDICATOR(ENV, ARGS) {
   }
   return { RESPONSE: { ERROR: 'LOADINGINDICATOR requires ACTION SHOW|HIDE' } };
 }
-
-
-
-
-
-
-
-
-
-
-
 
 function FAILEDELEMENT(ID) {
   return { RESPONSE: { ERROR: 'element not found: ' + ID } };
@@ -1527,14 +1549,11 @@ function RENDERHANDLER_GRAPHICANIMATE(ENV, ARGS) {
 }
 
 var GRAPHICDETACHTYPE;
-
 var GRAPHICANIMATETYPE;
-
 
 function RENDERHANDLER_GRAPHICDETACH(ENV, ARGS) {
   return GRAPHICDISPATCH(ENV, { ACTION: 'DETACH', ANIMATIONID: ARGS.ANIMATIONID });
 }
-
 
 function GRAPHICSTART(ANIMATIONID, SPEC) {
   return GRAPHICDISPATCH(null, {
@@ -1554,333 +1573,205 @@ function GRAPHICUPDATE(ANIMATIONID, PATCH) {
 }
 
 function renderactorhandlersregister() {
-GETHTMLTYPE = messagetype('GETHTML', {
-  ID: stringtype()
-});
-GETVALUETYPE = messagetype('GETVALUE', {
-  ID: stringtype()
-});
-GETSTYLETYPE = messagetype('GETSTYLE', {
-  ID: stringtype()
-});
-GETPOSITIONTYPE = messagetype('GETPOSITION', {
-  ID: stringtype()
-});
-GETLAYOUTTYPE = messagetype('GETLAYOUT', {
-  ID: stringtype()
-});
-GETVIEWPORTTYPE = messagetype('GETVIEWPORT', {});
-GETSCREENTYPE = messagetype('GETSCREEN', {});
-MATCHMEDIATYPE = messagetype('MATCHMEDIA', {
-  QUERY: stringtype()
-});
-GETBODYHTMLTYPE = messagetype('GETBODYHTML', {});
-GETELEMENTSTYPE = messagetype('GETELEMENTS', {
-  ID: stringtype(),
-  TAGNAME: optionaltype(stringtype()),
-  LIMIT: optionaltype(numbertype())
-});
-GETELEMENTTYPE = messagetype('GETELEMENT', {
-  ID: stringtype()
-});
-REGISTERACTORMESSAGE('RENDERACTOR', GETHTMLTYPE,
-  RENDERHANDLER_GETHTML);
-REGISTERACTORMESSAGE('RENDERACTOR', GETVALUETYPE,
-  RENDERHANDLER_GETVALUE);
-REGISTERACTORMESSAGE('STYLERACTOR', GETSTYLETYPE,
-  RENDERHANDLER_GETSTYLE);
-REGISTERACTORMESSAGE('LAYOUTACTOR', GETPOSITIONTYPE,
-  RENDERHANDLER_GETPOSITION);
-REGISTERACTORMESSAGE('LAYOUTACTOR', GETLAYOUTTYPE,
-  RENDERHANDLER_GETLAYOUT);
-REGISTERACTORMESSAGE('RENDERACTOR', GETVIEWPORTTYPE,
-  RENDERHANDLER_GETVIEWPORT);
-REGISTERACTORMESSAGE('RENDERACTOR', GETSCREENTYPE,
-  RENDERHANDLER_GETSCREEN);
-REGISTERACTORMESSAGE('RENDERACTOR', MATCHMEDIATYPE,
-  RENDERHANDLER_MATCHMEDIA);
-REGISTERACTORMESSAGE('RENDERACTOR', GETBODYHTMLTYPE,
-  RENDERHANDLER_GETBODYHTML);
-BOARDOFTYPE = messagetype('BOARDOF', {
-  ID: stringtype(),
-  LABEL: optionaltype(stringtype())
-});
-REGISTERACTORMESSAGE('RENDERACTOR', BOARDOFTYPE, RENDERHANDLER_BOARDOF);
-REGISTERACTORMESSAGE('RENDERACTOR', GETELEMENTSTYPE,
-		     RENDERHANDLER_GETELEMENTS);
-REGISTERACTORMESSAGE('RENDERACTOR', GETELEMENTTYPE,
-		     RENDERHANDLER_GETELEMENT);
-ELEMENTCENSUSTYPE = messagetype('ELEMENTCENSUS', {
-  ID: optionaltype(stringtype()),
-  VALUE: optionaltype(objecttype()),
-  IDS: optionaltype(arraytype()),
-  ANCESTORS: optionaltype(numbertype()),
-  SIBLINGS: optionaltype(booleantype()),
-  CHILDREN: optionaltype(booleantype())
-});
-REGISTERACTORMESSAGE('LAYOUTACTOR', ELEMENTCENSUSTYPE, RENDERHANDLER_ELEMENTCENSUS);
-DRAWTYPE = messagetype('DRAW', {
-  OBJECTS: arraytype(),
-  ROOT: optionaltype(stringtype())
-});
-REGISTERACTORMESSAGE('RENDERACTOR', DRAWTYPE, RENDERHANDLER_DRAW);
-RENDERTYPE = messagetype('RENDER', {
-  ID: stringtype(),
-  RENDERER: functiontype(),
-  DATA: anytype(),
-  ENV: objecttype()
-});
-CLEARTYPE = messagetype('CLEAR', {
-  ID: stringtype()
-});
-HTMLTYPE = messagetype('HTML', {
-  ID: stringtype(),
-  MARKUP: stringtype(),
-  APPEND: booleantype(),
-  TRANSFORMERS: optionaltype(objecttype()),
-  PROOF: optionaltype(stringtype())
-});
-REMOVETYPE = messagetype('REMOVE', {
-  ID: stringtype()
-});
-SETSTYLESTYPE = messagetype('SETSTYLES', {
-  ID: stringtype(),
-  STYLES: objecttype()
-});
-SETATTRTYPE = messagetype('SETATTR', {
-  ID: stringtype(),
-  NAME: stringtype(),
-  VALUE: stringtype()
-});
-TOGGLECLASSTYPE = messagetype('TOGGLECLASS', {
-  ID: stringtype(),
-  CLASSNAME: stringtype(),
-  FORCE: optionaltype(booleantype())
-});
-SETHTMLTYPE = messagetype('SETHTML', {
-  ID: stringtype(),
-  VALUE: stringtype()
-});
-SETPOSITIONTYPE = messagetype('SETPOSITION', {
-  ID: stringtype(),
-  VALUE: objecttype(),
-  OVERLAP: optionaltype(anytype())
-});
-SETSTYLETYPE = messagetype('SETSTYLE', {
-  ID: stringtype(),
-  VALUE: objecttype()
-});
-SETVALUETYPE = messagetype('SETVALUE', {
-  ID: stringtype(),
-  VALUE: anytype()
-});
-SETLAYOUTTYPE = messagetype('SETLAYOUT', {
-  ID: stringtype(),
-  VALUE: objecttype()
-});
-LAYOUTRESIZETYPE = messagetype('LAYOUTRESIZE', {
-  ID: stringtype(),
-  WIDTH: optionaltype(anytype()),
-  HEIGHT: optionaltype(anytype()),
-  MINWIDTH: optionaltype(anytype()),
-  MAXWIDTH: optionaltype(anytype()),
-  MINHEIGHT: optionaltype(anytype()),
-  MAXHEIGHT: optionaltype(anytype()),
-  OVERLAP: optionaltype(anytype())
-});
-LAYOUTHIDETYPE = messagetype('LAYOUTHIDE', {
-  ID: stringtype(),
-  MODE: optionaltype(stringtype())
-});
-LAYOUTSHOWTYPE = messagetype('LAYOUTSHOW', {
-  ID: stringtype(),
-  DISPLAY: optionaltype(stringtype())
-});
-ORGANIZATIONAUDITTYPE = messagetype('ORGANIZATIONAUDIT', {
-  ID: optionaltype(stringtype()),
-  CELLS: optionaltype(arraytype()),
-  RELATIONS: optionaltype(objecttype()),
-  OPTIONS: optionaltype(objecttype())
-});
-RESTOREBODYHTMLTYPE = messagetype('RESTOREBODYHTML', {
-  HTML: stringtype()
-});
-WRITERDETACHTYPE = messagetype('WRITERDETACH', {
-  ID: stringtype(),
-  MARKUP: stringtype(),
-  TRANSFORMERS: optionaltype(objecttype()),
-  PROOF: optionaltype(stringtype())
-});
-REGISTERACTORMESSAGE('RENDERACTOR', WRITERDETACHTYPE, RENDERHANDLER_WRITERDETACH);
-REGISTERACTORMESSAGE('RENDERACTOR', RENDERTYPE,
-  RENDERHANDLER_RENDER);
-REGISTERACTORMESSAGE('RENDERACTOR', CLEARTYPE,
-  RENDERHANDLER_CLEAR);
-REGISTERACTORMESSAGE('RENDERACTOR', REMOVETYPE,
-  RENDERHANDLER_REMOVE);
-REGISTERACTORMESSAGE('RENDERACTOR', HTMLTYPE,
-  RENDERHANDLER_HTML);
-REGISTERACTORMESSAGE('STYLERACTOR', SETSTYLESTYPE,
-  RENDERHANDLER_SETSTYLES);
-REGISTERACTORMESSAGE('RENDERACTOR', SETATTRTYPE,
-  RENDERHANDLER_SETATTR);
-REGISTERACTORMESSAGE('RENDERACTOR', TOGGLECLASSTYPE,
-  RENDERHANDLER_TOGGLECLASS);
-REGISTERACTORMESSAGE('RENDERACTOR', SETHTMLTYPE,
-  RENDERHANDLER_SETHTML);
-REGISTERACTORMESSAGE('LAYOUTACTOR', SETPOSITIONTYPE,
-  RENDERHANDLER_SETPOSITION);
-REGISTERACTORMESSAGE('STYLERACTOR', SETSTYLETYPE,
-  RENDERHANDLER_SETSTYLE);
-REGISTERACTORMESSAGE('RENDERACTOR', SETVALUETYPE,
-  RENDERHANDLER_SETVALUE);
-REGISTERACTORMESSAGE('LAYOUTACTOR', SETLAYOUTTYPE,
-  RENDERHANDLER_SETLAYOUT);
-REGISTERACTORMESSAGE('LAYOUTACTOR', LAYOUTRESIZETYPE,
-  LAYOUTHANDLER_RESIZE);
-REGISTERACTORMESSAGE('LAYOUTACTOR', LAYOUTHIDETYPE,
-  LAYOUTHANDLER_HIDE);
-REGISTERACTORMESSAGE('LAYOUTACTOR', LAYOUTSHOWTYPE,
-  LAYOUTHANDLER_SHOW);
-REGISTERACTORMESSAGE('RENDERACTOR', ORGANIZATIONAUDITTYPE,
-  RENDERHANDLER_ORGANIZATIONAUDIT);
-REGISTERACTORMESSAGE('RENDERACTOR', RESTOREBODYHTMLTYPE,
-		     RENDERHANDLER_RESTOREBODYHTML);
-PALETTEGENERATETYPE = messagetype('PALETTEGENERATE', {
-  ID: optionaltype(stringtype()),
-  RULESET: functiontype(),
-  OVERRIDES: optionaltype(objecttype())
-});
-SETACCENTTYPE = messagetype('SETACCENT', {
-  SELECTOR: objecttype(),
-  PROP: stringtype(),
-  HEX: stringtype(),
-  REF: optionaltype(anytype())
-});
-OPTIMIZECONTRASTTYPE = messagetype('OPTIMIZECONTRAST', {
-  ID: stringtype(),
-  THEMESTYLES: optionaltype(objecttype()),
-  OPTIONS: optionaltype(objecttype())
-});
-OPTIMIZEHARMONYTYPE = messagetype('OPTIMIZEHARMONY', {
-  ID: stringtype(),
-  THEMESTYLES: optionaltype(objecttype()),
-  OPTIONS: optionaltype(objecttype())
-});
-OPTIMIZETEXTVISIBILITYTYPE = messagetype('OPTIMIZETEXTVISIBILITY', {
-  ID: stringtype(),
-  THEMESTYLES: optionaltype(objecttype()),
-  OPTIONS: optionaltype(objecttype())
-});
-OPTIMIZEBUTTONVISIBILITYTYPE = messagetype('OPTIMIZEBUTTONVISIBILITY', {
-  ID: stringtype(),
-  THEMESTYLES: optionaltype(objecttype()),
-  OPTIONS: optionaltype(objecttype())
-});
-VERIFYCONTRASTTYPE = messagetype('VERIFYCONTRAST', {
-  ID: stringtype(),
-  MINRATIO: optionaltype(numbertype())
-});
-VERIFYTEXTVISIBILITYTYPE = messagetype('VERIFYTEXTVISIBILITY', {
-  ID: stringtype()
-});
-VERIFYBUTTONVISIBILITYTYPE = messagetype('VERIFYBUTTONVISIBILITY', {
-  ID: stringtype()
-});
-VERIFYHARMONYTYPE = messagetype('VERIFYHARMONY', {
-  ID: stringtype(),
-  OPTIONS: optionaltype(objecttype())
-});
-CHECKFOCUSVISIBILITYTYPE = messagetype('CHECKFOCUSVISIBILITY', {
-  ID: stringtype()
-});
-RENDERHANDLER_OPTIMIZECONTRAST = OPTIMIZERHANDLERFOR('optimizecontrast');
-RENDERHANDLER_OPTIMIZEHARMONY = OPTIMIZERHANDLERFOR('optimizeharmony');
-RENDERHANDLER_OPTIMIZETEXTVISIBILITY = OPTIMIZERHANDLERFOR('optimizetextvisibility');
-RENDERHANDLER_OPTIMIZEBUTTONVISIBILITY = OPTIMIZERHANDLERFOR('optimizebuttonvisibility');
-RENDERHANDLER_VERIFYCONTRAST = OPTIMIZERHANDLERFOR('verifycontrast');
-RENDERHANDLER_VERIFYTEXTVISIBILITY = OPTIMIZERHANDLERFOR('verifytextvisibility');
-RENDERHANDLER_VERIFYBUTTONVISIBILITY = OPTIMIZERHANDLERFOR('verifybuttonvisibility');
-RENDERHANDLER_VERIFYHARMONY = OPTIMIZERHANDLERFOR('verifyharmony');
-RENDERHANDLER_CHECKFOCUSVISIBILITY = OPTIMIZERHANDLERFOR('checkfocusvisibility');
-REGISTERACTORMESSAGE('STYLERACTOR', PALETTEGENERATETYPE, RENDERHANDLER_PALETTEGENERATE);
-REGISTERACTORMESSAGE('STYLERACTOR', SETACCENTTYPE, RENDERHANDLER_SETACCENT);
-REGISTERACTORMESSAGE('STYLERACTOR', OPTIMIZECONTRASTTYPE, RENDERHANDLER_OPTIMIZECONTRAST);
-REGISTERACTORMESSAGE('STYLERACTOR', OPTIMIZEHARMONYTYPE, RENDERHANDLER_OPTIMIZEHARMONY);
-REGISTERACTORMESSAGE('STYLERACTOR', OPTIMIZETEXTVISIBILITYTYPE, RENDERHANDLER_OPTIMIZETEXTVISIBILITY);
-REGISTERACTORMESSAGE('STYLERACTOR', OPTIMIZEBUTTONVISIBILITYTYPE, RENDERHANDLER_OPTIMIZEBUTTONVISIBILITY);
-REGISTERACTORMESSAGE('STYLERACTOR', VERIFYCONTRASTTYPE, RENDERHANDLER_VERIFYCONTRAST);
-REGISTERACTORMESSAGE('STYLERACTOR', VERIFYTEXTVISIBILITYTYPE, RENDERHANDLER_VERIFYTEXTVISIBILITY);
-REGISTERACTORMESSAGE('STYLERACTOR', VERIFYBUTTONVISIBILITYTYPE, RENDERHANDLER_VERIFYBUTTONVISIBILITY);
-REGISTERACTORMESSAGE('STYLERACTOR', VERIFYHARMONYTYPE, RENDERHANDLER_VERIFYHARMONY);
-REGISTERACTORMESSAGE('STYLERACTOR', CHECKFOCUSVISIBILITYTYPE, RENDERHANDLER_CHECKFOCUSVISIBILITY);
-CRYPTOTYPE = messagetype('CRYPTO', {
-  BYTES: numbertype()
-});
-PERSISTENCETYPE = messagetype('PERSISTENCE', {
-  ACTION: stringtype(),
-  KEY: optionaltype(stringtype()),
-  VALUE: optionaltype(stringtype())
-});
-CREATEELEMENTTYPE = messagetype('CREATEELEMENT', {
-  TAG: stringtype(),
-  PROPS: optionaltype(objecttype())
-});
-CREATEDIVTYPE = messagetype('CREATEDIV', {});
-CREATEFROMHTMLTYPE = messagetype('CREATEFROMHTML', {
-  HTML: stringtype()
-});
-PROPERTYTYPE = messagetype('PROPERTY', {
-  ID: stringtype(),
-  NAME: stringtype(),
-  ARGUMENTS: optionaltype(arraytype())
-});
-GEOLOCATIONTYPE = messagetype('GEOLOCATION', {
-  ENABLEHIGHACCURACY: booleantype(),
-  TIMEOUT: numbertype()
-});
-LOADSCRIPTTYPE = messagetype('LOADSCRIPT', {
-  SRC: stringtype()
-});
-LOADINGINDICATORTYPE = messagetype('LOADINGINDICATOR', {
-  ACTION: stringtype(),
-  MARKUP: optionaltype(stringtype()),
-  ID: optionaltype(stringtype())
-});
-REGISTERACTORMESSAGE('RENDERACTOR', PINGTYPE,
-  RENDERHANDLER_PING);
-REGISTERACTORMESSAGE('RENDERACTOR', CRYPTOTYPE,
-  RENDERHANDLER_CRYPTO);
-REGISTERACTORMESSAGE('RENDERACTOR', PERSISTENCETYPE,
-  RENDERHANDLER_PERSISTENCE);
-REGISTERACTORMESSAGE('RENDERACTOR', CREATEELEMENTTYPE,
-  RENDERHANDLER_CREATEELEMENT);
-REGISTERACTORMESSAGE('RENDERACTOR', CREATEDIVTYPE,
-  RENDERHANDLER_CREATEDIV);
-REGISTERACTORMESSAGE('RENDERACTOR', CREATEFROMHTMLTYPE,
-  RENDERHANDLER_CREATEFROMHTML);
-REGISTERACTORMESSAGE('RENDERACTOR', PROPERTYTYPE,
-  RENDERHANDLER_PROPERTY);
-REGISTERACTORMESSAGE('RENDERACTOR', GEOLOCATIONTYPE,
-  RENDERHANDLER_GEOLOCATION);
-REGISTERACTORMESSAGE('RENDERACTOR', LOADSCRIPTTYPE,
-  RENDERHANDLER_LOADSCRIPT);
-REGISTERACTORMESSAGE('RENDERACTOR', RECOVERTYPE,
-  RENDERHANDLER_RECOVER);
-REGISTERACTORMESSAGE('RENDERACTOR', LOADINGINDICATORTYPE,
-  RENDERHANDLER_LOADINGINDICATOR);
-GRAPHICDETACHTYPE = messagetype('GRAPHICDETACH', {
-  ANIMATIONID: stringtype()
-});
-GRAPHICANIMATETYPE = messagetype('GRAPHICANIMATE', {
-  ACTION: stringtype(),
-  ANIMATIONID: stringtype(),
-  MOTION: optionaltype(objecttype()),
-  INTERVAL: optionaltype(numbertype()),
-  TIMEOUT: optionaltype(numbertype()),
-  DWELL: optionaltype(numbertype()),
-  RESTART: optionaltype(anytype())
-});
-REGISTERACTORMESSAGE('RENDERACTOR', GRAPHICANIMATETYPE, RENDERHANDLER_GRAPHICANIMATE);
-REGISTERACTORMESSAGE('RENDERACTOR', GRAPHICDETACHTYPE, RENDERHANDLER_GRAPHICDETACH);
+  GETHTMLTYPE = messagetype('GETHTML', { ID: stringtype() });
+  GETVALUETYPE = messagetype('GETVALUE', { ID: stringtype() });
+  GETPOSITIONTYPE = messagetype('GETPOSITION', { ID: stringtype() });
+  GETLAYOUTTYPE = messagetype('GETLAYOUT', { ID: stringtype() });
+  GETVIEWPORTTYPE = messagetype('GETVIEWPORT', {});
+  GETSCREENTYPE = messagetype('GETSCREEN', {});
+  MATCHMEDIATYPE = messagetype('MATCHMEDIA', { QUERY: stringtype() });
+  GETBODYHTMLTYPE = messagetype('GETBODYHTML', {});
+  GETELEMENTSTYPE = messagetype('GETELEMENTS', {
+    ID: stringtype(),
+    TAGNAME: optionaltype(stringtype()),
+    LIMIT: optionaltype(numbertype())
+  });
+  GETELEMENTTYPE = messagetype('GETELEMENT', { ID: stringtype() });
+
+  REGISTERACTORMESSAGE('RENDERACTOR', GETHTMLTYPE, RENDERHANDLER_GETHTML);
+  REGISTERACTORMESSAGE('RENDERACTOR', GETVALUETYPE, RENDERHANDLER_GETVALUE);
+  REGISTERACTORMESSAGE('LAYOUTACTOR', GETPOSITIONTYPE, RENDERHANDLER_GETPOSITION);
+  REGISTERACTORMESSAGE('LAYOUTACTOR', GETLAYOUTTYPE, RENDERHANDLER_GETLAYOUT);
+  REGISTERACTORMESSAGE('RENDERACTOR', GETVIEWPORTTYPE, RENDERHANDLER_GETVIEWPORT);
+  REGISTERACTORMESSAGE('RENDERACTOR', GETSCREENTYPE, RENDERHANDLER_GETSCREEN);
+  REGISTERACTORMESSAGE('RENDERACTOR', MATCHMEDIATYPE, RENDERHANDLER_MATCHMEDIA);
+  REGISTERACTORMESSAGE('RENDERACTOR', GETBODYHTMLTYPE, RENDERHANDLER_GETBODYHTML);
+
+  BOARDOFTYPE = messagetype('BOARDOF', {
+    ID: stringtype(),
+    LABEL: optionaltype(stringtype())
+  });
+  REGISTERACTORMESSAGE('RENDERACTOR', BOARDOFTYPE, RENDERHANDLER_BOARDOF);
+  REGISTERACTORMESSAGE('RENDERACTOR', GETELEMENTSTYPE, RENDERHANDLER_GETELEMENTS);
+  REGISTERACTORMESSAGE('RENDERACTOR', GETELEMENTTYPE, RENDERHANDLER_GETELEMENT);
+
+  ELEMENTCENSUSTYPE = messagetype('ELEMENTCENSUS', {
+    ID: optionaltype(stringtype()),
+    VALUE: optionaltype(objecttype()),
+    IDS: optionaltype(arraytype()),
+    ANCESTORS: optionaltype(numbertype()),
+    SIBLINGS: optionaltype(booleantype()),
+    CHILDREN: optionaltype(booleantype())
+  });
+  REGISTERACTORMESSAGE('LAYOUTACTOR', ELEMENTCENSUSTYPE, RENDERHANDLER_ELEMENTCENSUS);
+
+  DRAWTYPE = messagetype('DRAW', {
+    OBJECTS: arraytype(),
+    ROOT: optionaltype(stringtype())
+  });
+  REGISTERACTORMESSAGE('RENDERACTOR', DRAWTYPE, RENDERHANDLER_DRAW);
+
+  RENDERTYPE = messagetype('RENDER', {
+    ID: stringtype(),
+    RENDERER: functiontype(),
+    DATA: anytype(),
+    ENV: objecttype()
+  });
+  CLEARTYPE = messagetype('CLEAR', { ID: stringtype() });
+  HTMLTYPE = messagetype('HTML', {
+    ID: stringtype(),
+    MARKUP: stringtype(),
+    APPEND: booleantype(),
+    TRANSFORMERS: optionaltype(objecttype()),
+    PROOF: optionaltype(stringtype())
+  });
+  REMOVETYPE = messagetype('REMOVE', { ID: stringtype() });
+  SETATTRTYPE = messagetype('SETATTR', {
+    ID: stringtype(),
+    NAME: stringtype(),
+    VALUE: stringtype()
+  });
+  TOGGLECLASSTYPE = messagetype('TOGGLECLASS', {
+    ID: stringtype(),
+    CLASSNAME: stringtype(),
+    FORCE: optionaltype(booleantype())
+  });
+  SETHTMLTYPE = messagetype('SETHTML', {
+    ID: stringtype(),
+    VALUE: stringtype()
+  });
+  SETPOSITIONTYPE = messagetype('SETPOSITION', {
+    ID: stringtype(),
+    VALUE: objecttype(),
+    OVERLAP: optionaltype(anytype())
+  });
+  SETVALUETYPE = messagetype('SETVALUE', {
+    ID: stringtype(),
+    VALUE: anytype()
+  });
+  SETLAYOUTTYPE = messagetype('SETLAYOUT', {
+    ID: stringtype(),
+    VALUE: objecttype()
+  });
+  LAYOUTRESIZETYPE = messagetype('LAYOUTRESIZE', {
+    ID: stringtype(),
+    WIDTH: optionaltype(anytype()),
+    HEIGHT: optionaltype(anytype()),
+    MINWIDTH: optionaltype(anytype()),
+    MAXWIDTH: optionaltype(anytype()),
+    MINHEIGHT: optionaltype(anytype()),
+    MAXHEIGHT: optionaltype(anytype()),
+    OVERLAP: optionaltype(anytype())
+  });
+  LAYOUTHIDETYPE = messagetype('LAYOUTHIDE', {
+    ID: stringtype(),
+    MODE: optionaltype(stringtype())
+  });
+  LAYOUTSHOWTYPE = messagetype('LAYOUTSHOW', {
+    ID: stringtype(),
+    DISPLAY: optionaltype(stringtype())
+  });
+  ORGANIZATIONAUDITTYPE = messagetype('ORGANIZATIONAUDIT', {
+    ID: optionaltype(stringtype()),
+    CELLS: optionaltype(arraytype()),
+    RELATIONS: optionaltype(objecttype()),
+    OPTIONS: optionaltype(objecttype())
+  });
+  RESTOREBODYHTMLTYPE = messagetype('RESTOREBODYHTML', { HTML: stringtype() });
+  WRITERDETACHTYPE = messagetype('WRITERDETACH', {
+    ID: stringtype(),
+    MARKUP: stringtype(),
+    TRANSFORMERS: optionaltype(objecttype()),
+    PROOF: optionaltype(stringtype())
+  });
+
+  REGISTERACTORMESSAGE('RENDERACTOR', WRITERDETACHTYPE, RENDERHANDLER_WRITERDETACH);
+  REGISTERACTORMESSAGE('RENDERACTOR', RENDERTYPE, RENDERHANDLER_RENDER);
+  REGISTERACTORMESSAGE('RENDERACTOR', CLEARTYPE, RENDERHANDLER_CLEAR);
+  REGISTERACTORMESSAGE('RENDERACTOR', REMOVETYPE, RENDERHANDLER_REMOVE);
+  REGISTERACTORMESSAGE('RENDERACTOR', HTMLTYPE, RENDERHANDLER_HTML);
+  REGISTERACTORMESSAGE('RENDERACTOR', SETATTRTYPE, RENDERHANDLER_SETATTR);
+  REGISTERACTORMESSAGE('RENDERACTOR', TOGGLECLASSTYPE, RENDERHANDLER_TOGGLECLASS);
+  REGISTERACTORMESSAGE('RENDERACTOR', SETHTMLTYPE, RENDERHANDLER_SETHTML);
+  REGISTERACTORMESSAGE('LAYOUTACTOR', SETPOSITIONTYPE, RENDERHANDLER_SETPOSITION);
+  REGISTERACTORMESSAGE('RENDERACTOR', SETVALUETYPE, RENDERHANDLER_SETVALUE);
+  REGISTERACTORMESSAGE('LAYOUTACTOR', SETLAYOUTTYPE, RENDERHANDLER_SETLAYOUT);
+  REGISTERACTORMESSAGE('LAYOUTACTOR', LAYOUTRESIZETYPE, LAYOUTHANDLER_RESIZE);
+  REGISTERACTORMESSAGE('LAYOUTACTOR', LAYOUTHIDETYPE, LAYOUTHANDLER_HIDE);
+  REGISTERACTORMESSAGE('LAYOUTACTOR', LAYOUTSHOWTYPE, LAYOUTHANDLER_SHOW);
+  REGISTERACTORMESSAGE('RENDERACTOR', ORGANIZATIONAUDITTYPE, RENDERHANDLER_ORGANIZATIONAUDIT);
+  REGISTERACTORMESSAGE('RENDERACTOR', RESTOREBODYHTMLTYPE, RENDERHANDLER_RESTOREBODYHTML);
+
+  RENDERHANDLER_OPTIMIZECONTRAST = OPTIMIZERHANDLERFOR('optimizecontrast');
+  RENDERHANDLER_OPTIMIZEHARMONY = OPTIMIZERHANDLERFOR('optimizeharmony');
+  RENDERHANDLER_OPTIMIZETEXTVISIBILITY = OPTIMIZERHANDLERFOR('optimizetextvisibility');
+  RENDERHANDLER_OPTIMIZEBUTTONVISIBILITY = OPTIMIZERHANDLERFOR('optimizebuttonvisibility');
+  RENDERHANDLER_VERIFYCONTRAST = OPTIMIZERHANDLERFOR('verifycontrast');
+  RENDERHANDLER_VERIFYTEXTVISIBILITY = OPTIMIZERHANDLERFOR('verifytextvisibility');
+  RENDERHANDLER_VERIFYBUTTONVISIBILITY = OPTIMIZERHANDLERFOR('verifybuttonvisibility');
+  RENDERHANDLER_VERIFYHARMONY = OPTIMIZERHANDLERFOR('verifyharmony');
+  RENDERHANDLER_CHECKFOCUSVISIBILITY = OPTIMIZERHANDLERFOR('checkfocusvisibility');
+
+  CRYPTOTYPE = messagetype('CRYPTO', { BYTES: numbertype() });
+  PERSISTENCETYPE = messagetype('PERSISTENCE', {
+    ACTION: stringtype(),
+    KEY: optionaltype(stringtype()),
+    VALUE: optionaltype(stringtype())
+  });
+  CREATEELEMENTTYPE = messagetype('CREATEELEMENT', {
+    TAG: stringtype(),
+    PROPS: optionaltype(objecttype())
+  });
+  CREATEDIVTYPE = messagetype('CREATEDIV', {});
+  CREATEFROMHTMLTYPE = messagetype('CREATEFROMHTML', { HTML: stringtype() });
+  PROPERTYTYPE = messagetype('PROPERTY', {
+    ID: stringtype(),
+    NAME: stringtype(),
+    ARGUMENTS: optionaltype(arraytype())
+  });
+  GEOLOCATIONTYPE = messagetype('GEOLOCATION', {
+    ENABLEHIGHACCURACY: booleantype(),
+    TIMEOUT: numbertype()
+  });
+  LOADSCRIPTTYPE = messagetype('LOADSCRIPT', { SRC: stringtype() });
+  LOADINGINDICATORTYPE = messagetype('LOADINGINDICATOR', {
+    ACTION: stringtype(),
+    MARKUP: optionaltype(stringtype()),
+    ID: optionaltype(stringtype())
+  });
+
+  REGISTERACTORMESSAGE('RENDERACTOR', PINGTYPE, RENDERHANDLER_PING);
+  REGISTERACTORMESSAGE('RENDERACTOR', CRYPTOTYPE, RENDERHANDLER_CRYPTO);
+  REGISTERACTORMESSAGE('RENDERACTOR', PERSISTENCETYPE, RENDERHANDLER_PERSISTENCE);
+  REGISTERACTORMESSAGE('RENDERACTOR', CREATEELEMENTTYPE, RENDERHANDLER_CREATEELEMENT);
+  REGISTERACTORMESSAGE('RENDERACTOR', CREATEDIVTYPE, RENDERHANDLER_CREATEDIV);
+  REGISTERACTORMESSAGE('RENDERACTOR', CREATEFROMHTMLTYPE, RENDERHANDLER_CREATEFROMHTML);
+  REGISTERACTORMESSAGE('RENDERACTOR', PROPERTYTYPE, RENDERHANDLER_PROPERTY);
+  REGISTERACTORMESSAGE('RENDERACTOR', GEOLOCATIONTYPE, RENDERHANDLER_GEOLOCATION);
+  REGISTERACTORMESSAGE('RENDERACTOR', LOADSCRIPTTYPE, RENDERHANDLER_LOADSCRIPT);
+  REGISTERACTORMESSAGE('RENDERACTOR', RECOVERTYPE, RENDERHANDLER_RECOVER);
+  REGISTERACTORMESSAGE('RENDERACTOR', LOADINGINDICATORTYPE, RENDERHANDLER_LOADINGINDICATOR);
+
+  GRAPHICDETACHTYPE = messagetype('GRAPHICDETACH', { ANIMATIONID: stringtype() });
+  GRAPHICANIMATETYPE = messagetype('GRAPHICANIMATE', {
+    ACTION: stringtype(),
+    ANIMATIONID: stringtype(),
+    MOTION: optionaltype(objecttype()),
+    INTERVAL: optionaltype(numbertype()),
+    TIMEOUT: optionaltype(numbertype()),
+    DWELL: optionaltype(numbertype()),
+    RESTART: optionaltype(anytype())
+  });
+  REGISTERACTORMESSAGE('RENDERACTOR', GRAPHICANIMATETYPE, RENDERHANDLER_GRAPHICANIMATE);
+  REGISTERACTORMESSAGE('RENDERACTOR', GRAPHICDETACHTYPE, RENDERHANDLER_GRAPHICDETACH);
 }

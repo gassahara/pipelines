@@ -1,5 +1,3 @@
-
-
 var ASCIIWALLFAMILIES = Object.freeze({
   horizontal: Object.freeze(['-', '=', '_', '~', '\u2500', '\u2501', '\u2504', '\u2505', '\u2508', '\u254c', '\u2550']),
   vertical: Object.freeze(['|', '!', ':', '\u2502', '\u2503', '\u2506', '\u2507', '\u250a', '\u254e', '\u2551']),
@@ -143,7 +141,6 @@ function asciitokens(GRID) {
 function asciikindsof(GRID, TOKENS) {
   var KIND = {};
   TOKENS.forEach(function (TOKEN) {
-
     if (TOKEN.BRACKETED !== true) {
       var LINE = GRID.ROWS[TOKEN.ROW] || '';
       var BEFORE = TOKEN.COL > 0 ? LINE.charAt(TOKEN.COL - 1) : '';
@@ -310,6 +307,10 @@ function asciichainof(GRID, KINDS, STARTROW, STARTCOL, RULES, LIMIT) {
   return CHAIN;
 }
 
+function asciikeyofbox(BOX) {
+  return BOX.TOP + ':' + BOX.LEFT + ':' + BOX.BOTTOM + ':' + BOX.RIGHT;
+}
+
 function asciirectof(CELL, FRAME, BOUNDS, RULES) {
   var SPANW = FRAME.RIGHT - FRAME.LEFT;
   var SPANH = FRAME.BOTTOM - FRAME.TOP;
@@ -327,6 +328,45 @@ function asciirectof(CELL, FRAME, BOUNDS, RULES) {
   if (LEFTPX < BOUNDS.LEFT) LEFTPX = BOUNDS.LEFT;
   if (TOPPX < BOUNDS.TOP) TOPPX = BOUNDS.TOP;
   return { LEFT: LEFTPX, TOP: TOPPX, WIDTH: WIDTH, HEIGHT: HEIGHT };
+}
+
+function asciisolvechain(CHAIN, OWNED, FRAME, BOUNDS, RULES, CACHE) {
+  var RESOLVED = { ABSENT: true };
+  var IDX = CHAIN.length - 1;
+  while (IDX >= 0) {
+    var BOX = CHAIN[IDX];
+    var BKEY = asciikeyofbox(BOX);
+    if (CACHE[BKEY] !== undefined) {
+      RESOLVED = CACHE[BKEY];
+      IDX = IDX - 1;
+      continue;
+    }
+    var RAW = asciirectof(BOX, FRAME, BOUNDS, RULES);
+    var BASEW = (RESOLVED.ABSENT !== true) ? RESOLVED.WIDTH : (BOUNDS.RIGHT - BOUNDS.LEFT);
+    var BASEH = (RESOLVED.ABSENT !== true) ? RESOLVED.HEIGHT : (BOUNDS.BOTTOM - BOUNDS.TOP);
+    var STATED = asciimeasuresfor(OWNED, BOX);
+    var RECT = asciiapplymeasure(RAW, STATED.WIDTH, BASEW, BASEH);
+    RECT = asciiapplymeasure(RECT, STATED.HEIGHT, BASEW, BASEH);
+    CACHE[BKEY] = RECT;
+    RESOLVED = RECT;
+    IDX = IDX - 1;
+  }
+  return RESOLVED;
+}
+
+function asciilocalrect(BOX, PARENTBOX, RESOLVED, PARENTRESOLVED) {
+  if (!PARENTBOX || !PARENTRESOLVED || PARENTRESOLVED.ABSENT === true) {
+    return { LEFT: RESOLVED.LEFT, TOP: RESOLVED.TOP, WIDTH: RESOLVED.WIDTH, HEIGHT: RESOLVED.HEIGHT };
+  }
+  var PSPANW = PARENTBOX.RIGHT - PARENTBOX.LEFT + 1;
+  var PSPANH = PARENTBOX.BOTTOM - PARENTBOX.TOP + 1;
+  var LX = (PSPANW > 0) ? Math.round((BOX.LEFT - PARENTBOX.LEFT) * PARENTRESOLVED.WIDTH / PSPANW) : 0;
+  var LY = (PSPANH > 0) ? Math.round((BOX.TOP - PARENTBOX.TOP) * PARENTRESOLVED.HEIGHT / PSPANH) : 0;
+  if (LX < 0) LX = 0;
+  if (LY < 0) LY = 0;
+  if (LX + RESOLVED.WIDTH > PARENTRESOLVED.WIDTH) LX = Math.max(0, PARENTRESOLVED.WIDTH - RESOLVED.WIDTH);
+  if (LY + RESOLVED.HEIGHT > PARENTRESOLVED.HEIGHT) LY = Math.max(0, PARENTRESOLVED.HEIGHT - RESOLVED.HEIGHT);
+  return { LEFT: LX, TOP: LY, WIDTH: RESOLVED.WIDTH, HEIGHT: RESOLVED.HEIGHT };
 }
 
 function asciidiags() {
@@ -711,6 +751,7 @@ function asciiplan(TEXT, IDS, GIVENBOUNDS, GIVENRULES, VIEWPORT) {
       : (FRAMESTATED.HEIGHT[0].UNIT === 'px' ? FRAMESTATED.HEIGHT[0].VALUE : FRAMESTATED.HEIGHT[0].VALUE * VPH / 100);
     BOUNDS = { LEFT: BOUNDS.LEFT, TOP: BOUNDS.TOP, RIGHT: BOUNDS.LEFT + Math.round(FW), BOTTOM: BOUNDS.TOP + Math.round(FH) };
   }
+  var BOXRECTCACHE = {};
   var TOKENS = [];
   var MISSING = [];
   var DUPLICATES = [];
@@ -738,20 +779,24 @@ function asciiplan(TEXT, IDS, GIVENBOUNDS, GIVENRULES, VIEWPORT) {
       REGION.EMPTY = false;
     }
     var CHAIN = asciichainof(GRID, KINDS, TOKEN.ROW, TOKEN.COL, RULES, RULES.chainlimit);
-
     var OBJECTBOX = (CHAIN.length > 0) ? CHAIN[0]
       : ((REGION !== null && REGION.CLOSED === true)
         ? { TOP: REGION.TOP, BOTTOM: REGION.BOTTOM, LEFT: REGION.LEFT, RIGHT: REGION.RIGHT }
         : { TOP: CELL.TOP, BOTTOM: CELL.BOTTOM, LEFT: CELL.LEFT, RIGHT: CELL.RIGHT });
 
     var STATED = (CHAIN.length === 0) ? { WIDTH: [], HEIGHT: [] } : asciimeasuresfor(OWNED, OBJECTBOX);
-    var PARENTBOXES = (CHAIN.length > 1) ? [CHAIN[1]] : [];
-    var PARENTRECT = (PARENTBOXES.length > 0) ? asciirectof(PARENTBOXES[0], FRAME, BOUNDS, RULES) : { ABSENT: true };
+    var PARENTBOX = (CHAIN.length > 1) ? CHAIN[1] : null;
+    var PARENTRECT = (PARENTBOX !== null)
+      ? asciisolvechain(CHAIN.slice(1), OWNED, FRAME, BOUNDS, RULES, BOXRECTCACHE)
+      : { ABSENT: true };
     var BASEW = (PARENTRECT.ABSENT !== true) ? PARENTRECT.WIDTH : (BOUNDS.RIGHT - BOUNDS.LEFT);
     var BASEH = (PARENTRECT.ABSENT !== true) ? PARENTRECT.HEIGHT : (BOUNDS.BOTTOM - BOUNDS.TOP);
     var CHOSEN = (RULES.rectify === 'container' && CONTAINED) ? CONTAINERRECT : LABELRECT;
     CHOSEN = asciiapplymeasure(CHOSEN, STATED.WIDTH, BASEW, BASEH);
     CHOSEN = asciiapplymeasure(CHOSEN, STATED.HEIGHT, BASEW, BASEH);
+    if (CHAIN.length > 0) BOXRECTCACHE[asciikeyofbox(CHAIN[0])] = CHOSEN;
+    var LOCALRECT = asciilocalrect(OBJECTBOX, PARENTBOX, CHOSEN, PARENTRECT);
+
     TOKENS.push({
       ID: String(ID),
       TEXT: TOKEN.TEXT,
@@ -763,6 +808,8 @@ function asciiplan(TEXT, IDS, GIVENBOUNDS, GIVENRULES, VIEWPORT) {
       CHAIN: CHAIN,
       STATED: STATED,
       RECT: CHOSEN,
+      GLOBALRECT: CHOSEN,
+      LOCALRECT: LOCALRECT,
       LABELRECT: LABELRECT,
       CONTAINERRECT: CONTAINERRECT,
       CELLS: (REGION === null) ? 1 : REGION.CELLS
@@ -800,7 +847,7 @@ function asciiplan(TEXT, IDS, GIVENBOUNDS, GIVENRULES, VIEWPORT) {
           DEPTH: TOKEN.CHAIN.length - 1 - LEVEL,
           CELLS: BOX.CELLS,
           CELL: { TOP: BOX.TOP, BOTTOM: BOX.BOTTOM, LEFT: BOX.LEFT, RIGHT: BOX.RIGHT },
-          RECT: asciirectof(BOX, FRAME, BOUNDS, RULES),
+          RECT: BOXRECTCACHE[BOXKEY] || asciirectof(BOX, FRAME, BOUNDS, RULES),
           LABELS: []
         };
         BOXORDER.push(BOXKEY);
@@ -891,14 +938,17 @@ function asciiplace(OBJECTS, PLAN) {
       OUT.PLACED = false;
       return OUT;
     }
-    OUT.X = ITEM.RECT.LEFT;
-    OUT.Y = ITEM.RECT.TOP;
-    OUT.LEFT = ITEM.RECT.LEFT;
-    OUT.TOP = ITEM.RECT.TOP;
-    OUT.WIDTH = ITEM.RECT.WIDTH;
-    OUT.HEIGHT = ITEM.RECT.HEIGHT;
-    OUT.RIGHT = ITEM.RECT.LEFT + ITEM.RECT.WIDTH;
-    OUT.BOTTOM = ITEM.RECT.TOP + ITEM.RECT.HEIGHT;
+    var R = (ITEM.LOCALRECT && ITEM.CHAIN && ITEM.CHAIN.length > 1) ? ITEM.LOCALRECT : ITEM.RECT;
+    OUT.X = R.LEFT;
+    OUT.Y = R.TOP;
+    OUT.LEFT = R.LEFT;
+    OUT.TOP = R.TOP;
+    OUT.WIDTH = R.WIDTH;
+    OUT.HEIGHT = R.HEIGHT;
+    OUT.RIGHT = R.LEFT + R.WIDTH;
+    OUT.BOTTOM = R.TOP + R.HEIGHT;
+    OUT.GLOBALX = ITEM.RECT.LEFT;
+    OUT.GLOBALY = ITEM.RECT.TOP;
     OUT.PLACED = true;
     OUT.CONTAINED = ITEM.CONTAINED;
     return OUT;
@@ -927,6 +977,7 @@ function asciiorders(PLACED, PLAN, ROOTID, VIEWPORT) {
     var ORDER = {
       ID: String(ID),
       KIND: (PARENT === null || HASCHILDREN || ISBOARDWALL) ? 'board' : 'card',
+      MODE: 'placed',
       X: OBJECT.X, Y: OBJECT.Y,
       WIDTH: OBJECT.WIDTH, HEIGHT: OBJECT.HEIGHT,
       Z: Z
@@ -938,10 +989,9 @@ function asciiorders(PLACED, PLAN, ROOTID, VIEWPORT) {
   var STATED = (PLAN && PLAN.FRAMEMEASURE) ? PLAN.FRAMEMEASURE : { WIDTH: [], HEIGHT: [] };
   if (ROOTID !== null && ROOTID !== undefined &&
       (STATED.WIDTH.length > 0 || STATED.HEIGHT.length > 0)) {
-
     var B = PLAN.BOUNDS;
     ORDERS.unshift({
-      ID: String(ROOTID), KIND: 'board', X: B.LEFT, Y: B.TOP,
+      ID: String(ROOTID), KIND: 'board', MODE: 'flow', X: B.LEFT, Y: B.TOP,
       WIDTH: B.RIGHT - B.LEFT, HEIGHT: B.BOTTOM - B.TOP,
       Z: 0, PARENT: null
     });
@@ -1052,7 +1102,7 @@ function asciiapplymeasure(RECT, READINGS, BASEW, BASEH) {
   if (!(PX > 0)) return RECT;
   var OUT = { LEFT: RECT.LEFT, TOP: RECT.TOP, WIDTH: RECT.WIDTH, HEIGHT: RECT.HEIGHT };
   if (MEASURE.AXIS === 'width') OUT.WIDTH = Math.min(PX, BASEW);
-  else OUT.HEIGHT = Math.min(PX, BASEH);
+  else OUT.HEIGHT = (MEASURE.UNIT === 'px') ? PX : Math.min(PX, BASEH);
   return OUT;
 }
 
@@ -1165,10 +1215,8 @@ function relisframebox(BOX, FRAME) {
 }
 
 function relnode(TOKEN, PLAN) {
-
   var CHAIN = Array.isArray(TOKEN.CHAIN) ? TOKEN.CHAIN : [];
   var FRAME = (PLAN && PLAN.FRAME) ? PLAN.FRAME : null;
-
   var OWNED = CHAIN.length > 0 && !relisframebox(CHAIN[0], FRAME);
   var EXTENT = OWNED ? CHAIN[0] : TOKEN.CELL;
   return {
@@ -1178,7 +1226,6 @@ function relnode(TOKEN, PLAN) {
     WIDTH: EXTENT.RIGHT - EXTENT.LEFT + 1,
     LABELROW: TOKEN.CELL.TOP,
     CONTAINER: TOKEN.CONTAINER,
-
     PARENTBOX: relparentbox(CHAIN, PLAN),
     DEPTH: TOKEN.DEPTH,
     CHAIN: TOKEN.CHAIN
@@ -1253,7 +1300,6 @@ function relfraction(NODE, CONTAINER) {
   var W = CONTAINER.CELL.RIGHT - CONTAINER.CELL.LEFT + 1;
   var H = CONTAINER.CELL.BOTTOM - CONTAINER.CELL.TOP + 1;
   if (W <= 0 || H <= 0) return null;
-
   return {
     x: Math.round((NODE.COL - CONTAINER.CELL.LEFT) * 1000 / W) / 1000,
     y: Math.round((NODE.ROW - CONTAINER.CELL.TOP) * 1000 / H) / 1000,
@@ -2671,7 +2717,6 @@ function compileasciigatherblock(MERGED, ID, SIG) {
   };
 }
 
-
 function compilewireblock(MERGED, ID, SIG) {
   var DIAGRAM = MERGED.diagram;
   if (typeof DIAGRAM !== 'string' || DIAGRAM.length === 0) {
@@ -2706,8 +2751,8 @@ function compilewireblock(MERGED, ID, SIG) {
 }
 
 function asciiregister() {
-objectblock('asciigather', ['items', 'objectname'], { items: 'array', objectname: 'string' },
-  compileasciigatherblock);
-objectblock('wire', ['diagram', 'spec', 'objectname'],
-  { diagram: 'string', spec: 'string', objectname: 'string' }, compilewireblock);
+  objectblock('asciigather', ['items', 'objectname'], { items: 'array', objectname: 'string' },
+    compileasciigatherblock);
+  objectblock('wire', ['diagram', 'spec', 'objectname'],
+    { diagram: 'string', spec: 'string', objectname: 'string' }, compilewireblock);
 }
