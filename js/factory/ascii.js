@@ -25,7 +25,7 @@ var ASCIIDEFAULTS = Object.freeze({
   mincellheight: 8,
   maxcells: 262144,
   chainlimit: 8,
-  rectify: 'label',
+  rectify: 'container',
   requireclosed: false,
   prefer: Object.freeze(['subject', 'own', 'side', 'frame', 'over'])
 });
