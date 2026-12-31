@@ -761,7 +761,15 @@ var LAYOUTFITTYPE;
 
 function RENDERHANDLER_LAYOUTFIT(ENV, ARGS) {
   var R = FITREGISTER(ARGS.ID, ARGS.MODE, ARGS.AXIS);
-  return { RESPONSE: R };
+  var EL = (typeof document !== 'undefined' && document.getElementById) ? document.getElementById(ARGS.ID) : null;
+  if (!EL) return { RESPONSE: R };
+  var BOARD = EL;
+  while (BOARD && BOARD.parentElement && !(BOARD.getAttribute && BOARD.getAttribute('data-kind') === 'board')) BOARD = BOARD.parentElement;
+  var ROOTARG = (BOARD && BOARD.getAttribute && BOARD.getAttribute('data-kind') === 'board') ? BOARD : (EL.parentElement || ARGS.ID);
+  return RELAYOUTRUN(ROOTARG, { trigger: 'fitbutton' }, null, null, RELAYOUTNOW()).then(function (REPORT) {
+    R.REPORT = REPORT;
+    return { RESPONSE: R };
+  });
 }
 
 var FITLISTTYPE;
