@@ -33,8 +33,8 @@ var ELEMENTCOMMANDRULES = Object.freeze({
   setposition: Object.freeze({ types: Object.freeze(['CARD', 'ELEMENT', 'BOARD']), allowRoot: false, actor: 'CARDACTOR', msgtype: 'CARDMOVE', fallbackActor: 'LAYOUTACTOR', fallbackMsg: 'SETPOSITION' }),
   move: Object.freeze({ types: Object.freeze(['CARD', 'ELEMENT', 'BOARD']), allowRoot: false, actor: 'CARDACTOR', msgtype: 'CARDMOVE', fallbackActor: 'LAYOUTACTOR', fallbackMsg: 'SETPOSITION' }),
   resize: Object.freeze({ types: Object.freeze(['CARD', 'ELEMENT', 'BOARD']), allowRoot: false, actor: 'CARDACTOR', msgtype: 'CARDRESIZE', fallbackActor: 'LAYOUTACTOR', fallbackMsg: 'LAYOUTRESIZE' }),
-  fit: Object.freeze({ types: Object.freeze(['CARD']), allowRoot: false, actor: 'CARDACTOR', msgtype: 'CARDFIT', fallbackActor: 'LAYOUTACTOR', fallbackMsg: 'LAYOUTFIT' }),
-  fitmonitor: Object.freeze({ types: Object.freeze(['CARD']), allowRoot: false, actor: 'CARDACTOR', msgtype: 'CARDFIT', fallbackActor: 'LAYOUTACTOR', fallbackMsg: 'FITMONITOR' }),
+  fit: Object.freeze({ types: Object.freeze(['CARD', 'BOARD']), allowRoot: true, actor: 'CARDACTOR', msgtype: 'CARDFIT', fallbackActor: 'LAYOUTACTOR', fallbackMsg: 'LAYOUTFIT' }),
+  fitmonitor: Object.freeze({ types: Object.freeze(['CARD', 'BOARD']), allowRoot: true, actor: 'CARDACTOR', msgtype: 'CARDFIT', fallbackActor: 'LAYOUTACTOR', fallbackMsg: 'FITMONITOR' }),
 
   hide: Object.freeze({ types: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), allowRoot: false, actor: 'LAYOUTACTOR', msgtype: 'LAYOUTHIDE' }),
   show: Object.freeze({ types: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), allowRoot: false, actor: 'LAYOUTACTOR', msgtype: 'LAYOUTSHOW' }),

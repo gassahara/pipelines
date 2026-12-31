@@ -190,9 +190,14 @@ function CARDACTORFIT(ENV, ARGS) {
     DECLARED: PRIOR.DECLARED
   });
   if (typeof FITREGISTER === 'function') FITREGISTER(ID, FIT, AXIS);
-  var PAYLOAD = { ID: ID, INTENT: 'fit', FIT: FIT };
+  var OWNER = (typeof ARGS.BOARDID === 'string' && ARGS.BOARDID.length > 0)
+    ? ARGS.BOARDID
+    : ((typeof ELEMENTOWNERBOARD === 'function') ? ELEMENTOWNERBOARD(ID) : null);
+  if (!OWNER) {
+    return { RESPONSE: { APPLIED: true, ID: ID, FIT: FIT, AXIS: AXIS, ROOT: true } };
+  }
+  var PAYLOAD = { ID: ID, BOARDID: OWNER, INTENT: 'fit', FIT: FIT };
   if (AXIS.length > 0) PAYLOAD.AXIS = AXIS;
-  if (typeof ARGS.BOARDID === 'string' && ARGS.BOARDID.length > 0) PAYLOAD.BOARDID = ARGS.BOARDID;
   return CARDFORWARDTOLAYOUT(PAYLOAD);
 }
 
