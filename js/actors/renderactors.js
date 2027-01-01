@@ -1640,8 +1640,10 @@ function convergeloop(ROOT, CHECK, KEYFN, FIXFN, LIMIT) {
 
 function LCISCHROMECONTROL(EL) {
   if (!EL || typeof EL.getAttribute !== 'function') return false;
-  if (EL.getAttribute('data-fitbtn') === 'true') return true;
-  if (EL.tagName && EL.tagName.toLowerCase() === 'button' && EL.getAttribute('aria-label') === 'Close') return true;
+  if (EL.tagName && EL.tagName.toLowerCase() === 'button') {
+    var LABEL = String(EL.getAttribute('aria-label') || '');
+    if (LABEL === 'Close' || LABEL.indexOf('Change fit') === 0) return true;
+  }
   return false;
 }
 

@@ -97,10 +97,17 @@ function RENDERHANDLER_GETELEMENTS(ENV, ARGS) {
   return { RESPONSE: { DESCRIPTORS: DESCRIPTORS } };
 }
 
+function renderIsFitBtn(EL) {
+  if (!EL || EL.nodeType !== 1 || !EL.tagName || EL.tagName.toLowerCase() !== 'button') return false;
+  if (typeof EL.getAttribute !== 'function') return false;
+  var LABEL = String(EL.getAttribute('aria-label') || '');
+  return LABEL.indexOf('Change fit') === 0;
+}
+
 function renderIsIgnoredChrome(EL) {
   if (!EL || EL.nodeType !== 1) return true;
+  if (renderIsFitBtn(EL)) return true;
   if (typeof EL.getAttribute === 'function') {
-    if (EL.getAttribute('data-fitbtn') === 'true') return true;
     if (EL.tagName && EL.tagName.toLowerCase() === 'button' && EL.getAttribute('aria-label') === 'Close') return true;
     if (EL.getAttribute('aria-hidden') === 'true' && EL.style && EL.style.display === 'none') return true;
   }
@@ -227,12 +234,7 @@ function RENDERHANDLER_MEASURECONTENT(ENV, ARGS) {
   // Ensure chrome fit button height is never clipped inside a card
   var hasFitBtn = false;
   var directKids = Array.prototype.slice.call(EL.children || []);
-  for (var FK = 0; FK < directKids.length; FK += 1) {
-    if (directKids[FK].getAttribute && directKids[FK].getAttribute('data-fitbtn') === 'true') {
-      hasFitBtn = true;
-      break;
-    }
-  }
+  hasFitBtn = directKids.some(renderIsFitBtn);
   if (hasFitBtn) {
     if (fitH < 48 + M.bt + M.bb) fitH = Math.ceil(48 + M.bt + M.bb);
     if (fitW < 48 + M.bl + M.br) fitW = Math.ceil(48 + M.bl + M.br);
@@ -296,7 +298,7 @@ function RENDERHANDLER_CHECKCOLLISION(ENV, ARGS) {
     var OVERLAPY = Math.min(CY + CH + GAP, SY + SH) - Math.max(CY - GAP, SY);
     if (OVERLAPX > 0 && OVERLAPY > 0) {
       var SREC = (typeof ELEMENTSTATE !== 'undefined' && ELEMENTSTATE) ? ELEMENTSTATE.get(String(K.id)) : null;
-      var MOVABLE = (typeof K.__movable === 'boolean') ? K.__movable : (SREC ? SREC.movable : true);
+      var MOVABLE = SREC ? (SREC.MOVABLE === true) : true;
       COLLISIONS.push({
         id: String(K.id),
         x: SX,
@@ -651,14 +653,10 @@ function DRAWWRITE(EL, RECORD) {
     EL.style.color = RECORD.COLOR;
   }
 
-  var EXISTINGKIND = (typeof EL.getAttribute === 'function') ? EL.getAttribute('data-kind') : null;
-  if (RECORD.KIND === 'board' && EXISTINGKIND !== 'card') {
-    EL.setAttribute('data-kind', 'board');
+  var EXISTINGTYPE = (EL.id && typeof ELEMENTTYPEOF === 'function') ? ELEMENTTYPEOF(String(EL.id)) : null;
+  if (RECORD.KIND === 'board' && EXISTINGTYPE !== 'CARD') {
     if (!RECORD.ROLE && !EL.getAttribute('role')) EL.setAttribute('role', 'group');
     EL.style.boxSizing = 'border-box';
-    if (BOARDID !== null) EL.setAttribute('data-subboard', 'true');
-  } else if (RECORD.KIND === 'card' || EXISTINGKIND === 'card') {
-    EL.setAttribute('data-kind', 'card');
   }
   if (typeof RECORD.ROLE === 'string') EL.setAttribute('role', RECORD.ROLE);
   if (Object.prototype.hasOwnProperty.call(RECORD, 'HIDDEN')) {
@@ -967,8 +965,11 @@ function layoutdimvalue(V) {
 
 function OVERLAPALLOWED(EL, ARGS) {
   if (ARGS && ARGS.OVERLAP !== undefined && ARGS.OVERLAP !== null) return Number(ARGS.OVERLAP) === 1;
-  var CARD = (EL && EL.getAttribute) ? EL.getAttribute('data-overlap') : null;
-  return CARD !== null && Number(CARD) === 1;
+  if (EL && EL.id && typeof ELEMENTSTATE !== 'undefined' && ELEMENTSTATE) {
+    var REC = ELEMENTSTATE.get(String(EL.id));
+    if (REC && REC.POLICY && REC.POLICY.bounds && REC.POLICY.bounds.overlap === 'allow') return true;
+  }
+  return false;
 }
 
 function LAYOUTHANDLER_RESIZE(ENV, ARGS) {
@@ -1013,61 +1014,62 @@ function LAYOUTHANDLER_RESIZE(ENV, ARGS) {
     .catch(function (ERR) { return { RESPONSE: { ERROR: ERR.message || String(ERR) } }; });
 }
 
+var RENDERHIDDENSTATE = {};
+
 function LAYOUTHANDLER_HIDE(ENV, ARGS) {
   var MODE = ARGS.MODE === 'visibility' ? 'visibility' : 'display';
-  return WITHELEMENTRETRY(ARGS.ID, null, function (EL) {
+  var ID = String(ARGS.ID);
+  return WITHELEMENTRETRY(ID, null, function (EL) {
     if (MODE === 'visibility') {
       EL.style.visibility = 'hidden';
-      EL.setAttribute('data-hide-mode', 'visibility');
+      RENDERHIDDENSTATE[ID] = Object.freeze({ MODE: 'visibility', PREV: '' });
     } else {
-      if (EL.style.display && EL.style.display !== 'none') {
-        EL.setAttribute('data-prev-display', EL.style.display);
-      }
+      var PREV = (EL.style.display && EL.style.display !== 'none') ? EL.style.display : '';
       EL.style.display = 'none';
-      EL.setAttribute('data-hide-mode', 'display');
+      RENDERHIDDENSTATE[ID] = Object.freeze({ MODE: 'display', PREV: PREV });
     }
     EL.setAttribute('aria-hidden', 'true');
     if (typeof LAYOUTTABLERECORD === 'function') LAYOUTTABLERECORD(EL, { KIND: 'hide', MODE: MODE });
-  }).then(function () { return { RESPONSE: { APPLIED: true, ID: ARGS.ID, HIDDEN: true, MODE: MODE } }; })
+  }).then(function () { return { RESPONSE: { APPLIED: true, ID: ID, HIDDEN: true, MODE: MODE } }; })
     .catch(function (ERR) { return { RESPONSE: { ERROR: ERR.message || String(ERR) } }; });
 }
 
 function LAYOUTHANDLER_SHOW(ENV, ARGS) {
-  return WITHELEMENTRETRY(ARGS.ID, null, function (EL) {
-    var MODE = EL.getAttribute('data-hide-mode');
-    if (MODE === 'visibility') {
+  var ID = String(ARGS.ID);
+  return WITHELEMENTRETRY(ID, null, function (EL) {
+    var MEM = Object.prototype.hasOwnProperty.call(RENDERHIDDENSTATE, ID) ? RENDERHIDDENSTATE[ID] : null;
+    if (MEM && MEM.MODE === 'visibility') {
       EL.style.visibility = '';
     } else {
-      var PREV = EL.getAttribute('data-prev-display');
+      var PREV = MEM ? MEM.PREV : '';
       if (typeof ARGS.DISPLAY === 'string' && ARGS.DISPLAY.length > 0) EL.style.display = ARGS.DISPLAY;
       else if (PREV && PREV.length > 0) EL.style.display = PREV;
       else if (EL.style.display === 'none') EL.style.display = '';
-      EL.removeAttribute('data-prev-display');
     }
-    EL.removeAttribute('data-hide-mode');
+    delete RENDERHIDDENSTATE[ID];
     EL.setAttribute('aria-hidden', 'false');
     if (typeof LAYOUTTABLERECORD === 'function') LAYOUTTABLERECORD(EL, { KIND: 'show', DISPLAY: EL.style.display || '' });
     return EL;
-  }).then(function (EL) {
-    // Re-fit hidden cards/boards as soon as they become visible (fixes 51x72 collapsed hidden cards)
-    var FITMODE = (EL && (EL.__fit || (EL.getAttribute && EL.getAttribute('data-fit')))) || '';
-    if (ARGS.ID && FITMODE && FITMODE !== 'fixed'
-        && typeof ACTORTYPEBOUND === 'function' && ACTORTYPEBOUND('CARDACTOR', 'CARDFIT') === true
+  }).then(function () {
+    var REC = (typeof ELEMENTSTATE !== 'undefined' && ELEMENTSTATE) ? ELEMENTSTATE.get(ID) : null;
+    var FITMODE = REC ? REC.FIT : '';
+    var FITAXIS = REC ? REC.FITAXIS : 'both';
+    if (FITMODE && FITMODE !== 'fixed'
+        && typeof ACTORTYPEBOUND === 'function' && ACTORTYPEBOUND('ELEMENTACTOR', 'ELEMENTDISPATCH') === true
         && typeof sendandawait === 'function') {
-      var AXIS = (EL && (EL.__fitaxis || (EL.getAttribute && EL.getAttribute('data-fit-axis')))) || 'both';
-      return sendandawait('CARDACTOR', 'CARDFIT', {
-        ID: String(ARGS.ID),
-        MODE: FITMODE,
-        AXIS: AXIS
+      return sendandawait('ELEMENTACTOR', 'ELEMENTDISPATCH', {
+        ID: ID,
+        COMMAND: 'fit',
+        PAYLOAD: { ID: ID, MODE: FITMODE, AXIS: FITAXIS, RENEGOTIATE: true }
       }, (typeof mailboxresolve === 'function') ? mailboxresolve('mailboxwaittimeout') : 25000, 'DOMRESULT')
         .then(function (FITREPLY) {
-          return { RESPONSE: { APPLIED: true, ID: ARGS.ID, SHOWN: true, FIT: FITREPLY } };
+          return { RESPONSE: { APPLIED: true, ID: ID, SHOWN: true, FIT: FITREPLY } };
         })
         .catch(function () {
-          return { RESPONSE: { APPLIED: true, ID: ARGS.ID, SHOWN: true } };
+          return { RESPONSE: { APPLIED: true, ID: ID, SHOWN: true } };
         });
     }
-    return { RESPONSE: { APPLIED: true, ID: ARGS.ID, SHOWN: true } };
+    return { RESPONSE: { APPLIED: true, ID: ID, SHOWN: true } };
   }).catch(function (ERR) { return { RESPONSE: { ERROR: ERR.message || String(ERR) } }; });
 }
 

@@ -337,18 +337,18 @@ function SOLVECASCADE(ARGS) {
   var DEPTH = BOARDLAYOUTNUM(ARGS.DEPTH, 0);
   var SEEN = Array.isArray(ARGS.SEEN) ? ARGS.SEEN.slice() : [];
   if (SEEN.indexOf(ID) !== -1) {
-    return Promise.resolve({ APPLIED: false, REFUSED: true, CODE: 'COLLISION_CYCLE', ID: ID, ROUTE: ROUTE });
+    return Promise.resolve({ APPLIED: false, REFUSED: true, CODE: 'COLLISIONCYCLE', ID: ID, ROUTE: ROUTE });
   }
   if (DEPTH > BOARDLAYOUTMAXCASCADE) {
-    return Promise.resolve({ APPLIED: false, REFUSED: true, CODE: 'CASCADE_DEPTH_LIMIT', ID: ID, ROUTE: ROUTE });
+    return Promise.resolve({ APPLIED: false, REFUSED: true, CODE: 'CASCADEDEPTHLIMIT', ID: ID, ROUTE: ROUTE });
   }
 
   var REC = (typeof ELEMENTSTATE !== 'undefined' && ELEMENTSTATE) ? ELEMENTSTATE.get(ID) : null;
-  if (DEPTH > 0 && REC && REC.movable === false) {
-    return Promise.resolve({ APPLIED: false, REFUSED: true, CODE: 'ELEMENT_NOT_MOVABLE', ID: ID, ROUTE: ROUTE });
+  if (DEPTH > 0 && REC && REC.MOVABLE === false) {
+    return Promise.resolve({ APPLIED: false, REFUSED: true, CODE: 'ELEMENTNOTMOVABLE', ID: ID, ROUTE: ROUTE });
   }
-  if (ARGS.INTENT === 'move' && REC && REC.movable === false) {
-    return Promise.resolve({ APPLIED: false, REFUSED: true, CODE: 'ELEMENT_NOT_MOVABLE', ID: ID, ROUTE: ROUTE });
+  if (ARGS.INTENT === 'move' && REC && REC.MOVABLE === false) {
+    return Promise.resolve({ APPLIED: false, REFUSED: true, CODE: 'ELEMENTNOTMOVABLE', ID: ID, ROUTE: ROUTE });
   }
 
   var POLINFO = (typeof EXTRACTPOLICIES === 'function')
@@ -356,7 +356,7 @@ function SOLVECASCADE(ARGS) {
     : { EFFECTIVE: ARGS.POLICIES || LAYOUTRULESmerge(ROUTE[1] || ID), OVERWRITES: [], CONTRADICTIONS: [] };
   if (POLINFO.CONTRADICTIONS && POLINFO.CONTRADICTIONS.length > 0) {
     return Promise.resolve({
-      APPLIED: false, REFUSED: true, CODE: 'POLICY_CONTRADICTION',
+      APPLIED: false, REFUSED: true, CODE: 'POLICYCONTRADICTION',
       ID: ID, ROUTE: ROUTE, CONTRADICTIONS: POLINFO.CONTRADICTIONS
     });
   }
@@ -411,10 +411,10 @@ function SOLVECASCADE(ARGS) {
 
     var DISPLACEMENTS = COLLISIONS.map(function (SIB) {
       if (NEXTSEEN.indexOf(SIB.id) !== -1) {
-        return Promise.resolve({ APPLIED: false, REFUSED: true, CODE: 'COLLISION_CYCLE', ID: SIB.id });
+        return Promise.resolve({ APPLIED: false, REFUSED: true, CODE: 'COLLISIONCYCLE', ID: SIB.id });
       }
       if (SIB.movable === false) {
-        return Promise.resolve({ APPLIED: false, REFUSED: true, CODE: 'COLLISION_BLOCKED_BY_FIXED', ID: SIB.id });
+        return Promise.resolve({ APPLIED: false, REFUSED: true, CODE: 'COLLISIONBLOCKEDBYFIXED', ID: SIB.id });
       }
       var SIBROUTE = (typeof BUILDROUTE === 'function') ? BUILDROUTE(SIB.id) : [SIB.id, BOARDID];
       var BESIDE = (POLICY && POLICY.fit && POLICY.fit.beside) ? POLICY.fit.beside : 'adaptive';
@@ -441,7 +441,7 @@ function SOLVECASCADE(ARGS) {
         return {
           APPLIED: false,
           REFUSED: true,
-          CODE: 'COLLISION_REFUSED',
+          CODE: 'COLLISIONREFUSED',
           ID: ID,
           ROUTE: ROUTE,
           BLOCKERS: REFUSED
@@ -503,7 +503,7 @@ function BOARDSOLVEFIT(ARGS) {
     : (ROUTE.length > 1 ? ROUTE[1] : null);
 
   if (typeof ELEMENTSTATE !== 'undefined' && ELEMENTSTATE && typeof ELEMENTSTATE.setProps === 'function') {
-    ELEMENTSTATE.setProps(ID, { fit: FIT, fitaxis: AXIS });
+    ELEMENTSTATE.setProps(ID, { FIT: FIT, FITAXIS: AXIS });
   }
   if (BOARDID) {
     BOARDLAYOUTSTATE.childMode(BOARDID, ID, { fitMode: FIT, axis: AXIS });
@@ -513,16 +513,29 @@ function BOARDSOLVEFIT(ARGS) {
     return Promise.resolve({ APPLIED: true, MONITORED: true, ID: ID, BOARDID: BOARDID, FIT: FIT, AXIS: AXIS, ROUTE: ROUTE });
   }
 
+  var WANTNEGOTIATE = ARGS.RENEGOTIATE === true;
+
+  function maybeRenegotiate(BASE) {
+    if (!WANTNEGOTIATE) return Promise.resolve(BASE);
+    var TARGETBOARD = BOARDID || ID;
+    return RENEGOTIATEBOARD(TARGETBOARD, [ID], 0).then(function (REN) {
+      var OUT = {};
+      Object.keys(BASE).forEach(function (K) { OUT[K] = BASE[K]; });
+      OUT.RENEGOTIATED = REN;
+      return OUT;
+    });
+  }
+
   if (FIT === 'fixed') {
-    return Promise.resolve({ APPLIED: true, ID: ID, BOARDID: BOARDID, FIT: 'fixed', AXIS: AXIS, ROUTE: ROUTE, COMMITTED: false, REASON: 'fixed-anchor' });
+    return maybeRenegotiate({ APPLIED: true, ID: ID, BOARDID: BOARDID, FIT: 'fixed', AXIS: AXIS, ROUTE: ROUTE, COMMITTED: false, REASON: 'fixedanchor' });
   }
 
   return boardAskRender('MEASURECONTENT', { ID: ID, BOARDID: BOARDID }).then(function (MEAS) {
     if (!MEAS || MEAS.ERROR !== undefined) {
-      return { APPLIED: false, ID: ID, FIT: FIT, ERROR: (MEAS && MEAS.ERROR) || 'measure-failed' };
+      return { APPLIED: false, ID: ID, FIT: FIT, ERROR: (MEAS && MEAS.ERROR) || 'measurefailed' };
     }
     if (MEAS.HIDDEN === true) {
-      return { APPLIED: false, ID: ID, FIT: FIT, AXIS: AXIS, REASON: 'element-hidden', MEASURED: MEAS };
+      return { APPLIED: false, ID: ID, FIT: FIT, AXIS: AXIS, REASON: 'elementhidden', MEASURED: MEAS };
     }
 
     var CUR = MEAS.CURRENT || { x: 0, y: 0, width: 0, height: 0 };
@@ -539,7 +552,7 @@ function BOARDSOLVEFIT(ARGS) {
     }
 
     if (Math.abs(WANTW - CUR.width) <= 1 && Math.abs(WANTH - CUR.height) <= 1) {
-      return { APPLIED: true, ID: ID, BOARDID: BOARDID, FIT: FIT, AXIS: AXIS, ROUTE: ROUTE, COMMITTED: false, REASON: 'already-fits', MEASURED: MEAS };
+      return maybeRenegotiate({ APPLIED: true, ID: ID, BOARDID: BOARDID, FIT: FIT, AXIS: AXIS, ROUTE: ROUTE, COMMITTED: false, REASON: 'alreadyfits', MEASURED: MEAS });
     }
 
     var PRIOR = BOARDGEOMETRYSTATE.getChild(ID);
@@ -561,7 +574,54 @@ function BOARDSOLVEFIT(ARGS) {
       RES.FIT = FIT;
       RES.AXIS = AXIS;
       RES.MEASURED = MEAS;
-      return RES;
+      return maybeRenegotiate(RES);
+    });
+  });
+}
+
+function renegotiatekidsrec(KIDS, BOARDID, SKIPIDS, DEPTH, INDEX, ACC) {
+  if (!Array.isArray(KIDS) || INDEX >= KIDS.length) return Promise.resolve(ACC);
+  var CID = String(KIDS[INDEX]);
+  if (SKIPIDS.indexOf(CID) !== -1) {
+    return renegotiatekidsrec(KIDS, BOARDID, SKIPIDS, DEPTH, INDEX + 1, ACC);
+  }
+  var CREC = (typeof ELEMENTSTATE !== 'undefined' && ELEMENTSTATE) ? ELEMENTSTATE.get(CID) : null;
+  if (!CREC || CREC.FIT === 'fixed') {
+    return renegotiatekidsrec(KIDS, BOARDID, SKIPIDS, DEPTH, INDEX + 1, ACC.concat([{ ID: CID, SKIPPED: 'fixed' }]));
+  }
+  return BOARDSOLVEFIT({
+    ID: CID,
+    BOARDID: BOARDID,
+    FIT: CREC.FIT,
+    AXIS: CREC.FITAXIS || 'both',
+    RENEGOTIATE: false,
+    ROUTE: (typeof BUILDROUTE === 'function') ? BUILDROUTE(CID) : [CID, BOARDID]
+  }).then(function (RES) {
+    var NEXTACC = ACC.concat([{ ID: CID, APPLIED: RES.APPLIED === true, FIT: CREC.FIT }]);
+    var SUB = (CREC.TYPE === 'BOARD' && DEPTH < 2)
+      ? RENEGOTIATEBOARD(CID, SKIPIDS.concat([CID]), DEPTH + 1)
+      : Promise.resolve([]);
+    return SUB.then(function (SUBRES) {
+      return renegotiatekidsrec(KIDS, BOARDID, SKIPIDS, DEPTH, INDEX + 1, NEXTACC.concat(SUBRES));
+    });
+  });
+}
+
+function RENEGOTIATEBOARD(BOARDID, SKIPIDS, DEPTH) {
+  if (DEPTH > 2 || !BOARDID) return Promise.resolve([]);
+  var BREC = (typeof ELEMENTSTATE !== 'undefined' && ELEMENTSTATE) ? ELEMENTSTATE.get(String(BOARDID)) : null;
+  if (!BREC || !Array.isArray(BREC.CHILDREN)) return Promise.resolve([]);
+  var SKIPS = Array.isArray(SKIPIDS) ? SKIPIDS : [];
+  return renegotiatekidsrec(BREC.CHILDREN, String(BOARDID), SKIPS, DEPTH, 0, []).then(function (CHILDSTEPS) {
+    if (BREC.FIT === 'fixed') return CHILDSTEPS;
+    return BOARDSOLVEFIT({
+      ID: String(BOARDID),
+      FIT: BREC.FIT,
+      AXIS: BREC.FITAXIS || 'both',
+      RENEGOTIATE: false,
+      ROUTE: (typeof BUILDROUTE === 'function') ? BUILDROUTE(String(BOARDID)) : [String(BOARDID)]
+    }).then(function (SELF) {
+      return CHILDSTEPS.concat([{ ID: String(BOARDID), APPLIED: SELF.APPLIED === true, FIT: BREC.FIT, SELFBOARD: true }]);
     });
   });
 }
@@ -1553,7 +1613,8 @@ function layoutengineregister() {
     FIT: optionaltype(stringtype()),
     AXIS: optionaltype(stringtype()),
     SEEN: optionaltype(arraytype()),
-    DEPTH: optionaltype(numbertype())
+    DEPTH: optionaltype(numbertype()),
+    RENEGOTIATE: optionaltype(booleantype())
   });
   BOARDQUERYTYPE = messagetype('BOARDQUERY', { ID: stringtype() });
 

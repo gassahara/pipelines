@@ -494,10 +494,8 @@ function RELAYOUTVIOLATIONCOUNT(ROOT, SC, OPTS, CTXPIN) {
 }
 
 function RELAYOUTISBOARD(EL) {
-  if (!EL) return false;
-  if (EL.id && typeof ELEMENTTYPEOF === 'function' && ELEMENTTYPEOF(EL.id) === 'BOARD') return true;
-  if (typeof EL.getAttribute === 'function' && EL.getAttribute('data-kind') === 'board') return true;
-  return false;
+  if (!EL || !EL.id) return false;
+  return (typeof ELEMENTTYPEOF === 'function' && ELEMENTTYPEOF(EL.id) === 'BOARD');
 }
 
 function RELAYOUTPROPOSALS(MEASURED, OPTS, FITTED) {
@@ -507,7 +505,10 @@ function RELAYOUTPROPOSALS(MEASURED, OPTS, FITTED) {
     var R = ROWS[i];
     if (!R.EL || !R.EL.id) { continue; }
     if (FITTED && FITTED[R.EL.id]) continue;
-    if (R.EL.__fit || (R.EL.getAttribute && R.EL.getAttribute('data-fit'))) continue;
+    if (typeof ELEMENTSTATE !== 'undefined' && ELEMENTSTATE) {
+      var EREC = ELEMENTSTATE.get(String(R.EL.id));
+      if (EREC && (EREC.FIT === 'fixed' || EREC.FIT === 'autofit' || EREC.FIT === 'refit')) continue;
+    }
     if (RELAYOUTISBOARD(R.EL)) continue;
     var ROWVETO = LAYOUTRULESfor(R.EL, 'veto');
     if (R.FIXED && ROWVETO.fixed !== false) continue;
@@ -788,9 +789,8 @@ function RENDERHANDLER_LAYOUTFIT(ENV, ARGS) {
   var R = FITREGISTER(ARGS.ID, ARGS.MODE, ARGS.AXIS);
   var EL = (typeof document !== 'undefined' && document.getElementById) ? document.getElementById(ARGS.ID) : null;
   if (!EL) return { RESPONSE: R };
-  var BOARD = EL;
-  while (BOARD && BOARD.parentElement && !(BOARD.getAttribute && BOARD.getAttribute('data-kind') === 'board')) BOARD = BOARD.parentElement;
-  var ROOTARG = (BOARD && BOARD.getAttribute && BOARD.getAttribute('data-kind') === 'board') ? BOARD : (EL.parentElement || ARGS.ID);
+  var OWNERID = (typeof ELEMENTOWNERBOARD === 'function') ? ELEMENTOWNERBOARD(String(ARGS.ID)) : null;
+  var ROOTARG = OWNERID || EL.parentElement || ARGS.ID;
   return RELAYOUTRUN(ROOTARG, { trigger: 'fitbutton' }, null, null, RELAYOUTNOW()).then(function (REPORT) {
     R.REPORT = REPORT;
     return { RESPONSE: R };

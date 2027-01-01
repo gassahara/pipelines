@@ -27,70 +27,92 @@ var ELEMENTFITMODES = Object.freeze(['fixed', 'autofit', 'refit']);
 var ELEMENTFITAXES = Object.freeze(['horizontal', 'vertical', 'both']);
 
 var ELEMENTCOMMANDRULES = Object.freeze({
-  policy: Object.freeze({ types: Object.freeze(['BOARD']), route: 'policy' }),
-  boardlayout: Object.freeze({ types: Object.freeze(['BOARD']), actor: 'LAYOUTACTOR', msgtype: 'BOARDLAYOUT' }),
-  arrange: Object.freeze({ types: Object.freeze(['BOARD']), actor: 'LAYOUTACTOR', msgtype: 'BOARDLAYOUT' }),
-  relayout: Object.freeze({ types: Object.freeze(['BOARD']), actor: 'LAYOUTACTOR', msgtype: 'RELAYOUT' }),
-  asciilayout: Object.freeze({ types: Object.freeze(['BOARD']), route: 'asciilayout' }),
+  policy: Object.freeze({ TYPES: Object.freeze(['BOARD']), ROUTE: 'policy' }),
+  boardlayout: Object.freeze({ TYPES: Object.freeze(['BOARD']), ACTOR: 'LAYOUTACTOR', MSGTYPE: 'BOARDLAYOUT' }),
+  arrange: Object.freeze({ TYPES: Object.freeze(['BOARD']), ACTOR: 'LAYOUTACTOR', MSGTYPE: 'BOARDLAYOUT' }),
+  relayout: Object.freeze({ TYPES: Object.freeze(['BOARD']), ACTOR: 'LAYOUTACTOR', MSGTYPE: 'RELAYOUT' }),
+  asciilayout: Object.freeze({ TYPES: Object.freeze(['BOARD']), ROUTE: 'asciilayout' }),
 
-  setposition: Object.freeze({ types: Object.freeze(['CARD', 'ELEMENT', 'BOARD']), allowRoot: false, requiresMovable: true, actor: 'CARDACTOR', msgtype: 'CARDMOVE', fallbackActor: 'LAYOUTACTOR', fallbackMsg: 'SETPOSITION' }),
-  move: Object.freeze({ types: Object.freeze(['CARD', 'ELEMENT', 'BOARD']), allowRoot: false, requiresMovable: true, actor: 'CARDACTOR', msgtype: 'CARDMOVE', fallbackActor: 'LAYOUTACTOR', fallbackMsg: 'SETPOSITION' }),
-  resize: Object.freeze({ types: Object.freeze(['CARD', 'ELEMENT', 'BOARD']), allowRoot: false, requiresMovable: true, actor: 'CARDACTOR', msgtype: 'CARDRESIZE', fallbackActor: 'LAYOUTACTOR', fallbackMsg: 'LAYOUTRESIZE' }),
-  fit: Object.freeze({ types: Object.freeze(['CARD', 'BOARD', 'ELEMENT']), allowRoot: true, actor: 'CARDACTOR', msgtype: 'CARDFIT', fallbackActor: 'LAYOUTACTOR', fallbackMsg: 'LAYOUTFIT' }),
-  fitmonitor: Object.freeze({ types: Object.freeze(['CARD', 'BOARD', 'ELEMENT']), allowRoot: true, actor: 'CARDACTOR', msgtype: 'CARDFITMONITOR', fallbackActor: 'LAYOUTACTOR', fallbackMsg: 'FITMONITOR' }),
+  setposition: Object.freeze({ TYPES: Object.freeze(['CARD', 'ELEMENT', 'BOARD']), ALLOWROOT: false, REQUIRESMOVABLE: true, ACTOR: 'CARDACTOR', MSGTYPE: 'CARDMOVE' }),
+  move: Object.freeze({ TYPES: Object.freeze(['CARD', 'ELEMENT', 'BOARD']), ALLOWROOT: false, REQUIRESMOVABLE: true, ACTOR: 'CARDACTOR', MSGTYPE: 'CARDMOVE' }),
+  resize: Object.freeze({ TYPES: Object.freeze(['CARD', 'ELEMENT', 'BOARD']), ALLOWROOT: false, REQUIRESMOVABLE: true, ACTOR: 'CARDACTOR', MSGTYPE: 'CARDRESIZE' }),
+  fit: Object.freeze({ TYPES: Object.freeze(['CARD', 'BOARD', 'ELEMENT']), ALLOWROOT: true, ACTOR: 'CARDACTOR', MSGTYPE: 'CARDFIT' }),
+  fitmonitor: Object.freeze({ TYPES: Object.freeze(['CARD', 'BOARD', 'ELEMENT']), ALLOWROOT: true, ACTOR: 'CARDACTOR', MSGTYPE: 'CARDFITMONITOR' }),
 
-  hide: Object.freeze({ types: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), allowRoot: false, actor: 'LAYOUTACTOR', msgtype: 'LAYOUTHIDE' }),
-  show: Object.freeze({ types: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), allowRoot: false, actor: 'LAYOUTACTOR', msgtype: 'LAYOUTSHOW' }),
+  hide: Object.freeze({ TYPES: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), ALLOWROOT: false, ACTOR: 'LAYOUTACTOR', MSGTYPE: 'LAYOUTHIDE' }),
+  show: Object.freeze({ TYPES: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), ALLOWROOT: false, ACTOR: 'LAYOUTACTOR', MSGTYPE: 'LAYOUTSHOW' }),
 
-  insertelement: Object.freeze({ types: Object.freeze(['BOARD', 'CARD']), actor: 'RENDERACTOR', msgtype: 'ELEMENTINSERT' }),
+  insertelement: Object.freeze({ TYPES: Object.freeze(['BOARD', 'CARD']), ACTOR: 'RENDERACTOR', MSGTYPE: 'ELEMENTINSERT' }),
 
-  setstyle: Object.freeze({ types: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), actor: 'STYLERACTOR', msgtype: 'SETSTYLE' }),
-  setstyles: Object.freeze({ types: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), actor: 'STYLERACTOR', msgtype: 'SETSTYLES' }),
-  rewritestyleattrs: Object.freeze({ types: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), actor: 'STYLERACTOR', msgtype: 'REWRITESTYLEATTRS' }),
-  consolidatestyles: Object.freeze({ types: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), actor: 'STYLERACTOR', msgtype: 'CONSOLIDATESTYLES' }),
-  optimizecontrast: Object.freeze({ types: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), actor: 'STYLERACTOR', msgtype: 'OPTIMIZECONTRAST' }),
-  optimizeharmony: Object.freeze({ types: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), actor: 'STYLERACTOR', msgtype: 'OPTIMIZEHARMONY' }),
-  optimizetextvisibility: Object.freeze({ types: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), actor: 'STYLERACTOR', msgtype: 'OPTIMIZETEXTVISIBILITY' }),
-  optimizebuttonvisibility: Object.freeze({ types: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), actor: 'STYLERACTOR', msgtype: 'OPTIMIZEBUTTONVISIBILITY' }),
-  verifycontrast: Object.freeze({ types: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), actor: 'STYLERACTOR', msgtype: 'VERIFYCONTRAST' }),
-  verifyharmony: Object.freeze({ types: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), actor: 'STYLERACTOR', msgtype: 'VERIFYHARMONY' }),
-  verifytextvisibility: Object.freeze({ types: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), actor: 'STYLERACTOR', msgtype: 'VERIFYTEXTVISIBILITY' }),
-  verifybuttonvisibility: Object.freeze({ types: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), actor: 'STYLERACTOR', msgtype: 'VERIFYBUTTONVISIBILITY' }),
-  checkfocusvisibility: Object.freeze({ types: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), actor: 'STYLERACTOR', msgtype: 'CHECKFOCUSVISIBILITY' }),
-  legibilityaudit: Object.freeze({ types: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), actor: 'STYLERACTOR', msgtype: 'LEGIBILITYAUDIT' }),
+  setstyle: Object.freeze({ TYPES: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), ACTOR: 'STYLERACTOR', MSGTYPE: 'SETSTYLE' }),
+  setstyles: Object.freeze({ TYPES: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), ACTOR: 'STYLERACTOR', MSGTYPE: 'SETSTYLES' }),
+  rewritestyleattrs: Object.freeze({ TYPES: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), ACTOR: 'STYLERACTOR', MSGTYPE: 'REWRITESTYLEATTRS' }),
+  consolidatestyles: Object.freeze({ TYPES: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), ACTOR: 'STYLERACTOR', MSGTYPE: 'CONSOLIDATESTYLES' }),
+  optimizecontrast: Object.freeze({ TYPES: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), ACTOR: 'STYLERACTOR', MSGTYPE: 'OPTIMIZECONTRAST' }),
+  optimizeharmony: Object.freeze({ TYPES: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), ACTOR: 'STYLERACTOR', MSGTYPE: 'OPTIMIZEHARMONY' }),
+  optimizetextvisibility: Object.freeze({ TYPES: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), ACTOR: 'STYLERACTOR', MSGTYPE: 'OPTIMIZETEXTVISIBILITY' }),
+  optimizebuttonvisibility: Object.freeze({ TYPES: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), ACTOR: 'STYLERACTOR', MSGTYPE: 'OPTIMIZEBUTTONVISIBILITY' }),
+  verifycontrast: Object.freeze({ TYPES: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), ACTOR: 'STYLERACTOR', MSGTYPE: 'VERIFYCONTRAST' }),
+  verifyharmony: Object.freeze({ TYPES: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), ACTOR: 'STYLERACTOR', MSGTYPE: 'VERIFYHARMONY' }),
+  verifytextvisibility: Object.freeze({ TYPES: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), ACTOR: 'STYLERACTOR', MSGTYPE: 'VERIFYTEXTVISIBILITY' }),
+  verifybuttonvisibility: Object.freeze({ TYPES: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), ACTOR: 'STYLERACTOR', MSGTYPE: 'VERIFYBUTTONVISIBILITY' }),
+  checkfocusvisibility: Object.freeze({ TYPES: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), ACTOR: 'STYLERACTOR', MSGTYPE: 'CHECKFOCUSVISIBILITY' }),
+  legibilityaudit: Object.freeze({ TYPES: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), ACTOR: 'STYLERACTOR', MSGTYPE: 'LEGIBILITYAUDIT' }),
 
-  getposition: Object.freeze({ types: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), actor: 'LAYOUTACTOR', msgtype: 'GETPOSITION' }),
-  getlayout: Object.freeze({ types: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), actor: 'LAYOUTACTOR', msgtype: 'GETLAYOUT' }),
-  elementcensus: Object.freeze({ types: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), actor: 'LAYOUTACTOR', msgtype: 'ELEMENTCENSUS' }),
+  getposition: Object.freeze({ TYPES: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), ACTOR: 'LAYOUTACTOR', MSGTYPE: 'GETPOSITION' }),
+  getlayout: Object.freeze({ TYPES: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), ACTOR: 'LAYOUTACTOR', MSGTYPE: 'GETLAYOUT' }),
+  elementcensus: Object.freeze({ TYPES: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), ACTOR: 'LAYOUTACTOR', MSGTYPE: 'ELEMENTCENSUS' }),
 
-  gethtml: Object.freeze({ types: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), actor: 'RENDERACTOR', msgtype: 'GETHTML' }),
-  getvalue: Object.freeze({ types: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), actor: 'RENDERACTOR', msgtype: 'GETVALUE' }),
-  getelements: Object.freeze({ types: Object.freeze(['BOARD', 'CARD']), actor: 'RENDERACTOR', msgtype: 'GETELEMENTS' }),
-  getelement: Object.freeze({ types: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), actor: 'RENDERACTOR', msgtype: 'GETELEMENT' }),
-  sethtml: Object.freeze({ types: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), actor: 'RENDERACTOR', msgtype: 'SETHTML' }),
-  setvalue: Object.freeze({ types: Object.freeze(['ELEMENT']), actor: 'RENDERACTOR', msgtype: 'SETVALUE' }),
-  toggleclass: Object.freeze({ types: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), actor: 'RENDERACTOR', msgtype: 'TOGGLECLASS' }),
-  property: Object.freeze({ types: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), actor: 'RENDERACTOR', msgtype: 'PROPERTY' }),
-  organizationaudit: Object.freeze({ types: Object.freeze(['BOARD', 'CARD']), actor: 'RENDERACTOR', msgtype: 'ORGANIZATIONAUDIT' })
+  gethtml: Object.freeze({ TYPES: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), ACTOR: 'RENDERACTOR', MSGTYPE: 'GETHTML' }),
+  getvalue: Object.freeze({ TYPES: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), ACTOR: 'RENDERACTOR', MSGTYPE: 'GETVALUE' }),
+  getelements: Object.freeze({ TYPES: Object.freeze(['BOARD', 'CARD']), ACTOR: 'RENDERACTOR', MSGTYPE: 'GETELEMENTS' }),
+  getelement: Object.freeze({ TYPES: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), ACTOR: 'RENDERACTOR', MSGTYPE: 'GETELEMENT' }),
+  sethtml: Object.freeze({ TYPES: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), ACTOR: 'RENDERACTOR', MSGTYPE: 'SETHTML' }),
+  setvalue: Object.freeze({ TYPES: Object.freeze(['ELEMENT']), ACTOR: 'RENDERACTOR', MSGTYPE: 'SETVALUE' }),
+  toggleclass: Object.freeze({ TYPES: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), ACTOR: 'RENDERACTOR', MSGTYPE: 'TOGGLECLASS' }),
+  property: Object.freeze({ TYPES: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), ACTOR: 'RENDERACTOR', MSGTYPE: 'PROPERTY' }),
+  organizationaudit: Object.freeze({ TYPES: Object.freeze(['BOARD', 'CARD']), ACTOR: 'RENDERACTOR', MSGTYPE: 'ORGANIZATIONAUDIT' })
 });
+
+function elementfreezevalue(VAL) {
+  if (VAL === null || VAL === undefined || typeof VAL !== 'object') return VAL;
+  if (Array.isArray(VAL)) {
+    return Object.freeze(VAL.map(elementfreezevalue));
+  }
+  return Object.freeze(Object.keys(VAL).reduce(function (ACC, KEY) {
+    ACC[KEY] = elementfreezevalue(VAL[KEY]);
+    return ACC;
+  }, {}));
+}
+
+function elementcopykeys(SRC, KEYS, INDEX, ACC) {
+  if (INDEX >= KEYS.length) return ACC;
+  var KEY = KEYS[INDEX];
+  ACC[KEY] = SRC[KEY];
+  return elementcopykeys(SRC, KEYS, INDEX + 1, ACC);
+}
+
+function elementclonewithout(SRC, EXCLUDEKEY) {
+  return Object.keys(SRC).reduce(function (ACC, KEY) {
+    if (KEY !== EXCLUDEKEY) ACC[KEY] = SRC[KEY];
+    return ACC;
+  }, {});
+}
 
 function ELEMENTDETERMINETYPE(SPEC) {
   if (typeof SPEC === 'string') {
     var UP = SPEC.toUpperCase();
-    if (ELEMENTTYPES[UP] !== undefined) return ELEMENTTYPES[UP];
+    if (Object.prototype.hasOwnProperty.call(ELEMENTTYPES, UP)) return ELEMENTTYPES[UP];
     var LOW = SPEC.toLowerCase();
-    if (ELEMENTKINDS[LOW] !== undefined) return ELEMENTKINDS[LOW];
+    if (Object.prototype.hasOwnProperty.call(ELEMENTKINDS, LOW)) return ELEMENTKINDS[LOW];
     return ELEMENTTYPES.ELEMENT;
   }
   if (!SPEC || typeof SPEC !== 'object') return ELEMENTTYPES.ELEMENT;
-  if (typeof SPEC.TYPE === 'string' && ELEMENTTYPES[SPEC.TYPE.toUpperCase()] !== undefined) {
+  if (typeof SPEC.TYPE === 'string' && Object.prototype.hasOwnProperty.call(ELEMENTTYPES, SPEC.TYPE.toUpperCase())) {
     return ELEMENTTYPES[SPEC.TYPE.toUpperCase()];
   }
-  if (typeof SPEC.KIND === 'string' && ELEMENTKINDS[SPEC.KIND.toLowerCase()] !== undefined) {
+  if (typeof SPEC.KIND === 'string' && Object.prototype.hasOwnProperty.call(ELEMENTKINDS, SPEC.KIND.toLowerCase())) {
     return ELEMENTKINDS[SPEC.KIND.toLowerCase()];
-  }
-  if (typeof SPEC.kind === 'string' && ELEMENTKINDS[SPEC.kind.toLowerCase()] !== undefined) {
-    return ELEMENTKINDS[SPEC.kind.toLowerCase()];
   }
   if (typeof SPEC.TAG === 'string') {
     var TAGLOW = SPEC.TAG.toLowerCase();
@@ -99,285 +121,273 @@ function ELEMENTDETERMINETYPE(SPEC) {
   return ELEMENTTYPES.ELEMENT;
 }
 
-function elementSyncDOM(ID, REC) {
-  if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return;
-  var EL = document.getElementById(String(ID));
-  if (!EL) return;
-  EL.__movable = REC.movable;
-  EL.__policy = REC.policy;
-  EL.__fit = REC.fit;
-  EL.__fitaxis = REC.fitaxis;
-  if (typeof EL.setAttribute === 'function') {
-    EL.setAttribute('data-movable', REC.movable ? 'true' : 'false');
-    if (REC.fit) EL.setAttribute('data-fit', REC.fit);
-    if (REC.fitaxis) EL.setAttribute('data-fit-axis', REC.fitaxis);
-  }
-}
-
-function elementClonePolicy(P) {
-  if (!P || typeof P !== 'object' || Array.isArray(P)) return null;
-  var OUT = {};
-  Object.keys(P).forEach(function (K) {
-    var V = P[K];
-    if (V && typeof V === 'object' && !Array.isArray(V)) {
-      OUT[K] = elementClonePolicy(V);
-    } else if (Array.isArray(V)) {
-      OUT[K] = V.slice();
-    } else {
-      OUT[K] = V;
-    }
+function elementrecordvalue(REC) {
+  if (!REC) return null;
+  return Object.freeze({
+    ID: REC.ID,
+    TYPE: REC.TYPE,
+    KIND: REC.KIND,
+    TAG: REC.TAG,
+    MOVABLE: REC.MOVABLE,
+    POLICY: elementfreezevalue(REC.POLICY),
+    FIT: REC.FIT,
+    FITAXIS: REC.FITAXIS,
+    CHILDREN: Object.freeze(REC.CHILDREN.slice()),
+    REF: REC.REF,
+    META: elementfreezevalue(REC.META)
   });
-  return OUT;
 }
 
-var ELEMENTSTATE = (function () {
-  var RECORDS = {};
-  var CONTAINEROF = {};
+// Pure actor-owned value store (no DOM data-* backchannels, no EL.__* properties)
+var ELEMENTSTORE = {
+  RECORDS: Object.freeze({}),
+  CONTAINEROF: Object.freeze({})
+};
 
-  function cloneRecord(R) {
-    if (!R) return null;
-    return {
-      ID: R.ID,
-      TYPE: R.TYPE,
-      KIND: R.KIND,
-      TAG: R.TAG,
-      movable: R.movable,
-      policy: elementClonePolicy(R.policy),
-      fit: R.fit,
-      fitaxis: R.fitaxis,
-      CHILDREN: R.CHILDREN.slice(),
-      REF: R.REF,
-      META: R.META
-    };
-  }
+function elementwouldcyclerec(CONTAINEROF, CUR, CHILDID, LIMIT) {
+  if (!CUR || LIMIT <= 0) return false;
+  if (CUR === CHILDID) return true;
+  var NEXT = Object.prototype.hasOwnProperty.call(CONTAINEROF, CUR) ? CONTAINEROF[CUR] : null;
+  return elementwouldcyclerec(CONTAINEROF, NEXT, CHILDID, LIMIT - 1);
+}
 
-  function wouldCycle(TARGETID, CHILDID) {
-    if (TARGETID === CHILDID) return true;
-    var CUR = TARGETID;
-    var GUARD = 0;
-    while (CUR && GUARD < 128) {
-      GUARD += 1;
-      CUR = Object.prototype.hasOwnProperty.call(CONTAINEROF, CUR) ? CONTAINEROF[CUR] : null;
-      if (CUR === CHILDID) return true;
+function elementownerboardrec(RECORDS, CONTAINEROF, CUR, LIMIT) {
+  if (!CUR || LIMIT <= 0) return null;
+  var REC = Object.prototype.hasOwnProperty.call(RECORDS, CUR) ? RECORDS[CUR] : null;
+  if (!REC) return null;
+  if (REC.TYPE === ELEMENTTYPES.BOARD) return REC.ID;
+  var NEXT = Object.prototype.hasOwnProperty.call(CONTAINEROF, CUR) ? CONTAINEROF[CUR] : null;
+  return elementownerboardrec(RECORDS, CONTAINEROF, NEXT, LIMIT - 1);
+}
+
+function elementbuildrouterec(RECORDS, CONTAINEROF, CUR, SEEN, ACC, LIMIT) {
+  if (!CUR || LIMIT <= 0 || SEEN[CUR] === true) return ACC;
+  var NEXTSEEN = elementcopykeys(SEEN, Object.keys(SEEN), 0, {});
+  NEXTSEEN[CUR] = true;
+  var NEXTACC = ACC.concat([CUR]);
+  var NEXT = Object.prototype.hasOwnProperty.call(CONTAINEROF, CUR) ? CONTAINEROF[CUR] : null;
+  return elementbuildrouterec(RECORDS, CONTAINEROF, NEXT, NEXTSEEN, NEXTACC, LIMIT - 1);
+}
+
+function elementboardtreerec(RECORDS, ROOTID) {
+  var R = Object.prototype.hasOwnProperty.call(RECORDS, ROOTID) ? RECORDS[ROOTID] : null;
+  if (!R || R.TYPE !== ELEMENTTYPES.BOARD) return null;
+  var GROUPED = R.CHILDREN.reduce(function (ACC, CID) {
+    var CHILD = Object.prototype.hasOwnProperty.call(RECORDS, CID) ? RECORDS[CID] : null;
+    if (!CHILD) return ACC;
+    if (CHILD.TYPE === ELEMENTTYPES.BOARD) {
+      var SUB = elementboardtreerec(RECORDS, CID);
+      return { SUBBOARDS: SUB ? ACC.SUBBOARDS.concat([SUB]) : ACC.SUBBOARDS, CARDS: ACC.CARDS, ELEMENTS: ACC.ELEMENTS };
     }
-    return false;
-  }
-
-  function ownerBoardOf(ID) {
-    var KEY = String(ID);
-    var CUR = Object.prototype.hasOwnProperty.call(CONTAINEROF, KEY) ? CONTAINEROF[KEY] : null;
-    var GUARD = 0;
-    while (CUR && GUARD < 128) {
-      GUARD += 1;
-      var REC = RECORDS[CUR];
-      if (!REC) return null;
-      if (REC.TYPE === ELEMENTTYPES.BOARD) return REC.ID;
-      CUR = Object.prototype.hasOwnProperty.call(CONTAINEROF, CUR) ? CONTAINEROF[CUR] : null;
+    if (CHILD.TYPE === ELEMENTTYPES.CARD) {
+      return { SUBBOARDS: ACC.SUBBOARDS, CARDS: ACC.CARDS.concat([CID]), ELEMENTS: ACC.ELEMENTS };
     }
-    if (typeof document !== 'undefined' && typeof document.getElementById === 'function') {
-      var EL = document.getElementById(KEY);
-      var P = EL ? EL.parentNode : null;
-      GUARD = 0;
-      while (P && GUARD < 128) {
-        GUARD += 1;
-        if (P.id) {
-          var PREC = RECORDS[String(P.id)];
-          if (PREC && PREC.TYPE === ELEMENTTYPES.BOARD) return PREC.ID;
-          if (typeof P.getAttribute === 'function' && P.getAttribute('data-kind') === 'board') return String(P.id);
-        }
-        P = P.parentNode;
-      }
-    }
-    return null;
-  }
+    return { SUBBOARDS: ACC.SUBBOARDS, CARDS: ACC.CARDS, ELEMENTS: ACC.ELEMENTS.concat([CID]) };
+  }, { SUBBOARDS: [], CARDS: [], ELEMENTS: [] });
+  return Object.freeze({
+    ID: R.ID,
+    KIND: R.KIND,
+    MOVABLE: R.MOVABLE,
+    POLICY: elementfreezevalue(R.POLICY),
+    FIT: R.FIT,
+    FITAXIS: R.FITAXIS,
+    CHILDREN: Object.freeze(R.CHILDREN.slice()),
+    SUBBOARDS: Object.freeze(GROUPED.SUBBOARDS),
+    CARDS: Object.freeze(GROUPED.CARDS),
+    ELEMENTS: Object.freeze(GROUPED.ELEMENTS)
+  });
+}
 
-  function rootBoards() {
-    var OUT = [];
-    Object.keys(RECORDS).forEach(function (ID) {
-      var R = RECORDS[ID];
-      if (R && R.TYPE === ELEMENTTYPES.BOARD && !Object.prototype.hasOwnProperty.call(CONTAINEROF, ID)) {
-        OUT.push(ID);
-      }
-    });
-    return OUT;
-  }
+function elementcommitregister(SPEC) {
+  var ID = String(SPEC.ID);
+  var PRIOR = Object.prototype.hasOwnProperty.call(ELEMENTSTORE.RECORDS, ID) ? ELEMENTSTORE.RECORDS[ID] : null;
+  var TYPE = ELEMENTDETERMINETYPE(SPEC);
+  var KIND = (typeof SPEC.KIND === 'string' && SPEC.KIND.length > 0)
+    ? SPEC.KIND
+    : (PRIOR ? PRIOR.KIND : TYPE.toLowerCase());
+  var TAG = (typeof SPEC.TAG === 'string' && SPEC.TAG.length > 0)
+    ? SPEC.TAG.toLowerCase()
+    : (PRIOR ? PRIOR.TAG : 'div');
+  var CHILDREN = Array.isArray(SPEC.CHILDREN)
+    ? SPEC.CHILDREN.map(String)
+    : (PRIOR ? PRIOR.CHILDREN.slice() : []);
+  var REF = (SPEC.REF !== undefined) ? SPEC.REF : (PRIOR ? PRIOR.REF : null);
+  var META = (SPEC.META && typeof SPEC.META === 'object') ? SPEC.META : (PRIOR ? PRIOR.META : {});
+  var HASOWNER = Object.prototype.hasOwnProperty.call(ELEMENTSTORE.CONTAINEROF, ID);
+  var DEFAULTMOVABLE = (TYPE === ELEMENTTYPES.BOARD && !HASOWNER) ? false : true;
+  var MOVABLE = (typeof SPEC.MOVABLE === 'boolean') ? SPEC.MOVABLE : (PRIOR ? PRIOR.MOVABLE : DEFAULTMOVABLE);
+  var POLICY = (SPEC.POLICY !== undefined) ? elementfreezevalue(SPEC.POLICY) : (PRIOR ? PRIOR.POLICY : null);
+  var FIT = (typeof SPEC.FIT === 'string' && ELEMENTFITMODES.indexOf(SPEC.FIT) !== -1)
+    ? SPEC.FIT
+    : (PRIOR ? PRIOR.FIT : 'autofit');
+  var FITAXIS = (typeof SPEC.FITAXIS === 'string' && ELEMENTFITAXES.indexOf(SPEC.FITAXIS) !== -1)
+    ? SPEC.FITAXIS
+    : ((typeof SPEC.AXIS === 'string' && ELEMENTFITAXES.indexOf(SPEC.AXIS) !== -1) ? SPEC.AXIS : (PRIOR ? PRIOR.FITAXIS : 'both'));
 
-  function boardTree(ROOTID) {
-    var R = RECORDS[ROOTID];
-    if (!R || R.TYPE !== ELEMENTTYPES.BOARD) return null;
-    var SUBBOARDS = [];
-    var CARDS = [];
-    var ELEMENTS = [];
-    R.CHILDREN.forEach(function (CID) {
-      var CHILD = RECORDS[CID];
-      if (!CHILD) return;
-      if (CHILD.TYPE === ELEMENTTYPES.BOARD) SUBBOARDS.push(boardTree(CID));
-      else if (CHILD.TYPE === ELEMENTTYPES.CARD) CARDS.push(CID);
-      else ELEMENTS.push(CID);
-    });
-    return {
-      ID: R.ID,
-      KIND: R.KIND,
-      movable: R.movable,
-      policy: elementClonePolicy(R.policy),
-      fit: R.fit,
-      fitaxis: R.fitaxis,
-      CHILDREN: R.CHILDREN.slice(),
-      SUBBOARDS: SUBBOARDS,
-      CARDS: CARDS,
-      ELEMENTS: ELEMENTS
-    };
-  }
-
-  return {
-    register: function (SPEC) {
-      var ID = String(SPEC.ID);
-      var PRIOR = Object.prototype.hasOwnProperty.call(RECORDS, ID) ? RECORDS[ID] : null;
-      var TYPE = ELEMENTDETERMINETYPE(SPEC);
-      var KIND = (typeof SPEC.KIND === 'string' && SPEC.KIND.length > 0)
-        ? SPEC.KIND
-        : (PRIOR ? PRIOR.KIND : TYPE.toLowerCase());
-      var TAG = (typeof SPEC.TAG === 'string' && SPEC.TAG.length > 0)
-        ? SPEC.TAG.toLowerCase()
-        : (PRIOR ? PRIOR.TAG : 'div');
-      var CHILDREN = Array.isArray(SPEC.CHILDREN)
-        ? SPEC.CHILDREN.map(String)
-        : (PRIOR ? PRIOR.CHILDREN.slice() : []);
-      var REF = (SPEC.REF !== undefined) ? SPEC.REF : (PRIOR ? PRIOR.REF : null);
-      var META = (SPEC.META && typeof SPEC.META === 'object') ? SPEC.META : (PRIOR ? PRIOR.META : {});
-      var HASOWNER = Object.prototype.hasOwnProperty.call(CONTAINEROF, ID);
-      var DEFAULTMOVABLE = (TYPE === ELEMENTTYPES.BOARD && !HASOWNER) ? false : true;
-      var MOVABLE = (typeof SPEC.movable === 'boolean') ? SPEC.movable
-        : ((typeof SPEC.MOVABLE === 'boolean') ? SPEC.MOVABLE : (PRIOR ? PRIOR.movable : DEFAULTMOVABLE));
-      var POLICY = (SPEC.policy !== undefined) ? elementClonePolicy(SPEC.policy)
-        : ((SPEC.POLICY !== undefined) ? elementClonePolicy(SPEC.POLICY) : (PRIOR ? PRIOR.policy : null));
-      var FIT = (typeof SPEC.fit === 'string' && ELEMENTFITMODES.indexOf(SPEC.fit) !== -1) ? SPEC.fit
-        : ((typeof SPEC.FIT === 'string' && ELEMENTFITMODES.indexOf(SPEC.FIT) !== -1) ? SPEC.FIT : (PRIOR ? PRIOR.fit : 'autofit'));
-      var FITAXIS = (typeof SPEC.fitaxis === 'string' && ELEMENTFITAXES.indexOf(SPEC.fitaxis) !== -1) ? SPEC.fitaxis
-        : ((typeof SPEC.AXIS === 'string' && ELEMENTFITAXES.indexOf(SPEC.AXIS) !== -1) ? SPEC.AXIS : (PRIOR ? PRIOR.fitaxis : 'both'));
-
-      var NEXT = {
-        ID: ID,
-        TYPE: TYPE,
-        KIND: KIND,
-        TAG: TAG,
-        movable: MOVABLE,
-        policy: POLICY,
-        fit: FIT,
-        fitaxis: FITAXIS,
-        CHILDREN: ELEMENTCONTAINERTYPES[TYPE] === true ? CHILDREN : [],
-        REF: REF,
-        META: META
-      };
-      RECORDS[ID] = NEXT;
-      if (Array.isArray(SPEC.CHILDREN) && ELEMENTCONTAINERTYPES[TYPE] === true) {
-        SPEC.CHILDREN.forEach(function (CID) {
-          var KEY = String(CID);
-          if (!wouldCycle(ID, KEY)) CONTAINEROF[KEY] = ID;
-        });
-      }
-      elementSyncDOM(ID, NEXT);
-      return cloneRecord(NEXT);
-    },
-    attach: function (TARGETID, CHILDIDS) {
-      var TARGET = RECORDS[TARGETID];
-      if (!TARGET) return { ERROR: 'target element not registered: ' + TARGETID, CODE: 'ELEMENT_UNKNOWN' };
-      if (ELEMENTCONTAINERTYPES[TARGET.TYPE] !== true) {
-        return { ERROR: 'element "' + TARGETID + '" of type ' + TARGET.TYPE + ' cannot hold children', CODE: 'ELEMENT_TYPE' };
-      }
-      var ATTACHED = [];
-      var REJECTED = [];
-      (Array.isArray(CHILDIDS) ? CHILDIDS : []).forEach(function (RAW) {
-        var CID = String(RAW);
-        if (wouldCycle(TARGETID, CID)) {
-          REJECTED.push({ ID: CID, REASON: 'cycle' });
-          return;
-        }
-        var PREVOWNER = Object.prototype.hasOwnProperty.call(CONTAINEROF, CID) ? CONTAINEROF[CID] : null;
-        if (PREVOWNER && PREVOWNER !== TARGETID && RECORDS[PREVOWNER]) {
-          RECORDS[PREVOWNER].CHILDREN = RECORDS[PREVOWNER].CHILDREN.filter(function (X) { return X !== CID; });
-        }
-        CONTAINEROF[CID] = TARGETID;
-        if (TARGET.CHILDREN.indexOf(CID) === -1) TARGET.CHILDREN.push(CID);
-        if (RECORDS[CID] && RECORDS[CID].TYPE === ELEMENTTYPES.BOARD && RECORDS[CID].META && RECORDS[CID].META.explicitMovable !== true) {
-          RECORDS[CID].movable = true;
-          elementSyncDOM(CID, RECORDS[CID]);
-        }
-        ATTACHED.push(CID);
-      });
-      return { TARGETID: TARGETID, TYPE: TARGET.TYPE, ATTACHED: ATTACHED, REJECTED: REJECTED, CHILDREN: TARGET.CHILDREN.slice() };
-    },
-    detach: function (ID) {
-      var KEY = String(ID);
-      var OWNER = Object.prototype.hasOwnProperty.call(CONTAINEROF, KEY) ? CONTAINEROF[KEY] : null;
-      if (OWNER && RECORDS[OWNER]) {
-        RECORDS[OWNER].CHILDREN = RECORDS[OWNER].CHILDREN.filter(function (X) { return X !== KEY; });
-      }
-      delete CONTAINEROF[KEY];
-      var HAD = Object.prototype.hasOwnProperty.call(RECORDS, KEY);
-      if (HAD) {
-        RECORDS[KEY].CHILDREN.forEach(function (CID) {
-          if (CONTAINEROF[CID] === KEY) delete CONTAINEROF[CID];
-        });
-        delete RECORDS[KEY];
-      }
-      return { DETACHED: HAD, ID: KEY };
-    },
-    setProps: function (ID, PATCH) {
-      var KEY = String(ID);
-      var REC = RECORDS[KEY];
-      if (!REC) return null;
-      if (PATCH.movable !== undefined) {
-        REC.movable = PATCH.movable === true;
-        REC.META = REC.META || {};
-        REC.META.explicitMovable = true;
-      }
-      if (PATCH.policy !== undefined) {
-        REC.policy = elementClonePolicy(PATCH.policy);
-      }
-      if (typeof PATCH.fit === 'string' && ELEMENTFITMODES.indexOf(PATCH.fit) !== -1) {
-        REC.fit = PATCH.fit;
-      }
-      if (typeof PATCH.fitaxis === 'string' && ELEMENTFITAXES.indexOf(PATCH.fitaxis) !== -1) {
-        REC.fitaxis = PATCH.fitaxis;
-      }
-      elementSyncDOM(KEY, REC);
-      return cloneRecord(REC);
-    },
-    get: function (ID) {
-      var R = RECORDS[String(ID)];
-      return R ? cloneRecord(R) : null;
-    },
-    rawGet: function (ID) {
-      return RECORDS[String(ID)] || null;
-    },
-    containerOf: function (ID) {
-      var KEY = String(ID);
-      return Object.prototype.hasOwnProperty.call(CONTAINEROF, KEY) ? CONTAINEROF[KEY] : null;
-    },
-    ownerBoardOf: ownerBoardOf,
-    hasContainer: function (ID) {
-      return Object.prototype.hasOwnProperty.call(CONTAINEROF, String(ID));
-    },
-    rootBoards: rootBoards,
-    boardTree: boardTree,
-    list: function (FILTERTYPE, BOARDID) {
-      var OUT = [];
-      Object.keys(RECORDS).forEach(function (ID) {
-        var R = RECORDS[ID];
-        if (!R) return;
-        if (FILTERTYPE && R.TYPE !== FILTERTYPE) return;
-        if (BOARDID && ownerBoardOf(ID) !== BOARDID) return;
-        OUT.push(cloneRecord(R));
-      });
+  var NEXTREC = elementrecordvalue({
+    ID: ID, TYPE: TYPE, KIND: KIND, TAG: TAG,
+    MOVABLE: MOVABLE, POLICY: POLICY, FIT: FIT, FITAXIS: FITAXIS,
+    CHILDREN: ELEMENTCONTAINERTYPES[TYPE] === true ? CHILDREN : [],
+    REF: REF, META: META
+  });
+  var NEXTRECORDS = elementcopykeys(ELEMENTSTORE.RECORDS, Object.keys(ELEMENTSTORE.RECORDS), 0, {});
+  NEXTRECORDS[ID] = NEXTREC;
+  var NEXTCONTAINER = ELEMENTSTORE.CONTAINEROF;
+  if (Array.isArray(SPEC.CHILDREN) && ELEMENTCONTAINERTYPES[TYPE] === true) {
+    NEXTCONTAINER = SPEC.CHILDREN.reduce(function (ACC, RAW) {
+      var CID = String(RAW);
+      if (CID === ID || elementwouldcyclerec(ACC, ID, CID, 128)) return ACC;
+      var OUT = elementcopykeys(ACC, Object.keys(ACC), 0, {});
+      OUT[CID] = ID;
       return OUT;
-    },
-    reset: function () {
-      RECORDS = {};
-      CONTAINEROF = {};
+    }, ELEMENTSTORE.CONTAINEROF);
+  }
+  ELEMENTSTORE = Object.freeze({ RECORDS: Object.freeze(NEXTRECORDS), CONTAINEROF: Object.freeze(NEXTCONTAINER) });
+  return NEXTREC;
+}
+
+function elementcommitattach(TARGETID, CHILDIDS) {
+  var TARGET = Object.prototype.hasOwnProperty.call(ELEMENTSTORE.RECORDS, TARGETID) ? ELEMENTSTORE.RECORDS[TARGETID] : null;
+  if (!TARGET) return Object.freeze({ ERROR: 'target element not registered: ' + TARGETID, CODE: 'ELEMENTUNKNOWN' });
+  if (ELEMENTCONTAINERTYPES[TARGET.TYPE] !== true) {
+    return Object.freeze({ ERROR: 'element "' + TARGETID + '" of type ' + TARGET.TYPE + ' cannot hold children', CODE: 'ELEMENTTYPE' });
+  }
+  var STATE = (Array.isArray(CHILDIDS) ? CHILDIDS : []).reduce(function (ACC, RAW) {
+    var CID = String(RAW);
+    if (CID === TARGETID || elementwouldcyclerec(ACC.CONTAINEROF, TARGETID, CID, 128)) {
+      return { RECORDS: ACC.RECORDS, CONTAINEROF: ACC.CONTAINEROF, ATTACHED: ACC.ATTACHED, REJECTED: ACC.REJECTED.concat([Object.freeze({ ID: CID, REASON: 'cycle' })]) };
     }
-  };
-})();
+    var NEXTRECORDS = elementcopykeys(ACC.RECORDS, Object.keys(ACC.RECORDS), 0, {});
+    var PREVOWNER = Object.prototype.hasOwnProperty.call(ACC.CONTAINEROF, CID) ? ACC.CONTAINEROF[CID] : null;
+    if (PREVOWNER && PREVOWNER !== TARGETID && NEXTRECORDS[PREVOWNER]) {
+      var PREVREC = NEXTRECORDS[PREVOWNER];
+      NEXTRECORDS[PREVOWNER] = elementrecordvalue({
+        ID: PREVREC.ID, TYPE: PREVREC.TYPE, KIND: PREVREC.KIND, TAG: PREVREC.TAG,
+        MOVABLE: PREVREC.MOVABLE, POLICY: PREVREC.POLICY, FIT: PREVREC.FIT, FITAXIS: PREVREC.FITAXIS,
+        CHILDREN: PREVREC.CHILDREN.filter(function (X) { return X !== CID; }),
+        REF: PREVREC.REF, META: PREVREC.META
+      });
+    }
+    var CURTARGET = NEXTRECORDS[TARGETID];
+    var NEXTKIDS = CURTARGET.CHILDREN.indexOf(CID) === -1 ? CURTARGET.CHILDREN.concat([CID]) : CURTARGET.CHILDREN.slice();
+    NEXTRECORDS[TARGETID] = elementrecordvalue({
+      ID: CURTARGET.ID, TYPE: CURTARGET.TYPE, KIND: CURTARGET.KIND, TAG: CURTARGET.TAG,
+      MOVABLE: CURTARGET.MOVABLE, POLICY: CURTARGET.POLICY, FIT: CURTARGET.FIT, FITAXIS: CURTARGET.FITAXIS,
+      CHILDREN: NEXTKIDS, REF: CURTARGET.REF, META: CURTARGET.META
+    });
+    if (NEXTRECORDS[CID] && NEXTRECORDS[CID].TYPE === ELEMENTTYPES.BOARD && (!NEXTRECORDS[CID].META || NEXTRECORDS[CID].META.EXPLICITMOVABLE !== true)) {
+      var SUB = NEXTRECORDS[CID];
+      NEXTRECORDS[CID] = elementrecordvalue({
+        ID: SUB.ID, TYPE: SUB.TYPE, KIND: SUB.KIND, TAG: SUB.TAG,
+        MOVABLE: true, POLICY: SUB.POLICY, FIT: SUB.FIT, FITAXIS: SUB.FITAXIS,
+        CHILDREN: SUB.CHILDREN.slice(), REF: SUB.REF, META: SUB.META
+      });
+    }
+    var NEXTCONT = elementcopykeys(ACC.CONTAINEROF, Object.keys(ACC.CONTAINEROF), 0, {});
+    NEXTCONT[CID] = TARGETID;
+    return { RECORDS: NEXTRECORDS, CONTAINEROF: NEXTCONT, ATTACHED: ACC.ATTACHED.concat([CID]), REJECTED: ACC.REJECTED };
+  }, { RECORDS: ELEMENTSTORE.RECORDS, CONTAINEROF: ELEMENTSTORE.CONTAINEROF, ATTACHED: [], REJECTED: [] });
+
+  ELEMENTSTORE = Object.freeze({ RECORDS: Object.freeze(STATE.RECORDS), CONTAINEROF: Object.freeze(STATE.CONTAINEROF) });
+  return Object.freeze({
+    TARGETID: TARGETID,
+    TYPE: STATE.RECORDS[TARGETID].TYPE,
+    ATTACHED: Object.freeze(STATE.ATTACHED),
+    REJECTED: Object.freeze(STATE.REJECTED),
+    CHILDREN: STATE.RECORDS[TARGETID].CHILDREN
+  });
+}
+
+function elementcommitdetach(ID) {
+  var KEY = String(ID);
+  var HAD = Object.prototype.hasOwnProperty.call(ELEMENTSTORE.RECORDS, KEY);
+  var NEXTRECORDS = elementclonewithout(ELEMENTSTORE.RECORDS, KEY);
+  var NEXTCONT = elementclonewithout(ELEMENTSTORE.CONTAINEROF, KEY);
+  var OWNER = Object.prototype.hasOwnProperty.call(ELEMENTSTORE.CONTAINEROF, KEY) ? ELEMENTSTORE.CONTAINEROF[KEY] : null;
+  if (OWNER && NEXTRECORDS[OWNER]) {
+    var OREC = NEXTRECORDS[OWNER];
+    NEXTRECORDS[OWNER] = elementrecordvalue({
+      ID: OREC.ID, TYPE: OREC.TYPE, KIND: OREC.KIND, TAG: OREC.TAG,
+      MOVABLE: OREC.MOVABLE, POLICY: OREC.POLICY, FIT: OREC.FIT, FITAXIS: OREC.FITAXIS,
+      CHILDREN: OREC.CHILDREN.filter(function (X) { return X !== KEY; }),
+      REF: OREC.REF, META: OREC.META
+    });
+  }
+  if (HAD) {
+    ELEMENTSTORE.RECORDS[KEY].CHILDREN.forEach(function (CID) {
+      if (NEXTCONT[CID] === KEY) delete NEXTCONT[CID];
+    });
+  }
+  ELEMENTSTORE = Object.freeze({ RECORDS: Object.freeze(NEXTRECORDS), CONTAINEROF: Object.freeze(NEXTCONT) });
+  return Object.freeze({ DETACHED: HAD, ID: KEY });
+}
+
+function elementcommitprops(ID, PATCH) {
+  var KEY = String(ID);
+  var REC = Object.prototype.hasOwnProperty.call(ELEMENTSTORE.RECORDS, KEY) ? ELEMENTSTORE.RECORDS[KEY] : null;
+  if (!REC) return null;
+  var NEXTMETA = elementcopykeys(REC.META || {}, Object.keys(REC.META || {}), 0, {});
+  if (PATCH.MOVABLE !== undefined) NEXTMETA.EXPLICITMOVABLE = true;
+  var UPDATED = elementrecordvalue({
+    ID: REC.ID, TYPE: REC.TYPE, KIND: REC.KIND, TAG: REC.TAG,
+    MOVABLE: PATCH.MOVABLE !== undefined ? (PATCH.MOVABLE === true) : REC.MOVABLE,
+    POLICY: PATCH.POLICY !== undefined ? elementfreezevalue(PATCH.POLICY) : REC.POLICY,
+    FIT: (typeof PATCH.FIT === 'string' && ELEMENTFITMODES.indexOf(PATCH.FIT) !== -1) ? PATCH.FIT : REC.FIT,
+    FITAXIS: (typeof PATCH.FITAXIS === 'string' && ELEMENTFITAXES.indexOf(PATCH.FITAXIS) !== -1) ? PATCH.FITAXIS : REC.FITAXIS,
+    CHILDREN: REC.CHILDREN.slice(),
+    REF: REC.REF,
+    META: NEXTMETA
+  });
+  var NEXTRECORDS = elementcopykeys(ELEMENTSTORE.RECORDS, Object.keys(ELEMENTSTORE.RECORDS), 0, {});
+  NEXTRECORDS[KEY] = UPDATED;
+  ELEMENTSTORE = Object.freeze({ RECORDS: Object.freeze(NEXTRECORDS), CONTAINEROF: ELEMENTSTORE.CONTAINEROF });
+  return UPDATED;
+}
+
+var ELEMENTSTATE = Object.freeze({
+  register: elementcommitregister,
+  attach: elementcommitattach,
+  detach: elementcommitdetach,
+  setProps: elementcommitprops,
+  get: function (ID) {
+    var KEY = String(ID);
+    return Object.prototype.hasOwnProperty.call(ELEMENTSTORE.RECORDS, KEY) ? ELEMENTSTORE.RECORDS[KEY] : null;
+  },
+  containerOf: function (ID) {
+    var KEY = String(ID);
+    return Object.prototype.hasOwnProperty.call(ELEMENTSTORE.CONTAINEROF, KEY) ? ELEMENTSTORE.CONTAINEROF[KEY] : null;
+  },
+  ownerBoardOf: function (ID) {
+    var KEY = String(ID);
+    var START = Object.prototype.hasOwnProperty.call(ELEMENTSTORE.CONTAINEROF, KEY) ? ELEMENTSTORE.CONTAINEROF[KEY] : null;
+    return elementownerboardrec(ELEMENTSTORE.RECORDS, ELEMENTSTORE.CONTAINEROF, START, 128);
+  },
+  hasContainer: function (ID) {
+    return Object.prototype.hasOwnProperty.call(ELEMENTSTORE.CONTAINEROF, String(ID));
+  },
+  rootBoards: function () {
+    return Object.keys(ELEMENTSTORE.RECORDS).filter(function (ID) {
+      return ELEMENTSTORE.RECORDS[ID].TYPE === ELEMENTTYPES.BOARD && !Object.prototype.hasOwnProperty.call(ELEMENTSTORE.CONTAINEROF, ID);
+    });
+  },
+  boardTree: function (ROOTID) {
+    return elementboardtreerec(ELEMENTSTORE.RECORDS, String(ROOTID));
+  },
+  list: function (FILTERTYPE, BOARDID) {
+    return Object.keys(ELEMENTSTORE.RECORDS).reduce(function (ACC, ID) {
+      var R = ELEMENTSTORE.RECORDS[ID];
+      if (FILTERTYPE && R.TYPE !== FILTERTYPE) return ACC;
+      if (BOARDID) {
+        var START = Object.prototype.hasOwnProperty.call(ELEMENTSTORE.CONTAINEROF, ID) ? ELEMENTSTORE.CONTAINEROF[ID] : null;
+        if (elementownerboardrec(ELEMENTSTORE.RECORDS, ELEMENTSTORE.CONTAINEROF, START, 128) !== BOARDID) return ACC;
+      }
+      return ACC.concat([R]);
+    }, []);
+  },
+  reset: function () {
+    ELEMENTSTORE = Object.freeze({ RECORDS: Object.freeze({}), CONTAINEROF: Object.freeze({}) });
+  }
+});
 
 function ELEMENTTYPEOF(ID) {
   var R = ELEMENTSTATE.get(String(ID));
@@ -392,304 +402,219 @@ function ELEMENTBOARDTREE(ROOTID) {
   return ELEMENTSTATE.boardTree(String(ROOTID));
 }
 
-function ELEMENTENSUREFROMDOM(ID) {
-  var EXISTING = ELEMENTSTATE.get(ID);
-  if (EXISTING) return EXISTING;
-  if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return null;
-  var EL = document.getElementById(ID);
-  if (!EL) return null;
-  var DATAKIND = (typeof EL.getAttribute === 'function') ? EL.getAttribute('data-kind') : null;
-  var ROLE = (typeof EL.getAttribute === 'function') ? EL.getAttribute('role') : null;
-  var KIND = DATAKIND || (ROLE === 'dialog' ? 'modal' : (ROLE === 'group' ? 'board' : null));
-  var TAG = EL.tagName ? String(EL.tagName).toLowerCase() : 'div';
-  if (!KIND) {
-    if (TAG === 'button') KIND = 'button';
-    else if (TAG === 'input') KIND = 'input';
-    else if (TAG === 'select') KIND = 'select';
-    else if (TAG === 'label') KIND = 'label';
-    else if (TAG === 'h1' || TAG === 'h2' || TAG === 'h3') KIND = 'title';
-    else if (TAG === 'p') KIND = 'text';
-    else KIND = (ID === 'approot' || ID === 'shellroot') ? 'board' : 'element';
-  }
-  var FITATTR = (typeof EL.getAttribute === 'function') ? EL.getAttribute('data-fit') : null;
-  var AXISATTR = (typeof EL.getAttribute === 'function') ? EL.getAttribute('data-fit-axis') : null;
-  var MOVATTR = (typeof EL.getAttribute === 'function') ? EL.getAttribute('data-movable') : null;
-  var SPEC = {
-    ID: ID,
-    KIND: KIND,
-    TYPE: ELEMENTDETERMINETYPE({ KIND: KIND, TAG: TAG }),
-    TAG: TAG,
-    policy: (EL.__policy && typeof EL.__policy === 'object') ? EL.__policy : null,
-    fit: (EL.__fit || FITATTR || 'autofit'),
-    fitaxis: (EL.__fitaxis || AXISATTR || 'both'),
-    META: { adopted: true }
-  };
-  if (typeof EL.__movable === 'boolean') SPEC.movable = EL.__movable;
-  else if (MOVATTR === 'true' || MOVATTR === 'false') SPEC.movable = (MOVATTR === 'true');
-  return ELEMENTSTATE.register(SPEC);
-}
-
-// Walks parentNode (DOM) and container links (ELEMENTSTATE) UP from ID to root:
-// returns [objectId, parentId, grandparentId, ..., rootId]
 function BUILDROUTE(ID) {
   var START = String(ID);
-  var ROUTE = [];
-  var SEEN = {};
-  var CUR = START;
-  var GUARD = 0;
-
-  while (CUR && !SEEN[CUR] && GUARD < 128) {
-    GUARD += 1;
-    SEEN[CUR] = true;
-    if (!ELEMENTSTATE.get(CUR)) ELEMENTENSUREFROMDOM(CUR);
-    ROUTE.push(CUR);
-
-    var NEXT = ELEMENTSTATE.containerOf(CUR);
-    if (!NEXT && typeof document !== 'undefined' && typeof document.getElementById === 'function') {
-      var EL = document.getElementById(CUR);
-      var P = EL ? EL.parentNode : null;
-      while (P && P.nodeType === 1) {
-        if (P.id) { NEXT = String(P.id); break; }
-        P = P.parentNode;
-      }
-    }
-    CUR = NEXT;
-  }
-  return ROUTE;
+  return Object.freeze(elementbuildrouterec(ELEMENTSTORE.RECORDS, ELEMENTSTORE.CONTAINEROF, START, {}, [], 128));
 }
 
-// Extracts and compiles policy properties directly FROM the objects along ROUTE (root -> leaf)
+function elementmergepolicysection(BID, KIND, OBJ, STATE) {
+  if (!OBJ || typeof OBJ !== 'object') return STATE;
+  var KEYS = Object.keys(OBJ);
+  return KEYS.reduce(function (ACC, KEY) {
+    var VAL = OBJ[KEY];
+    var EFFKIND = ACC.EFFECTIVE[KIND] ? elementcopykeys(ACC.EFFECTIVE[KIND], Object.keys(ACC.EFFECTIVE[KIND]), 0, {}) : {};
+    var PROVKIND = ACC.PROV[KIND] ? elementcopykeys(ACC.PROV[KIND], Object.keys(ACC.PROV[KIND]), 0, {}) : {};
+    var PREV = Object.prototype.hasOwnProperty.call(PROVKIND, KEY) ? PROVKIND[KEY] : null;
+    var OVERWRITES = ACC.OVERWRITES;
+    var CONTRADICTIONS = ACC.CONTRADICTIONS;
+
+    if (PREV && PREV.BOARD !== BID && PREV.VALUE !== VAL) {
+      if (KIND === 'bounds') {
+        if (KEY === 'overlap' && PREV.VALUE === 'ban' && VAL === 'allow') {
+          return {
+            EFFECTIVE: ACC.EFFECTIVE, PROV: ACC.PROV, OVERWRITES: OVERWRITES,
+            CONTRADICTIONS: CONTRADICTIONS.concat([Object.freeze({ CODE: 'POLICYWEAKENOVERLAP', BOARD: BID, PARENTBOARD: PREV.BOARD, KIND: KIND, PARAM: KEY, PARENTVALUE: PREV.VALUE, ATTEMPTED: VAL })])
+          };
+        }
+        if (KEY === 'overflow' && PREV.VALUE === 'clamp' && VAL === 'allow') {
+          return {
+            EFFECTIVE: ACC.EFFECTIVE, PROV: ACC.PROV, OVERWRITES: OVERWRITES,
+            CONTRADICTIONS: CONTRADICTIONS.concat([Object.freeze({ CODE: 'POLICYWEAKENOVERFLOW', BOARD: BID, PARENTBOARD: PREV.BOARD, KIND: KIND, PARAM: KEY, PARENTVALUE: PREV.VALUE, ATTEMPTED: VAL })])
+          };
+        }
+        if (KEY === 'growcap' && PREV.VALUE > 0 && (VAL === 0 || VAL > PREV.VALUE)) {
+          return {
+            EFFECTIVE: ACC.EFFECTIVE, PROV: ACC.PROV, OVERWRITES: OVERWRITES,
+            CONTRADICTIONS: CONTRADICTIONS.concat([Object.freeze({ CODE: 'POLICYWEAKENGROWCAP', BOARD: BID, PARENTBOARD: PREV.BOARD, KIND: KIND, PARAM: KEY, PARENTVALUE: PREV.VALUE, ATTEMPTED: VAL })])
+          };
+        }
+      }
+      if (KIND === 'veto' && PREV.VALUE === true && VAL === false) {
+        return {
+          EFFECTIVE: ACC.EFFECTIVE, PROV: ACC.PROV, OVERWRITES: OVERWRITES,
+          CONTRADICTIONS: CONTRADICTIONS.concat([Object.freeze({ CODE: 'POLICYWEAKENVETO', BOARD: BID, PARENTBOARD: PREV.BOARD, KIND: KIND, PARAM: KEY, PARENTVALUE: PREV.VALUE, ATTEMPTED: VAL })])
+        };
+      }
+      OVERWRITES = OVERWRITES.concat([Object.freeze({ BOARD: BID, PARENTBOARD: PREV.BOARD, KIND: KIND, PARAM: KEY, OVERWRITTEN: PREV.VALUE, EFFECTIVE: VAL })]);
+    }
+    EFFKIND[KEY] = VAL;
+    PROVKIND[KEY] = Object.freeze({ BOARD: BID, VALUE: VAL });
+    var NEXTEFF = elementcopykeys(ACC.EFFECTIVE, Object.keys(ACC.EFFECTIVE), 0, {});
+    NEXTEFF[KIND] = EFFKIND;
+    var NEXTPROV = elementcopykeys(ACC.PROV, Object.keys(ACC.PROV), 0, {});
+    NEXTPROV[KIND] = PROVKIND;
+    return { EFFECTIVE: NEXTEFF, PROV: NEXTPROV, OVERWRITES: OVERWRITES, CONTRADICTIONS: CONTRADICTIONS };
+  }, STATE);
+}
+
+function elementmergeplacementlist(OID, RULES, PLACEMAP, OVERWRITES, CONTRADICTIONS, INDEX) {
+  if (INDEX >= RULES.length) return { PLACEMAP: PLACEMAP, OVERWRITES: OVERWRITES, CONTRADICTIONS: CONTRADICTIONS };
+  var R = RULES[INDEX];
+  if (!R || typeof R !== 'object' || !R.tag) {
+    return elementmergeplacementlist(OID, RULES, PLACEMAP, OVERWRITES, CONTRADICTIONS, INDEX + 1);
+  }
+  var PR = Object.prototype.hasOwnProperty.call(PLACEMAP, R.tag) ? PLACEMAP[R.tag] : null;
+  if (PR) {
+    if (typeof PR.RULE.cap === 'number' && PR.RULE.cap > 0 && (R.cap === undefined || R.cap > PR.RULE.cap)) {
+      return elementmergeplacementlist(OID, RULES, PLACEMAP, OVERWRITES, CONTRADICTIONS.concat([Object.freeze({ CODE: 'POLICYWEAKENPLACEMENTCAP', BOARD: OID, PARENTBOARD: PR.BOARD, KIND: 'placement', TAG: R.tag, PARAM: 'cap', PARENTVALUE: PR.RULE.cap, ATTEMPTED: R.cap })]), INDEX + 1);
+    }
+    if (typeof PR.RULE.span === 'number' && (R.span === undefined || R.span > PR.RULE.span)) {
+      return elementmergeplacementlist(OID, RULES, PLACEMAP, OVERWRITES, CONTRADICTIONS.concat([Object.freeze({ CODE: 'POLICYWEAKENPLACEMENTSPAN', BOARD: OID, PARENTBOARD: PR.BOARD, KIND: 'placement', TAG: R.tag, PARAM: 'span', PARENTVALUE: PR.RULE.span, ATTEMPTED: R.span })]), INDEX + 1);
+    }
+    if (typeof PR.RULE.margin === 'number' && PR.RULE.margin > 0 && (R.margin === undefined || R.margin < PR.RULE.margin)) {
+      return elementmergeplacementlist(OID, RULES, PLACEMAP, OVERWRITES, CONTRADICTIONS.concat([Object.freeze({ CODE: 'POLICYWEAKENPLACEMENTMARGIN', BOARD: OID, PARENTBOARD: PR.BOARD, KIND: 'placement', TAG: R.tag, PARAM: 'margin', PARENTVALUE: PR.RULE.margin, ATTEMPTED: R.margin })]), INDEX + 1);
+    }
+    if (typeof PR.RULE.gap === 'number' && PR.RULE.gap > 0 && (R.gap === undefined || R.gap < PR.RULE.gap)) {
+      return elementmergeplacementlist(OID, RULES, PLACEMAP, OVERWRITES, CONTRADICTIONS.concat([Object.freeze({ CODE: 'POLICYWEAKENPLACEMENTGAP', BOARD: OID, PARENTBOARD: PR.BOARD, KIND: 'placement', TAG: R.tag, PARAM: 'gap', PARENTVALUE: PR.RULE.gap, ATTEMPTED: R.gap })]), INDEX + 1);
+    }
+    OVERWRITES = OVERWRITES.concat([Object.freeze({ BOARD: OID, PARENTBOARD: PR.BOARD, KIND: 'placement', PARAM: R.tag, OVERWRITTEN: PR.RULE, EFFECTIVE: R })]);
+  }
+  var MERGED = PR ? elementcopykeys(PR.RULE, Object.keys(PR.RULE), 0, {}) : {};
+  MERGED = elementcopykeys(R, Object.keys(R), 0, MERGED);
+  var NEXTMAP = elementcopykeys(PLACEMAP, Object.keys(PLACEMAP), 0, {});
+  NEXTMAP[R.tag] = Object.freeze({ BOARD: OID, RULE: elementfreezevalue(MERGED) });
+  return elementmergeplacementlist(OID, RULES, NEXTMAP, OVERWRITES, CONTRADICTIONS, INDEX + 1);
+}
+
+function elementextractrec(LIST, INDEX, STATE) {
+  if (INDEX < 0) return STATE;
+  var OID = String(LIST[INDEX]);
+  var REC = ELEMENTSTATE.get(OID);
+  var POL = (REC && REC.POLICY && typeof REC.POLICY === 'object') ? REC.POLICY : null;
+  if (!POL) return elementextractrec(LIST, INDEX - 1, STATE);
+
+  var NEXTSTATE = Object.keys(POL).reduce(function (ACC, KIND) {
+    if (KIND === 'placement' && POL.placement && Array.isArray(POL.placement.rules)) {
+      var PR = elementmergeplacementlist(OID, POL.placement.rules, ACC.PLACEMAP, ACC.OVERWRITES, ACC.CONTRADICTIONS, 0);
+      return { EFFECTIVE: ACC.EFFECTIVE, PROV: ACC.PROV, PLACEMAP: PR.PLACEMAP, SOURCES: ACC.SOURCES, OVERWRITES: PR.OVERWRITES, CONTRADICTIONS: PR.CONTRADICTIONS };
+    }
+    if (KIND === 'overlap' || KIND === 'overflow' || KIND === 'growcap') {
+      var BP = {};
+      BP[KIND] = POL[KIND];
+      var BR = elementmergepolicysection(OID, 'bounds', BP, ACC);
+      return { EFFECTIVE: BR.EFFECTIVE, PROV: BR.PROV, PLACEMAP: ACC.PLACEMAP, SOURCES: ACC.SOURCES, OVERWRITES: BR.OVERWRITES, CONTRADICTIONS: BR.CONTRADICTIONS };
+    }
+    if (POL[KIND] && typeof POL[KIND] === 'object' && !Array.isArray(POL[KIND])) {
+      var SR = elementmergepolicysection(OID, KIND, POL[KIND], ACC);
+      return { EFFECTIVE: SR.EFFECTIVE, PROV: SR.PROV, PLACEMAP: ACC.PLACEMAP, SOURCES: ACC.SOURCES, OVERWRITES: SR.OVERWRITES, CONTRADICTIONS: SR.CONTRADICTIONS };
+    }
+    return ACC;
+  }, {
+    EFFECTIVE: STATE.EFFECTIVE,
+    PROV: STATE.PROV,
+    PLACEMAP: STATE.PLACEMAP,
+    SOURCES: STATE.SOURCES.concat([OID]),
+    OVERWRITES: STATE.OVERWRITES,
+    CONTRADICTIONS: STATE.CONTRADICTIONS
+  });
+  return elementextractrec(LIST, INDEX - 1, NEXTSTATE);
+}
+
 function EXTRACTPOLICIES(ROUTE) {
   var LIST = Array.isArray(ROUTE) ? ROUTE : [];
-  var OVERWRITES = [];
-  var CONTRADICTIONS = [];
-  var SOURCES = [];
-  var EFFECTIVE = {
-    bounds: { growcap: 0, overflow: 'allow', overlap: 'allow' },
-    placement: { rules: [] },
-    arrange: { gap: 16 },
-    fit: { reflowgap: 8, clampviewport: true, beside: 'adaptive', push: 'siblings', allowShrink: true },
-    veto: { drawn: false, fixed: true, control: true },
-    budget: { slack: 24, mingap: 12, mingain: 200, minfill: 5000, passes: 2 }
+  var INITIAL = {
+    EFFECTIVE: {
+      bounds: { growcap: 0, overflow: 'allow', overlap: 'allow' },
+      placement: { rules: [] },
+      arrange: { gap: 16 },
+      fit: { reflowgap: 8, clampviewport: true, beside: 'adaptive', push: 'siblings', allowShrink: true },
+      veto: { drawn: false, fixed: true, control: true },
+      budget: { slack: 24, mingap: 12, mingain: 200, minfill: 5000, passes: 2 }
+    },
+    PROV: {},
+    PLACEMAP: {},
+    SOURCES: [],
+    OVERWRITES: [],
+    CONTRADICTIONS: []
   };
-  var PROV = {};
-  var PLACEMAP = {};
+  var FINAL = elementextractrec(LIST, LIST.length - 1, INITIAL);
+  var NEXTEFF = elementcopykeys(FINAL.EFFECTIVE, Object.keys(FINAL.EFFECTIVE), 0, {});
+  NEXTEFF.placement = { rules: Object.keys(FINAL.PLACEMAP).map(function (T) { return FINAL.PLACEMAP[T].RULE; }) };
+  var CONTRA = (NEXTEFF.budget && NEXTEFF.arrange && NEXTEFF.budget.mingap > NEXTEFF.arrange.gap)
+    ? FINAL.CONTRADICTIONS.concat([Object.freeze({ CODE: 'POLICYGAPCONTRADICTION', BOARD: LIST[0] || null, KIND: 'budgetarrange', PARAM: 'mingap', MINGAP: NEXTEFF.budget.mingap, ARRANGEGAP: NEXTEFF.arrange.gap })])
+    : FINAL.CONTRADICTIONS;
 
-  function getObjPolicy(OID) {
-    var REC = ELEMENTSTATE.get(OID);
-    if (REC && REC.policy && typeof REC.policy === 'object') return REC.policy;
-    if (typeof document !== 'undefined' && typeof document.getElementById === 'function') {
-      var EL = document.getElementById(OID);
-      if (EL && EL.__policy && typeof EL.__policy === 'object') return EL.__policy;
-    }
-    if (typeof LAYOUTRULESTATE !== 'undefined' && LAYOUTRULESTATE && typeof LAYOUTRULESTATE.own === 'function') {
-      return LAYOUTRULESTATE.own(OID);
-    }
-    return null;
-  }
-
-  function mergeSection(BID, KIND, OBJ) {
-    if (!OBJ || typeof OBJ !== 'object') return;
-    if (!EFFECTIVE[KIND]) EFFECTIVE[KIND] = {};
-    if (!PROV[KIND]) PROV[KIND] = {};
-    Object.keys(OBJ).forEach(function (KEY) {
-      var VAL = OBJ[KEY];
-      var PREV = PROV[KIND][KEY] || null;
-      if (PREV && PREV.BOARD !== BID && PREV.VALUE !== VAL) {
-        if (KIND === 'bounds') {
-          if (KEY === 'overlap' && PREV.VALUE === 'ban' && VAL === 'allow') {
-            CONTRADICTIONS.push({ CODE: 'POLICY_WEAKEN_OVERLAP', BOARD: BID, PARENTBOARD: PREV.BOARD, KIND: KIND, PARAM: KEY, PARENTVALUE: PREV.VALUE, ATTEMPTED: VAL });
-            return;
-          }
-          if (KEY === 'overflow' && PREV.VALUE === 'clamp' && VAL === 'allow') {
-            CONTRADICTIONS.push({ CODE: 'POLICY_WEAKEN_OVERFLOW', BOARD: BID, PARENTBOARD: PREV.BOARD, KIND: KIND, PARAM: KEY, PARENTVALUE: PREV.VALUE, ATTEMPTED: VAL });
-            return;
-          }
-          if (KEY === 'growcap' && PREV.VALUE > 0 && (VAL === 0 || VAL > PREV.VALUE)) {
-            CONTRADICTIONS.push({ CODE: 'POLICY_WEAKEN_GROWCAP', BOARD: BID, PARENTBOARD: PREV.BOARD, KIND: KIND, PARAM: KEY, PARENTVALUE: PREV.VALUE, ATTEMPTED: VAL });
-            return;
-          }
-        }
-        if (KIND === 'veto' && PREV.VALUE === true && VAL === false) {
-          CONTRADICTIONS.push({ CODE: 'POLICY_WEAKEN_VETO', BOARD: BID, PARENTBOARD: PREV.BOARD, KIND: KIND, PARAM: KEY, PARENTVALUE: PREV.VALUE, ATTEMPTED: VAL });
-          return;
-        }
-        OVERWRITES.push({ BOARD: BID, PARENTBOARD: PREV.BOARD, KIND: KIND, PARAM: KEY, OVERWRITTEN: PREV.VALUE, EFFECTIVE: VAL });
-      }
-      EFFECTIVE[KIND][KEY] = VAL;
-      PROV[KIND][KEY] = { BOARD: BID, VALUE: VAL };
-    });
-  }
-
-  for (var I = LIST.length - 1; I >= 0; I -= 1) {
-    var OID = String(LIST[I]);
-    var POL = getObjPolicy(OID);
-    if (!POL) continue;
-    SOURCES.push(OID);
-    Object.keys(POL).forEach(function (KIND) {
-      if (KIND === 'placement' && POL.placement && Array.isArray(POL.placement.rules)) {
-        POL.placement.rules.forEach(function (R) {
-          if (!R || typeof R !== 'object' || !R.tag) return;
-          var PR = PLACEMAP[R.tag] || null;
-          if (PR) {
-            if (typeof PR.RULE.cap === 'number' && PR.RULE.cap > 0 && (R.cap === undefined || R.cap > PR.RULE.cap)) {
-              CONTRADICTIONS.push({ CODE: 'POLICY_WEAKEN_PLACEMENT_CAP', BOARD: OID, PARENTBOARD: PR.BOARD, KIND: 'placement', TAG: R.tag, PARAM: 'cap', PARENTVALUE: PR.RULE.cap, ATTEMPTED: R.cap });
-              return;
-            }
-            if (typeof PR.RULE.span === 'number' && (R.span === undefined || R.span > PR.RULE.span)) {
-              CONTRADICTIONS.push({ CODE: 'POLICY_WEAKEN_PLACEMENT_SPAN', BOARD: OID, PARENTBOARD: PR.BOARD, KIND: 'placement', TAG: R.tag, PARAM: 'span', PARENTVALUE: PR.RULE.span, ATTEMPTED: R.span });
-              return;
-            }
-            if (typeof PR.RULE.margin === 'number' && PR.RULE.margin > 0 && (R.margin === undefined || R.margin < PR.RULE.margin)) {
-              CONTRADICTIONS.push({ CODE: 'POLICY_WEAKEN_PLACEMENT_MARGIN', BOARD: OID, PARENTBOARD: PR.BOARD, KIND: 'placement', TAG: R.tag, PARAM: 'margin', PARENTVALUE: PR.RULE.margin, ATTEMPTED: R.margin });
-              return;
-            }
-            if (typeof PR.RULE.gap === 'number' && PR.RULE.gap > 0 && (R.gap === undefined || R.gap < PR.RULE.gap)) {
-              CONTRADICTIONS.push({ CODE: 'POLICY_WEAKEN_PLACEMENT_GAP', BOARD: OID, PARENTBOARD: PR.BOARD, KIND: 'placement', TAG: R.tag, PARAM: 'gap', PARENTVALUE: PR.RULE.gap, ATTEMPTED: R.gap });
-              return;
-            }
-            OVERWRITES.push({ BOARD: OID, PARENTBOARD: PR.BOARD, KIND: 'placement', PARAM: 'rules[' + R.tag + ']', OVERWRITTEN: PR.RULE, EFFECTIVE: R });
-          }
-          var MERGED = {};
-          if (PR) Object.keys(PR.RULE).forEach(function (K) { MERGED[K] = PR.RULE[K]; });
-          Object.keys(R).forEach(function (K) { MERGED[K] = R[K]; });
-          PLACEMAP[R.tag] = { BOARD: OID, RULE: MERGED };
-        });
-        return;
-      }
-      if (KIND === 'overlap' || KIND === 'overflow' || KIND === 'growcap') {
-        var BPART = {};
-        BPART[KIND] = POL[KIND];
-        mergeSection(OID, 'bounds', BPART);
-        return;
-      }
-      if (POL[KIND] && typeof POL[KIND] === 'object' && !Array.isArray(POL[KIND])) {
-        mergeSection(OID, KIND, POL[KIND]);
-      }
-    });
-  }
-
-  EFFECTIVE.placement = { rules: Object.keys(PLACEMAP).map(function (T) { return PLACEMAP[T].RULE; }) };
-  if (EFFECTIVE.budget && EFFECTIVE.arrange && EFFECTIVE.budget.mingap > EFFECTIVE.arrange.gap) {
-    CONTRADICTIONS.push({
-      CODE: 'POLICY_GAP_CONTRADICTION',
-      BOARD: LIST[0] || null,
-      KIND: 'budget/arrange',
-      PARAM: 'mingap vs arrange.gap',
-      MINGAP: EFFECTIVE.budget.mingap,
-      ARRANGEGAP: EFFECTIVE.arrange.gap
-    });
-  }
-
-  return {
-    ROUTE: LIST.slice(),
-    SOURCES: SOURCES,
-    EFFECTIVE: EFFECTIVE,
-    OVERWRITES: OVERWRITES,
-    CONTRADICTIONS: CONTRADICTIONS
-  };
+  return Object.freeze({
+    ROUTE: Object.freeze(LIST.slice()),
+    SOURCES: Object.freeze(FINAL.SOURCES),
+    EFFECTIVE: elementfreezevalue(NEXTEFF),
+    OVERWRITES: Object.freeze(FINAL.OVERWRITES),
+    CONTRADICTIONS: Object.freeze(CONTRA)
+  });
 }
 
-// Root-down walker examining every child object's own movable/policy/fit properties
+function elementwalkrec(OID, DEPTH, ROUTE, VISITOR, ACC) {
+  var REC = ELEMENTSTATE.get(OID);
+  if (!REC) return ACC;
+  var NEXTROUTE = [OID].concat(ROUTE);
+  var POL = EXTRACTPOLICIES(NEXTROUTE);
+  if (typeof VISITOR === 'function') VISITOR(REC, DEPTH, NEXTROUTE, POL);
+  var NODEVAL = Object.freeze({
+    ID: REC.ID, TYPE: REC.TYPE, KIND: REC.KIND, DEPTH: DEPTH,
+    ROUTE: Object.freeze(NEXTROUTE), MOVABLE: REC.MOVABLE,
+    FIT: REC.FIT, FITAXIS: REC.FITAXIS,
+    HASPOLICY: REC.POLICY !== null, CHILDREN: REC.CHILDREN
+  });
+  return REC.CHILDREN.reduce(function (CUR, CID) {
+    return elementwalkrec(CID, DEPTH + 1, NEXTROUTE, VISITOR, CUR);
+  }, ACC.concat([NODEVAL]));
+}
+
 function WALKFROMROOT(ROOTID, VISITOR) {
-  var OUT = [];
-  function visit(OID, DEPTH, ROUTE) {
-    var REC = ELEMENTSTATE.get(OID) || ELEMENTENSUREFROMDOM(OID);
-    if (!REC) return;
-    var NEXTROUTE = [OID].concat(ROUTE);
-    var POL = EXTRACTPOLICIES(NEXTROUTE);
-    if (typeof VISITOR === 'function') VISITOR(REC, DEPTH, NEXTROUTE, POL);
-    OUT.push({
-      ID: REC.ID,
-      TYPE: REC.TYPE,
-      KIND: REC.KIND,
-      DEPTH: DEPTH,
-      ROUTE: NEXTROUTE,
-      movable: REC.movable,
-      fit: REC.fit,
-      fitaxis: REC.fitaxis,
-      hasPolicy: REC.policy !== null,
-      children: REC.CHILDREN.slice()
-    });
-    REC.CHILDREN.forEach(function (CID) { visit(CID, DEPTH + 1, NEXTROUTE); });
-  }
-  visit(String(ROOTID), 0, []);
-  return OUT;
+  return Object.freeze(elementwalkrec(String(ROOTID), 0, [], VISITOR, []));
 }
 
 function ELEMENTHANDLER_REGISTER(ENV, ARGS) {
   var RECORD = ELEMENTSTATE.register(ARGS);
   return {
-    RESPONSE: {
+    RESPONSE: Object.freeze({
       REGISTERED: true,
-      ID: RECORD.ID,
-      TYPE: RECORD.TYPE,
-      KIND: RECORD.KIND,
-      TAG: RECORD.TAG,
-      movable: RECORD.movable,
-      fit: RECORD.fit,
-      fitaxis: RECORD.fitaxis,
-      policy: RECORD.policy,
-      CHILDREN: RECORD.CHILDREN
-    }
+      ID: RECORD.ID, TYPE: RECORD.TYPE, KIND: RECORD.KIND, TAG: RECORD.TAG,
+      MOVABLE: RECORD.MOVABLE, FIT: RECORD.FIT, FITAXIS: RECORD.FITAXIS,
+      POLICY: RECORD.POLICY, CHILDREN: RECORD.CHILDREN
+    })
   };
 }
 
 function ELEMENTHANDLER_ADOPT(ENV, ARGS) {
   var ID = String(ARGS.ID);
-  var EL = (typeof document !== 'undefined' && typeof document.getElementById === 'function')
-    ? document.getElementById(ID)
-    : null;
-  if (!EL && !ELEMENTSTATE.get(ID)) {
-    return { RESPONSE: { ERROR: '[ELEMENTACTOR] element not found to adopt: ' + ID } };
-  }
-  if (EL && ARGS.LABEL !== undefined && ARGS.LABEL !== null && String(ARGS.LABEL).length > 0) {
-    EL.setAttribute('aria-label', String(ARGS.LABEL));
-  }
-  if (EL && !EL.getAttribute('role') && (ARGS.TYPE === 'BOARD' || !ARGS.TYPE)) {
-    EL.setAttribute('role', 'group');
-  }
   var KIND = (ARGS.TYPE === 'CARD') ? 'card' : ((ARGS.TYPE === 'ELEMENT') ? 'element' : 'board');
-  var TAG = (EL && EL.tagName) ? String(EL.tagName).toLowerCase() : 'div';
   var RECORD = ELEMENTSTATE.register({
-    ID: ID,
-    KIND: KIND,
-    TYPE: ELEMENTDETERMINETYPE({ TYPE: ARGS.TYPE, KIND: KIND, TAG: TAG }),
-    TAG: TAG,
-    policy: ARGS.POLICY !== undefined ? ARGS.POLICY : undefined,
-    META: { adopted: true, label: ARGS.LABEL || null }
+    ID: ID, KIND: KIND,
+    TYPE: ELEMENTDETERMINETYPE({ TYPE: ARGS.TYPE, KIND: KIND, TAG: ARGS.TAG || 'div' }),
+    TAG: ARGS.TAG || 'div',
+    POLICY: ARGS.POLICY !== undefined ? ARGS.POLICY : undefined,
+    META: { ADOPTED: true, LABEL: ARGS.LABEL || null }
   });
   return {
-    RESPONSE: { ID: RECORD.ID, TYPE: RECORD.TYPE, KIND: RECORD.KIND, movable: RECORD.movable, fit: RECORD.fit, ADOPTED: true }
+    RESPONSE: Object.freeze({ ID: RECORD.ID, TYPE: RECORD.TYPE, KIND: RECORD.KIND, MOVABLE: RECORD.MOVABLE, FIT: RECORD.FIT, ADOPTED: true })
   };
 }
 
 function ELEMENTHANDLER_ATTACH(ENV, ARGS) {
   var TARGETID = String(ARGS.TARGET);
-  if (!ELEMENTSTATE.get(TARGETID)) ELEMENTENSUREFROMDOM(TARGETID);
   var CHILDIDS = (Array.isArray(ARGS.CHILDREN) ? ARGS.CHILDREN : []).map(function (C) {
-    var CID = (C && typeof C === 'object') ? String(C.ID || C.id || '') : String(C);
-    if (CID.length > 0 && !ELEMENTSTATE.get(CID)) {
-      if (C && typeof C === 'object' && (C.KIND || C.kind || C.TYPE || C.type)) {
-        ELEMENTSTATE.register({
-          ID: CID,
-          KIND: C.KIND || C.kind,
-          TYPE: C.TYPE || C.type,
-          TAG: C.TAG || C.tag || 'div',
-          REF: C.REF || C.element || null,
-          fit: C.fit || C.FIT,
-          fitaxis: C.fitaxis || C.AXIS,
-          movable: C.movable !== undefined ? C.movable : C.MOVABLE,
-          policy: C.policy !== undefined ? C.policy : C.POLICY
-        });
-      } else {
-        ELEMENTENSUREFROMDOM(CID);
-      }
+    var CID = (C && typeof C === 'object') ? String(C.ID || '') : String(C);
+    if (CID.length > 0 && !ELEMENTSTATE.get(CID) && C && typeof C === 'object') {
+      ELEMENTSTATE.register({
+        ID: CID, KIND: C.KIND, TYPE: C.TYPE, TAG: C.TAG || 'div',
+        REF: C.REF || null, FIT: C.FIT, FITAXIS: C.FITAXIS || C.AXIS,
+        MOVABLE: C.MOVABLE, POLICY: C.POLICY
+      });
     }
     return CID;
   }).filter(function (CID) { return CID.length > 0; });
   var RESULT = ELEMENTSTATE.attach(TARGETID, CHILDIDS);
-  if (RESULT.ERROR !== undefined) return { RESPONSE: { ERROR: RESULT.ERROR, CODE: RESULT.CODE } };
   return { RESPONSE: RESULT };
 }
 
@@ -699,142 +624,109 @@ function ELEMENTHANDLER_DETACH(ENV, ARGS) {
 
 function ELEMENTHANDLER_ASK(ENV, ARGS) {
   var ID = String(ARGS.ID);
-  var REC = ELEMENTSTATE.get(ID) || ELEMENTENSUREFROMDOM(ID);
-  if (!REC) return { RESPONSE: { FOUND: false, ID: ID } };
-  var ROUTE = BUILDROUTE(ID);
+  var REC = ELEMENTSTATE.get(ID);
+  if (!REC) return { RESPONSE: Object.freeze({ FOUND: false, ID: ID }) };
   return {
-    RESPONSE: {
+    RESPONSE: Object.freeze({
       FOUND: true,
-      ID: REC.ID,
-      TYPE: REC.TYPE,
-      KIND: REC.KIND,
-      TAG: REC.TAG,
-      movable: REC.movable,
-      fit: REC.fit,
-      fitaxis: REC.fitaxis,
-      policy: REC.policy,
-      CHILDREN: REC.CHILDREN,
-      ROUTE: ROUTE,
-      BOARDID: ELEMENTSTATE.ownerBoardOf(ID),
-      META: REC.META
-    }
+      ID: REC.ID, TYPE: REC.TYPE, KIND: REC.KIND, TAG: REC.TAG,
+      MOVABLE: REC.MOVABLE, FIT: REC.FIT, FITAXIS: REC.FITAXIS,
+      POLICY: REC.POLICY, CHILDREN: REC.CHILDREN,
+      ROUTE: BUILDROUTE(ID), BOARDID: ELEMENTSTATE.ownerBoardOf(ID), META: REC.META
+    })
   };
 }
 
 function ELEMENTHANDLER_CHILDREN(ENV, ARGS) {
   var ID = String(ARGS.ID);
-  var REC = ELEMENTSTATE.get(ID) || ELEMENTENSUREFROMDOM(ID);
-  if (!REC) return { RESPONSE: { ERROR: '[ELEMENTACTOR] unknown element: ' + ID } };
+  var REC = ELEMENTSTATE.get(ID);
+  if (!REC) return { RESPONSE: Object.freeze({ ERROR: 'unknown element: ' + ID, CODE: 'ELEMENTUNKNOWN' }) };
   var SUBBOARDS = REC.CHILDREN.filter(function (CID) {
     var C = ELEMENTSTATE.get(CID);
     return C && C.TYPE === ELEMENTTYPES.BOARD;
   });
-  return {
-    RESPONSE: {
-      ID: REC.ID,
-      TYPE: REC.TYPE,
-      CHILDREN: REC.CHILDREN,
-      SUBBOARDS: SUBBOARDS
-    }
-  };
+  return { RESPONSE: Object.freeze({ ID: REC.ID, TYPE: REC.TYPE, CHILDREN: REC.CHILDREN, SUBBOARDS: Object.freeze(SUBBOARDS) }) };
 }
 
 function ELEMENTHANDLER_LIST(ENV, ARGS) {
   var FILTER = (typeof ARGS.TYPE === 'string' && ARGS.TYPE.length > 0) ? ARGS.TYPE.toUpperCase() : null;
   var BOARD = (typeof ARGS.BOARD === 'string' && ARGS.BOARD.length > 0) ? ARGS.BOARD : null;
   var ITEMS = ELEMENTSTATE.list(FILTER, BOARD);
-  return { RESPONSE: { ELEMENTS: ITEMS, COUNT: ITEMS.length, ROOTS: ELEMENTSTATE.rootBoards() } };
+  return { RESPONSE: Object.freeze({ ELEMENTS: Object.freeze(ITEMS), COUNT: ITEMS.length, ROOTS: Object.freeze(ELEMENTSTATE.rootBoards()) }) };
 }
 
 function ELEMENTHANDLER_ROUTE(ENV, ARGS) {
   var ID = String(ARGS.ID);
   var ROUTE = BUILDROUTE(ID);
-  var POL = EXTRACTPOLICIES(ROUTE);
-  return { RESPONSE: { ID: ID, ROUTE: ROUTE, POLICIES: POL } };
+  return { RESPONSE: Object.freeze({ ID: ID, ROUTE: ROUTE, POLICIES: EXTRACTPOLICIES(ROUTE) }) };
 }
 
 function ELEMENTHANDLER_SETPOLICY(ENV, ARGS) {
   var ID = String(ARGS.ID);
-  var REC = ELEMENTSTATE.get(ID) || ELEMENTENSUREFROMDOM(ID);
-  if (!REC) return { RESPONSE: { ERROR: '[ELEMENTACTOR] unknown element: ' + ID, CODE: 'ELEMENT_UNKNOWN' } };
-  var PRIORPOL = REC.policy;
-  ELEMENTSTATE.setProps(ID, { policy: ARGS.POLICY });
+  var REC = ELEMENTSTATE.get(ID);
+  if (!REC) return { RESPONSE: Object.freeze({ APPLIED: false, ERROR: 'unknown element: ' + ID, CODE: 'ELEMENTUNKNOWN' }) };
+  var PRIORPOL = REC.POLICY;
+  ELEMENTSTATE.setProps(ID, { POLICY: ARGS.POLICY });
   var ROUTE = BUILDROUTE(ID);
   var COMPILED = EXTRACTPOLICIES(ROUTE);
   if (COMPILED.CONTRADICTIONS.length > 0) {
-    ELEMENTSTATE.setProps(ID, { policy: PRIORPOL });
+    ELEMENTSTATE.setProps(ID, { POLICY: PRIORPOL });
     return {
-      RESPONSE: {
-        APPLIED: false,
-        ID: ID,
-        ROUTE: ROUTE,
-        CONTRADICTIONS: COMPILED.CONTRADICTIONS,
-        OVERWRITES: COMPILED.OVERWRITES,
-        ERROR: '[ELEMENTACTOR] policy contradictions detected on "' + ID + '"'
-      }
+      RESPONSE: Object.freeze({
+        APPLIED: false, ID: ID, ROUTE: ROUTE,
+        CONTRADICTIONS: COMPILED.CONTRADICTIONS, OVERWRITES: COMPILED.OVERWRITES,
+        ERROR: 'policy contradictions detected on "' + ID + '"', CODE: 'POLICYCONTRADICTION'
+      })
     };
   }
   return {
-    RESPONSE: {
-      APPLIED: true,
-      ID: ID,
-      ROUTE: ROUTE,
-      OVERWRITES: COMPILED.OVERWRITES,
-      CONTRADICTIONS: [],
-      EFFECTIVE: COMPILED.EFFECTIVE
-    }
+    RESPONSE: Object.freeze({
+      APPLIED: true, ID: ID, ROUTE: ROUTE,
+      OVERWRITES: COMPILED.OVERWRITES, CONTRADICTIONS: Object.freeze([]), EFFECTIVE: COMPILED.EFFECTIVE
+    })
   };
 }
 
 function ELEMENTHANDLER_SETFIT(ENV, ARGS) {
   var ID = String(ARGS.ID);
-  var REC = ELEMENTSTATE.get(ID) || ELEMENTENSUREFROMDOM(ID);
-  if (!REC) return { RESPONSE: { ERROR: '[ELEMENTACTOR] unknown element: ' + ID, CODE: 'ELEMENT_UNKNOWN' } };
-  var UPDATED = ELEMENTSTATE.setProps(ID, { fit: ARGS.FIT, fitaxis: ARGS.AXIS });
-  return { RESPONSE: { APPLIED: true, ID: ID, fit: UPDATED.fit, fitaxis: UPDATED.fitaxis } };
+  var REC = ELEMENTSTATE.get(ID);
+  if (!REC) return { RESPONSE: Object.freeze({ APPLIED: false, ERROR: 'unknown element: ' + ID, CODE: 'ELEMENTUNKNOWN' }) };
+  var UPDATED = ELEMENTSTATE.setProps(ID, { FIT: ARGS.FIT, FITAXIS: ARGS.AXIS });
+  return { RESPONSE: Object.freeze({ APPLIED: true, ID: ID, FIT: UPDATED.FIT, FITAXIS: UPDATED.FITAXIS }) };
 }
 
 function ELEMENTHANDLER_SETMOVABLE(ENV, ARGS) {
   var ID = String(ARGS.ID);
-  var REC = ELEMENTSTATE.get(ID) || ELEMENTENSUREFROMDOM(ID);
-  if (!REC) return { RESPONSE: { ERROR: '[ELEMENTACTOR] unknown element: ' + ID, CODE: 'ELEMENT_UNKNOWN' } };
-  var UPDATED = ELEMENTSTATE.setProps(ID, { movable: ARGS.MOVABLE === true });
-  return { RESPONSE: { APPLIED: true, ID: ID, movable: UPDATED.movable } };
+  var REC = ELEMENTSTATE.get(ID);
+  if (!REC) return { RESPONSE: Object.freeze({ APPLIED: false, ERROR: 'unknown element: ' + ID, CODE: 'ELEMENTUNKNOWN' }) };
+  var UPDATED = ELEMENTSTATE.setProps(ID, { MOVABLE: ARGS.MOVABLE === true });
+  return { RESPONSE: Object.freeze({ APPLIED: true, ID: ID, MOVABLE: UPDATED.MOVABLE }) };
 }
 
 function ELEMENTHANDLER_WALK(ENV, ARGS) {
-  var ROOTID = String(ARGS.ROOT || ELEMENTSTATE.rootBoards()[0] || 'workbench');
+  var ROOTS = ELEMENTSTATE.rootBoards();
+  var ROOTID = String(ARGS.ROOT || ROOTS[0] || 'workbench');
   var NODES = WALKFROMROOT(ROOTID, null);
-  return { RESPONSE: { ROOT: ROOTID, NODES: NODES, COUNT: NODES.length } };
+  return { RESPONSE: Object.freeze({ ROOT: ROOTID, NODES: NODES, COUNT: NODES.length }) };
 }
 
 function ELEMENTRESOLVEROUTE(RULE, PAYLOAD) {
-  if (RULE.route === 'policy') {
+  if (RULE.ROUTE === 'policy') {
     var KIND = (PAYLOAD && (PAYLOAD.KIND || PAYLOAD.kind)) === 'style' ? 'style' : 'layout';
     var MODE = (PAYLOAD && (PAYLOAD.MODE || PAYLOAD.mode)) || 'install';
     if (KIND === 'style') {
-      return {
-        actor: 'STYLERACTOR',
-        msgtype: MODE === 'drop' ? 'STYLEDROPRULES' : (MODE === 'query' ? 'STYLERULESQUERY' : 'STYLESETRULES')
-      };
+      return Object.freeze({
+        ACTOR: 'STYLERACTOR',
+        MSGTYPE: MODE === 'drop' ? 'STYLEDROPRULES' : (MODE === 'query' ? 'STYLERULESQUERY' : 'STYLESETRULES')
+      });
     }
-    return {
-      actor: 'LAYOUTACTOR',
-      msgtype: MODE === 'drop' ? 'LAYOUTDROPRULES' : (MODE === 'query' ? 'LAYOUTRULESQUERY' : 'LAYOUTSETRULES')
-    };
+    return Object.freeze({
+      ACTOR: 'LAYOUTACTOR',
+      MSGTYPE: MODE === 'drop' ? 'LAYOUTDROPRULES' : (MODE === 'query' ? 'LAYOUTRULESQUERY' : 'LAYOUTSETRULES')
+    });
   }
-  if (RULE.route === 'asciilayout') {
-    return { actor: 'LAYOUTACTOR', msgtype: 'BOARDLAYOUT' };
-  }
-  var ACTOR = RULE.actor;
-  var MSGTYPE = RULE.msgtype;
-  if (typeof ACTORTYPEBOUND === 'function' && ACTORTYPEBOUND(ACTOR, MSGTYPE) !== true) {
-    if (RULE.fallbackActor && RULE.fallbackMsg && ACTORTYPEBOUND(RULE.fallbackActor, RULE.fallbackMsg) === true) {
-      ACTOR = RULE.fallbackActor;
-      MSGTYPE = RULE.fallbackMsg;
-    }
-  }
-  return { actor: ACTOR, msgtype: MSGTYPE };
+  if (RULE.ROUTE === 'asciilayout') return Object.freeze({ ACTOR: 'LAYOUTACTOR', MSGTYPE: 'BOARDLAYOUT' });
+  return Object.freeze({ ACTOR: RULE.ACTOR, MSGTYPE: RULE.MSGTYPE });
 }
 
 function ELEMENTHANDLER_DISPATCH(ENV, ARGS) {
@@ -842,59 +734,51 @@ function ELEMENTHANDLER_DISPATCH(ENV, ARGS) {
   var CMD = String(ARGS.COMMAND || '').toLowerCase();
   var RULE = Object.prototype.hasOwnProperty.call(ELEMENTCOMMANDRULES, CMD) ? ELEMENTCOMMANDRULES[CMD] : null;
   if (!RULE) {
-    return { RESPONSE: { ERROR: '[ELEMENTACTOR] unknown element command: ' + CMD, CODE: 'ELEMENT_COMMAND_UNKNOWN' } };
+    return { RESPONSE: Object.freeze({ APPLIED: false, ERROR: 'unknown element command: ' + CMD, CODE: 'ELEMENTCOMMANDUNKNOWN' }) };
   }
-  var REC = ELEMENTSTATE.get(ID) || ELEMENTENSUREFROMDOM(ID);
+  var REC = ELEMENTSTATE.get(ID);
   if (!REC) {
-    return { RESPONSE: { ERROR: '[ELEMENTACTOR] unknown element: ' + ID, CODE: 'ELEMENT_UNKNOWN', COMMAND: CMD } };
+    return { RESPONSE: Object.freeze({ APPLIED: false, ERROR: 'unknown element: ' + ID, CODE: 'ELEMENTUNKNOWN', COMMAND: CMD }) };
   }
-  if (RULE.types.indexOf(REC.TYPE) === -1) {
+  if (RULE.TYPES.indexOf(REC.TYPE) === -1) {
     return {
-      RESPONSE: {
-        ERROR: '[ELEMENTACTOR] command "' + CMD + '" requires ' + RULE.types.join(' or ') + ', got ' + REC.TYPE + ' ("' + ID + '")',
-        CODE: 'ELEMENT_TYPE_MISMATCH',
-        ID: ID,
-        ELEMENTTYPE: REC.TYPE,
-        EXPECTED: RULE.types,
-        COMMAND: CMD
-      }
+      RESPONSE: Object.freeze({
+        APPLIED: false,
+        ERROR: 'command "' + CMD + '" requires ' + RULE.TYPES.join(' or ') + ', got ' + REC.TYPE + ' ("' + ID + '")',
+        CODE: 'ELEMENTTYPEMISMATCH', ID: ID, ELEMENTTYPE: REC.TYPE, EXPECTED: RULE.TYPES, COMMAND: CMD
+      })
     };
   }
   var ROUTEPATH = BUILDROUTE(ID);
   var BOARDID = ROUTEPATH.length > 1 ? ELEMENTSTATE.ownerBoardOf(ID) : null;
-  if (RULE.allowRoot === false && REC.TYPE === ELEMENTTYPES.BOARD && BOARDID === null) {
+  if (RULE.ALLOWROOT === false && REC.TYPE === ELEMENTTYPES.BOARD && BOARDID === null) {
     return {
-      RESPONSE: {
-        ERROR: '[ELEMENTACTOR] command "' + CMD + '" cannot move/resize root board "' + ID + '" as a child',
-        CODE: 'ELEMENT_ROOT_BOARD',
-        ID: ID,
-        COMMAND: CMD
-      }
+      RESPONSE: Object.freeze({
+        APPLIED: false, REFUSED: true,
+        ERROR: 'command "' + CMD + '" cannot move or resize root board "' + ID + '"',
+        CODE: 'ELEMENTROOTBOARD', ID: ID, COMMAND: CMD
+      })
     };
   }
-  if (RULE.requiresMovable === true && REC.movable === false) {
+  if (RULE.REQUIRESMOVABLE === true && REC.MOVABLE === false) {
     return {
-      RESPONSE: {
-        APPLIED: false,
-        REFUSED: true,
-        ERROR: '[ELEMENTACTOR] object "' + ID + '" is not movable (movable: false)',
-        CODE: 'ELEMENT_NOT_MOVABLE',
-        ID: ID,
-        COMMAND: CMD
-      }
+      RESPONSE: Object.freeze({
+        APPLIED: false, REFUSED: true,
+        ERROR: 'object "' + ID + '" is not movable',
+        CODE: 'ELEMENTNOTMOVABLE', ID: ID, COMMAND: CMD
+      })
     };
   }
 
   var PAYLOAD = (ARGS.PAYLOAD && typeof ARGS.PAYLOAD === 'object') ? ARGS.PAYLOAD : {};
-  var ROUTE = ELEMENTRESOLVEROUTE(RULE, PAYLOAD);
-  if (typeof ACTORTYPEBOUND === 'function' && ACTORTYPEBOUND(ROUTE.actor, ROUTE.msgtype) !== true) {
+  var TARGETROUTE = ELEMENTRESOLVEROUTE(RULE, PAYLOAD);
+  if (typeof ACTORTYPEBOUND === 'function' && ACTORTYPEBOUND(TARGETROUTE.ACTOR, TARGETROUTE.MSGTYPE) !== true) {
     return {
-      RESPONSE: {
-        ERROR: '[ELEMENTACTOR] target handler not bound: ' + ROUTE.actor + '.' + ROUTE.msgtype,
-        CODE: 'ELEMENT_ROUTE_UNBOUND',
-        ACTOR: ROUTE.actor,
-        MSGTYPE: ROUTE.msgtype
-      }
+      RESPONSE: Object.freeze({
+        APPLIED: false,
+        ERROR: 'target handler not bound: ' + TARGETROUTE.ACTOR + '.' + TARGETROUTE.MSGTYPE,
+        CODE: 'ELEMENTROUTEUNBOUND', ACTOR: TARGETROUTE.ACTOR, MSGTYPE: TARGETROUTE.MSGTYPE
+      })
     };
   }
 
@@ -903,59 +787,41 @@ function ELEMENTHANDLER_DISPATCH(ENV, ARGS) {
     POLINFO = EXTRACTPOLICIES(ROUTEPATH);
     if (POLINFO.CONTRADICTIONS.length > 0) {
       return {
-        RESPONSE: {
-          APPLIED: false,
-          REFUSED: true,
-          ERROR: '[ELEMENTACTOR] policy contradiction along route for "' + ID + '"',
-          CODE: 'POLICY_CONTRADICTION',
-          ROUTE: ROUTEPATH,
-          CONTRADICTIONS: POLINFO.CONTRADICTIONS
-        }
+        RESPONSE: Object.freeze({
+          APPLIED: false, REFUSED: true,
+          ERROR: 'policy contradiction along route for "' + ID + '"',
+          CODE: 'POLICYCONTRADICTION', ROUTE: ROUTEPATH, CONTRADICTIONS: POLINFO.CONTRADICTIONS
+        })
       };
     }
   }
 
   var OUTBOUND = {};
-  if (RULE.route === 'policy') {
+  if (RULE.ROUTE === 'policy') {
     var PMODE = (PAYLOAD.MODE || PAYLOAD.mode) || 'install';
     OUTBOUND.TARGET = String(PAYLOAD.TARGET || PAYLOAD.target || ID);
     if (PMODE === 'install' && PAYLOAD.RULES !== undefined) OUTBOUND.RULES = PAYLOAD.RULES;
   } else {
-    Object.keys(PAYLOAD).forEach(function (K) { OUTBOUND[K] = PAYLOAD[K]; });
+    OUTBOUND = elementcopykeys(PAYLOAD, Object.keys(PAYLOAD), 0, {});
     if (OUTBOUND.ID === undefined && OUTBOUND.TARGET === undefined) OUTBOUND.ID = ID;
   }
 
-  if (ROUTE.actor === 'CARDACTOR') {
+  if (TARGETROUTE.ACTOR === 'CARDACTOR') {
     if (OUTBOUND.BOARDID === undefined && BOARDID !== null) OUTBOUND.BOARDID = BOARDID;
     OUTBOUND.ROUTE = ROUTEPATH;
     if (POLINFO) OUTBOUND.POLICIES = POLINFO.EFFECTIVE;
-    if (CMD === 'fitmonitor' && OUTBOUND.ORDER === undefined && OUTBOUND.MODE !== undefined) {
-      OUTBOUND.ORDER = OUTBOUND.MODE;
-    }
-    if (CMD === 'fit' && OUTBOUND.MODE === undefined && OUTBOUND.ORDER !== undefined) {
-      OUTBOUND.MODE = OUTBOUND.ORDER;
-    }
-  } else if (ROUTE.msgtype === 'FITMONITOR' && OUTBOUND.ORDER === undefined && OUTBOUND.MODE !== undefined) {
-    OUTBOUND.ORDER = OUTBOUND.MODE;
-    delete OUTBOUND.MODE;
+    if (CMD === 'fitmonitor' && OUTBOUND.ORDER === undefined && OUTBOUND.MODE !== undefined) OUTBOUND.ORDER = OUTBOUND.MODE;
+    if (CMD === 'fit' && OUTBOUND.MODE === undefined && OUTBOUND.ORDER !== undefined) OUTBOUND.MODE = OUTBOUND.ORDER;
   }
 
-  var RESPONSETYPE = (ROUTE.actor === 'LAYOUTACTOR' && (ROUTE.msgtype === 'LAYOUTSETRULES' || ROUTE.msgtype === 'LAYOUTDROPRULES' || ROUTE.msgtype === 'LAYOUTRULESQUERY'))
+  var RESPONSETYPE = (TARGETROUTE.MSGTYPE === 'LAYOUTSETRULES' || TARGETROUTE.MSGTYPE === 'LAYOUTDROPRULES' || TARGETROUTE.MSGTYPE === 'LAYOUTRULESQUERY' ||
+    TARGETROUTE.MSGTYPE === 'STYLESETRULES' || TARGETROUTE.MSGTYPE === 'STYLEDROPRULES' || TARGETROUTE.MSGTYPE === 'STYLERULESQUERY')
     ? 'RESPONSE'
-    : ((ROUTE.actor === 'STYLERACTOR' && (ROUTE.msgtype === 'STYLESETRULES' || ROUTE.msgtype === 'STYLEDROPRULES' || ROUTE.msgtype === 'STYLERULESQUERY'))
-      ? 'RESPONSE'
-      : 'DOMRESULT');
-  if (typeof sendandawait !== 'function') {
-    return { RESPONSE: { ERROR: '[ELEMENTACTOR] sendandawait unavailable' } };
-  }
+    : 'DOMRESULT';
+
   var TIMEOUT = (typeof mailboxresolve === 'function') ? mailboxresolve('mailboxwaittimeout') : 25000;
-  return sendandawait(ROUTE.actor, ROUTE.msgtype, OUTBOUND, TIMEOUT, RESPONSETYPE, {
-    ORIGIN: 'ELEMENTACTOR',
-    ID: ID,
-    ELEMENTTYPE: REC.TYPE,
-    BOARDID: BOARDID,
-    ROUTE: ROUTEPATH,
-    CMD: CMD
+  return sendandawait(TARGETROUTE.ACTOR, TARGETROUTE.MSGTYPE, OUTBOUND, TIMEOUT, RESPONSETYPE, {
+    ORIGIN: 'ELEMENTACTOR', ID: ID, ELEMENTTYPE: REC.TYPE, BOARDID: BOARDID, ROUTE: ROUTEPATH, CMD: CMD
   }).then(function (REPLY) {
     return { RESPONSE: REPLY };
   });
@@ -981,78 +847,37 @@ function STARTELEMENTACTOR(OPTIONS) {
     var LVL = (typeof verbositylevel === 'function') ? verbositylevel(OPTIONS) : undefined;
     if (LVL !== undefined && typeof SETWORLDMAPVERBOSITY === 'function') SETWORLDMAPVERBOSITY(LVL);
   }
-  return {
+  return Object.freeze({
     GETSTATE: function () { return ELEMENTSTATE.list(null, null); },
     DISPATCH: function (MESSAGE) { return DISPATCHTOACTOR('ELEMENTACTOR', ELEMENTBEHAVIOR, MESSAGE); }
-  };
+  });
 }
 
 function elementactorregister() {
   ELEMENTREGISTERTYPE = messagetype('ELEMENTREGISTER', {
-    ID: stringtype(),
-    KIND: optionaltype(stringtype()),
-    TYPE: optionaltype(stringtype()),
-    TAG: optionaltype(stringtype()),
-    movable: optionaltype(booleantype()),
-    MOVABLE: optionaltype(booleantype()),
-    policy: optionaltype(objecttype()),
-    POLICY: optionaltype(objecttype()),
-    fit: optionaltype(stringtype()),
-    FIT: optionaltype(stringtype()),
-    fitaxis: optionaltype(stringtype()),
-    AXIS: optionaltype(stringtype()),
-    CHILDREN: optionaltype(arraytype()),
-    REF: optionaltype(anytype()),
-    META: optionaltype(objecttype())
+    ID: stringtype(), KIND: optionaltype(stringtype()), TYPE: optionaltype(stringtype()),
+    TAG: optionaltype(stringtype()), MOVABLE: optionaltype(booleantype()),
+    POLICY: optionaltype(objecttype()), FIT: optionaltype(stringtype()),
+    FITAXIS: optionaltype(stringtype()), AXIS: optionaltype(stringtype()),
+    CHILDREN: optionaltype(arraytype()), REF: optionaltype(anytype()), META: optionaltype(objecttype())
   });
   ELEMENTADOPTTYPE = messagetype('ELEMENTADOPT', {
-    ID: stringtype(),
-    LABEL: optionaltype(stringtype()),
-    TYPE: optionaltype(stringtype()),
-    POLICY: optionaltype(objecttype())
+    ID: stringtype(), LABEL: optionaltype(stringtype()), TYPE: optionaltype(stringtype()),
+    TAG: optionaltype(stringtype()), POLICY: optionaltype(objecttype())
   });
-  ELEMENTATTACHTYPE = messagetype('ELEMENTATTACH', {
-    TARGET: stringtype(),
-    CHILDREN: arraytype()
-  });
-  ELEMENTDETACHTYPE = messagetype('ELEMENTDETACH', {
-    ID: stringtype()
-  });
-  ELEMENTASKTYPE = messagetype('ELEMENTASK', {
-    ID: stringtype()
-  });
-  ELEMENTCHILDRENTYPE = messagetype('ELEMENTCHILDREN', {
-    ID: stringtype()
-  });
-  ELEMENTLISTTYPE = messagetype('ELEMENTLIST', {
-    TYPE: optionaltype(stringtype()),
-    BOARD: optionaltype(stringtype())
-  });
+  ELEMENTATTACHTYPE = messagetype('ELEMENTATTACH', { TARGET: stringtype(), CHILDREN: arraytype() });
+  ELEMENTDETACHTYPE = messagetype('ELEMENTDETACH', { ID: stringtype() });
+  ELEMENTASKTYPE = messagetype('ELEMENTASK', { ID: stringtype() });
+  ELEMENTCHILDRENTYPE = messagetype('ELEMENTCHILDREN', { ID: stringtype() });
+  ELEMENTLISTTYPE = messagetype('ELEMENTLIST', { TYPE: optionaltype(stringtype()), BOARD: optionaltype(stringtype()) });
   ELEMENTDISPATCHTYPE = messagetype('ELEMENTDISPATCH', {
-    ID: stringtype(),
-    COMMAND: stringtype(),
-    PAYLOAD: optionaltype(objecttype()),
-    SENDER: optionaltype(stringtype())
+    ID: stringtype(), COMMAND: stringtype(), PAYLOAD: optionaltype(objecttype()), SENDER: optionaltype(stringtype())
   });
-  ELEMENTROUTETYPE = messagetype('ELEMENTROUTE', {
-    ID: stringtype()
-  });
-  ELEMENTSETPOLICYTYPE = messagetype('ELEMENTSETPOLICY', {
-    ID: stringtype(),
-    POLICY: optionaltype(objecttype())
-  });
-  ELEMENTSETFITTYPE = messagetype('ELEMENTSETFIT', {
-    ID: stringtype(),
-    FIT: stringtype(),
-    AXIS: optionaltype(stringtype())
-  });
-  ELEMENTSETMOVABLETYPE = messagetype('ELEMENTSETMOVABLE', {
-    ID: stringtype(),
-    MOVABLE: booleantype()
-  });
-  ELEMENTWALKTYPE = messagetype('ELEMENTWALK', {
-    ROOT: optionaltype(stringtype())
-  });
+  ELEMENTROUTETYPE = messagetype('ELEMENTROUTE', { ID: stringtype() });
+  ELEMENTSETPOLICYTYPE = messagetype('ELEMENTSETPOLICY', { ID: stringtype(), POLICY: optionaltype(objecttype()) });
+  ELEMENTSETFITTYPE = messagetype('ELEMENTSETFIT', { ID: stringtype(), FIT: stringtype(), AXIS: optionaltype(stringtype()) });
+  ELEMENTSETMOVABLETYPE = messagetype('ELEMENTSETMOVABLE', { ID: stringtype(), MOVABLE: booleantype() });
+  ELEMENTWALKTYPE = messagetype('ELEMENTWALK', { ROOT: optionaltype(stringtype()) });
 
   REGISTERACTORMESSAGE('ELEMENTACTOR', ELEMENTREGISTERTYPE, ELEMENTHANDLER_REGISTER);
   REGISTERACTORMESSAGE('ELEMENTACTOR', ELEMENTADOPTTYPE, ELEMENTHANDLER_ADOPT);

@@ -79,9 +79,9 @@ function CARDACTORASK(ENV, ARGS) {
       FOUND: true,
       ID: RECORD.ID, X: RECORD.X, Y: RECORD.Y, WIDTH: RECORD.WIDTH, HEIGHT: RECORD.HEIGHT, Z: RECORD.Z,
       MODE: RECORD.MODE || 'flow',
-      FIT: EREC ? EREC.fit : 'autofit',
-      AXIS: EREC ? EREC.fitaxis : 'both',
-      movable: EREC ? EREC.movable : true,
+      FIT: EREC ? EREC.FIT : 'autofit',
+      AXIS: EREC ? EREC.FITAXIS : 'both',
+      MOVABLE: EREC ? EREC.MOVABLE : true,
       BOARD: OWNER,
       DECLARED: RECORD.DECLARED
     }
@@ -188,7 +188,7 @@ function CARDACTORFIT(ENV, ARGS) {
     : ((typeof ARGS.ORDER === 'string' && ARGS.ORDER.length > 0) ? ARGS.ORDER : 'autofit');
   var AXIS = (typeof ARGS.AXIS === 'string' && ARGS.AXIS.length > 0) ? ARGS.AXIS : 'both';
   var ROUTE = CARDACTORROUTE(ID, ARGS.ROUTE);
-  var PAYLOAD = { ID: ID, INTENT: 'fit', FIT: FIT, AXIS: AXIS, ROUTE: ROUTE };
+  var PAYLOAD = { ID: ID, INTENT: 'fit', FIT: FIT, AXIS: AXIS, ROUTE: ROUTE, RENEGOTIATE: ARGS.RENEGOTIATE === true };
   if (typeof ARGS.BOARDID === 'string' && ARGS.BOARDID.length > 0) PAYLOAD.BOARDID = ARGS.BOARDID;
   else if (ROUTE.length > 1) PAYLOAD.BOARDID = ROUTE[1];
   if (ARGS.POLICIES && typeof ARGS.POLICIES === 'object') PAYLOAD.POLICIES = ARGS.POLICIES;
@@ -389,7 +389,7 @@ function drawingregister() {
     ID: stringtype(), BOARDID: optionaltype(stringtype()),
     ROUTE: optionaltype(arraytype()), POLICIES: optionaltype(objecttype()),
     MODE: optionaltype(stringtype()), ORDER: optionaltype(stringtype()), AXIS: optionaltype(stringtype()),
-    SEEN: optionaltype(arraytype()), DEPTH: optionaltype(numbertype())
+    SEEN: optionaltype(arraytype()), DEPTH: optionaltype(numbertype()), RENEGOTIATE: optionaltype(booleantype())
   });
   CARDFITMONITORTYPE = messagetype('CARDFITMONITOR', {
     ID: stringtype(), BOARDID: optionaltype(stringtype()),
