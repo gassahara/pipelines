@@ -844,7 +844,24 @@ function COMPILERINSERTELEMENT(MERGED, ID, SIG) {
     return sendandawait('RENDERACTOR', 'ELEMENTINSERT', renderPayload, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT')
       .then(function (result) {
         var REP = result && result.RESPONSE ? result.RESPONSE : result || {};
-        return wrapBlockResult({ insertion: REP }, SIG);
+        return wrapblockresult({ insertion: REP }, SIG);
       });
   };
+}
+
+function compositionregister() {
+  ELEMENTBUILDTYPE = messagetype('ELEMENTBUILD', {
+    MARKUP: stringtype(),
+    ID: stringtype(),
+    STYLE: optionaltype(objecttype()),
+    KIND: optionaltype(stringtype())
+  });
+  ELEMENTINSERTTYPE = messagetype('ELEMENTINSERT', {
+    TARGET: anytype(),
+    TARGETID: optionaltype(stringtype()),
+    TARGETKIND: optionaltype(stringtype()),
+    ELEMENTS: arraytype()
+  });
+  REGISTERACTORMESSAGE('RENDERACTOR', ELEMENTBUILDTYPE, RENDERHANDLER_ELEMENTBUILD);
+  REGISTERACTORMESSAGE('RENDERACTOR', ELEMENTINSERTTYPE, RENDERHANDLER_ELEMENTINSERT);
 }
