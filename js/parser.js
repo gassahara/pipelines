@@ -6734,7 +6734,7 @@ function LAYOUTCORRECTIONRESULT(RESULT) {
 
 function LAYOUTCORRECTSNAPS() {
   return Promise.all([
-    sendandawait('CARDACTOR', 'CARDLIST', {}, 2000, 'RESPONSE'),
+    sendandawait('OBJECTACTOR', 'OBELIST', {}, 2000, 'RESPONSE'),
     sendandawait('LAYOUTACTOR', 'FITLIST', {}, 2000, 'RESPONSE')
   ]).then(function (REPLIES) {
     var OUT = { DRAWN: {}, FITTED: {} };

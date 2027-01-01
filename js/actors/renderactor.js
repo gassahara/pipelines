@@ -863,7 +863,7 @@ function RELAYOUTRUN(ROOTORID, OPTS, CTXPIN, DRAWN, START) {
     VIEWPORTHEIGHT: RELAYOUTNUM(CTX.VIEWPORTHEIGHT, 0)
   };
   return (typeof sendandawait === 'function'
-    ? sendandawait('CARDACTOR', 'CARDDIMENSION', RECAST, 2000, 'RESPONSE')
+    ? sendandawait('OBJECTACTOR', 'OBEDIMENSION', RECAST, 2000, 'RESPONSE')
     : Promise.resolve(null)
   ).then(function (ANSWER) {
     REPORT.RECAST = (ANSWER && typeof ANSWER === 'object') ? ANSWER : { RECAST: 0 };
@@ -977,7 +977,7 @@ function RELAYOUTPASS(ROOTORID, OPTIONS, CTXPIN) {
   }
   LAYOUTSTATE.inpass(true);
   LAYOUTSTATE.bump();
-  return sendandawait('CARDACTOR', 'CARDLIST', {}, 2000, 'RESPONSE')
+  return sendandawait('OBJECTACTOR', 'OBELIST', {}, 2000, 'RESPONSE')
     .then(function (REPLY) {
       var DRAWN = {};
       ((REPLY && REPLY.CARDS) || []).forEach(function (C) { if (C && C.ID) DRAWN[String(C.ID)] = C; });

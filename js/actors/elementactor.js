@@ -33,11 +33,11 @@ var ELEMENTCOMMANDRULES = Object.freeze({
   relayout: Object.freeze({ TYPES: Object.freeze(['BOARD']), ACTOR: 'LAYOUTACTOR', MSGTYPE: 'RELAYOUT' }),
   asciilayout: Object.freeze({ TYPES: Object.freeze(['BOARD']), ROUTE: 'asciilayout' }),
 
-  setposition: Object.freeze({ TYPES: Object.freeze(['CARD', 'ELEMENT', 'BOARD']), ALLOWROOT: false, REQUIRESMOVABLE: true, ACTOR: 'CARDACTOR', MSGTYPE: 'CARDMOVE' }),
-  move: Object.freeze({ TYPES: Object.freeze(['CARD', 'ELEMENT', 'BOARD']), ALLOWROOT: false, REQUIRESMOVABLE: true, ACTOR: 'CARDACTOR', MSGTYPE: 'CARDMOVE' }),
-  resize: Object.freeze({ TYPES: Object.freeze(['CARD', 'ELEMENT', 'BOARD']), ALLOWROOT: false, REQUIRESMOVABLE: true, ACTOR: 'CARDACTOR', MSGTYPE: 'CARDRESIZE' }),
-  fit: Object.freeze({ TYPES: Object.freeze(['CARD', 'BOARD', 'ELEMENT']), ALLOWROOT: true, ACTOR: 'CARDACTOR', MSGTYPE: 'CARDFIT' }),
-  fitmonitor: Object.freeze({ TYPES: Object.freeze(['CARD', 'BOARD', 'ELEMENT']), ALLOWROOT: true, ACTOR: 'CARDACTOR', MSGTYPE: 'CARDFITMONITOR' }),
+  setposition: Object.freeze({ TYPES: Object.freeze(['CARD', 'ELEMENT', 'BOARD']), ALLOWROOT: false, REQUIRESMOVABLE: true, ACTOR: 'OBJECTACTOR', MSGTYPE: 'OBESETPOSITION' }),
+  move: Object.freeze({ TYPES: Object.freeze(['CARD', 'ELEMENT', 'BOARD']), ALLOWROOT: false, REQUIRESMOVABLE: true, ACTOR: 'OBJECTACTOR', MSGTYPE: 'OBESETPOSITION' }),
+  resize: Object.freeze({ TYPES: Object.freeze(['CARD', 'ELEMENT', 'BOARD']), ALLOWROOT: false, REQUIRESMOVABLE: true, ACTOR: 'OBJECTACTOR', MSGTYPE: 'OBERESIZE' }),
+  fit: Object.freeze({ TYPES: Object.freeze(['CARD', 'BOARD', 'ELEMENT']), ALLOWROOT: true, ACTOR: 'OBJECTACTOR', MSGTYPE: 'OBEFIT' }),
+  fitmonitor: Object.freeze({ TYPES: Object.freeze(['CARD', 'BOARD', 'ELEMENT']), ALLOWROOT: true, ACTOR: 'OBJECTACTOR', MSGTYPE: 'OBEFIT' }),
 
   hide: Object.freeze({ TYPES: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), ALLOWROOT: false, ACTOR: 'LAYOUTACTOR', MSGTYPE: 'LAYOUTHIDE' }),
   show: Object.freeze({ TYPES: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), ALLOWROOT: false, ACTOR: 'LAYOUTACTOR', MSGTYPE: 'LAYOUTSHOW' }),
@@ -840,10 +840,10 @@ function ELEMENTHANDLER_DISPATCH(ENV, ARGS) {
     if (OUTBOUND.ID === undefined && OUTBOUND.TARGET === undefined) OUTBOUND.ID = ID;
   }
 
-  if (TARGETROUTE.ACTOR === 'CARDACTOR') {
-    if (OUTBOUND.BOARDID === undefined && BOARDID !== null) OUTBOUND.BOARDID = BOARDID;
-    OUTBOUND.ROUTE = ROUTEPATH;
-    if (POLINFO) OUTBOUND.POLICIES = POLINFO.EFFECTIVE;
+  if (TARGETROUTE.ACTOR === 'OBJECTACTOR') {
+    if (OUTBOUND.ID === undefined && OUTBOUND.TARGET === undefined) OUTBOUND.ID = ID;
+    if (OUTBOUND.ROUTE === undefined) OUTBOUND.ROUTE = ROUTEPATH;
+    if (POLINFO && OUTBOUND.POLICIES === undefined) OUTBOUND.POLICIES = POLINFO.EFFECTIVE;
     if (CMD === 'fitmonitor' && OUTBOUND.ORDER === undefined && OUTBOUND.MODE !== undefined) OUTBOUND.ORDER = OUTBOUND.MODE;
     if (CMD === 'fit' && OUTBOUND.MODE === undefined && OUTBOUND.ORDER !== undefined) OUTBOUND.MODE = OUTBOUND.ORDER;
   }

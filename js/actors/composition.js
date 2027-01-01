@@ -59,46 +59,6 @@ function COMPOBJECTCREATE(props, specKind, markup, elementId, parentId) {
     return reply;
   });
 }
-  var kindTypeMap = { text: 'TEXT', title: 'TEXT', button: 'TEXT', label: 'TEXT', input: 'TEXT', select: 'TEXT' };
-  var shapeMap = { board: 'BOARD', modal: 'BOARD', card: 'CARD' };
-  var resolvedType = shapeMap[specKind] || kindTypeMap[specKind] || 'TEXT';
-  var resolvedKind = specKind;
-
-  // Compute place geometry
-  var place = props.place || {};
-  var origin = Object.freeze({
-    MODE: ((place.x != null) || (place.y != null)) ? 'placed' : 'flow',
-    X: place.x !== undefined ? place.x : null,
-    Y: place.y !== undefined ? place.y : null,
-    WIDTH: place.width !== undefined ? place.width : null,
-    HEIGHT: place.height !== undefined ? place.height : null
-  });
-
-  var styleAttr = {};
-  if (place.width != null) styleAttr.width = String(place.width) + 'px';
-  if (place.height != null) styleAttr.height = String(place.height) + 'px';
-
-  // Send single OBJECTCREATE request
-  return sendandawait('OBJECTACTOR', 'OBECREATE', {
-    ID: elementId,
-    MARKUP: markup,
-    TAG: (resolvedKind === 'SELECT') ? 'select' : (resolvedKind === 'INPUT') ? 'input' : 'div',
-    KIND: resolvedKind,
-    TYPE: resolvedType,
-    MOVABLE: props.movable !== undefined ? (props.movable === true) : ((resolvedType === 'BOARD') ? false : true),
-    FIT: props.fit || 'autofit',
-    FITAXIS: props.axis || 'both',
-    POLICY: props.policy ? compfreezevalue(props.policy) : null,
-    PLACE: origin,
-    STYLE: styleAttr,
-    PARENT: parentId || null
-  }, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT').then(function (reply) {
-    if (!reply || reply.ERROR !== undefined) {
-      throw COMPOSITIONERROR('objectcreate failed for "' + elementId + '": ' + String(reply && reply.ERROR), 'composition-create', { BLOCKID: elementId });
-    }
-    return reply;
-  });
-}
 
 function COMPATTACHTREE(targetId, childEntries) {
   if (!targetId || !Array.isArray(childEntries) || childEntries.length === 0) return Promise.resolve(null);

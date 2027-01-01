@@ -915,7 +915,7 @@ function RENDERHANDLER_DRAW(ENV, ARGS) {
   if (!ROOT) return { RESPONSE: { ERROR: 'draw root absent: ' + ROOTID } };
   var OBJECTS = (ARGS.OBJECTS && typeof ARGS.OBJECTS.length === 'number') ? ARGS.OBJECTS : [];
   var DRAWN = DRAWWALK(OBJECTS, 0, ROOT, []);
-  SENDINSTRUCTION('CARDACTOR', 'CARDBUILD', { DRAWN: DRAWN, OBJECTS: OBJECTS, DECLARED: true }, GENERATETAG(), 'RENDERACTOR');
+  SENDINSTRUCTION('OBJECTACTOR', 'OBEBUILD', { DRAWN: DRAWN, OBJECTS: OBJECTS, DECLARED: true }, GENERATETAG(), 'RENDERACTOR');
   return { RESPONSE: { ROOT: ROOTID, DRAWN: DRAWN, COUNT: DRAWN.length } };
 }
 
@@ -1136,12 +1136,10 @@ function RENDERHANDLER_SETPOSITION(ENV, ARGS) {
   var V = (ARGS.VALUE && typeof ARGS.VALUE === 'object') ? ARGS.VALUE : {};
   var ROUTE = (ARGS.ID && typeof BUILDROUTE === 'function') ? BUILDROUTE(String(ARGS.ID)) : [String(ARGS.ID || '')];
   var OWNER = (typeof ELEMENTOWNERBOARD === 'function' && ARGS.ID) ? ELEMENTOWNERBOARD(String(ARGS.ID)) : null;
-  if (OWNER && typeof ACTORTYPEBOUND === 'function' && ACTORTYPEBOUND('CARDACTOR', 'CARDMOVE') === true
+  if (OWNER && typeof ACTORTYPEBOUND === 'function' && ACTORTYPEBOUND('OBJECTACTOR', 'OBESETPOSITION') === true
       && typeof sendandawait === 'function' && (V.left !== undefined || V.top !== undefined || V.x !== undefined || V.y !== undefined)) {
-    return sendandawait('CARDACTOR', 'CARDMOVE', {
+    return sendandawait('OBJECTACTOR', 'OBESETPOSITION', {
       ID: String(ARGS.ID),
-      BOARDID: OWNER,
-      ROUTE: ROUTE,
       VALUE: V,
       OVERLAP: ARGS.OVERLAP
     }, (typeof mailboxresolve === 'function') ? mailboxresolve('mailboxwaittimeout') : 25000, 'DOMRESULT')
@@ -1214,12 +1212,10 @@ function LAYOUTHANDLER_RESIZE(ENV, ARGS) {
   }
   var ROUTE = (ARGS.ID && typeof BUILDROUTE === 'function') ? BUILDROUTE(String(ARGS.ID)) : [String(ARGS.ID || '')];
   var OWNER = (typeof ELEMENTOWNERBOARD === 'function' && ARGS.ID) ? ELEMENTOWNERBOARD(String(ARGS.ID)) : null;
-  if (OWNER && typeof ACTORTYPEBOUND === 'function' && ACTORTYPEBOUND('CARDACTOR', 'CARDRESIZE') === true
+  if (OWNER && typeof ACTORTYPEBOUND === 'function' && ACTORTYPEBOUND('OBJECTACTOR', 'OBERESIZE') === true
       && typeof sendandawait === 'function' && (ARGS.WIDTH !== undefined || ARGS.HEIGHT !== undefined)) {
-    return sendandawait('CARDACTOR', 'CARDRESIZE', {
+    return sendandawait('OBJECTACTOR', 'OBERESIZE', {
       ID: String(ARGS.ID),
-      BOARDID: OWNER,
-      ROUTE: ROUTE,
       WIDTH: ARGS.WIDTH,
       HEIGHT: ARGS.HEIGHT,
       MINWIDTH: ARGS.MINWIDTH,

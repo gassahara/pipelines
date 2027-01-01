@@ -732,35 +732,45 @@ var frameworkdependencies = {
       "GRAPHICSTART", "GRAPHICUPDATE"
     ]
   },
-  "actors/objectbehavior.js": {
+  "actors/objectactor.js": {
     "require": [
       { "name": "messagetype", "type": "load" },
       { "name": "stringtype", "type": "load" },
+      { "name": "optionaltype", "type": "load" },
+      { "name": "booleantype", "type": "load" },
+      { "name": "numbertype", "type": "load" },
       { "name": "anytype", "type": "load" },
       { "name": "objecttype", "type": "load" },
       { "name": "arraytype", "type": "load" },
-      { "name": "optionalType", "type": "load" },
-      { "name": "booltype", "type": "load" },
-      { "name": "REGISTERMESSAGETYPE", "type": "load" },
-      { "name": "registeractormessage", "type": "load" },
-      { "name": "makeBehaviour", "type": "load" },
-      { "name": "RegisterDispatch", "type": "load" },
-      { "name": "RegisterActorState", "type": "load" },
-      { "name": "getActOrState", "type": "call" },
-      { "name": "dispatchToActor", "type": "call" },
-      { "name": "logWarn", "type": "call" }
+      { "name": "REGISTERACTORMESSAGE", "type": "load" },
+      { "name": "REGISTERDISPATCH", "type": "load" },
+      { "name": "REGISTERACTORSTATE", "type": "load" },
+      { "name": "makebehaviour", "type": "load" },
+      { "name": "DISPATCHTOACTOR", "type": "call" },
+      { "name": "verbositylevel", "type": "call" },
+      { "name": "SETWORLDMAPVERBOSITY", "type": "call" }
     ],
     "provide": [
-      "OBECTYPES", "OBEKINDSOFS", "OBJFITMODES", "OBJFITAXES",
-      "objcopyKeys", "objfreezeRec", "objnormalizeBox",
-      "_objStore", "objCommitRegister", "objCommitDetach",
-      "OBJSTATE",
-      "OBECREATETYPE", "OBEUPDATETYPE", "OBEQUERYTYPE", "OBEDROPTYPE", "OBEWALKTYPE",
-      "GEOMETRYHANDLER", "LAYOUTHANDLER",
-      "obeHandlerCreate", "obeHandlerQuery", "obeHandlerDrop", "obeHandlerWalk",
-      "OBEBEHAVIOR", "OBJ_ACTOR_REGISTER", "START_OBJECT_ACTOR"
+      "OBJECTTYPES", "OBJECTKINDS", "OBJECTFITMODES", "OBJECTFITAXES",
+      "objectcopykeys", "objectfreezevalue", "objectnumber", "objectnormalizebox",
+      "objectenforcerof", "objectplacementfor",
+      "OBJECTSTORE", "OBJECTSTATE",
+      "objectcommitregister", "objectcommitattach", "objectcommitdetach", "objectcommitprops",
+      "GEOMETRYMAP", "geometrymapwrite", "geometrymapread",
+      "LAYOUTMAP", "layoutmapwrite", "layoutmapread",
+      "OBJECTTEXTCONTEXT", "objectfontsize", "objectmeasuretext", "objectstyleof", "objectmeasurecontent",
+      "OBJECTGEOMETRYRESOLVE", "OBJECTLAYOUTNEGOTIATE", "objectnegotiatecontainer",
+      "objectwalkrec",
+      "OBJECTHANDLERCREATE", "OBJECTHANDLERATTACH", "OBJECTHANDLERUPDATE", "OBJECTHANDLERQUERY",
+      "OBJECTHANDLERDROP", "OBJECTHANDLERWALK", "OBJECTHANDLERSETPOSITION",
+      "OBJECTHANDLERRESIZE", "OBJECTHANDLERFIT",
+      "OBJECTHANDLERBUILD", "OBJECTHANDLERLIST", "OBJECTHANDLERDIMENSION",
+      "OBECREATETYPE", "OBEATTACHTYPE", "OBEUPDATETYPE", "OBEQUERYTYPE", "OBEDROPTYPE", "OBEWALKTYPE",
+      "OBESETPOSITIONTYPE", "OBERESIZETYPE", "OBEFITTYPE", "OBEBUILDTYPE", "OBELISTTYPE", "OBEDIMENSIONTYPE",
+      "OBJECTBEHAVIOR", "objectactorregister", "STARTOBJECTACTOR"
     ]
   },
+  "actors/layoutengine.js": {
     "require": [
       { "name": "messagetype", "type": "load" },
       { "name": "stringtype", "type": "load" },
@@ -936,7 +946,7 @@ var frameworkdependencies = {
     "provide": [
       "COMPSHAPES", "COMPCONTAINERS", "COMPINSERTABLE", "COMPGROUNDTYPES", "COMPFITAXES", "MODALSTATES",
       "compfreezevalue", "compnextfitmode", "compfindfitbtnrec", "comppaintfitbtn",
-      "COMPISTYPEABLE", "COMPREGISTERELEMENT", "COMPATTACHELEMENTS", "COMPMOTION", "COMPCOND",
+      "COMPISTYPEABLE", "COMPOBJECTCREATE", "COMPATTACHTREE", "COMPMOTION", "COMPCOND",
       "COMPGATE", "COMPSIGNAL", "COMPNAMESVALUE", "COMPMOTIONTARGETS", "COMPCHECKTARGETS",
       "COMPGEOATTRS", "COMPREPORT", "COMPREQUIREDOUTPUTS", "COMPOSITIONERROR", "COMPPROPS",
       "COMPOSITIONOPTION", "COMPISDYNAMIC", "COMPSTATIC", "COMPNAME", "COMPID",
@@ -981,22 +991,10 @@ var frameworkdependencies = {
       { "name": "DBRESTORE", "type": "call" },
       { "name": "SENDWORLDMAPPATCH", "type": "call" },
       { "name": "orchestratestage", "type": "call" },
-      { "name": "DRAWWALK", "type": "call" },
-      { "name": "ELEMENTOWNERBOARD", "type": "call" },
-      { "name": "BOARDGEOMETRYSTATE", "type": "call" },
-      { "name": "BOARDSOLVECHILD", "type": "call" },
-      { "name": "LAYOUTRULESmerge", "type": "call" },
-      { "name": "FITREGISTER", "type": "call" },
-      { "name": "ACTORTYPEBOUND", "type": "call" },
-      { "name": "sendandawait", "type": "call" },
-      { "name": "mailboxresolve", "type": "call" }
+      { "name": "DRAWWALK", "type": "call" }
     ],
     "provide": [
-      "CARDSSTATE", "CARDBUILDTYPE", "CARDASKTYPE", "CARDLISTTYPE", "CARDRELEASETYPE",
-      "CARDDIMENSIONTYPE", "CARDMOVETYPE", "CARDRESIZETYPE", "CARDFITTYPE", "CARDFITMONITORTYPE",
-      "CARDNUM", "CARDACTORROUTE", "CARDACTORBUILD", "CARDACTORASK", "CARDACTORLIST", "CARDACTORRELEASE",
-      "CARDFORWARDTOLAYOUT", "CARDACTORMOVE", "CARDACTORRESIZE", "CARDACTORFIT", "CARDACTORFITMONITOR",
-      "CARDACTORDIMENSION", "CARDBEHAVIOR", "STARTCARDACTOR", "DRAWOBJECTS",
+      "DRAWOBJECTS",
       "LOADTYPE", "SAVETYPE", "SETENVTYPE", "GETLATESTENVTYPE", "GETRENDERHTMLTYPE",
       "SETRENDERHTMLTYPE", "GETEXECUTIONSTACKTYPE", "SETEXECUTIONSTACKTYPE", "GETROUTETYPE",
       "SETROUTETYPE", "GETACTIVEPIPELINESTYPE", "UNREGISTERPIPELINETYPE", "SETPROGRAMTYPE",

@@ -839,7 +839,7 @@ function RENDERHANDLER_BOARDLAYOUTARRANGE(ENV, ARGS, EL) {
       || typeof RELAYOUTCENSUS !== 'function') {
     return { RESPONSE: { ERROR: '[BOARDLAYOUT] measurement primitives unavailable: RELAYOUTCONTEXT/RELAYOUTINTRINSIC/RELAYOUTCENSUS' } };
   }
-  return sendandawait('CARDACTOR', 'CARDLIST', {}, 2000, 'RESPONSE').then(function (CARDREPLY) {
+  return sendandawait('OBJECTACTOR', 'OBELIST', {}, 2000, 'RESPONSE').then(function (CARDREPLY) {
     var DRAWNSET = {};
     ((CARDREPLY && CARDREPLY.CARDS) || []).forEach(function (C) { if (C && C.ID) DRAWNSET[String(C.ID)] = C; });
     return RENDERHANDLER_BOARDLAYOUTARRACED(ARGS, EL, DRAWNSET);
