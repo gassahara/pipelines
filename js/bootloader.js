@@ -732,7 +732,35 @@ var frameworkdependencies = {
       "GRAPHICSTART", "GRAPHICUPDATE"
     ]
   },
-  "actors/layoutengine.js": {
+  "actors/objectbehavior.js": {
+    "require": [
+      { "name": "messagetype", "type": "load" },
+      { "name": "stringtype", "type": "load" },
+      { "name": "anytype", "type": "load" },
+      { "name": "objecttype", "type": "load" },
+      { "name": "arraytype", "type": "load" },
+      { "name": "optionalType", "type": "load" },
+      { "name": "booltype", "type": "load" },
+      { "name": "REGISTERMESSAGETYPE", "type": "load" },
+      { "name": "registeractormessage", "type": "load" },
+      { "name": "makeBehaviour", "type": "load" },
+      { "name": "RegisterDispatch", "type": "load" },
+      { "name": "RegisterActorState", "type": "load" },
+      { "name": "getActOrState", "type": "call" },
+      { "name": "dispatchToActor", "type": "call" },
+      { "name": "logWarn", "type": "call" }
+    ],
+    "provide": [
+      "OBECTYPES", "OBEKINDSOFS", "OBJFITMODES", "OBJFITAXES",
+      "objcopyKeys", "objfreezeRec", "objnormalizeBox",
+      "_objStore", "objCommitRegister", "objCommitDetach",
+      "OBJSTATE",
+      "OBECREATETYPE", "OBEUPDATETYPE", "OBEQUERYTYPE", "OBEDROPTYPE", "OBEWALKTYPE",
+      "GEOMETRYHANDLER", "LAYOUTHANDLER",
+      "obeHandlerCreate", "obeHandlerQuery", "obeHandlerDrop", "obeHandlerWalk",
+      "OBEBEHAVIOR", "OBJ_ACTOR_REGISTER", "START_OBJECT_ACTOR"
+    ]
+  },
     "require": [
       { "name": "messagetype", "type": "load" },
       { "name": "stringtype", "type": "load" },

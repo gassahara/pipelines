@@ -142,6 +142,241 @@ function renderBoxMetrics(EL) {
   return { pl: pl, pr: pr, pt: pt, pb: pb, bl: bl, br: br, bt: bt, bb: bb, isBorderBox: isBorderBox };
 }
 
+function renderNum(V, FALLBACK) {
+  var N = parseFloat(V);
+  return isFinite(N) ? N : FALLBACK;
+}
+
+function renderSplitSpaceRec(TEXT, INDEX, CUR, OUT) {
+  if (INDEX >= TEXT.length) return CUR.length > 0 ? OUT.concat([CUR]) : OUT;
+  var CH = TEXT.charAt(INDEX);
+  var WS = CH === ' ' || CH === '\t' || CH === '\n' || CH === '\r' || CH === '\f' || CH === '\v';
+  if (WS) return renderSplitSpaceRec(TEXT, INDEX + 1, '', CUR.length > 0 ? OUT.concat([CUR]) : OUT);
+  return renderSplitSpaceRec(TEXT, INDEX + 1, CUR + CH, OUT);
+}
+
+var RENDERCANVASCTX = null;
+function renderMeasureTextRun(TEXT, TYPO) {
+  if (!TEXT || TEXT.length === 0) return 0;
+  var BASE = 0;
+  if (typeof document !== 'undefined' && typeof document.createElement === 'function') {
+    try {
+      if (!RENDERCANVASCTX) {
+        var CVS = document.createElement('canvas');
+        if (CVS && typeof CVS.getContext === 'function') RENDERCANVASCTX = CVS.getContext('2d');
+      }
+      if (RENDERCANVASCTX && typeof RENDERCANVASCTX.measureText === 'function') {
+        RENDERCANVASCTX.font = String(TYPO.fontWeight || 400) + ' ' + String(TYPO.fontSize) + 'px ' + (TYPO.fontFamily || 'sans-serif');
+        BASE = RENDERCANVASCTX.measureText(TEXT).width;
+      }
+    } catch (IGN) { BASE = 0; }
+  }
+  if (!(BASE > 0)) {
+    BASE = TEXT.length * TYPO.fontSize * 0.58;
+  }
+  var LETTERS = Math.max(0, TEXT.length - 1) * TYPO.letterSpacing;
+  var SPACES = 0;
+  for (var I = 0; I < TEXT.length; I += 1) { if (TEXT.charAt(I) === ' ') SPACES += 1; }
+  return BASE + LETTERS + SPACES * TYPO.wordSpacing;
+}
+
+function renderTypoOf(EL, PARENTTYPO) {
+  var S = (EL && EL.style) ? EL.style : {};
+  var CS = (typeof getComputedStyle === 'function' && EL && EL.nodeType === 1) ? getComputedStyle(EL) : S;
+  var FSIZE = renderNum((CS && CS.fontSize) || S.fontSize, PARENTTYPO.fontSize);
+  var RAWLH = (CS && CS.lineHeight) || S.lineHeight || '';
+  var LH = PARENTTYPO.lineHeight;
+  if (RAWLH && RAWLH !== 'normal') {
+    var PARSEDLH = parseFloat(RAWLH);
+    if (isFinite(PARSEDLH) && PARSEDLH > 0) {
+      LH = (String(RAWLH).indexOf('px') === -1 && PARSEDLH < 5) ? (PARSEDLH * FSIZE) : PARSEDLH;
+    }
+  } else {
+    LH = FSIZE * 1.25;
+  }
+  var RAWLS = (CS && CS.letterSpacing) || S.letterSpacing || '';
+  var LS = (RAWLS && RAWLS !== 'normal') ? renderNum(RAWLS, 0) : PARENTTYPO.letterSpacing;
+  var RAWWS = (CS && CS.wordSpacing) || S.wordSpacing || '';
+  var WS = (RAWWS && RAWWS !== 'normal') ? renderNum(RAWWS, 0) : PARENTTYPO.wordSpacing;
+  return {
+    fontSize: FSIZE,
+    lineHeight: LH,
+    letterSpacing: LS,
+    wordSpacing: WS,
+    fontWeight: (CS && CS.fontWeight) || S.fontWeight || PARENTTYPO.fontWeight,
+    fontFamily: (CS && CS.fontFamily) || S.fontFamily || PARENTTYPO.fontFamily,
+    whiteSpace: (CS && CS.whiteSpace) || S.whiteSpace || PARENTTYPO.whiteSpace
+  };
+}
+
+function renderFullBoxMetrics(EL) {
+  var M = renderBoxMetrics(EL);
+  var S = (EL && EL.style) ? EL.style : {};
+  var CS = (typeof getComputedStyle === 'function' && EL && EL.nodeType === 1) ? getComputedStyle(EL) : S;
+  M.ml = renderNum((CS && CS.marginLeft) || S.marginLeft, 0);
+  M.mr = renderNum((CS && CS.marginRight) || S.marginRight, 0);
+  M.mt = renderNum((CS && CS.marginTop) || S.marginTop, 0);
+  M.mb = renderNum((CS && CS.marginBottom) || S.marginBottom, 0);
+  M.display = String((CS && CS.display) || S.display || '');
+  return M;
+}
+
+function renderWrapWordsRec(WORDS, INDEX, CURLINEW, LINES, MAXW, SPACEW, TYPO) {
+  if (INDEX >= WORDS.length) return LINES + (CURLINEW > 0 ? 1 : 0);
+  var W = renderMeasureTextRun(WORDS[INDEX], TYPO);
+  if (CURLINEW === 0) return renderWrapWordsRec(WORDS, INDEX + 1, W, LINES, MAXW, SPACEW, TYPO);
+  if (CURLINEW + SPACEW + W <= MAXW) {
+    return renderWrapWordsRec(WORDS, INDEX + 1, CURLINEW + SPACEW + W, LINES, MAXW, SPACEW, TYPO);
+  }
+  return renderWrapWordsRec(WORDS, INDEX + 1, W, LINES + 1, MAXW, SPACEW, TYPO);
+}
+
+function renderMeasureTextNode(TEXT, TYPO, CONSTRAINW) {
+  var LINES = String(TEXT || '').split('\n');
+  var SPACEW = renderMeasureTextRun(' ', TYPO);
+  function scanLines(I, ACC) {
+    if (I >= LINES.length) return ACC;
+    var RAW = LINES[I];
+    var WORDS = renderSplitSpaceRec(RAW, 0, '', []);
+    if (WORDS.length === 0) return scanLines(I + 1, ACC);
+    var NORMALIZED = WORDS.join(' ');
+    var FULLW = renderMeasureTextRun(NORMALIZED, TYPO);
+    var MINW = WORDS.reduce(function (BEST, WORD) {
+      var WW = renderMeasureTextRun(WORD, TYPO);
+      return WW > BEST ? WW : BEST;
+    }, 0);
+    var WRAPPEDLINES = 1;
+    if (CONSTRAINW > 0 && TYPO.whiteSpace !== 'nowrap' && TYPO.whiteSpace !== 'pre') {
+      WRAPPEDLINES = Math.max(1, renderWrapWordsRec(WORDS, 0, 0, 0, CONSTRAINW, SPACEW, TYPO));
+    }
+    return scanLines(I + 1, {
+      minWidth: Math.max(ACC.minWidth, MINW),
+      width: Math.max(ACC.width, FULLW),
+      height: ACC.height + WRAPPEDLINES * TYPO.lineHeight
+    });
+  }
+  return scanLines(0, { minWidth: 0, width: 0, height: 0 });
+}
+
+var RENDERINLINETAGS = Object.freeze({
+  span: true, strong: true, em: true, b: true, i: true, small: true,
+  a: true, code: true, mark: true, label: true, button: true, input: true, select: true, svg: true, img: true
+});
+
+function renderIsInlineBox(NODE, DISPLAY) {
+  if (!NODE) return false;
+  if (NODE.nodeType === 3) return true;
+  if (DISPLAY === 'inline' || DISPLAY === 'inline-block' || DISPLAY === 'inline-flex') return true;
+  if (DISPLAY === 'block' || DISPLAY === 'flex' || DISPLAY === 'grid' || DISPLAY === 'table') return false;
+  var TAG = NODE.tagName ? String(NODE.tagName).toLowerCase() : '';
+  return RENDERINLINETAGS[TAG] === true;
+}
+
+function renderIntrinsicReplaced(EL, M) {
+  var TAG = EL.tagName ? String(EL.tagName).toLowerCase() : '';
+  if (TAG === 'svg' || TAG === 'img' || TAG === 'canvas') {
+    var AW = EL.getAttribute ? parseFloat(EL.getAttribute('width')) : NaN;
+    var AH = EL.getAttribute ? parseFloat(EL.getAttribute('height')) : NaN;
+    if (!(AW > 0) || !(AH > 0)) {
+      var VB = EL.getAttribute ? EL.getAttribute('viewBox') : null;
+      if (typeof VB === 'string' && VB.length > 0) {
+        var PARTS = renderSplitSpaceRec(VB, 0, '', []);
+        if (PARTS.length === 4) {
+          if (!(AW > 0)) AW = parseFloat(PARTS[2]);
+          if (!(AH > 0)) AH = parseFloat(PARTS[3]);
+        }
+      }
+    }
+    var ER = (typeof EL.getBoundingClientRect === 'function') ? EL.getBoundingClientRect() : { width: 0, height: 0 };
+    var RW = (AW > 0) ? AW : DRAWNUMBER(ER.width, 0);
+    var RH = (AH > 0) ? AH : DRAWNUMBER(ER.height, 0);
+    var EW = M.pl + M.pr + M.bl + M.br;
+    var EH = M.pt + M.pb + M.bt + M.bb;
+    return {
+      minWidth: Math.ceil(RW + EW),
+      width: Math.ceil(RW + EW),
+      height: Math.ceil(RH + EH),
+      mt: M.mt, mb: M.mb, ml: M.ml, mr: M.mr
+    };
+  }
+  return null;
+}
+
+function renderMeasureNodeRec(NODE, PARENTTYPO, CONSTRAINW, DEPTH) {
+  if (!NODE || DEPTH > 12) return { minWidth: 0, width: 0, height: 0, mt: 0, mb: 0, ml: 0, mr: 0, count: 0 };
+  if (NODE.nodeType === 3) {
+    var TM = renderMeasureTextNode(NODE.nodeValue, PARENTTYPO, CONSTRAINW);
+    return { minWidth: TM.minWidth, width: TM.width, height: TM.height, mt: 0, mb: 0, ml: 0, mr: 0, count: TM.width > 0 ? 1 : 0 };
+  }
+  if (NODE.nodeType !== 1 || renderIsIgnoredChrome(NODE) || renderIsHidden(NODE)) {
+    return { minWidth: 0, width: 0, height: 0, mt: 0, mb: 0, ml: 0, mr: 0, count: 0 };
+  }
+  var M = renderFullBoxMetrics(NODE);
+  var TYPO = renderTypoOf(NODE, PARENTTYPO);
+  var REPLACED = renderIntrinsicReplaced(NODE, M);
+  if (REPLACED !== null) {
+    REPLACED.count = 1;
+    return REPLACED;
+  }
+
+  var PADW = M.pl + M.pr + M.bl + M.br;
+  var PADH = M.pt + M.pb + M.bt + M.bb;
+  var INNERCONSTRAIN = CONSTRAINW > 0 ? Math.max(1, CONSTRAINW - PADW) : 0;
+  var KIDS = Array.prototype.slice.call(NODE.childNodes || []);
+
+  var ISFLEXROW = (M.display === 'flex' || M.display === 'inline-flex');
+  var ACC = KIDS.reduce(function (STATE, KID) {
+    var KM = renderMeasureNodeRec(KID, TYPO, INNERCONSTRAIN, DEPTH + 1);
+    if (KM.count === 0 && KM.width === 0 && KM.height === 0) return STATE;
+    var INLINE = ISFLEXROW || renderIsInlineBox(KID, (KID.style && KID.style.display) || '');
+    if (INLINE) {
+      var NEXTRUNW = STATE.runW + KM.ml + KM.width + KM.mr;
+      var NEXTRUNH = Math.max(STATE.runH, KM.mt + KM.height + KM.mb);
+      var NEXTMIN = Math.max(STATE.minW, KM.ml + KM.minWidth + KM.mr);
+      if (INNERCONSTRAIN > 0 && STATE.runW > 0 && NEXTRUNW > INNERCONSTRAIN) {
+        return {
+          minW: NEXTMIN,
+          maxW: Math.max(STATE.maxW, STATE.runW, KM.ml + KM.width + KM.mr),
+          blockH: STATE.blockH + STATE.runH,
+          runW: KM.ml + KM.width + KM.mr,
+          runH: KM.mt + KM.height + KM.mb,
+          count: STATE.count + KM.count
+        };
+      }
+      return {
+        minW: NEXTMIN,
+        maxW: Math.max(STATE.maxW, NEXTRUNW),
+        blockH: STATE.blockH,
+        runW: NEXTRUNW,
+        runH: NEXTRUNH,
+        count: STATE.count + KM.count
+      };
+    }
+    var FLUSHH = STATE.blockH + STATE.runH + KM.mt + KM.height + KM.mb;
+    return {
+      minW: Math.max(STATE.minW, KM.ml + KM.minWidth + KM.mr),
+      maxW: Math.max(STATE.maxW, STATE.runW, KM.ml + KM.width + KM.mr),
+      blockH: FLUSHH,
+      runW: 0,
+      runH: 0,
+      count: STATE.count + KM.count
+    };
+  }, { minW: 0, maxW: 0, blockH: 0, runW: 0, runH: 0, count: 0 });
+
+  var CONTENTW = Math.max(ACC.maxW, ACC.runW);
+  var CONTENTH = ACC.blockH + ACC.runH;
+  var TAG = NODE.tagName ? String(NODE.tagName).toLowerCase() : '';
+  var MINH = (TAG === 'button' || TAG === 'input' || TAG === 'select') ? 44 : 0;
+
+  return {
+    minWidth: Math.ceil(ACC.minW + PADW),
+    width: Math.ceil(CONTENTW + PADW),
+    height: Math.ceil(Math.max(CONTENTH + PADH, MINH)),
+    mt: M.mt, mb: M.mb, ml: M.ml, mr: M.mr,
+    count: ACC.count + 1
+  };
+}
+
 function RENDERHANDLER_MEASURECONTENT(ENV, ARGS) {
   var ID = String(ARGS.ID);
   var EL = requireelement(ID, function () { return null; });
@@ -171,86 +406,65 @@ function RENDERHANDLER_MEASURECONTENT(ENV, ARGS) {
   if (HIDDEN && ARGS.INCLUDEHIDDEN !== true) {
     return {
       RESPONSE: {
-        ID: ID,
-        BOARDID: BOARDID,
-        HIDDEN: true,
-        WIDTH: CURRENT.width,
-        HEIGHT: CURRENT.height,
-        CURRENT: CURRENT,
+        ID: ID, BOARDID: BOARDID, HIDDEN: true,
+        WIDTH: CURRENT.width, HEIGHT: CURRENT.height,
+        MINWIDTH: CURRENT.width, CURRENT: CURRENT,
         BOARD: { width: Math.round(DRAWNUMBER(BR.width, 0)), height: Math.round(DRAWNUMBER(BR.height, 0)) }
       }
     };
   }
 
-  // Descendant union: reads unclipped child bounding boxes even inside overflow:auto parents
-  var minL = Infinity;
-  var minT = Infinity;
-  var maxR = -Infinity;
-  var maxB = -Infinity;
-  var childCount = 0;
+  var CONSTRAINW = (typeof ARGS.CONSTRAINWIDTH === 'number' && ARGS.CONSTRAINWIDTH > 0) ? ARGS.CONSTRAINWIDTH : 0;
+  var BASETYPO = { fontSize: 16, lineHeight: 20, letterSpacing: 0, wordSpacing: 0, fontWeight: 400, fontFamily: 'sans-serif', whiteSpace: 'normal' };
+  var WALKED = renderMeasureNodeRec(EL, BASETYPO, CONSTRAINW, 0);
 
-  function scanChildren(NODE, DEPTH) {
+  // Also check descendant rects inside overflow containers without using bloated parent R.height as a floor
+  var minL = Infinity; var minT = Infinity; var maxR = -Infinity; var maxB = -Infinity; var rectCount = 0;
+  function scanRects(NODE, DEPTH) {
     if (!NODE || !NODE.children || DEPTH > 6) return;
-    var KIDS = Array.prototype.slice.call(NODE.children);
-    for (var I = 0; I < KIDS.length; I += 1) {
-      var K = KIDS[I];
-      if (renderIsIgnoredChrome(K) || renderIsHidden(K)) continue;
+    Array.prototype.slice.call(NODE.children).forEach(function (K) {
+      if (renderIsIgnoredChrome(K) || renderIsHidden(K)) return;
       if (typeof K.getBoundingClientRect === 'function') {
         var KR = K.getBoundingClientRect();
-        var KW = DRAWNUMBER(KR.width, 0);
-        var KH = DRAWNUMBER(KR.height, 0);
-        if (KW > 0 || KH > 0) {
+        if (DRAWNUMBER(KR.width, 0) > 0 || DRAWNUMBER(KR.height, 0) > 0) {
           if (KR.left < minL) minL = KR.left;
           if (KR.top < minT) minT = KR.top;
           if (KR.right > maxR) maxR = KR.right;
           if (KR.bottom > maxB) maxB = KR.bottom;
-          childCount += 1;
+          rectCount += 1;
         }
       }
-      var OVERFLOW = (K.style && K.style.overflow) ? String(K.style.overflow) : '';
-      if (OVERFLOW !== 'hidden' && OVERFLOW !== 'clip') {
-        scanChildren(K, DEPTH + 1);
-      }
-    }
+      var OV = (K.style && K.style.overflow) ? String(K.style.overflow) : '';
+      if (OV !== 'hidden' && OV !== 'clip') scanRects(K, DEPTH + 1);
+    });
   }
-  scanChildren(EL, 0);
+  scanRects(EL, 0);
 
-  var unionW = (childCount > 0 && isFinite(maxR - minL)) ? Math.max(0, maxR - minL) : 0;
-  var unionH = (childCount > 0 && isFinite(maxB - minT)) ? Math.max(0, maxB - minT) : 0;
+  var padBorderW = M.pl + M.pr + (M.isBorderBox ? (M.bl + M.br) : 0);
+  var padBorderH = M.pt + M.pb + (M.isBorderBox ? (M.bt + M.bb) : 0);
+  var unionW = (rectCount > 0 && isFinite(maxR - minL)) ? Math.ceil(Math.max(0, maxR - minL) + padBorderW) : 0;
+  var unionH = (rectCount > 0 && isFinite(maxB - minT)) ? Math.ceil(Math.max(0, maxB - minT) + padBorderH) : 0;
 
-  // Include padding + border (for border-box) without adding borders onto an already-bordered rect
-  var extraW = M.pl + M.pr + (M.isBorderBox ? (M.bl + M.br) : 0);
-  var extraH = M.pt + M.pb + (M.isBorderBox ? (M.bt + M.bb) : 0);
+  var fitW = Math.max(WALKED.width, unionW);
+  var fitH = Math.max(WALKED.height, unionH);
+  var minW = Math.max(WALKED.minWidth, padBorderW);
 
-  // Use exact content union; fall back to scroll size only if no child rects existed
-  var SW = DRAWNUMBER(EL.scrollWidth, 0);
-  var SH = DRAWNUMBER(EL.scrollHeight, 0);
-  var scrollTotalW = M.isBorderBox ? (SW + M.bl + M.br) : SW;
-  var scrollTotalH = M.isBorderBox ? (SH + M.bt + M.bb) : SH;
-
-  var fitW = childCount > 0 ? Math.ceil(unionW + extraW) : Math.ceil(Math.max(scrollTotalW, extraW));
-  var fitH = childCount > 0 ? Math.ceil(unionH + extraH) : Math.ceil(Math.max(scrollTotalH, extraH));
-
-  // Ensure chrome fit button height is never clipped inside a card
-  var hasFitBtn = false;
   var directKids = Array.prototype.slice.call(EL.children || []);
-  hasFitBtn = directKids.some(renderIsFitBtn);
-  if (hasFitBtn) {
+  if (directKids.some(renderIsFitBtn)) {
     if (fitH < 48 + M.bt + M.bb) fitH = Math.ceil(48 + M.bt + M.bb);
     if (fitW < 48 + M.bl + M.br) fitW = Math.ceil(48 + M.bl + M.br);
   }
 
   return {
     RESPONSE: {
-      ID: ID,
-      BOARDID: BOARDID,
-      HIDDEN: HIDDEN,
-      CHILDCOUNT: childCount,
+      ID: ID, BOARDID: BOARDID, HIDDEN: HIDDEN,
+      CHILDCOUNT: WALKED.count,
+      MINWIDTH: Math.max(1, minW),
       WIDTH: Math.max(1, fitW),
       HEIGHT: Math.max(1, fitH),
       CURRENT: CURRENT,
-      UNION: { width: Math.ceil(unionW), height: Math.ceil(unionH) },
-      SCROLL: { width: Math.ceil(SW), height: Math.ceil(SH) },
+      WALKED: { width: WALKED.width, height: WALKED.height, minWidth: WALKED.minWidth },
+      UNION: { width: unionW, height: unionH },
       BOARD: { width: Math.round(DRAWNUMBER(BR.width, 0)), height: Math.round(DRAWNUMBER(BR.height, 0)) },
       BORDERBOX: M.isBorderBox
     }
@@ -1876,7 +2090,8 @@ function renderactorhandlersregister() {
   MEASURECONTENTTYPE = messagetype('MEASURECONTENT', {
     ID: stringtype(),
     BOARDID: optionaltype(stringtype()),
-    INCLUDEHIDDEN: optionaltype(booleantype())
+    INCLUDEHIDDEN: optionaltype(booleantype()),
+    CONSTRAINWIDTH: optionaltype(numbertype())
   });
   COMMITPLANTYPE = messagetype('COMMITPLAN', {
     PLAN: arraytype()

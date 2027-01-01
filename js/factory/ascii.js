@@ -708,6 +708,99 @@ function asciinamematch(ID, TOKEN) {
   return asciistriphash(String(ID)) === asciistriphash(TOKEN.TEXT);
 }
 
+function asciigeometryoverlaps(ASTART, AEND, BSTART, BEND) {
+  return ASTART <= BEND && BSTART <= AEND;
+}
+
+function asciipushoverlapgroup(GROUPS, ITEM, AXIS, INDEX, ACC, MERGED) {
+  if (INDEX >= GROUPS.length) {
+    if (MERGED !== null) return ACC.concat([MERGED]);
+    return ACC.concat([{
+      START: AXIS === 'y' ? ITEM.TOP : ITEM.LEFT,
+      END: AXIS === 'y' ? ITEM.BOTTOM : ITEM.RIGHT,
+      ITEMS: [ITEM]
+    }]);
+  }
+  var G = GROUPS[INDEX];
+  var S = AXIS === 'y' ? ITEM.TOP : ITEM.LEFT;
+  var E = AXIS === 'y' ? ITEM.BOTTOM : ITEM.RIGHT;
+  if (asciigeometryoverlaps(G.START, G.END, S, E)) {
+    var NEXT = MERGED === null
+      ? {
+          START: Math.min(G.START, S),
+          END: Math.max(G.END, E),
+          ITEMS: G.ITEMS.concat([ITEM])
+        }
+      : {
+          START: Math.min(MERGED.START, G.START),
+          END: Math.max(MERGED.END, G.END),
+          ITEMS: MERGED.ITEMS.concat(G.ITEMS)
+        };
+    return asciipushoverlapgroup(GROUPS, ITEM, AXIS, INDEX + 1, ACC, NEXT);
+  }
+  return asciipushoverlapgroup(GROUPS, ITEM, AXIS, INDEX + 1, ACC.concat([G]), MERGED);
+}
+
+function asciigroupgeometries(ITEMS, AXIS) {
+  return ITEMS.reduce(function (GROUPS, ITEM) {
+    return asciipushoverlapgroup(GROUPS, ITEM, AXIS, 0, [], null);
+  }, []);
+}
+
+function asciicheckpercentoverflow(TOKENS, DIAG) {
+  var WITEMS = TOKENS.reduce(function (ACC, TOKEN) {
+    var GEOM = {
+      TOP: TOKEN.CELL.TOP,
+      BOTTOM: TOKEN.CELL.BOTTOM,
+      LEFT: TOKEN.CELL.LEFT,
+      RIGHT: TOKEN.CELL.RIGHT,
+      TOKEN: TOKEN
+    };
+    var HASWPCT = TOKEN.STATED.WIDTH.some(function (M) { return M.UNIT === 'percent'; });
+    return HASWPCT ? ACC.concat([GEOM]) : ACC;
+  }, []);
+  asciigroupgeometries(WITEMS, 'y').forEach(function (GROUP) {
+    GROUP.ITEMS.reduce(function (SUM, ITEM) {
+      return ITEM.TOKEN.STATED.WIDTH.reduce(function (ACC, M) {
+        if (M.UNIT !== 'percent') return ACC;
+        var NEXT = ACC + M.VALUE;
+        if (ACC <= 100 && NEXT > 100) {
+          DIAG.ADD('MEASURE_OVERFLOW',
+            'width measures sharing horizontal geometry sum to ' + NEXT + '% (>100%)',
+            ITEM.TOKEN.CELL.TOP, ITEM.TOKEN.CELL.LEFT, ITEM.TOKEN.ID);
+        }
+        return NEXT;
+      }, SUM);
+    }, 0);
+  });
+
+  var HITEMS = TOKENS.reduce(function (ACC, TOKEN) {
+    var GEOM = {
+      TOP: TOKEN.CELL.TOP,
+      BOTTOM: TOKEN.CELL.BOTTOM,
+      LEFT: TOKEN.CELL.LEFT,
+      RIGHT: TOKEN.CELL.RIGHT,
+      TOKEN: TOKEN
+    };
+    var HASHPCT = TOKEN.STATED.HEIGHT.some(function (M) { return M.UNIT === 'percent'; });
+    return HASHPCT ? ACC.concat([GEOM]) : ACC;
+  }, []);
+  asciigroupgeometries(HITEMS, 'x').forEach(function (GROUP) {
+    GROUP.ITEMS.reduce(function (SUM, ITEM) {
+      return ITEM.TOKEN.STATED.HEIGHT.reduce(function (ACC, M) {
+        if (M.UNIT !== 'percent') return ACC;
+        var NEXT = ACC + M.VALUE;
+        if (ACC <= 100 && NEXT > 100) {
+          DIAG.ADD('MEASURE_OVERFLOW',
+            'height measures sharing vertical geometry sum to ' + NEXT + '% (>100%)',
+            ITEM.TOKEN.CELL.TOP, ITEM.TOKEN.CELL.LEFT, ITEM.TOKEN.ID);
+        }
+        return NEXT;
+      }, SUM);
+    }, 0);
+  });
+}
+
 function asciiplan(TEXT, IDS, GIVENBOUNDS, GIVENRULES, VIEWPORT) {
   var RULES = asciirules(GIVENRULES);
   var BOUNDS = asciibounds(GIVENBOUNDS);
@@ -737,7 +830,7 @@ function asciiplan(TEXT, IDS, GIVENBOUNDS, GIVENRULES, VIEWPORT) {
   var READ = asciicommitreadings(THEORY, MEASURES);
   THEORY.CHOSEN.forEach(function (C) {
     if (C.READING !== 'unbound') return;
-    DIAG.ADD('MEASURE_ORPHAN', 'the measure ' + C.M.VALUE + (C.M.UNIT === 'px' ? 'px' : '%') + ' on the ' + C.M.AXIS + ' has no consistent reading (binds no wall, band or box)', C.M.ROW, C.M.COL);
+    DIAG.ADD('MEASURE_ORPHAN', 'the measure ' + C.M.VALUE + (C.M.UNIT === 'px' ? 'px' : '%') + ' on the ' + C.M.AXIS + ' has no consistent reading (binds no wall, geometry or box)', C.M.ROW, C.M.COL);
   });
   var OWNED = READ.OWNED;
   var FRAMESTATED = { WIDTH: READ.SUBJECTS.width, HEIGHT: READ.SUBJECTS.height };
@@ -808,6 +901,7 @@ function asciiplan(TEXT, IDS, GIVENBOUNDS, GIVENRULES, VIEWPORT) {
       CHAIN: CHAIN,
       STATED: STATED,
       RECT: CHOSEN,
+      GEOMETRY: Object.freeze({ X: CHOSEN.LEFT, Y: CHOSEN.TOP, WIDTH: CHOSEN.WIDTH, HEIGHT: CHOSEN.HEIGHT }),
       GLOBALRECT: CHOSEN,
       LOCALRECT: LOCALRECT,
       LABELRECT: LABELRECT,
@@ -815,39 +909,21 @@ function asciiplan(TEXT, IDS, GIVENBOUNDS, GIVENRULES, VIEWPORT) {
       CELLS: (REGION === null) ? 1 : REGION.CELLS
     });
   });
-  var BANDSUMS = {};
-  TOKENS.forEach(function (TOKEN) {
-    TOKEN.STATED.WIDTH.forEach(function (M) {
-      if (M.UNIT !== 'percent') return;
-      var BKEY = 'W' + TOKEN.CELL.TOP;
-      var BEFORE = BANDSUMS[BKEY] || 0;
-      BANDSUMS[BKEY] = BEFORE + M.VALUE;
-      if (BEFORE <= 100 && BANDSUMS[BKEY] > 100) {
-        DIAG.ADD('MEASURE_OVERFLOW', 'width measures in this row band sum to ' + BANDSUMS[BKEY] + '% (>100%)', TOKEN.CELL.TOP, TOKEN.CELL.LEFT, TOKEN.ID);
-      }
-    });
-    TOKEN.STATED.HEIGHT.forEach(function (M) {
-      if (M.UNIT !== 'percent') return;
-      var HKEY = 'H' + TOKEN.CELL.LEFT;
-      var HBEFORE = BANDSUMS[HKEY] || 0;
-      BANDSUMS[HKEY] = HBEFORE + M.VALUE;
-      if (HBEFORE <= 100 && BANDSUMS[HKEY] > 100) {
-        DIAG.ADD('MEASURE_OVERFLOW', 'height measures in this column band sum to ' + BANDSUMS[HKEY] + '% (>100%)', TOKEN.CELL.TOP, TOKEN.CELL.LEFT, TOKEN.ID);
-      }
-    });
-  });
+  asciicheckpercentoverflow(TOKENS, DIAG);
   var BOXES = {};
   var BOXORDER = [];
   TOKENS.forEach(function (TOKEN) {
     TOKEN.CHAIN.forEach(function (BOX, LEVEL) {
       var BOXKEY = BOX.TOP + ':' + BOX.LEFT + ':' + BOX.BOTTOM + ':' + BOX.RIGHT;
       if (BOXES[BOXKEY] === undefined) {
+        var BRECT = BOXRECTCACHE[BOXKEY] || asciirectof(BOX, FRAME, BOUNDS, RULES);
         BOXES[BOXKEY] = {
           INDEX: BOXORDER.length,
           DEPTH: TOKEN.CHAIN.length - 1 - LEVEL,
           CELLS: BOX.CELLS,
           CELL: { TOP: BOX.TOP, BOTTOM: BOX.BOTTOM, LEFT: BOX.LEFT, RIGHT: BOX.RIGHT },
-          RECT: BOXRECTCACHE[BOXKEY] || asciirectof(BOX, FRAME, BOUNDS, RULES),
+          RECT: BRECT,
+          GEOMETRY: Object.freeze({ X: BRECT.LEFT, Y: BRECT.TOP, WIDTH: BRECT.WIDTH, HEIGHT: BRECT.HEIGHT }),
           LABELS: []
         };
         BOXORDER.push(BOXKEY);
@@ -870,11 +946,13 @@ function asciiplan(TEXT, IDS, GIVENBOUNDS, GIVENRULES, VIEWPORT) {
       return BOXES[BOXKEY] === undefined;
     })
     .map(function (REGION) {
+      var ERECT = asciirectof(REGION, FRAME, BOUNDS, RULES);
       return {
         DEPTH: REGION.DEPTH,
         CELLS: REGION.CELLS,
         CELL: { TOP: REGION.TOP, BOTTOM: REGION.BOTTOM, LEFT: REGION.LEFT, RIGHT: REGION.RIGHT },
-        RECT: asciirectof(REGION, FRAME, BOUNDS, RULES)
+        RECT: ERECT,
+        GEOMETRY: Object.freeze({ X: ERECT.LEFT, Y: ERECT.TOP, WIDTH: ERECT.WIDTH, HEIGHT: ERECT.HEIGHT })
       };
     });
   var UNLABELLED = FOUNDTOKENS.filter(function (TOKEN) {
@@ -949,6 +1027,7 @@ function asciiplace(OBJECTS, PLAN) {
     OUT.BOTTOM = R.TOP + R.HEIGHT;
     OUT.GLOBALX = ITEM.RECT.LEFT;
     OUT.GLOBALY = ITEM.RECT.TOP;
+    OUT.GEOMETRY = Object.freeze({ X: R.LEFT, Y: R.TOP, WIDTH: R.WIDTH, HEIGHT: R.HEIGHT });
     OUT.PLACED = true;
     OUT.CONTAINED = ITEM.CONTAINED;
     return OUT;
@@ -982,6 +1061,14 @@ function asciiorders(PLACED, PLAN, ROOTID, VIEWPORT) {
       WIDTH: OBJECT.WIDTH, HEIGHT: OBJECT.HEIGHT,
       Z: Z
     };
+    if (TOKEN && TOKEN.RECT) {
+      ORDER.DESIGN = Object.freeze({
+        X: OBJECT.X,
+        Y: OBJECT.Y,
+        WIDTH: OBJECT.WIDTH,
+        HEIGHT: OBJECT.HEIGHT
+      });
+    }
     if (PARENT !== null) ORDER.PARENT = PARENT;
     return ACC.concat([ORDER]);
   }, []);
@@ -1187,7 +1274,7 @@ var RELDEFAULTS = Object.freeze({
   adjacentgap: 2,
   tolwidth: 1,
   tolcenter: 1,
-  minband: 2,
+  mingeometry: 2,
   topoverlap: 0.5
 });
 
@@ -1219,11 +1306,15 @@ function relnode(TOKEN, PLAN) {
   var FRAME = (PLAN && PLAN.FRAME) ? PLAN.FRAME : null;
   var OWNED = CHAIN.length > 0 && !relisframebox(CHAIN[0], FRAME);
   var EXTENT = OWNED ? CHAIN[0] : TOKEN.CELL;
+  var WIDTH = EXTENT.RIGHT - EXTENT.LEFT + 1;
+  var HEIGHT = EXTENT.BOTTOM - EXTENT.TOP + 1;
   return {
     ID: TOKEN.ID,
     ROW: EXTENT.TOP, ENDROW: EXTENT.BOTTOM,
     COL: EXTENT.LEFT, ENDCOL: EXTENT.RIGHT,
-    WIDTH: EXTENT.RIGHT - EXTENT.LEFT + 1,
+    WIDTH: WIDTH,
+    HEIGHT: HEIGHT,
+    GEOMETRY: Object.freeze({ X: EXTENT.LEFT, Y: EXTENT.TOP, WIDTH: WIDTH, HEIGHT: HEIGHT }),
     LABELROW: TOKEN.CELL.TOP,
     CONTAINER: TOKEN.CONTAINER,
     PARENTBOX: relparentbox(CHAIN, PLAN),
@@ -1259,17 +1350,31 @@ function relordered(PLAN) {
   });
 }
 
-function relbands(NODES) {
-  var BANDS = [];
-  var CURRENTROW = null;
-  NODES.forEach(function (NODE) {
-    if (CURRENTROW === null || NODE.ROW !== CURRENTROW) {
-      BANDS.push({ ROW: NODE.ROW, IDS: [] });
-      CURRENTROW = NODE.ROW;
-    }
-    BANDS[BANDS.length - 1].IDS.push(NODE.ID);
+function relgeometries(NODES, AXIS) {
+  var SORTED = NODES.slice().sort(function (A, B) {
+    if (AXIS === 'y') return (A.ROW !== B.ROW) ? (A.ROW - B.ROW) : (A.COL - B.COL);
+    return (A.COL !== B.COL) ? (A.COL - B.COL) : (A.ROW - B.ROW);
   });
-  return BANDS;
+  return SORTED.reduce(function (GROUPS, NODE) {
+    var S = AXIS === 'y' ? NODE.ROW : NODE.COL;
+    var E = AXIS === 'y' ? NODE.ENDROW : NODE.ENDCOL;
+    var HIT = GROUPS.reduce(function (ACC, G) {
+      if (ACC.matched === true) return { matched: true, list: ACC.list.concat([G]) };
+      if (asciigeometryoverlaps(G.START, G.END, S, E)) {
+        return {
+          matched: true,
+          list: ACC.list.concat([{
+            START: Math.min(G.START, S),
+            END: Math.max(G.END, E),
+            IDS: G.IDS.concat([NODE.ID])
+          }])
+        };
+      }
+      return { matched: false, list: ACC.list.concat([G]) };
+    }, { matched: false, list: [] });
+    if (HIT.matched === true) return HIT.list;
+    return GROUPS.concat([{ START: S, END: E, IDS: [NODE.ID] }]);
+  }, []);
 }
 
 function relgap(A, B) {
@@ -1365,46 +1470,44 @@ function relneighbours(NODES, NODE, RULES) {
   };
 }
 
-function relbandfacts(NODES, BAND, RULES) {
-  var MEMBERS = BAND.IDS.map(function (ID) {
+function relgeometryfacts(NODES, GROUP, AXIS, RULES) {
+  var MEMBERS = GROUP.IDS.map(function (ID) {
     return NODES.filter(function (NODE) { return NODE.ID === ID; })[0];
-  }).sort(function (A, B) { return A.COL - B.COL; });
-  var GAPS = [];
-  var I = 1;
-  while (I < MEMBERS.length) {
-    GAPS.push(relgap(MEMBERS[I - 1], MEMBERS[I]));
-    I = I + 1;
-  }
+  }).sort(function (A, B) {
+    return AXIS === 'y' ? (A.COL - B.COL) : (A.ROW - B.ROW);
+  });
+  var GAPS = MEMBERS.slice(1).map(function (CUR, IDX) {
+    var PREV = MEMBERS[IDX];
+    return AXIS === 'y' ? relgap(PREV, CUR) : (CUR.ROW - PREV.ENDROW - 1);
+  });
   var EQUALSPACING = GAPS.length > 0 && GAPS.every(function (G) {
     return Math.abs(G - GAPS[0]) <= 1;
   });
-  var WIDTHS = MEMBERS.map(relwidth);
-  var EQUALWIDTHS = WIDTHS.length > 1 && WIDTHS.every(function (W) {
-    return Math.abs(W - WIDTHS[0]) <= RULES.tolwidth;
+  var SPANS = MEMBERS.map(AXIS === 'y' ? relwidth : relheight);
+  var EQUALSPANS = SPANS.length > 1 && SPANS.every(function (V) {
+    return Math.abs(V - SPANS[0]) <= RULES.tolwidth;
   });
   return {
-    ROW: BAND.ROW,
-    IDS: BAND.IDS,
+    AXIS: AXIS,
+    START: GROUP.START,
+    END: GROUP.END,
+    IDS: MEMBERS.map(function (M) { return M.ID; }),
     COUNT: MEMBERS.length,
     GAPS: GAPS,
     EQUALSPACING: EQUALSPACING,
-    EQUALWIDTHS: EQUALWIDTHS,
-    SPAN: MEMBERS.length === 0 ? null : {
-      LEFT: MEMBERS[0].COL,
-      RIGHT: MEMBERS[MEMBERS.length - 1].ENDCOL
-    }
+    EQUALSPANS: EQUALSPANS,
+    SPAN: MEMBERS.length === 0 ? null : (AXIS === 'y'
+      ? { LEFT: MEMBERS[0].COL, RIGHT: MEMBERS[MEMBERS.length - 1].ENDCOL }
+      : { TOP: MEMBERS[0].ROW, BOTTOM: MEMBERS[MEMBERS.length - 1].ENDROW })
   };
 }
 
 function relcontainers(NODES, PLAN, RULES) {
   return PLAN.CONTAINERS.map(function (CONTAINER) {
     var INNER = NODES.filter(function (NODE) { return NODE.CONTAINER === CONTAINER.INDEX; });
-    var ROWS = [];
-    INNER.sort(function (A, B) { return A.ROW - B.ROW || A.COL - B.COL; }).forEach(function (NODE) {
-      if (ROWS.length === 0 || ROWS[ROWS.length - 1] !== NODE.ROW) ROWS.push(NODE.ROW);
-    });
     var CENTRE = relcentre(CONTAINER.CELL.LEFT, CONTAINER.CELL.RIGHT);
-    var BANDS = relbands(INNER).map(function (BAND) { return relbandfacts(NODES, BAND, RULES); });
+    var HGROUPS = relgeometries(INNER, 'y').map(function (G) { return relgeometryfacts(NODES, G, 'y', RULES); });
+    var VGROUPS = relgeometries(INNER, 'x').map(function (G) { return relgeometryfacts(NODES, G, 'x', RULES); });
     var WIDTHS = INNER.map(relwidth);
     var WIDEST = WIDTHS.length === 0 ? null : Math.max.apply(null, WIDTHS);
     var NARROWEST = WIDTHS.length === 0 ? null : Math.min.apply(null, WIDTHS);
@@ -1413,13 +1516,20 @@ function relcontainers(NODES, PLAN, RULES) {
       DEPTH: CONTAINER.DEPTH,
       CELL: CONTAINER.CELL,
       RECT: CONTAINER.RECT,
+      GEOMETRY: Object.freeze({
+        X: CONTAINER.RECT.LEFT,
+        Y: CONTAINER.RECT.TOP,
+        WIDTH: CONTAINER.RECT.WIDTH,
+        HEIGHT: CONTAINER.RECT.HEIGHT
+      }),
       CELLS: CONTAINER.CELLS,
       WIDTHCELLS: CONTAINER.CELL.RIGHT - CONTAINER.CELL.LEFT + 1,
       HEIGHTCELLS: CONTAINER.CELL.BOTTOM - CONTAINER.CELL.TOP + 1,
       CHILDREN: INNER.map(function (NODE) { return NODE.ID; }),
       CHILDCOUNT: INNER.length,
-      ROWS: ROWS.length,
-      BANDS: BANDS,
+      ROWS: HGROUPS.length,
+      COLS: VGROUPS.length,
+      GEOMETRIES: { HORIZONTAL: HGROUPS, VERTICAL: VGROUPS },
       WIDEST: WIDEST,
       NARROWEST: NARROWEST,
       CENTRE: CENTRE,
@@ -1433,16 +1543,18 @@ function relcontainers(NODES, PLAN, RULES) {
 function relrelate(PLAN, GIVENRULES) {
   var RULES = relrules(GIVENRULES);
   var NODES = relordered(PLAN);
-  var BANDS = relbands(NODES).map(function (BAND) { return relbandfacts(NODES, BAND, RULES); });
-  var BYID = {};
-  NODES.forEach(function (NODE, INDEX) { NODE.ORDER = INDEX; BYID[NODE.ID] = NODE; });
+  var HGEOMS = relgeometries(NODES, 'y').map(function (G) { return relgeometryfacts(NODES, G, 'y', RULES); });
+  var VGEOMS = relgeometries(NODES, 'x').map(function (G) { return relgeometryfacts(NODES, G, 'x', RULES); });
+  NODES.forEach(function (NODE, INDEX) { NODE.ORDER = INDEX; });
   var EDGES = NODES.map(function (NODE) {
     var CONTAINER = relcontainerof(PLAN, NODE.CONTAINER);
     var NEAR = relneighbours(NODES, NODE, RULES);
-    var BAND = null;
-    BANDS.forEach(function (CANDIDATE) {
-      if (CANDIDATE.IDS.indexOf(NODE.ID) !== -1) BAND = CANDIDATE;
-    });
+    var HGROUP = HGEOMS.reduce(function (FOUND, G) {
+      return (FOUND === null && G.IDS.indexOf(NODE.ID) !== -1) ? G : FOUND;
+    }, null);
+    var VGROUP = VGEOMS.reduce(function (FOUND, G) {
+      return (FOUND === null && G.IDS.indexOf(NODE.ID) !== -1) ? G : FOUND;
+    }, null);
     var SIBLINGS = NODES.filter(function (OTHER) {
       return OTHER.CONTAINER === NODE.CONTAINER && OTHER.ID !== NODE.ID;
     });
@@ -1461,10 +1573,13 @@ function relrelate(PLAN, GIVENRULES) {
       ORDER: NODE.ORDER,
       CONTAINER: NODE.CONTAINER,
       DEPTH: NODE.DEPTH,
+      GEOMETRY: NODE.GEOMETRY,
       WIDTH: relwidth(NODE),
-      BANDROW: NODE.ROW,
-      BANDCOUNT: BAND === null ? 1 : BAND.COUNT,
-      BANDEQUALSPACING: BAND === null ? false : BAND.EQUALSPACING,
+      HEIGHT: relheight(NODE),
+      ROWY: NODE.ROW,
+      HORIZONTALCOUNT: HGROUP === null ? 1 : HGROUP.COUNT,
+      HORIZONTALEQUALSPACING: HGROUP === null ? false : HGROUP.EQUALSPACING,
+      VERTICALCOUNT: VGROUP === null ? 1 : VGROUP.COUNT,
       NEXT: NEAR.RIGHT === null ? null : NEAR.RIGHT.ID,
       PREV: NEAR.LEFT === null ? null : NEAR.LEFT.ID,
       NEXTGAP: NEAR.GAPRIGHT,
@@ -1482,6 +1597,14 @@ function relrelate(PLAN, GIVENRULES) {
       PARENTBOX: PARENT.INDEX,
       PARENTFRACTION: PARENT.FRACTION,
       FRACTION: relfraction(NODE, { CELL: PLAN.FRAME }),
+      DESIGNINTENT: {
+        X: NODE.GEOMETRY.X,
+        Y: NODE.GEOMETRY.Y,
+        WIDTH: NODE.GEOMETRY.WIDTH,
+        HEIGHT: NODE.GEOMETRY.HEIGHT,
+        BESIDE: NEAR.RIGHT !== null || NEAR.LEFT !== null,
+        BELOW: NEAR.ABOVE !== null || NEAR.BELOW !== null
+      },
       CENTREDINCONTAINER: CONTAINER === null ? false :
         Math.abs(relcentre(NODE.COL, NODE.ENDCOL) - relcentre(CONTAINER.CELL.LEFT, CONTAINER.CELL.RIGHT)) <= RULES.tolcenter
     };
@@ -1489,7 +1612,7 @@ function relrelate(PLAN, GIVENRULES) {
   return {
     RULES: RULES,
     ORDER: NODES.map(function (NODE) { return NODE.ID; }),
-    BANDS: BANDS,
+    GEOMETRIES: { HORIZONTAL: HGEOMS, VERTICAL: VGEOMS },
     EDGES: EDGES,
     CONTAINERS: relcontainers(NODES, PLAN, RULES)
   };
@@ -2104,10 +2227,43 @@ function asciiwireorigin(B, COMMIT) {
   return { X: (X > 0 ? X : null), Y: (Y > 0 ? Y : null) };
 }
 
+function asciiwiredesign(B, COMMIT) {
+  if (B.PARENT === -1) {
+    var SW = B.CELL.RIGHT - B.CELL.LEFT + 1;
+    var SH = B.CELL.BOTTOM - B.CELL.TOP + 1;
+    return Object.freeze({ X: 0, Y: 0, WIDTH: SW, HEIGHT: SH, ORDER: 0, BESIDE: false, BELOW: false });
+  }
+  var P = COMMIT.BYINDEX[B.PARENT];
+  if (!P || !P.CELL) return null;
+  var PW = P.CELL.RIGHT - P.CELL.LEFT + 1;
+  var PH = P.CELL.BOTTOM - P.CELL.TOP + 1;
+  if (PW <= 0 || PH <= 0) return null;
+  var X = Math.round((B.CELL.LEFT - P.CELL.LEFT) * 1000 / PW) / 10;
+  var Y = Math.round((B.CELL.TOP - P.CELL.TOP) * 1000 / PH) / 10;
+  var W = Math.round((B.CELL.RIGHT - B.CELL.LEFT + 1) * 1000 / PW) / 10;
+  var H = Math.round((B.CELL.BOTTOM - B.CELL.TOP + 1) * 1000 / PH) / 10;
+  var SIBLINGS = (P.CHILDREN || []).map(function (CI) { return COMMIT.BYINDEX[CI]; });
+  var HASBESIDE = SIBLINGS.some(function (S) {
+    return S !== B && S.CELL.TOP <= B.CELL.BOTTOM && B.CELL.TOP <= S.CELL.BOTTOM;
+  });
+  var HASBELOW = SIBLINGS.some(function (S) {
+    return S !== B && (S.CELL.TOP > B.CELL.BOTTOM || B.CELL.TOP > S.CELL.BOTTOM);
+  });
+  return Object.freeze({
+    X: String(X) + '%',
+    Y: String(Y) + '%',
+    WIDTH: String(W) + '%',
+    HEIGHT: String(H) + '%',
+    ORDER: SIBLINGS.indexOf(B),
+    BESIDE: HASBESIDE,
+    BELOW: HASBELOW
+  });
+}
+
 function asciiwirebind(SHEET, LINES, DIAG) {
   SHEET.ORPHANS.forEach(function (M) {
     DIAG.ADD('WIRE_MEASURE', 'the measure ' + M.VALUE + (M.UNIT === 'px' ? 'px' : '%') + ' on the ' + M.AXIS
-      + ' has no consistent reading after the last line: it binds no wall, band or box', M.ROW, M.COL);
+      + ' has no consistent reading after the last line: it binds no wall, geometry or box', M.ROW, M.COL);
   });
   var BYID = {};
   SHEET.BOXES.forEach(function (B) {
@@ -2525,6 +2681,8 @@ function asciiwiregenerate(COMMIT, SECTIONID, SPEC) {
     }
     var PLACE = placevalues(B);
     if (Object.keys(PLACE).length > 0) PROPS.place = PLACE;
+    var DESIGN = asciiwiredesign(B, COMMIT);
+    if (DESIGN !== null) PROPS.design = DESIGN;
     if (TYPE === 'makecard') {
       PROPS.fit = (B.FIT && B.FIT.ABSENT !== true) ? B.FIT.ORDER
         : ((B.WIDTH.ABSENT !== true && B.HEIGHT.ABSENT !== true) ? 'fixed' : 'autofit');
