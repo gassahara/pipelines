@@ -864,4 +864,30 @@ function compositionregister() {
   });
   REGISTERACTORMESSAGE('RENDERACTOR', ELEMENTBUILDTYPE, RENDERHANDLER_ELEMENTBUILD);
   REGISTERACTORMESSAGE('RENDERACTOR', ELEMENTINSERTTYPE, RENDERHANDLER_ELEMENTINSERT);
+
+  // Object macros: each language verb still exists, wired to the same
+  // object compiler with a different internal kind/properties.  Current
+  // pipelines keep their block type names.
+  objectblock('board', ['objectname', 'id', 'label', 'width', 'height', 'x', 'y', 'movable', 'policy', 'fit', 'axis', 'place'],
+    { objectname: 'string', id: 'string', label: 'string', width: 'number', height: 'number' }, COMPILERBOARD);
+  objectblock('modal', ['objectname', 'id', 'open', 'label', 'width', 'height', 'x', 'y', 'movable', 'policy'],
+    { objectname: 'string', id: 'string', open: 'boolean', label: 'string' }, COMPILERMODAL);
+  objectblock('makecard', ['objectname', 'id', 'x', 'y', 'width', 'height', 'overlap', 'fit', 'axis', 'movable', 'policy', 'place'],
+    { objectname: 'string', id: 'string', fit: 'string', axis: 'string', overlap: 'number' }, COMPILERMAKECARD);
+  objectblock('maketitle', ['objectname', 'id', 'level', 'text', 'label', 'title'],
+    { objectname: 'string', id: 'string', level: 'number', text: 'string' }, COMPILERMAKETITLE);
+  objectblock('maketext', ['objectname', 'id', 'text', 'label', 'title'],
+    { objectname: 'string', id: 'string', text: 'string' }, COMPILERMAKETEXT);
+  objectblock('makelabel', ['objectname', 'id', 'text', 'for', 'label'],
+    { objectname: 'string', id: 'string', text: 'string', for: 'string' }, COMPILERMAKELABEL);
+  objectblock('makeinput', ['objectname', 'id', 'type', 'name', 'value', 'placeholder', 'inputmode', 'autocomplete'],
+    { objectname: 'string', id: 'string', type: 'string', name: 'string' }, COMPILERMAKEINPUT);
+  objectblock('makeselect', ['objectname', 'id', 'name', 'options', 'value'],
+    { objectname: 'string', id: 'string', name: 'string', options: 'array' }, COMPILERMAKESELECT);
+  objectblock('makebutton', ['objectname', 'id', 'text', 'label'],
+    { objectname: 'string', id: 'string', text: 'string' }, COMPILERMAKEBUTTON);
+  objectblock('makeanimation', ['objectname', 'id', 'graphic', 'motion', 'interval', 'timeout', 'dwell', 'autostart', 'condition'],
+    { objectname: 'string', id: 'string', graphic: 'string', motion: 'object', interval: 'number' }, COMPILERMAKEANIMATION);
+  objectblock('insertelement', ['objectname', 'target', 'elements'],
+    { objectname: 'string', target: 'string', elements: 'array' }, COMPILERINSERTELEMENT);
 }
