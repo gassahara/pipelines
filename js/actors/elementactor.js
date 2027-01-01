@@ -23,6 +23,9 @@ var ELEMENTCONTAINERTYPES = Object.freeze({
   CARD: true
 });
 
+var ELEMENTFITMODES = Object.freeze(['fixed', 'autofit', 'refit']);
+var ELEMENTFITAXES = Object.freeze(['horizontal', 'vertical', 'both']);
+
 var ELEMENTCOMMANDRULES = Object.freeze({
   policy: Object.freeze({ types: Object.freeze(['BOARD']), route: 'policy' }),
   boardlayout: Object.freeze({ types: Object.freeze(['BOARD']), actor: 'LAYOUTACTOR', msgtype: 'BOARDLAYOUT' }),
@@ -30,11 +33,11 @@ var ELEMENTCOMMANDRULES = Object.freeze({
   relayout: Object.freeze({ types: Object.freeze(['BOARD']), actor: 'LAYOUTACTOR', msgtype: 'RELAYOUT' }),
   asciilayout: Object.freeze({ types: Object.freeze(['BOARD']), route: 'asciilayout' }),
 
-  setposition: Object.freeze({ types: Object.freeze(['CARD', 'ELEMENT', 'BOARD']), allowRoot: false, actor: 'CARDACTOR', msgtype: 'CARDMOVE', fallbackActor: 'LAYOUTACTOR', fallbackMsg: 'SETPOSITION' }),
-  move: Object.freeze({ types: Object.freeze(['CARD', 'ELEMENT', 'BOARD']), allowRoot: false, actor: 'CARDACTOR', msgtype: 'CARDMOVE', fallbackActor: 'LAYOUTACTOR', fallbackMsg: 'SETPOSITION' }),
-  resize: Object.freeze({ types: Object.freeze(['CARD', 'ELEMENT', 'BOARD']), allowRoot: false, actor: 'CARDACTOR', msgtype: 'CARDRESIZE', fallbackActor: 'LAYOUTACTOR', fallbackMsg: 'LAYOUTRESIZE' }),
-  fit: Object.freeze({ types: Object.freeze(['CARD', 'BOARD']), allowRoot: true, actor: 'CARDACTOR', msgtype: 'CARDFIT', fallbackActor: 'LAYOUTACTOR', fallbackMsg: 'LAYOUTFIT' }),
-  fitmonitor: Object.freeze({ types: Object.freeze(['CARD', 'BOARD']), allowRoot: true, actor: 'CARDACTOR', msgtype: 'CARDFIT', fallbackActor: 'LAYOUTACTOR', fallbackMsg: 'FITMONITOR' }),
+  setposition: Object.freeze({ types: Object.freeze(['CARD', 'ELEMENT', 'BOARD']), allowRoot: false, requiresMovable: true, actor: 'CARDACTOR', msgtype: 'CARDMOVE', fallbackActor: 'LAYOUTACTOR', fallbackMsg: 'SETPOSITION' }),
+  move: Object.freeze({ types: Object.freeze(['CARD', 'ELEMENT', 'BOARD']), allowRoot: false, requiresMovable: true, actor: 'CARDACTOR', msgtype: 'CARDMOVE', fallbackActor: 'LAYOUTACTOR', fallbackMsg: 'SETPOSITION' }),
+  resize: Object.freeze({ types: Object.freeze(['CARD', 'ELEMENT', 'BOARD']), allowRoot: false, requiresMovable: true, actor: 'CARDACTOR', msgtype: 'CARDRESIZE', fallbackActor: 'LAYOUTACTOR', fallbackMsg: 'LAYOUTRESIZE' }),
+  fit: Object.freeze({ types: Object.freeze(['CARD', 'BOARD', 'ELEMENT']), allowRoot: true, actor: 'CARDACTOR', msgtype: 'CARDFIT', fallbackActor: 'LAYOUTACTOR', fallbackMsg: 'LAYOUTFIT' }),
+  fitmonitor: Object.freeze({ types: Object.freeze(['CARD', 'BOARD', 'ELEMENT']), allowRoot: true, actor: 'CARDACTOR', msgtype: 'CARDFITMONITOR', fallbackActor: 'LAYOUTACTOR', fallbackMsg: 'FITMONITOR' }),
 
   hide: Object.freeze({ types: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), allowRoot: false, actor: 'LAYOUTACTOR', msgtype: 'LAYOUTHIDE' }),
   show: Object.freeze({ types: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), allowRoot: false, actor: 'LAYOUTACTOR', msgtype: 'LAYOUTSHOW' }),
@@ -96,6 +99,37 @@ function ELEMENTDETERMINETYPE(SPEC) {
   return ELEMENTTYPES.ELEMENT;
 }
 
+function elementSyncDOM(ID, REC) {
+  if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return;
+  var EL = document.getElementById(String(ID));
+  if (!EL) return;
+  EL.__movable = REC.movable;
+  EL.__policy = REC.policy;
+  EL.__fit = REC.fit;
+  EL.__fitaxis = REC.fitaxis;
+  if (typeof EL.setAttribute === 'function') {
+    EL.setAttribute('data-movable', REC.movable ? 'true' : 'false');
+    if (REC.fit) EL.setAttribute('data-fit', REC.fit);
+    if (REC.fitaxis) EL.setAttribute('data-fit-axis', REC.fitaxis);
+  }
+}
+
+function elementClonePolicy(P) {
+  if (!P || typeof P !== 'object' || Array.isArray(P)) return null;
+  var OUT = {};
+  Object.keys(P).forEach(function (K) {
+    var V = P[K];
+    if (V && typeof V === 'object' && !Array.isArray(V)) {
+      OUT[K] = elementClonePolicy(V);
+    } else if (Array.isArray(V)) {
+      OUT[K] = V.slice();
+    } else {
+      OUT[K] = V;
+    }
+  });
+  return OUT;
+}
+
 var ELEMENTSTATE = (function () {
   var RECORDS = {};
   var CONTAINEROF = {};
@@ -107,6 +141,10 @@ var ELEMENTSTATE = (function () {
       TYPE: R.TYPE,
       KIND: R.KIND,
       TAG: R.TAG,
+      movable: R.movable,
+      policy: elementClonePolicy(R.policy),
+      fit: R.fit,
+      fitaxis: R.fitaxis,
       CHILDREN: R.CHILDREN.slice(),
       REF: R.REF,
       META: R.META
@@ -126,7 +164,8 @@ var ELEMENTSTATE = (function () {
   }
 
   function ownerBoardOf(ID) {
-    var CUR = Object.prototype.hasOwnProperty.call(CONTAINEROF, ID) ? CONTAINEROF[ID] : null;
+    var KEY = String(ID);
+    var CUR = Object.prototype.hasOwnProperty.call(CONTAINEROF, KEY) ? CONTAINEROF[KEY] : null;
     var GUARD = 0;
     while (CUR && GUARD < 128) {
       GUARD += 1;
@@ -134,6 +173,20 @@ var ELEMENTSTATE = (function () {
       if (!REC) return null;
       if (REC.TYPE === ELEMENTTYPES.BOARD) return REC.ID;
       CUR = Object.prototype.hasOwnProperty.call(CONTAINEROF, CUR) ? CONTAINEROF[CUR] : null;
+    }
+    if (typeof document !== 'undefined' && typeof document.getElementById === 'function') {
+      var EL = document.getElementById(KEY);
+      var P = EL ? EL.parentNode : null;
+      GUARD = 0;
+      while (P && GUARD < 128) {
+        GUARD += 1;
+        if (P.id) {
+          var PREC = RECORDS[String(P.id)];
+          if (PREC && PREC.TYPE === ELEMENTTYPES.BOARD) return PREC.ID;
+          if (typeof P.getAttribute === 'function' && P.getAttribute('data-kind') === 'board') return String(P.id);
+        }
+        P = P.parentNode;
+      }
     }
     return null;
   }
@@ -158,17 +211,17 @@ var ELEMENTSTATE = (function () {
     R.CHILDREN.forEach(function (CID) {
       var CHILD = RECORDS[CID];
       if (!CHILD) return;
-      if (CHILD.TYPE === ELEMENTTYPES.BOARD) {
-        SUBBOARDS.push(boardTree(CID));
-      } else if (CHILD.TYPE === ELEMENTTYPES.CARD) {
-        CARDS.push(CID);
-      } else {
-        ELEMENTS.push(CID);
-      }
+      if (CHILD.TYPE === ELEMENTTYPES.BOARD) SUBBOARDS.push(boardTree(CID));
+      else if (CHILD.TYPE === ELEMENTTYPES.CARD) CARDS.push(CID);
+      else ELEMENTS.push(CID);
     });
     return {
       ID: R.ID,
       KIND: R.KIND,
+      movable: R.movable,
+      policy: elementClonePolicy(R.policy),
+      fit: R.fit,
+      fitaxis: R.fitaxis,
       CHILDREN: R.CHILDREN.slice(),
       SUBBOARDS: SUBBOARDS,
       CARDS: CARDS,
@@ -192,11 +245,26 @@ var ELEMENTSTATE = (function () {
         : (PRIOR ? PRIOR.CHILDREN.slice() : []);
       var REF = (SPEC.REF !== undefined) ? SPEC.REF : (PRIOR ? PRIOR.REF : null);
       var META = (SPEC.META && typeof SPEC.META === 'object') ? SPEC.META : (PRIOR ? PRIOR.META : {});
+      var HASOWNER = Object.prototype.hasOwnProperty.call(CONTAINEROF, ID);
+      var DEFAULTMOVABLE = (TYPE === ELEMENTTYPES.BOARD && !HASOWNER) ? false : true;
+      var MOVABLE = (typeof SPEC.movable === 'boolean') ? SPEC.movable
+        : ((typeof SPEC.MOVABLE === 'boolean') ? SPEC.MOVABLE : (PRIOR ? PRIOR.movable : DEFAULTMOVABLE));
+      var POLICY = (SPEC.policy !== undefined) ? elementClonePolicy(SPEC.policy)
+        : ((SPEC.POLICY !== undefined) ? elementClonePolicy(SPEC.POLICY) : (PRIOR ? PRIOR.policy : null));
+      var FIT = (typeof SPEC.fit === 'string' && ELEMENTFITMODES.indexOf(SPEC.fit) !== -1) ? SPEC.fit
+        : ((typeof SPEC.FIT === 'string' && ELEMENTFITMODES.indexOf(SPEC.FIT) !== -1) ? SPEC.FIT : (PRIOR ? PRIOR.fit : 'autofit'));
+      var FITAXIS = (typeof SPEC.fitaxis === 'string' && ELEMENTFITAXES.indexOf(SPEC.fitaxis) !== -1) ? SPEC.fitaxis
+        : ((typeof SPEC.AXIS === 'string' && ELEMENTFITAXES.indexOf(SPEC.AXIS) !== -1) ? SPEC.AXIS : (PRIOR ? PRIOR.fitaxis : 'both'));
+
       var NEXT = {
         ID: ID,
         TYPE: TYPE,
         KIND: KIND,
         TAG: TAG,
+        movable: MOVABLE,
+        policy: POLICY,
+        fit: FIT,
+        fitaxis: FITAXIS,
         CHILDREN: ELEMENTCONTAINERTYPES[TYPE] === true ? CHILDREN : [],
         REF: REF,
         META: META
@@ -208,6 +276,7 @@ var ELEMENTSTATE = (function () {
           if (!wouldCycle(ID, KEY)) CONTAINEROF[KEY] = ID;
         });
       }
+      elementSyncDOM(ID, NEXT);
       return cloneRecord(NEXT);
     },
     attach: function (TARGETID, CHILDIDS) {
@@ -230,6 +299,10 @@ var ELEMENTSTATE = (function () {
         }
         CONTAINEROF[CID] = TARGETID;
         if (TARGET.CHILDREN.indexOf(CID) === -1) TARGET.CHILDREN.push(CID);
+        if (RECORDS[CID] && RECORDS[CID].TYPE === ELEMENTTYPES.BOARD && RECORDS[CID].META && RECORDS[CID].META.explicitMovable !== true) {
+          RECORDS[CID].movable = true;
+          elementSyncDOM(CID, RECORDS[CID]);
+        }
         ATTACHED.push(CID);
       });
       return { TARGETID: TARGETID, TYPE: TARGET.TYPE, ATTACHED: ATTACHED, REJECTED: REJECTED, CHILDREN: TARGET.CHILDREN.slice() };
@@ -250,9 +323,37 @@ var ELEMENTSTATE = (function () {
       }
       return { DETACHED: HAD, ID: KEY };
     },
+    setProps: function (ID, PATCH) {
+      var KEY = String(ID);
+      var REC = RECORDS[KEY];
+      if (!REC) return null;
+      if (PATCH.movable !== undefined) {
+        REC.movable = PATCH.movable === true;
+        REC.META = REC.META || {};
+        REC.META.explicitMovable = true;
+      }
+      if (PATCH.policy !== undefined) {
+        REC.policy = elementClonePolicy(PATCH.policy);
+      }
+      if (typeof PATCH.fit === 'string' && ELEMENTFITMODES.indexOf(PATCH.fit) !== -1) {
+        REC.fit = PATCH.fit;
+      }
+      if (typeof PATCH.fitaxis === 'string' && ELEMENTFITAXES.indexOf(PATCH.fitaxis) !== -1) {
+        REC.fitaxis = PATCH.fitaxis;
+      }
+      elementSyncDOM(KEY, REC);
+      return cloneRecord(REC);
+    },
     get: function (ID) {
       var R = RECORDS[String(ID)];
       return R ? cloneRecord(R) : null;
+    },
+    rawGet: function (ID) {
+      return RECORDS[String(ID)] || null;
+    },
+    containerOf: function (ID) {
+      var KEY = String(ID);
+      return Object.prototype.hasOwnProperty.call(CONTAINEROF, KEY) ? CONTAINEROF[KEY] : null;
     },
     ownerBoardOf: ownerBoardOf,
     hasContainer: function (ID) {
@@ -310,13 +411,210 @@ function ELEMENTENSUREFROMDOM(ID) {
     else if (TAG === 'p') KIND = 'text';
     else KIND = (ID === 'approot' || ID === 'shellroot') ? 'board' : 'element';
   }
-  return ELEMENTSTATE.register({
+  var FITATTR = (typeof EL.getAttribute === 'function') ? EL.getAttribute('data-fit') : null;
+  var AXISATTR = (typeof EL.getAttribute === 'function') ? EL.getAttribute('data-fit-axis') : null;
+  var MOVATTR = (typeof EL.getAttribute === 'function') ? EL.getAttribute('data-movable') : null;
+  var SPEC = {
     ID: ID,
     KIND: KIND,
     TYPE: ELEMENTDETERMINETYPE({ KIND: KIND, TAG: TAG }),
     TAG: TAG,
+    policy: (EL.__policy && typeof EL.__policy === 'object') ? EL.__policy : null,
+    fit: (EL.__fit || FITATTR || 'autofit'),
+    fitaxis: (EL.__fitaxis || AXISATTR || 'both'),
     META: { adopted: true }
-  });
+  };
+  if (typeof EL.__movable === 'boolean') SPEC.movable = EL.__movable;
+  else if (MOVATTR === 'true' || MOVATTR === 'false') SPEC.movable = (MOVATTR === 'true');
+  return ELEMENTSTATE.register(SPEC);
+}
+
+// Walks parentNode (DOM) and container links (ELEMENTSTATE) UP from ID to root:
+// returns [objectId, parentId, grandparentId, ..., rootId]
+function BUILDROUTE(ID) {
+  var START = String(ID);
+  var ROUTE = [];
+  var SEEN = {};
+  var CUR = START;
+  var GUARD = 0;
+
+  while (CUR && !SEEN[CUR] && GUARD < 128) {
+    GUARD += 1;
+    SEEN[CUR] = true;
+    if (!ELEMENTSTATE.get(CUR)) ELEMENTENSUREFROMDOM(CUR);
+    ROUTE.push(CUR);
+
+    var NEXT = ELEMENTSTATE.containerOf(CUR);
+    if (!NEXT && typeof document !== 'undefined' && typeof document.getElementById === 'function') {
+      var EL = document.getElementById(CUR);
+      var P = EL ? EL.parentNode : null;
+      while (P && P.nodeType === 1) {
+        if (P.id) { NEXT = String(P.id); break; }
+        P = P.parentNode;
+      }
+    }
+    CUR = NEXT;
+  }
+  return ROUTE;
+}
+
+// Extracts and compiles policy properties directly FROM the objects along ROUTE (root -> leaf)
+function EXTRACTPOLICIES(ROUTE) {
+  var LIST = Array.isArray(ROUTE) ? ROUTE : [];
+  var OVERWRITES = [];
+  var CONTRADICTIONS = [];
+  var SOURCES = [];
+  var EFFECTIVE = {
+    bounds: { growcap: 0, overflow: 'allow', overlap: 'allow' },
+    placement: { rules: [] },
+    arrange: { gap: 16 },
+    fit: { reflowgap: 8, clampviewport: true, beside: 'adaptive', push: 'siblings', allowShrink: true },
+    veto: { drawn: false, fixed: true, control: true },
+    budget: { slack: 24, mingap: 12, mingain: 200, minfill: 5000, passes: 2 }
+  };
+  var PROV = {};
+  var PLACEMAP = {};
+
+  function getObjPolicy(OID) {
+    var REC = ELEMENTSTATE.get(OID);
+    if (REC && REC.policy && typeof REC.policy === 'object') return REC.policy;
+    if (typeof document !== 'undefined' && typeof document.getElementById === 'function') {
+      var EL = document.getElementById(OID);
+      if (EL && EL.__policy && typeof EL.__policy === 'object') return EL.__policy;
+    }
+    if (typeof LAYOUTRULESTATE !== 'undefined' && LAYOUTRULESTATE && typeof LAYOUTRULESTATE.own === 'function') {
+      return LAYOUTRULESTATE.own(OID);
+    }
+    return null;
+  }
+
+  function mergeSection(BID, KIND, OBJ) {
+    if (!OBJ || typeof OBJ !== 'object') return;
+    if (!EFFECTIVE[KIND]) EFFECTIVE[KIND] = {};
+    if (!PROV[KIND]) PROV[KIND] = {};
+    Object.keys(OBJ).forEach(function (KEY) {
+      var VAL = OBJ[KEY];
+      var PREV = PROV[KIND][KEY] || null;
+      if (PREV && PREV.BOARD !== BID && PREV.VALUE !== VAL) {
+        if (KIND === 'bounds') {
+          if (KEY === 'overlap' && PREV.VALUE === 'ban' && VAL === 'allow') {
+            CONTRADICTIONS.push({ CODE: 'POLICY_WEAKEN_OVERLAP', BOARD: BID, PARENTBOARD: PREV.BOARD, KIND: KIND, PARAM: KEY, PARENTVALUE: PREV.VALUE, ATTEMPTED: VAL });
+            return;
+          }
+          if (KEY === 'overflow' && PREV.VALUE === 'clamp' && VAL === 'allow') {
+            CONTRADICTIONS.push({ CODE: 'POLICY_WEAKEN_OVERFLOW', BOARD: BID, PARENTBOARD: PREV.BOARD, KIND: KIND, PARAM: KEY, PARENTVALUE: PREV.VALUE, ATTEMPTED: VAL });
+            return;
+          }
+          if (KEY === 'growcap' && PREV.VALUE > 0 && (VAL === 0 || VAL > PREV.VALUE)) {
+            CONTRADICTIONS.push({ CODE: 'POLICY_WEAKEN_GROWCAP', BOARD: BID, PARENTBOARD: PREV.BOARD, KIND: KIND, PARAM: KEY, PARENTVALUE: PREV.VALUE, ATTEMPTED: VAL });
+            return;
+          }
+        }
+        if (KIND === 'veto' && PREV.VALUE === true && VAL === false) {
+          CONTRADICTIONS.push({ CODE: 'POLICY_WEAKEN_VETO', BOARD: BID, PARENTBOARD: PREV.BOARD, KIND: KIND, PARAM: KEY, PARENTVALUE: PREV.VALUE, ATTEMPTED: VAL });
+          return;
+        }
+        OVERWRITES.push({ BOARD: BID, PARENTBOARD: PREV.BOARD, KIND: KIND, PARAM: KEY, OVERWRITTEN: PREV.VALUE, EFFECTIVE: VAL });
+      }
+      EFFECTIVE[KIND][KEY] = VAL;
+      PROV[KIND][KEY] = { BOARD: BID, VALUE: VAL };
+    });
+  }
+
+  for (var I = LIST.length - 1; I >= 0; I -= 1) {
+    var OID = String(LIST[I]);
+    var POL = getObjPolicy(OID);
+    if (!POL) continue;
+    SOURCES.push(OID);
+    Object.keys(POL).forEach(function (KIND) {
+      if (KIND === 'placement' && POL.placement && Array.isArray(POL.placement.rules)) {
+        POL.placement.rules.forEach(function (R) {
+          if (!R || typeof R !== 'object' || !R.tag) return;
+          var PR = PLACEMAP[R.tag] || null;
+          if (PR) {
+            if (typeof PR.RULE.cap === 'number' && PR.RULE.cap > 0 && (R.cap === undefined || R.cap > PR.RULE.cap)) {
+              CONTRADICTIONS.push({ CODE: 'POLICY_WEAKEN_PLACEMENT_CAP', BOARD: OID, PARENTBOARD: PR.BOARD, KIND: 'placement', TAG: R.tag, PARAM: 'cap', PARENTVALUE: PR.RULE.cap, ATTEMPTED: R.cap });
+              return;
+            }
+            if (typeof PR.RULE.span === 'number' && (R.span === undefined || R.span > PR.RULE.span)) {
+              CONTRADICTIONS.push({ CODE: 'POLICY_WEAKEN_PLACEMENT_SPAN', BOARD: OID, PARENTBOARD: PR.BOARD, KIND: 'placement', TAG: R.tag, PARAM: 'span', PARENTVALUE: PR.RULE.span, ATTEMPTED: R.span });
+              return;
+            }
+            if (typeof PR.RULE.margin === 'number' && PR.RULE.margin > 0 && (R.margin === undefined || R.margin < PR.RULE.margin)) {
+              CONTRADICTIONS.push({ CODE: 'POLICY_WEAKEN_PLACEMENT_MARGIN', BOARD: OID, PARENTBOARD: PR.BOARD, KIND: 'placement', TAG: R.tag, PARAM: 'margin', PARENTVALUE: PR.RULE.margin, ATTEMPTED: R.margin });
+              return;
+            }
+            if (typeof PR.RULE.gap === 'number' && PR.RULE.gap > 0 && (R.gap === undefined || R.gap < PR.RULE.gap)) {
+              CONTRADICTIONS.push({ CODE: 'POLICY_WEAKEN_PLACEMENT_GAP', BOARD: OID, PARENTBOARD: PR.BOARD, KIND: 'placement', TAG: R.tag, PARAM: 'gap', PARENTVALUE: PR.RULE.gap, ATTEMPTED: R.gap });
+              return;
+            }
+            OVERWRITES.push({ BOARD: OID, PARENTBOARD: PR.BOARD, KIND: 'placement', PARAM: 'rules[' + R.tag + ']', OVERWRITTEN: PR.RULE, EFFECTIVE: R });
+          }
+          var MERGED = {};
+          if (PR) Object.keys(PR.RULE).forEach(function (K) { MERGED[K] = PR.RULE[K]; });
+          Object.keys(R).forEach(function (K) { MERGED[K] = R[K]; });
+          PLACEMAP[R.tag] = { BOARD: OID, RULE: MERGED };
+        });
+        return;
+      }
+      if (KIND === 'overlap' || KIND === 'overflow' || KIND === 'growcap') {
+        var BPART = {};
+        BPART[KIND] = POL[KIND];
+        mergeSection(OID, 'bounds', BPART);
+        return;
+      }
+      if (POL[KIND] && typeof POL[KIND] === 'object' && !Array.isArray(POL[KIND])) {
+        mergeSection(OID, KIND, POL[KIND]);
+      }
+    });
+  }
+
+  EFFECTIVE.placement = { rules: Object.keys(PLACEMAP).map(function (T) { return PLACEMAP[T].RULE; }) };
+  if (EFFECTIVE.budget && EFFECTIVE.arrange && EFFECTIVE.budget.mingap > EFFECTIVE.arrange.gap) {
+    CONTRADICTIONS.push({
+      CODE: 'POLICY_GAP_CONTRADICTION',
+      BOARD: LIST[0] || null,
+      KIND: 'budget/arrange',
+      PARAM: 'mingap vs arrange.gap',
+      MINGAP: EFFECTIVE.budget.mingap,
+      ARRANGEGAP: EFFECTIVE.arrange.gap
+    });
+  }
+
+  return {
+    ROUTE: LIST.slice(),
+    SOURCES: SOURCES,
+    EFFECTIVE: EFFECTIVE,
+    OVERWRITES: OVERWRITES,
+    CONTRADICTIONS: CONTRADICTIONS
+  };
+}
+
+// Root-down walker examining every child object's own movable/policy/fit properties
+function WALKFROMROOT(ROOTID, VISITOR) {
+  var OUT = [];
+  function visit(OID, DEPTH, ROUTE) {
+    var REC = ELEMENTSTATE.get(OID) || ELEMENTENSUREFROMDOM(OID);
+    if (!REC) return;
+    var NEXTROUTE = [OID].concat(ROUTE);
+    var POL = EXTRACTPOLICIES(NEXTROUTE);
+    if (typeof VISITOR === 'function') VISITOR(REC, DEPTH, NEXTROUTE, POL);
+    OUT.push({
+      ID: REC.ID,
+      TYPE: REC.TYPE,
+      KIND: REC.KIND,
+      DEPTH: DEPTH,
+      ROUTE: NEXTROUTE,
+      movable: REC.movable,
+      fit: REC.fit,
+      fitaxis: REC.fitaxis,
+      hasPolicy: REC.policy !== null,
+      children: REC.CHILDREN.slice()
+    });
+    REC.CHILDREN.forEach(function (CID) { visit(CID, DEPTH + 1, NEXTROUTE); });
+  }
+  visit(String(ROOTID), 0, []);
+  return OUT;
 }
 
 function ELEMENTHANDLER_REGISTER(ENV, ARGS) {
@@ -328,6 +626,10 @@ function ELEMENTHANDLER_REGISTER(ENV, ARGS) {
       TYPE: RECORD.TYPE,
       KIND: RECORD.KIND,
       TAG: RECORD.TAG,
+      movable: RECORD.movable,
+      fit: RECORD.fit,
+      fitaxis: RECORD.fitaxis,
+      policy: RECORD.policy,
       CHILDREN: RECORD.CHILDREN
     }
   };
@@ -354,15 +656,11 @@ function ELEMENTHANDLER_ADOPT(ENV, ARGS) {
     KIND: KIND,
     TYPE: ELEMENTDETERMINETYPE({ TYPE: ARGS.TYPE, KIND: KIND, TAG: TAG }),
     TAG: TAG,
+    policy: ARGS.POLICY !== undefined ? ARGS.POLICY : undefined,
     META: { adopted: true, label: ARGS.LABEL || null }
   });
   return {
-    RESPONSE: {
-      ID: RECORD.ID,
-      TYPE: RECORD.TYPE,
-      KIND: RECORD.KIND,
-      ADOPTED: true
-    }
+    RESPONSE: { ID: RECORD.ID, TYPE: RECORD.TYPE, KIND: RECORD.KIND, movable: RECORD.movable, fit: RECORD.fit, ADOPTED: true }
   };
 }
 
@@ -378,7 +676,11 @@ function ELEMENTHANDLER_ATTACH(ENV, ARGS) {
           KIND: C.KIND || C.kind,
           TYPE: C.TYPE || C.type,
           TAG: C.TAG || C.tag || 'div',
-          REF: C.REF || C.element || null
+          REF: C.REF || C.element || null,
+          fit: C.fit || C.FIT,
+          fitaxis: C.fitaxis || C.AXIS,
+          movable: C.movable !== undefined ? C.movable : C.MOVABLE,
+          policy: C.policy !== undefined ? C.policy : C.POLICY
         });
       } else {
         ELEMENTENSUREFROMDOM(CID);
@@ -399,6 +701,7 @@ function ELEMENTHANDLER_ASK(ENV, ARGS) {
   var ID = String(ARGS.ID);
   var REC = ELEMENTSTATE.get(ID) || ELEMENTENSUREFROMDOM(ID);
   if (!REC) return { RESPONSE: { FOUND: false, ID: ID } };
+  var ROUTE = BUILDROUTE(ID);
   return {
     RESPONSE: {
       FOUND: true,
@@ -406,7 +709,12 @@ function ELEMENTHANDLER_ASK(ENV, ARGS) {
       TYPE: REC.TYPE,
       KIND: REC.KIND,
       TAG: REC.TAG,
+      movable: REC.movable,
+      fit: REC.fit,
+      fitaxis: REC.fitaxis,
+      policy: REC.policy,
       CHILDREN: REC.CHILDREN,
+      ROUTE: ROUTE,
       BOARDID: ELEMENTSTATE.ownerBoardOf(ID),
       META: REC.META
     }
@@ -436,6 +744,68 @@ function ELEMENTHANDLER_LIST(ENV, ARGS) {
   var BOARD = (typeof ARGS.BOARD === 'string' && ARGS.BOARD.length > 0) ? ARGS.BOARD : null;
   var ITEMS = ELEMENTSTATE.list(FILTER, BOARD);
   return { RESPONSE: { ELEMENTS: ITEMS, COUNT: ITEMS.length, ROOTS: ELEMENTSTATE.rootBoards() } };
+}
+
+function ELEMENTHANDLER_ROUTE(ENV, ARGS) {
+  var ID = String(ARGS.ID);
+  var ROUTE = BUILDROUTE(ID);
+  var POL = EXTRACTPOLICIES(ROUTE);
+  return { RESPONSE: { ID: ID, ROUTE: ROUTE, POLICIES: POL } };
+}
+
+function ELEMENTHANDLER_SETPOLICY(ENV, ARGS) {
+  var ID = String(ARGS.ID);
+  var REC = ELEMENTSTATE.get(ID) || ELEMENTENSUREFROMDOM(ID);
+  if (!REC) return { RESPONSE: { ERROR: '[ELEMENTACTOR] unknown element: ' + ID, CODE: 'ELEMENT_UNKNOWN' } };
+  var PRIORPOL = REC.policy;
+  ELEMENTSTATE.setProps(ID, { policy: ARGS.POLICY });
+  var ROUTE = BUILDROUTE(ID);
+  var COMPILED = EXTRACTPOLICIES(ROUTE);
+  if (COMPILED.CONTRADICTIONS.length > 0) {
+    ELEMENTSTATE.setProps(ID, { policy: PRIORPOL });
+    return {
+      RESPONSE: {
+        APPLIED: false,
+        ID: ID,
+        ROUTE: ROUTE,
+        CONTRADICTIONS: COMPILED.CONTRADICTIONS,
+        OVERWRITES: COMPILED.OVERWRITES,
+        ERROR: '[ELEMENTACTOR] policy contradictions detected on "' + ID + '"'
+      }
+    };
+  }
+  return {
+    RESPONSE: {
+      APPLIED: true,
+      ID: ID,
+      ROUTE: ROUTE,
+      OVERWRITES: COMPILED.OVERWRITES,
+      CONTRADICTIONS: [],
+      EFFECTIVE: COMPILED.EFFECTIVE
+    }
+  };
+}
+
+function ELEMENTHANDLER_SETFIT(ENV, ARGS) {
+  var ID = String(ARGS.ID);
+  var REC = ELEMENTSTATE.get(ID) || ELEMENTENSUREFROMDOM(ID);
+  if (!REC) return { RESPONSE: { ERROR: '[ELEMENTACTOR] unknown element: ' + ID, CODE: 'ELEMENT_UNKNOWN' } };
+  var UPDATED = ELEMENTSTATE.setProps(ID, { fit: ARGS.FIT, fitaxis: ARGS.AXIS });
+  return { RESPONSE: { APPLIED: true, ID: ID, fit: UPDATED.fit, fitaxis: UPDATED.fitaxis } };
+}
+
+function ELEMENTHANDLER_SETMOVABLE(ENV, ARGS) {
+  var ID = String(ARGS.ID);
+  var REC = ELEMENTSTATE.get(ID) || ELEMENTENSUREFROMDOM(ID);
+  if (!REC) return { RESPONSE: { ERROR: '[ELEMENTACTOR] unknown element: ' + ID, CODE: 'ELEMENT_UNKNOWN' } };
+  var UPDATED = ELEMENTSTATE.setProps(ID, { movable: ARGS.MOVABLE === true });
+  return { RESPONSE: { APPLIED: true, ID: ID, movable: UPDATED.movable } };
+}
+
+function ELEMENTHANDLER_WALK(ENV, ARGS) {
+  var ROOTID = String(ARGS.ROOT || ELEMENTSTATE.rootBoards()[0] || 'workbench');
+  var NODES = WALKFROMROOT(ROOTID, null);
+  return { RESPONSE: { ROOT: ROOTID, NODES: NODES, COUNT: NODES.length } };
 }
 
 function ELEMENTRESOLVEROUTE(RULE, PAYLOAD) {
@@ -490,7 +860,8 @@ function ELEMENTHANDLER_DISPATCH(ENV, ARGS) {
       }
     };
   }
-  var BOARDID = ELEMENTSTATE.ownerBoardOf(ID);
+  var ROUTEPATH = BUILDROUTE(ID);
+  var BOARDID = ROUTEPATH.length > 1 ? ELEMENTSTATE.ownerBoardOf(ID) : null;
   if (RULE.allowRoot === false && REC.TYPE === ELEMENTTYPES.BOARD && BOARDID === null) {
     return {
       RESPONSE: {
@@ -501,6 +872,19 @@ function ELEMENTHANDLER_DISPATCH(ENV, ARGS) {
       }
     };
   }
+  if (RULE.requiresMovable === true && REC.movable === false) {
+    return {
+      RESPONSE: {
+        APPLIED: false,
+        REFUSED: true,
+        ERROR: '[ELEMENTACTOR] object "' + ID + '" is not movable (movable: false)',
+        CODE: 'ELEMENT_NOT_MOVABLE',
+        ID: ID,
+        COMMAND: CMD
+      }
+    };
+  }
+
   var PAYLOAD = (ARGS.PAYLOAD && typeof ARGS.PAYLOAD === 'object') ? ARGS.PAYLOAD : {};
   var ROUTE = ELEMENTRESOLVEROUTE(RULE, PAYLOAD);
   if (typeof ACTORTYPEBOUND === 'function' && ACTORTYPEBOUND(ROUTE.actor, ROUTE.msgtype) !== true) {
@@ -513,6 +897,24 @@ function ELEMENTHANDLER_DISPATCH(ENV, ARGS) {
       }
     };
   }
+
+  var POLINFO = null;
+  if (CMD === 'setposition' || CMD === 'move' || CMD === 'resize' || CMD === 'fit' || CMD === 'fitmonitor') {
+    POLINFO = EXTRACTPOLICIES(ROUTEPATH);
+    if (POLINFO.CONTRADICTIONS.length > 0) {
+      return {
+        RESPONSE: {
+          APPLIED: false,
+          REFUSED: true,
+          ERROR: '[ELEMENTACTOR] policy contradiction along route for "' + ID + '"',
+          CODE: 'POLICY_CONTRADICTION',
+          ROUTE: ROUTEPATH,
+          CONTRADICTIONS: POLINFO.CONTRADICTIONS
+        }
+      };
+    }
+  }
+
   var OUTBOUND = {};
   if (RULE.route === 'policy') {
     var PMODE = (PAYLOAD.MODE || PAYLOAD.mode) || 'install';
@@ -522,9 +924,22 @@ function ELEMENTHANDLER_DISPATCH(ENV, ARGS) {
     Object.keys(PAYLOAD).forEach(function (K) { OUTBOUND[K] = PAYLOAD[K]; });
     if (OUTBOUND.ID === undefined && OUTBOUND.TARGET === undefined) OUTBOUND.ID = ID;
   }
-  if (ROUTE.actor === 'CARDACTOR' && OUTBOUND.BOARDID === undefined && BOARDID !== null) {
-    OUTBOUND.BOARDID = BOARDID;
+
+  if (ROUTE.actor === 'CARDACTOR') {
+    if (OUTBOUND.BOARDID === undefined && BOARDID !== null) OUTBOUND.BOARDID = BOARDID;
+    OUTBOUND.ROUTE = ROUTEPATH;
+    if (POLINFO) OUTBOUND.POLICIES = POLINFO.EFFECTIVE;
+    if (CMD === 'fitmonitor' && OUTBOUND.ORDER === undefined && OUTBOUND.MODE !== undefined) {
+      OUTBOUND.ORDER = OUTBOUND.MODE;
+    }
+    if (CMD === 'fit' && OUTBOUND.MODE === undefined && OUTBOUND.ORDER !== undefined) {
+      OUTBOUND.MODE = OUTBOUND.ORDER;
+    }
+  } else if (ROUTE.msgtype === 'FITMONITOR' && OUTBOUND.ORDER === undefined && OUTBOUND.MODE !== undefined) {
+    OUTBOUND.ORDER = OUTBOUND.MODE;
+    delete OUTBOUND.MODE;
   }
+
   var RESPONSETYPE = (ROUTE.actor === 'LAYOUTACTOR' && (ROUTE.msgtype === 'LAYOUTSETRULES' || ROUTE.msgtype === 'LAYOUTDROPRULES' || ROUTE.msgtype === 'LAYOUTRULESQUERY'))
     ? 'RESPONSE'
     : ((ROUTE.actor === 'STYLERACTOR' && (ROUTE.msgtype === 'STYLESETRULES' || ROUTE.msgtype === 'STYLEDROPRULES' || ROUTE.msgtype === 'STYLERULESQUERY'))
@@ -539,6 +954,7 @@ function ELEMENTHANDLER_DISPATCH(ENV, ARGS) {
     ID: ID,
     ELEMENTTYPE: REC.TYPE,
     BOARDID: BOARDID,
+    ROUTE: ROUTEPATH,
     CMD: CMD
   }).then(function (REPLY) {
     return { RESPONSE: REPLY };
@@ -553,6 +969,11 @@ var ELEMENTASKTYPE;
 var ELEMENTCHILDRENTYPE;
 var ELEMENTLISTTYPE;
 var ELEMENTDISPATCHTYPE;
+var ELEMENTROUTETYPE;
+var ELEMENTSETPOLICYTYPE;
+var ELEMENTSETFITTYPE;
+var ELEMENTSETMOVABLETYPE;
+var ELEMENTWALKTYPE;
 var ELEMENTBEHAVIOR;
 
 function STARTELEMENTACTOR(OPTIONS) {
@@ -572,6 +993,14 @@ function elementactorregister() {
     KIND: optionaltype(stringtype()),
     TYPE: optionaltype(stringtype()),
     TAG: optionaltype(stringtype()),
+    movable: optionaltype(booleantype()),
+    MOVABLE: optionaltype(booleantype()),
+    policy: optionaltype(objecttype()),
+    POLICY: optionaltype(objecttype()),
+    fit: optionaltype(stringtype()),
+    FIT: optionaltype(stringtype()),
+    fitaxis: optionaltype(stringtype()),
+    AXIS: optionaltype(stringtype()),
     CHILDREN: optionaltype(arraytype()),
     REF: optionaltype(anytype()),
     META: optionaltype(objecttype())
@@ -579,7 +1008,8 @@ function elementactorregister() {
   ELEMENTADOPTTYPE = messagetype('ELEMENTADOPT', {
     ID: stringtype(),
     LABEL: optionaltype(stringtype()),
-    TYPE: optionaltype(stringtype())
+    TYPE: optionaltype(stringtype()),
+    POLICY: optionaltype(objecttype())
   });
   ELEMENTATTACHTYPE = messagetype('ELEMENTATTACH', {
     TARGET: stringtype(),
@@ -604,6 +1034,26 @@ function elementactorregister() {
     PAYLOAD: optionaltype(objecttype()),
     SENDER: optionaltype(stringtype())
   });
+  ELEMENTROUTETYPE = messagetype('ELEMENTROUTE', {
+    ID: stringtype()
+  });
+  ELEMENTSETPOLICYTYPE = messagetype('ELEMENTSETPOLICY', {
+    ID: stringtype(),
+    POLICY: optionaltype(objecttype())
+  });
+  ELEMENTSETFITTYPE = messagetype('ELEMENTSETFIT', {
+    ID: stringtype(),
+    FIT: stringtype(),
+    AXIS: optionaltype(stringtype())
+  });
+  ELEMENTSETMOVABLETYPE = messagetype('ELEMENTSETMOVABLE', {
+    ID: stringtype(),
+    MOVABLE: booleantype()
+  });
+  ELEMENTWALKTYPE = messagetype('ELEMENTWALK', {
+    ROOT: optionaltype(stringtype())
+  });
+
   REGISTERACTORMESSAGE('ELEMENTACTOR', ELEMENTREGISTERTYPE, ELEMENTHANDLER_REGISTER);
   REGISTERACTORMESSAGE('ELEMENTACTOR', ELEMENTADOPTTYPE, ELEMENTHANDLER_ADOPT);
   REGISTERACTORMESSAGE('ELEMENTACTOR', ELEMENTATTACHTYPE, ELEMENTHANDLER_ATTACH);
@@ -612,6 +1062,12 @@ function elementactorregister() {
   REGISTERACTORMESSAGE('ELEMENTACTOR', ELEMENTCHILDRENTYPE, ELEMENTHANDLER_CHILDREN);
   REGISTERACTORMESSAGE('ELEMENTACTOR', ELEMENTLISTTYPE, ELEMENTHANDLER_LIST);
   REGISTERACTORMESSAGE('ELEMENTACTOR', ELEMENTDISPATCHTYPE, ELEMENTHANDLER_DISPATCH);
+  REGISTERACTORMESSAGE('ELEMENTACTOR', ELEMENTROUTETYPE, ELEMENTHANDLER_ROUTE);
+  REGISTERACTORMESSAGE('ELEMENTACTOR', ELEMENTSETPOLICYTYPE, ELEMENTHANDLER_SETPOLICY);
+  REGISTERACTORMESSAGE('ELEMENTACTOR', ELEMENTSETFITTYPE, ELEMENTHANDLER_SETFIT);
+  REGISTERACTORMESSAGE('ELEMENTACTOR', ELEMENTSETMOVABLETYPE, ELEMENTHANDLER_SETMOVABLE);
+  REGISTERACTORMESSAGE('ELEMENTACTOR', ELEMENTWALKTYPE, ELEMENTHANDLER_WALK);
+
   ELEMENTBEHAVIOR = makebehaviour('ELEMENTACTOR');
   REGISTERDISPATCH('ELEMENTACTOR', ELEMENTBEHAVIOR);
   REGISTERACTORSTATE('ELEMENTACTOR', {});

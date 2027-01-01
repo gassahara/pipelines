@@ -507,6 +507,7 @@ function RELAYOUTPROPOSALS(MEASURED, OPTS, FITTED) {
     var R = ROWS[i];
     if (!R.EL || !R.EL.id) { continue; }
     if (FITTED && FITTED[R.EL.id]) continue;
+    if (R.EL.__fit || (R.EL.getAttribute && R.EL.getAttribute('data-fit'))) continue;
     if (RELAYOUTISBOARD(R.EL)) continue;
     var ROWVETO = LAYOUTRULESfor(R.EL, 'veto');
     if (R.FIXED && ROWVETO.fixed !== false) continue;
@@ -927,14 +928,20 @@ function RELAYOUTRUN(ROOTORID, OPTS, CTXPIN, DRAWN, START) {
     }
     REPORT.APPLIED = APPLIED;
     REPORT.APPLIEDTOTAL = TOTAL;
-    REPORT.MONITORFIT = RELAYOUTFITPASS(CTX, FITLIST);
-    REPORT.MOVEMENTS = RELAYOUTAPPLY();
-    REPORT.NEGOTIATIONROUNDS = 1;
-    while (REPORT.NEGOTIATIONROUNDS < 4 &&
-           REPORT.MOVEMENTS.some(function (M) { return M.VALUE !== null; })) {
+    if (typeof BOARDSOLVEFIT === 'function') {
+      REPORT.MONITORFIT = [];
+      REPORT.MOVEMENTS = RELAYOUTAPPLY();
+      REPORT.NEGOTIATIONROUNDS = 1;
+    } else {
       REPORT.MONITORFIT = RELAYOUTFITPASS(CTX, FITLIST);
       REPORT.MOVEMENTS = RELAYOUTAPPLY();
-      REPORT.NEGOTIATIONROUNDS += 1;
+      REPORT.NEGOTIATIONROUNDS = 1;
+      while (REPORT.NEGOTIATIONROUNDS < 4 &&
+             REPORT.MOVEMENTS.some(function (M) { return M.VALUE !== null; })) {
+        REPORT.MONITORFIT = RELAYOUTFITPASS(CTX, FITLIST);
+        REPORT.MOVEMENTS = RELAYOUTAPPLY();
+        REPORT.NEGOTIATIONROUNDS += 1;
+      }
     }
     var REMEASURED = RELAYOUTMEASURE(ROOT, OPTS);
     REPORT.CONTEXT.UTILISATIONAFTER = REMEASURED.TOTALS.UTILISATION;

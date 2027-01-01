@@ -9,17 +9,21 @@ function COMPISTYPEABLE(KIND, LIST) {
   return LIST.reduce(function (HIT, ENTRY) { return HIT || ENTRY === KIND; }, false);
 }
 
-function COMPREGISTERELEMENT(ID, KIND, TAG, REF) {
+function COMPREGISTERELEMENT(ID, KIND, TAG, REF, PROPS) {
   if (typeof ACTORTYPEBOUND === 'function' && ACTORTYPEBOUND('ELEMENTACTOR', 'ELEMENTREGISTER') === true
       && typeof sendandawait === 'function') {
     var TYPE = (KIND === 'board' || KIND === 'modal') ? 'BOARD' : (KIND === 'card' ? 'CARD' : 'ELEMENT');
-    return sendandawait('ELEMENTACTOR', 'ELEMENTREGISTER', {
+    var MSG = {
       ID: String(ID),
       KIND: String(KIND),
       TYPE: TYPE,
       TAG: String(TAG || 'div').toLowerCase(),
       REF: REF || null
-    }, mailboxresolve('mailboxwaittimeout'), 'RESPONSE').catch(function () { return null; });
+    };
+    if (PROPS && typeof PROPS.fit === 'string') MSG.fit = PROPS.fit;
+    if (PROPS && typeof PROPS.axis === 'string') MSG.fitaxis = PROPS.axis;
+    if (PROPS && typeof PROPS.movable === 'boolean') MSG.movable = PROPS.movable;
+    return sendandawait('ELEMENTACTOR', 'ELEMENTREGISTER', MSG, mailboxresolve('mailboxwaittimeout'), 'RESPONSE').catch(function () { return null; });
   }
   return Promise.resolve(null);
 }
@@ -452,8 +456,10 @@ function CARDWIRE(HOST, FIT) {
       var CUR = HOST.getAttribute('data-fit') || 'autofit';
       var IX = COMPFITMODES.indexOf(CUR);
       var NEXT = COMPFITMODES[(IX + 1) % COMPFITMODES.length];
-      if (typeof ACTORTYPEBOUND === 'function' && ACTORTYPEBOUND('CARDACTOR', 'CARDFIT') === true) {
-        sendandawait('CARDACTOR', 'CARDFIT', { ID: ID, MODE: NEXT }, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT');
+      if (typeof ACTORTYPEBOUND === 'function' && ACTORTYPEBOUND('ELEMENTACTOR', 'ELEMENTDISPATCH') === true) {
+        sendandawait('ELEMENTACTOR', 'ELEMENTDISPATCH', { ID: ID, COMMAND: 'fit', PAYLOAD: { ID: ID, MODE: NEXT, AXIS: HOST.getAttribute('data-fit-axis') || 'both' } }, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT');
+      } else if (typeof ACTORTYPEBOUND === 'function' && ACTORTYPEBOUND('CARDACTOR', 'CARDFIT') === true) {
+        sendandawait('CARDACTOR', 'CARDFIT', { ID: ID, MODE: NEXT, AXIS: HOST.getAttribute('data-fit-axis') || 'both' }, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT');
       } else {
         sendandawait('LAYOUTACTOR', 'LAYOUTFIT', { ID: ID, MODE: NEXT }, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT');
       }
@@ -557,7 +563,7 @@ function COMPELEMENTCOMPILER(KIND, TAG, SUFFIX, CHECK) {
         OUT[NAME] = OBJECT;
         OUT[NAME + 'id'] = OBJECT.id;
         OUT[NAME + 'html'] = MARKUP;
-        return COMPREGISTERELEMENT(OBJECT.id, KIND, SPEC.tag, BUILT.REF).then(function () {
+        return COMPREGISTERELEMENT(OBJECT.id, KIND, SPEC.tag, BUILT.REF, { fit: (typeof PROPS.fit === 'string' ? PROPS.fit : undefined), axis: (typeof PROPS.axis === 'string' ? PROPS.axis : undefined), movable: (typeof PROPS.movable === 'boolean' ? PROPS.movable : undefined) }).then(function () {
           if (KIND === 'modal') {
             OUT[NAME + 'open'] = function () { return Promise.resolve(COMPHIDE(OBJECT.id, false)); };
             OUT[NAME + 'close'] = function () { return Promise.resolve(COMPHIDE(OBJECT.id, true)); };
@@ -822,7 +828,7 @@ function COMPPLACEONINSERT(NODE, PLACE, KIND) {
   }
   NODE.style.marginLeft = 'auto';
   NODE.style.marginRight = 'auto';
-  if (!NODE.style.width) NODE.style.width = 'fit-content';
+  if (!NODE.style.width && KIND !== 'card') NODE.style.width = 'fit-content';
   if (NODE.style.display === '' && (KIND === 'button' || KIND === 'input' || KIND === 'select'
       || KIND === 'label' || KIND === 'animation')) {
     NODE.style.display = 'block';
