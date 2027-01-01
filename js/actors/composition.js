@@ -30,7 +30,10 @@ function COMPISTYPEABLE(KIND, LIST) {
 // Single round-trip: create DOM node, register type/policy/fit all at once.
 
 function COMPOBJECTCREATE(props, specKind, markup, elementId, parentId) {
-  // Build the full object record for OBJECTACTOR.OBECREATE
+  // Build the DOM node first (the render side), then register the object
+  // record with OBJECTACTOR in one round-trip.  A board object is therefore
+  // a real DOM node plus an object record; consumers read the node back
+  // through the element ref.
   var resolvedType = (specKind === 'BOARD' || specKind === 'modal') ? 'BOARD' :
                      (specKind === 'CARD') ? 'CARD' : 'TEXT';
   var originVal = Object.freeze({
@@ -44,6 +47,13 @@ function COMPOBJECTCREATE(props, specKind, markup, elementId, parentId) {
   if (props.place && props.place.width != null) styleAttr.width = String(props.place.width) + 'px';
   if (props.place && props.place.height != null) styleAttr.height = String(props.place.height) + 'px';
 
+  var NODE = COMPNODEFROM(markup, elementId);
+  var ELEMENTREF = null;
+  if (NODE !== null) {
+    Object.keys(styleAttr).forEach(function (KEY) { NODE.style[KEY] = styleAttr[KEY]; });
+    ELEMENTREF = (typeof createdomref === 'function') ? createdomref(NODE, null) : NODE;
+  }
+
   return sendandawait('OBJECTACTOR', 'OBECREATE', {
     ID: elementId, MARKUP: markup,
     TAG: (specKind === 'SELECT') ? 'select' : (specKind === 'INPUT') ? 'input' : 'div',
@@ -51,12 +61,13 @@ function COMPOBJECTCREATE(props, specKind, markup, elementId, parentId) {
     MOVABLE: (typeof props.movable === 'boolean') ? props.movable : ((resolvedType === 'BOARD') ? false : true),
     FIT: props.fit || 'autofit', FITAXIS: props.axis || 'both',
     POLICY: props.policy ? compfreezevalue(props.policy) : null,
-    PLACE: originVal, STYLE: styleAttr, PARENT: parentId || null
+    PLACE: originVal, STYLE: styleAttr, PARENT: parentId || null,
+    REF: ELEMENTREF
   }, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT').then(function (reply) {
     if (!reply || reply.ERROR !== undefined) {
       throw COMPOSITIONERROR('objectcreate failed for "' + elementId + '": ' + String(reply && reply.ERROR), 'composition-create', { BLOCKID: elementId });
     }
-    return reply;
+    return { ID: reply.ID || elementId, REF: ELEMENTREF, ELEMENT: NODE };
   });
 }
 
@@ -501,7 +512,7 @@ function COMPELEMENTCOMPILER(KIND, TAG, SUFFIX, CHECK) {
           });
 
           var OBJECT = Object.freeze({
-            id: ELEMENTID, html: MARKUP, element: builtReply.ID || ELEMENTID,
+            id: ELEMENTID, html: MARKUP, element: builtReply.REF || builtReply.ELEMENT || builtReply.ID || ELEMENTID,
             kind: KIND, tag: SPEC.tag, shape: ISCONTAINER ? COMPSHAPES.container : COMPSHAPES.element,
             place: compfreezevalue(SPEC.place), origin: ORIGIN, geometry: ORIGIN,
             overlap: (Number(SPEC.place.overlap) === 1) ? 1 : 0,
