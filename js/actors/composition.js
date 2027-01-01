@@ -525,9 +525,9 @@ function COMPELEMENTCOMPILER(KIND, TAG, SUFFIX, CHECK) {
           }
 
           // Card fit mode resolved at creation — no separate CARDFITMONITOR needed
-          if (KIND === "card") return wrapBlockResult(OUT, SIG);
+          if (KIND === "card") return wrapblockresult(OUT, SIG);
 
-          if (KIND !== 'animation') return wrapBlockResult(OUT, SIG);
+          if (KIND !== 'animation') return wrapblockresult(OUT, SIG);
 
           var CONDITION = COMPCOND(PROPS, env, SIG, ID);
           var AUTOSTART = (PROPS.autostart !== false) && COMPGATE(OBJECT.id, CONDITION, env, MOTION.interval);
@@ -547,7 +547,7 @@ function COMPELEMENTCOMPILER(KIND, TAG, SUFFIX, CHECK) {
             if (KEYS.length === 0) { return Promise.reject(COMPOSITIONERROR('update requires at least one of ' + ALLOWED.join(', '), 'composition-argument', { BLOCKID: ID })); }
             return COMPSIGNAL(OBJECT.id, MOTION, 'UPDATE', PATCH).then(function (REPLY) { return COMPREPORT(REPLY, OBJECT.motionids); });
           };
-          return wrapBlockResult(OUT, SIG);
+          return wrapblockresult(OUT, SIG);
         });
     };
   };
@@ -727,12 +727,12 @@ function RENDERHANDLER_ELEMENTINSERT(ENV, ARGS) {
     if (PRIOR && PRIOR !== NODE) { if (PRIOR.parentNode) PRIOR.parentNode.removeChild(PRIOR); GRAPHICANNOUNCE(ID); REPLACED.push(ID); }
     if (NODE.parentNode) NODE.parentNode.removeChild(NODE);
     TARGET.appendChild(NODE);
-    COMPPLACEONInsert(NODE, ENTRY.PLACE, String(ENTRY.KIND || ''));
+    COMPPLACEONINSERT(NODE, ENTRY.PLACE, String(ENTRY.KIND || ''));
     INSERTED.push(ID);
     ATTACHED.push({ ID: ID, KIND: String(ENTRY.KIND || 'element'), MOVABLE: ENTRY.MOVABLE === true, POLICY: ENTRY.POLICY || null, ORIGIN: ENTRY.ORIGIN || null, GEOMETRY: ENTRY.GEOMETRY || null, FIT: ENTRY.FIT || 'autofit', FITAXIS: ENTRY.FITAXIS || 'both' });
     if (ENTRY.RUN && typeof GRAPHICSTART === 'function') { var BEGAN = GRAPHICSTART(ID, ENTRY.RUN); if (BEGAN && BEGAN.ERROR === undefined) STARTED.push(ID); }
     if (ENTRY.KIND === 'modal') { var APPLIED = MODALWIRE(NODE, ENTRY.OPEN); if (APPLIED && APPLIED.shown === true) OPENED.push(ID); }
-    if (ENTRY.KIND === 'card') { CARDWire(NODE, ENTRY.FIT, ID); }
+    if (ENTRY.KIND === 'card') { CARDWIRE(NODE, ENTRY.FIT, ID); }
   });
 
   // Unified attach through OBJECTACTOR
@@ -807,14 +807,14 @@ function COMPILERINSERTELEMENT(MERGED, ID, SIG) {
   if (!Object.prototype.hasOwnProperty.call(SIG.outputs || {}, OUTNAME)) throw COMPOSITIONERROR('block "' + String(ID) + '" must declare ' + OUTNAME + ' as an output', 'composition-outputs', { BLOCKID: ID, NAME: OUTNAME });
   if (PROPS.target === undefined) throw COMPOSITIONERROR('block "' + String(ID) + '" requires target', 'composition-argument', { BLOCKID: ID, ARGUMENT: 'target' });
   if (PROPS.elements === undefined) throw COMPOSITIONERROR('block "' + String(ID) + '" requires elements', 'composition-argument', { BLOCKID: ID, ARGUMENT: 'elements' });
-  COMPNAMESValue(PROPS.target, SIG, ID, 'target', 'a container object');
-  COMPNAMESValue(PROPS.elements, SIG, ID, 'elements', 'an array of objects');
+  COMPNAMESVALUE(PROPS.target, SIG, ID, 'target', 'a container object');
+  COMPNAMESVALUE(PROPS.elements, SIG, ID, 'elements', 'an array of objects');
 
   return function (env) {
     var TARGET = COMPOSITIONOPTION(PROPS.target, env, SIG);
     if (!TARGET || typeof TARGET !== 'object') throw COMPOSITIONERROR('block "' + String(ID) + '" target resolved to non-object', 'composition-kind', { BLOCKID: ID });
     if (TARGET.shape !== 'container' && !(TARGET.shape === 'element' && TARGET.kind === 'card')) throw COMPOSITIONERROR('block "' + String(ID) + '" target cannot take children', 'composition-shape', { BLOCKID: ID });
-    if (!COMPISTYPEable(TARGET.kind, COMPCONTAINERS)) throw COMPOSITIONERROR('block "' + String(ID) + '" target kind cannot take children', 'composition-kind', { BLOCKID: ID });
+    if (!COMPISTYPEABLE(TARGET.kind, COMPCONTAINERS)) throw COMPOSITIONERROR('block "' + String(ID) + '" target kind cannot take children', 'composition-kind', { BLOCKID: ID });
     var RECIPIENT = TARGET.element || (TARGET.parts && TARGET.parts.content) || TARGET.id;
     if (!RECIPIENT) throw COMPOSITIONERROR('block "' + String(ID) + '" target carries no element', 'composition-build', { BLOCKID: ID });
 
@@ -823,7 +823,7 @@ function COMPILERINSERTELEMENT(MERGED, ID, SIG) {
 
     // Validate each entry
     var VALID = ELEMENTS_LIST.every(function (entry, idx) {
-      var err = COMPENTRYBroken(entry, idx, ID);
+      var err = COMPENTRYBROKEN(entry, idx, ID);
       return !err;
     });
     if (!VALID) throw COMPOSITIONERROR('validation failed for elements list', 'composition-validation', { BLOCKID: ID });
