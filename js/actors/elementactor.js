@@ -121,6 +121,17 @@ function ELEMENTDETERMINETYPE(SPEC) {
   return ELEMENTTYPES.ELEMENT;
 }
 
+function elementnormalizebox(BOX) {
+  if (!BOX || typeof BOX !== 'object') return null;
+  return Object.freeze({
+    MODE: (BOX.MODE === 'placed' || BOX.MODE === 'flow') ? BOX.MODE : ((BOX.X !== null && BOX.X !== undefined) || (BOX.Y !== null && BOX.Y !== undefined) ? 'placed' : 'flow'),
+    X: BOX.X !== undefined ? BOX.X : null,
+    Y: BOX.Y !== undefined ? BOX.Y : null,
+    WIDTH: BOX.WIDTH !== undefined ? BOX.WIDTH : null,
+    HEIGHT: BOX.HEIGHT !== undefined ? BOX.HEIGHT : null
+  });
+}
+
 function elementrecordvalue(REC) {
   if (!REC) return null;
   return Object.freeze({
@@ -132,6 +143,8 @@ function elementrecordvalue(REC) {
     POLICY: elementfreezevalue(REC.POLICY),
     FIT: REC.FIT,
     FITAXIS: REC.FITAXIS,
+    ORIGIN: elementnormalizebox(REC.ORIGIN),
+    GEOMETRY: elementnormalizebox(REC.GEOMETRY),
     CHILDREN: Object.freeze(REC.CHILDREN.slice()),
     REF: REC.REF,
     META: elementfreezevalue(REC.META)
@@ -191,6 +204,8 @@ function elementboardtreerec(RECORDS, ROOTID) {
     POLICY: elementfreezevalue(R.POLICY),
     FIT: R.FIT,
     FITAXIS: R.FITAXIS,
+    ORIGIN: R.ORIGIN,
+    GEOMETRY: R.GEOMETRY,
     CHILDREN: Object.freeze(R.CHILDREN.slice()),
     SUBBOARDS: Object.freeze(GROUPED.SUBBOARDS),
     CARDS: Object.freeze(GROUPED.CARDS),
@@ -223,10 +238,13 @@ function elementcommitregister(SPEC) {
   var FITAXIS = (typeof SPEC.FITAXIS === 'string' && ELEMENTFITAXES.indexOf(SPEC.FITAXIS) !== -1)
     ? SPEC.FITAXIS
     : ((typeof SPEC.AXIS === 'string' && ELEMENTFITAXES.indexOf(SPEC.AXIS) !== -1) ? SPEC.AXIS : (PRIOR ? PRIOR.FITAXIS : 'both'));
+  var ORIGIN = (SPEC.ORIGIN !== undefined) ? elementnormalizebox(SPEC.ORIGIN) : (PRIOR ? PRIOR.ORIGIN : null);
+  var GEOMETRY = (SPEC.GEOMETRY !== undefined) ? elementnormalizebox(SPEC.GEOMETRY) : (PRIOR ? PRIOR.GEOMETRY : ORIGIN);
 
   var NEXTREC = elementrecordvalue({
     ID: ID, TYPE: TYPE, KIND: KIND, TAG: TAG,
     MOVABLE: MOVABLE, POLICY: POLICY, FIT: FIT, FITAXIS: FITAXIS,
+    ORIGIN: ORIGIN, GEOMETRY: GEOMETRY,
     CHILDREN: ELEMENTCONTAINERTYPES[TYPE] === true ? CHILDREN : [],
     REF: REF, META: META
   });
@@ -264,6 +282,7 @@ function elementcommitattach(TARGETID, CHILDIDS) {
       NEXTRECORDS[PREVOWNER] = elementrecordvalue({
         ID: PREVREC.ID, TYPE: PREVREC.TYPE, KIND: PREVREC.KIND, TAG: PREVREC.TAG,
         MOVABLE: PREVREC.MOVABLE, POLICY: PREVREC.POLICY, FIT: PREVREC.FIT, FITAXIS: PREVREC.FITAXIS,
+        ORIGIN: PREVREC.ORIGIN, GEOMETRY: PREVREC.GEOMETRY,
         CHILDREN: PREVREC.CHILDREN.filter(function (X) { return X !== CID; }),
         REF: PREVREC.REF, META: PREVREC.META
       });
@@ -273,6 +292,7 @@ function elementcommitattach(TARGETID, CHILDIDS) {
     NEXTRECORDS[TARGETID] = elementrecordvalue({
       ID: CURTARGET.ID, TYPE: CURTARGET.TYPE, KIND: CURTARGET.KIND, TAG: CURTARGET.TAG,
       MOVABLE: CURTARGET.MOVABLE, POLICY: CURTARGET.POLICY, FIT: CURTARGET.FIT, FITAXIS: CURTARGET.FITAXIS,
+      ORIGIN: CURTARGET.ORIGIN, GEOMETRY: CURTARGET.GEOMETRY,
       CHILDREN: NEXTKIDS, REF: CURTARGET.REF, META: CURTARGET.META
     });
     if (NEXTRECORDS[CID] && NEXTRECORDS[CID].TYPE === ELEMENTTYPES.BOARD && (!NEXTRECORDS[CID].META || NEXTRECORDS[CID].META.EXPLICITMOVABLE !== true)) {
@@ -280,6 +300,7 @@ function elementcommitattach(TARGETID, CHILDIDS) {
       NEXTRECORDS[CID] = elementrecordvalue({
         ID: SUB.ID, TYPE: SUB.TYPE, KIND: SUB.KIND, TAG: SUB.TAG,
         MOVABLE: true, POLICY: SUB.POLICY, FIT: SUB.FIT, FITAXIS: SUB.FITAXIS,
+        ORIGIN: SUB.ORIGIN, GEOMETRY: SUB.GEOMETRY,
         CHILDREN: SUB.CHILDREN.slice(), REF: SUB.REF, META: SUB.META
       });
     }
@@ -309,6 +330,7 @@ function elementcommitdetach(ID) {
     NEXTRECORDS[OWNER] = elementrecordvalue({
       ID: OREC.ID, TYPE: OREC.TYPE, KIND: OREC.KIND, TAG: OREC.TAG,
       MOVABLE: OREC.MOVABLE, POLICY: OREC.POLICY, FIT: OREC.FIT, FITAXIS: OREC.FITAXIS,
+      ORIGIN: OREC.ORIGIN, GEOMETRY: OREC.GEOMETRY,
       CHILDREN: OREC.CHILDREN.filter(function (X) { return X !== KEY; }),
       REF: OREC.REF, META: OREC.META
     });
@@ -334,6 +356,8 @@ function elementcommitprops(ID, PATCH) {
     POLICY: PATCH.POLICY !== undefined ? elementfreezevalue(PATCH.POLICY) : REC.POLICY,
     FIT: (typeof PATCH.FIT === 'string' && ELEMENTFITMODES.indexOf(PATCH.FIT) !== -1) ? PATCH.FIT : REC.FIT,
     FITAXIS: (typeof PATCH.FITAXIS === 'string' && ELEMENTFITAXES.indexOf(PATCH.FITAXIS) !== -1) ? PATCH.FITAXIS : REC.FITAXIS,
+    ORIGIN: PATCH.ORIGIN !== undefined ? elementnormalizebox(PATCH.ORIGIN) : REC.ORIGIN,
+    GEOMETRY: PATCH.GEOMETRY !== undefined ? elementnormalizebox(PATCH.GEOMETRY) : REC.GEOMETRY,
     CHILDREN: REC.CHILDREN.slice(),
     REF: REC.REF,
     META: NEXTMETA
@@ -581,6 +605,7 @@ function ELEMENTHANDLER_REGISTER(ENV, ARGS) {
       REGISTERED: true,
       ID: RECORD.ID, TYPE: RECORD.TYPE, KIND: RECORD.KIND, TAG: RECORD.TAG,
       MOVABLE: RECORD.MOVABLE, FIT: RECORD.FIT, FITAXIS: RECORD.FITAXIS,
+      ORIGIN: RECORD.ORIGIN, GEOMETRY: RECORD.GEOMETRY,
       POLICY: RECORD.POLICY, CHILDREN: RECORD.CHILDREN
     })
   };
@@ -609,7 +634,7 @@ function ELEMENTHANDLER_ATTACH(ENV, ARGS) {
       ELEMENTSTATE.register({
         ID: CID, KIND: C.KIND, TYPE: C.TYPE, TAG: C.TAG || 'div',
         REF: C.REF || null, FIT: C.FIT, FITAXIS: C.FITAXIS || C.AXIS,
-        MOVABLE: C.MOVABLE, POLICY: C.POLICY
+        MOVABLE: C.MOVABLE, POLICY: C.POLICY, ORIGIN: C.ORIGIN, GEOMETRY: C.GEOMETRY
       });
     }
     return CID;
@@ -631,6 +656,7 @@ function ELEMENTHANDLER_ASK(ENV, ARGS) {
       FOUND: true,
       ID: REC.ID, TYPE: REC.TYPE, KIND: REC.KIND, TAG: REC.TAG,
       MOVABLE: REC.MOVABLE, FIT: REC.FIT, FITAXIS: REC.FITAXIS,
+      ORIGIN: REC.ORIGIN, GEOMETRY: REC.GEOMETRY,
       POLICY: REC.POLICY, CHILDREN: REC.CHILDREN,
       ROUTE: BUILDROUTE(ID), BOARDID: ELEMENTSTATE.ownerBoardOf(ID), META: REC.META
     })
@@ -701,6 +727,14 @@ function ELEMENTHANDLER_SETMOVABLE(ENV, ARGS) {
   if (!REC) return { RESPONSE: Object.freeze({ APPLIED: false, ERROR: 'unknown element: ' + ID, CODE: 'ELEMENTUNKNOWN' }) };
   var UPDATED = ELEMENTSTATE.setProps(ID, { MOVABLE: ARGS.MOVABLE === true });
   return { RESPONSE: Object.freeze({ APPLIED: true, ID: ID, MOVABLE: UPDATED.MOVABLE }) };
+}
+
+function ELEMENTHANDLER_SETGEOMETRY(ENV, ARGS) {
+  var ID = String(ARGS.ID);
+  var REC = ELEMENTSTATE.get(ID);
+  if (!REC) return { RESPONSE: Object.freeze({ APPLIED: false, ERROR: 'unknown element: ' + ID, CODE: 'ELEMENTUNKNOWN' }) };
+  var UPDATED = ELEMENTSTATE.setProps(ID, { ORIGIN: ARGS.ORIGIN, GEOMETRY: ARGS.GEOMETRY });
+  return { RESPONSE: Object.freeze({ APPLIED: true, ID: ID, ORIGIN: UPDATED.ORIGIN, GEOMETRY: UPDATED.GEOMETRY }) };
 }
 
 function ELEMENTHANDLER_WALK(ENV, ARGS) {
@@ -839,6 +873,7 @@ var ELEMENTROUTETYPE;
 var ELEMENTSETPOLICYTYPE;
 var ELEMENTSETFITTYPE;
 var ELEMENTSETMOVABLETYPE;
+var ELEMENTSETGEOMETRYTYPE;
 var ELEMENTWALKTYPE;
 var ELEMENTBEHAVIOR;
 
@@ -859,6 +894,7 @@ function elementactorregister() {
     TAG: optionaltype(stringtype()), MOVABLE: optionaltype(booleantype()),
     POLICY: optionaltype(objecttype()), FIT: optionaltype(stringtype()),
     FITAXIS: optionaltype(stringtype()), AXIS: optionaltype(stringtype()),
+    ORIGIN: optionaltype(objecttype()), GEOMETRY: optionaltype(objecttype()),
     CHILDREN: optionaltype(arraytype()), REF: optionaltype(anytype()), META: optionaltype(objecttype())
   });
   ELEMENTADOPTTYPE = messagetype('ELEMENTADOPT', {
@@ -877,6 +913,11 @@ function elementactorregister() {
   ELEMENTSETPOLICYTYPE = messagetype('ELEMENTSETPOLICY', { ID: stringtype(), POLICY: optionaltype(objecttype()) });
   ELEMENTSETFITTYPE = messagetype('ELEMENTSETFIT', { ID: stringtype(), FIT: stringtype(), AXIS: optionaltype(stringtype()) });
   ELEMENTSETMOVABLETYPE = messagetype('ELEMENTSETMOVABLE', { ID: stringtype(), MOVABLE: booleantype() });
+  ELEMENTSETGEOMETRYTYPE = messagetype('ELEMENTSETGEOMETRY', {
+    ID: stringtype(),
+    ORIGIN: optionaltype(objecttype()),
+    GEOMETRY: optionaltype(objecttype())
+  });
   ELEMENTWALKTYPE = messagetype('ELEMENTWALK', { ROOT: optionaltype(stringtype()) });
 
   REGISTERACTORMESSAGE('ELEMENTACTOR', ELEMENTREGISTERTYPE, ELEMENTHANDLER_REGISTER);
@@ -891,6 +932,7 @@ function elementactorregister() {
   REGISTERACTORMESSAGE('ELEMENTACTOR', ELEMENTSETPOLICYTYPE, ELEMENTHANDLER_SETPOLICY);
   REGISTERACTORMESSAGE('ELEMENTACTOR', ELEMENTSETFITTYPE, ELEMENTHANDLER_SETFIT);
   REGISTERACTORMESSAGE('ELEMENTACTOR', ELEMENTSETMOVABLETYPE, ELEMENTHANDLER_SETMOVABLE);
+  REGISTERACTORMESSAGE('ELEMENTACTOR', ELEMENTSETGEOMETRYTYPE, ELEMENTHANDLER_SETGEOMETRY);
   REGISTERACTORMESSAGE('ELEMENTACTOR', ELEMENTWALKTYPE, ELEMENTHANDLER_WALK);
 
   ELEMENTBEHAVIOR = makebehaviour('ELEMENTACTOR');

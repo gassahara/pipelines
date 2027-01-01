@@ -566,10 +566,19 @@ function DRAWENSURE(RECORD, ROOT) {
     var KIND = (typeof RECORD.KIND === 'string' && RECORD.KIND.length > 0)
       ? RECORD.KIND
       : (PRIOR ? PRIOR.KIND : 'card');
+    var DRAWBOX = {
+      MODE: (RECORD.MODE === 'flow') ? 'flow' : ((RECORD.X !== undefined || RECORD.Y !== undefined) ? 'placed' : 'flow'),
+      X: RECORD.X !== undefined ? RECORD.X : null,
+      Y: RECORD.Y !== undefined ? RECORD.Y : null,
+      WIDTH: RECORD.WIDTH !== undefined ? RECORD.WIDTH : null,
+      HEIGHT: RECORD.HEIGHT !== undefined ? RECORD.HEIGHT : null
+    };
     ELEMENTSTATE.register({
       ID: ID,
       KIND: KIND,
-      TAG: EL.tagName ? String(EL.tagName).toLowerCase() : 'div'
+      TAG: EL.tagName ? String(EL.tagName).toLowerCase() : 'div',
+      ORIGIN: (PRIOR && PRIOR.ORIGIN) ? PRIOR.ORIGIN : DRAWBOX,
+      GEOMETRY: DRAWBOX
     });
     if (PARENT && PARENT.id && PARENT !== EL) {
       if (!ELEMENTSTATE.get(String(PARENT.id))) {

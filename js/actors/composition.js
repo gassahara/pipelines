@@ -40,6 +40,8 @@ function COMPREGISTERELEMENT(SPEC) {
       FITAXIS: (typeof SPEC.fitaxis === 'string' && COMPFITAXES.indexOf(SPEC.fitaxis) !== -1) ? SPEC.fitaxis : 'both',
       REF: SPEC.element || null
     };
+    if (SPEC.origin && typeof SPEC.origin === 'object') MSG.ORIGIN = compfreezevalue(SPEC.origin);
+    if (SPEC.geometry && typeof SPEC.geometry === 'object') MSG.GEOMETRY = compfreezevalue(SPEC.geometry);
     if (SPEC.policy && typeof SPEC.policy === 'object') MSG.POLICY = compfreezevalue(SPEC.policy);
     return sendandawait('ELEMENTACTOR', 'ELEMENTREGISTER', MSG, mailboxresolve('mailboxwaittimeout'), 'RESPONSE')
       .catch(function () { return null; });
@@ -60,6 +62,8 @@ function COMPATTACHELEMENTS(TARGETID, ELEMENTS) {
         FIT: (typeof E.FIT === 'string' && COMPFITMODES.indexOf(E.FIT) !== -1) ? E.FIT : 'autofit',
         FITAXIS: (typeof E.FITAXIS === 'string' && COMPFITAXES.indexOf(E.FITAXIS) !== -1) ? E.FITAXIS : 'both'
       };
+      if (E.ORIGIN && typeof E.ORIGIN === 'object') REC.ORIGIN = compfreezevalue(E.ORIGIN);
+      if (E.GEOMETRY && typeof E.GEOMETRY === 'object') REC.GEOMETRY = compfreezevalue(E.GEOMETRY);
       if (E.POLICY && typeof E.POLICY === 'object') REC.POLICY = compfreezevalue(E.POLICY);
       return REC;
     });
@@ -569,6 +573,13 @@ function COMPELEMENTCOMPILER(KIND, TAG, SUFFIX, CHECK) {
           COMPCHECKTARGETS(MOTION, [String(BUILT.ID)].concat(Array.isArray(BUILT.MOTIONIDS) ? BUILT.MOTIONIDS : []), ID, String(BUILT.ID));
         }
         var ISCONTAINER = (KIND === 'board' || KIND === 'modal');
+        var ORIGIN = Object.freeze({
+          MODE: (SPEC.place.x !== null || SPEC.place.y !== null) ? 'placed' : 'flow',
+          X: SPEC.place.x,
+          Y: SPEC.place.y,
+          WIDTH: SPEC.place.width,
+          HEIGHT: SPEC.place.height
+        });
         var OBJECT = Object.freeze({
           id: String(BUILT.ID),
           html: MARKUP,
@@ -577,6 +588,8 @@ function COMPELEMENTCOMPILER(KIND, TAG, SUFFIX, CHECK) {
           tag: SPEC.tag,
           shape: ISCONTAINER ? COMPSHAPES.container : COMPSHAPES.element,
           place: compfreezevalue(SPEC.place),
+          origin: ORIGIN,
+          geometry: ORIGIN,
           overlap: (Number(SPEC.place.overlap) === 1) ? 1 : 0,
           movable: MOVABLE,
           policy: POLICY,
@@ -848,6 +861,8 @@ function RENDERHANDLER_ELEMENTINSERT(ENV, ARGS) {
       KIND: String(ENTRY.KIND || 'element'),
       MOVABLE: ENTRY.MOVABLE === true,
       POLICY: ENTRY.POLICY || null,
+      ORIGIN: ENTRY.ORIGIN || null,
+      GEOMETRY: ENTRY.GEOMETRY || null,
       FIT: ENTRY.FIT || 'autofit',
       FITAXIS: ENTRY.FITAXIS || 'both'
     });
@@ -964,6 +979,8 @@ function COMPILERINSERTELEMENT(MERGED, ID, SIG) {
         OPEN: (ENTRY.kind === 'modal') ? ENTRY.open !== false : null,
         MOVABLE: (typeof ENTRY.movable === 'boolean') ? ENTRY.movable : (ENTRY.kind === 'board' || ENTRY.kind === 'modal' ? false : true),
         POLICY: (ENTRY.policy && typeof ENTRY.policy === 'object') ? compfreezevalue(ENTRY.policy) : null,
+        ORIGIN: (ENTRY.origin && typeof ENTRY.origin === 'object') ? compfreezevalue(ENTRY.origin) : null,
+        GEOMETRY: (ENTRY.geometry && typeof ENTRY.geometry === 'object') ? compfreezevalue(ENTRY.geometry) : null,
         FIT: (typeof ENTRY.fit === 'string') ? ENTRY.fit : 'autofit',
         FITAXIS: (typeof ENTRY.fitaxis === 'string') ? ENTRY.fitaxis : 'both',
         OVERLAP: (Number(ENTRY.overlap) === 1 ? 1 : 0),

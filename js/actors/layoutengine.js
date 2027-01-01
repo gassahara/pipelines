@@ -462,7 +462,15 @@ function SOLVECASCADE(ARGS) {
   }).then(function (OUT) {
     if (DEPTH > 0 || !OUT || OUT.APPLIED !== true) return OUT;
     return boardAskRender('COMMITPLAN', { PLAN: OUT.PLAN }).then(function (COMMITTED) {
+      var EXPLICIT = (ARGS.INTENT === 'move' || ARGS.INTENT === 'resize');
       OUT.PLAN.forEach(function (P) {
+        var BBOX = {
+          MODE: P.MODE,
+          X: P.MODE === 'placed' ? P.X : null,
+          Y: P.MODE === 'placed' ? P.Y : null,
+          WIDTH: P.WIDTH,
+          HEIGHT: P.HEIGHT
+        };
         BOARDGEOMETRYSTATE.setChild(P.ID, {
           boardId: P.BOARDID || BOARDID,
           mode: P.MODE,
@@ -472,6 +480,11 @@ function SOLVECASCADE(ARGS) {
           height: P.HEIGHT,
           z: P.Z || 0
         });
+        if (typeof ELEMENTSTATE !== 'undefined' && ELEMENTSTATE && typeof ELEMENTSTATE.setProps === 'function') {
+          var PATCH = { GEOMETRY: BBOX };
+          if (EXPLICIT && String(P.ID) === ID) PATCH.ORIGIN = BBOX;
+          ELEMENTSTATE.setProps(P.ID, PATCH);
+        }
       });
       return {
         APPLIED: true,
@@ -526,8 +539,53 @@ function BOARDSOLVEFIT(ARGS) {
     });
   }
 
+  function layoutResolveOriginDim(VAL, SPAN) {
+    if (VAL === null || VAL === undefined || VAL === '') return null;
+    if (typeof VAL === 'number' && isFinite(VAL)) return Math.round(VAL);
+    var S = String(VAL);
+    if (S.charAt(S.length - 1) === '%') {
+      var N = parseFloat(S.slice(0, S.length - 1));
+      return (isFinite(N) && SPAN > 0) ? Math.round(N * SPAN / 100) : null;
+    }
+    var P = parseFloat(S);
+    return isFinite(P) ? Math.round(P) : null;
+  }
+
   if (FIT === 'fixed') {
-    return maybeRenegotiate({ APPLIED: true, ID: ID, BOARDID: BOARDID, FIT: 'fixed', AXIS: AXIS, ROUTE: ROUTE, COMMITTED: false, REASON: 'fixedanchor' });
+    var FREC = (typeof ELEMENTSTATE !== 'undefined' && ELEMENTSTATE) ? ELEMENTSTATE.get(ID) : null;
+    var ORIG = FREC ? FREC.ORIGIN : null;
+    var BBOX = BOARDMEASUREBOX(BOARDID || ID);
+    var RESTOREW = ORIG ? layoutResolveOriginDim(ORIG.WIDTH, BBOX.width) : null;
+    var RESTOREH = ORIG ? layoutResolveOriginDim(ORIG.HEIGHT, BBOX.height) : null;
+    var HASRESTOREXY = !!(ORIG && (ORIG.X !== null || ORIG.Y !== null));
+    var HASRESTOREDIM = (RESTOREW !== null || RESTOREH !== null);
+    if (ORIG && (HASRESTOREXY || HASRESTOREDIM)) {
+      return SOLVECASCADE({
+        ID: ID,
+        BOARDID: BOARDID,
+        ROUTE: ROUTE,
+        INTENT: 'restore',
+        MODE: ORIG.MODE || (HASRESTOREXY ? 'placed' : 'flow'),
+        X: ORIG.X !== null ? ORIG.X : 0,
+        Y: ORIG.Y !== null ? ORIG.Y : 0,
+        WIDTH: RESTOREW,
+        HEIGHT: RESTOREH,
+        SEEN: [],
+        DEPTH: 0
+      }).then(function (RES) {
+        RES.FIT = 'fixed';
+        RES.AXIS = AXIS;
+        RES.RESTORED = ORIG;
+        return maybeRenegotiate(RES);
+      });
+    }
+    return boardAskRender('MEASURECONTENT', { ID: ID, BOARDID: BOARDID }).then(function (MEAS) {
+      if (MEAS && MEAS.CURRENT && typeof ELEMENTSTATE !== 'undefined' && ELEMENTSTATE) {
+        var CURBOX = { MODE: 'flow', X: null, Y: null, WIDTH: MEAS.CURRENT.width, HEIGHT: MEAS.CURRENT.height };
+        ELEMENTSTATE.setProps(ID, { ORIGIN: CURBOX, GEOMETRY: CURBOX });
+      }
+      return maybeRenegotiate({ APPLIED: true, ID: ID, BOARDID: BOARDID, FIT: 'fixed', AXIS: AXIS, ROUTE: ROUTE, COMMITTED: false, REASON: 'fixedlocked' });
+    });
   }
 
   return boardAskRender('MEASURECONTENT', { ID: ID, BOARDID: BOARDID }).then(function (MEAS) {
@@ -562,7 +620,7 @@ function BOARDSOLVEFIT(ARGS) {
       ID: ID,
       BOARDID: BOARDID,
       ROUTE: ROUTE,
-      INTENT: 'resize',
+      INTENT: 'fitresize',
       MODE: MODE,
       X: PRIOR ? PRIOR.x : CUR.x,
       Y: PRIOR ? PRIOR.y : CUR.y,

@@ -347,7 +347,7 @@ var frameworkdependencies = {
     "provide": [
       "ELEMENTTYPES", "ELEMENTKINDS", "ELEMENTCONTAINERTYPES", "ELEMENTCOMMANDRULES",
       "ELEMENTFITMODES", "ELEMENTFITAXES", "ELEMENTSTORE",
-      "elementfreezevalue", "elementcopykeys", "elementclonewithout", "elementrecordvalue",
+      "elementfreezevalue", "elementcopykeys", "elementclonewithout", "elementnormalizebox", "elementrecordvalue",
       "elementwouldcyclerec", "elementownerboardrec", "elementbuildrouterec", "elementboardtreerec",
       "elementcommitregister", "elementcommitattach", "elementcommitdetach", "elementcommitprops",
       "elementmergepolicysection", "elementmergeplacementlist", "elementextractrec", "elementwalkrec",
@@ -356,11 +356,11 @@ var frameworkdependencies = {
       "ELEMENTHANDLER_REGISTER", "ELEMENTHANDLER_ADOPT", "ELEMENTHANDLER_ATTACH", "ELEMENTHANDLER_DETACH",
       "ELEMENTHANDLER_ASK", "ELEMENTHANDLER_CHILDREN", "ELEMENTHANDLER_LIST", "ELEMENTHANDLER_DISPATCH",
       "ELEMENTHANDLER_ROUTE", "ELEMENTHANDLER_SETPOLICY", "ELEMENTHANDLER_SETFIT",
-      "ELEMENTHANDLER_SETMOVABLE", "ELEMENTHANDLER_WALK",
+      "ELEMENTHANDLER_SETMOVABLE", "ELEMENTHANDLER_SETGEOMETRY", "ELEMENTHANDLER_WALK",
       "ELEMENTREGISTERTYPE", "ELEMENTADOPTTYPE", "ELEMENTATTACHTYPE", "ELEMENTDETACHTYPE",
       "ELEMENTASKTYPE", "ELEMENTCHILDRENTYPE", "ELEMENTLISTTYPE", "ELEMENTDISPATCHTYPE",
       "ELEMENTROUTETYPE", "ELEMENTSETPOLICYTYPE", "ELEMENTSETFITTYPE", "ELEMENTSETMOVABLETYPE",
-      "ELEMENTWALKTYPE", "ELEMENTBEHAVIOR", "STARTELEMENTACTOR"
+      "ELEMENTSETGEOMETRYTYPE", "ELEMENTWALKTYPE", "ELEMENTBEHAVIOR", "STARTELEMENTACTOR"
     ]
   },
   "actors/layoutrules.js": {
