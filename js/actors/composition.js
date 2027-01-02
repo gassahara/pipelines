@@ -26,8 +26,112 @@ function COMPISTYPEABLE(KIND, LIST) {
   return LIST.reduce(function (HIT, ENTRY) { return HIT || ENTRY === KIND; }, false);
 }
 
+function comptrimleft(text, index) {
+  if (index >= text.length) return '';
+  var ch = text.charAt(index);
+  if (ch === ' ' || ch === '\t' || ch === '\n' || ch === '\r') return comptrimleft(text, index + 1);
+  return text.slice(index);
+}
 
+function comptrimright(text, index) {
+  if (index <= 0) return '';
+  var ch = text.charAt(index - 1);
+  if (ch === ' ' || ch === '\t' || ch === '\n' || ch === '\r') return comptrimright(text, index - 1);
+  return text.slice(0, index);
+}
 
+function comptrimtext(text) {
+  var left = comptrimleft(String(text || ''), 0);
+  return comptrimright(left, left.length);
+}
+
+function compscandigits(text, index, seenpoint, seendigit) {
+  if (index >= text.length) return { end: index, valid: seendigit };
+  var ch = text.charAt(index);
+  if (ch >= '0' && ch <= '9') return compscandigits(text, index + 1, seenpoint, true);
+  if (ch === '.' && seenpoint === false) return compscandigits(text, index + 1, true, seendigit);
+  return { end: index, valid: seendigit };
+}
+
+function compparsedim(raw) {
+  if (raw === null || raw === undefined || raw === '') return null;
+  if (typeof raw === 'object') {
+    var val = (raw.value !== undefined) ? raw.value : raw.AMOUNT;
+    var rawunit = (raw.unit !== undefined) ? raw.unit : raw.UNIT;
+    if (typeof val === 'number' && isFinite(val)) {
+      return Object.freeze({
+        value: val,
+        unit: (typeof rawunit === 'string' && rawunit.length > 0) ? rawunit : 'px'
+      });
+    }
+    return null;
+  }
+  if (typeof raw === 'number') {
+    return isFinite(raw) ? Object.freeze({ value: raw, unit: 'px' }) : null;
+  }
+  var trimmed = comptrimtext(String(raw));
+  if (trimmed.length === 0) return null;
+  var head = trimmed.charAt(0);
+  var start = (head === '+' || head === '-') ? 1 : 0;
+  var scan = compscandigits(trimmed, start, false, false);
+  if (scan.valid !== true) return null;
+  var num = Number(trimmed.slice(0, scan.end));
+  if (!isFinite(num)) return null;
+  var unit = comptrimtext(trimmed.slice(scan.end));
+  return Object.freeze({ value: num, unit: unit.length > 0 ? unit : 'px' });
+}
+
+function compformatdim(dim) {
+  var parsed = compparsedim(dim);
+  if (parsed === null) return '';
+  return String(parsed.value) + parsed.unit;
+}
+
+function compactordim(dim) {
+  if (dim === null) return null;
+  return Object.freeze({ AMOUNT: dim.value, UNIT: dim.unit });
+}
+
+function compboxtolayout(box) {
+  if (!box || typeof box !== 'object') {
+    return Object.freeze({ mode: 'flow', x: null, y: null, width: null, height: null });
+  }
+  var mode = (box.MODE === 'placed' || box.mode === 'placed') ? 'placed' : 'flow';
+  return Object.freeze({
+    mode: mode,
+    x: compparsedim(box.X !== undefined ? box.X : box.x),
+    y: compparsedim(box.Y !== undefined ? box.Y : box.y),
+    width: compparsedim(box.WIDTH !== undefined ? box.WIDTH : box.width),
+    height: compparsedim(box.HEIGHT !== undefined ? box.HEIGHT : box.height)
+  });
+}
+
+function compenforcerfromactor(actorbox, dimensions) {
+  var src = (actorbox && typeof actorbox === 'object') ? actorbox : {};
+  return Object.freeze({
+    overlap: src.OVERLAP === 'ban' ? 'ban' : 'allow',
+    overflow: src.OVERFLOW === 'clamp' ? 'clamp' : 'allow',
+    growcap: typeof src.GROWCAP === 'number' ? src.GROWCAP : 0,
+    gap: typeof src.GAP === 'number' ? src.GAP : 16,
+    reflowgap: typeof src.REFLOWGAP === 'number' ? src.REFLOWGAP : 8,
+    beside: typeof src.BESIDE === 'string' ? src.BESIDE : 'adaptive',
+    push: typeof src.PUSH === 'string' ? src.PUSH : 'siblings',
+    allowshrink: src.ALLOWSHRINK !== false,
+    clampviewport: src.CLAMPVIEWPORT !== false,
+    rules: Array.isArray(src.RULES) ? compfreezevalue(src.RULES) : Object.freeze([]),
+    dimensions: dimensions
+  });
+}
+
+function compspacefromactor(actorlayout, fallbackbox) {
+  var sp = (actorlayout && actorlayout.SPACE && typeof actorlayout.SPACE === 'object') ? actorlayout.SPACE : {};
+  var w = typeof sp.WIDTH === 'number' ? sp.WIDTH : (fallbackbox.width && fallbackbox.width.unit === 'px' ? fallbackbox.width.value : null);
+  var h = typeof sp.HEIGHT === 'number' ? sp.HEIGHT : (fallbackbox.height && fallbackbox.height.unit === 'px' ? fallbackbox.height.value : null);
+  var x = typeof sp.X === 'number' ? sp.X : (fallbackbox.x && fallbackbox.x.unit === 'px' ? fallbackbox.x.value : null);
+  var y = typeof sp.Y === 'number' ? sp.Y : (fallbackbox.y && fallbackbox.y.unit === 'px' ? fallbackbox.y.value : null);
+  var area = (typeof w === 'number' && typeof h === 'number') ? Math.round(w * h) : 0;
+  return Object.freeze({ x: x, y: y, width: w, height: h, area: area });
+}
 
 var COMPOBJECTCONFIG = Object.freeze({
   board: Object.freeze({ type: 'BOARD', container: true, movable: false }),
@@ -66,16 +170,26 @@ function compcheckpayload(typevalue, payload, label) {
 
 function COMPOBJECTCREATE(type, tag, kind, place, movable, fit, fitaxis, policy, markup, elementId, parentId) {
   var resolvedType = type;
+  var xdim = compparsedim(place && place.x);
+  var ydim = compparsedim(place && place.y);
+  var wdim = compparsedim(place && place.width);
+  var hdim = compparsedim(place && place.height);
+  var mode = (xdim !== null || ydim !== null) ? 'placed' : 'flow';
+
   var originVal = Object.freeze({
-    MODE: (place && ((place.x != null) || (place.y != null))) ? 'placed' : 'flow',
-    X: place && place.x !== undefined ? place.x : null,
-    Y: place && place.y !== undefined ? place.y : null,
-    WIDTH: place && place.width !== undefined ? place.width : null,
-    HEIGHT: place && place.height !== undefined ? place.height : null
+    MODE: mode,
+    X: compactordim(xdim),
+    Y: compactordim(ydim),
+    WIDTH: compactordim(wdim),
+    HEIGHT: compactordim(hdim)
+  });
+  var dimensionsVal = Object.freeze({
+    WIDTH: compactordim(wdim),
+    HEIGHT: compactordim(hdim)
   });
   var styleAttr = {};
-  if (place && place.width != null) styleAttr.width = (typeof place.width === 'number') ? String(place.width) + 'px' : String(place.width);
-  if (place && place.height != null) styleAttr.height = (typeof place.height === 'number') ? String(place.height) + 'px' : String(place.height);
+  if (wdim !== null) styleAttr.width = compformatdim(wdim);
+  if (hdim !== null) styleAttr.height = compformatdim(hdim);
 
   var NODE = COMPNODEFROM(markup, elementId);
   var ELEMENTREF = null;
@@ -93,6 +207,9 @@ function COMPOBJECTCREATE(type, tag, kind, place, movable, fit, fitaxis, policy,
     POLICY: policy ? compfreezevalue(policy) : null,
     PLACE: originVal, STYLE: styleAttr, PARENT: parentId || null,
     OVERLAP: (place && Number(place.overlap) === 1) ? 1 : 0,
+    ORIGIN: originVal,
+    GEOMETRY: originVal,
+    DIMENSIONS: dimensionsVal,
     REF: ELEMENTREF
   };
   compcheckpayload((typeof OBECREATETYPE !== 'undefined') ? OBECREATETYPE : null, payload, 'OBECREATE');
@@ -101,16 +218,30 @@ function COMPOBJECTCREATE(type, tag, kind, place, movable, fit, fitaxis, policy,
     if (!reply || reply.ERROR !== undefined) {
       throw COMPOSITIONERROR('objectcreate failed for "' + elementId + '": ' + String(reply && reply.ERROR), 'composition-create', { BLOCKID: elementId });
     }
-    return { ID: reply.ID || elementId, REF: ELEMENTREF, ELEMENT: NODE };
+    return {
+      ID: reply.ID || elementId,
+      REF: ELEMENTREF,
+      ELEMENT: NODE,
+      ENFORCER: reply.ENFORCER || null,
+      GEOMETRY: reply.GEOMETRY || originVal,
+      DIMENSIONS: reply.DIMENSIONS || dimensionsVal,
+      LAYOUT: reply.LAYOUT || null
+    };
   });
 }
 
 function COMPATTACHTREE(targetId, childEntries) {
   if (!targetId || !Array.isArray(childEntries) || childEntries.length === 0) return Promise.resolve(null);
+  var ids = childEntries.reduce(function (acc, entry) {
+    var cid = (entry && entry.ID !== undefined) ? entry.ID : (entry && entry.id);
+    if (cid !== undefined && cid !== null && String(cid).length > 0) return acc.concat([String(cid)]);
+    return acc;
+  }, []);
+  if (ids.length === 0) return Promise.resolve(null);
 
   var payload = {
     TARGET: String(targetId),
-    CHILDREN: childEntries.map(function (e) { return String(e.id); })
+    CHILDREN: ids
   };
   compcheckpayload((typeof OBEATTACHTYPE !== 'undefined') ? OBEATTACHTYPE : null, payload, 'OBEATTACH');
   return sendandawait('OBJECTACTOR', 'OBEATTACH', payload, mailboxresolve('mailboxwaittimeout'), 'RESPONSE').then(function (result) {
@@ -118,8 +249,6 @@ function COMPATTACHTREE(targetId, childEntries) {
     return result;
   }).catch(function () { return null; });
 }
-
-
 
 function COMPMOTION(PROPS, ENV, SIG, BLOCKID, ANIMATIONID) {
   var GIVEN = COMPOSITIONOPTION(PROPS.motion, ENV, SIG);
@@ -275,8 +404,8 @@ function COMPCHECKTARGETS(MOTION, ALLOWED, BLOCKID, ANIMATIONID) {
 function COMPGEOATTRS(PLACE, FORKIND) {
   var STYLE = {};
   var P = PLACE || {};
-  if (P.width !== null && P.width !== undefined) STYLE.width = (typeof P.width === 'number') ? String(P.width) + 'px' : String(P.width);
-  if (P.height !== null && P.height !== undefined) STYLE.height = (typeof P.height === 'number') ? String(P.height) + 'px' : String(P.height);
+  if (P.width !== null && P.width !== undefined) STYLE.width = compformatdim(P.width);
+  if (P.height !== null && P.height !== undefined) STYLE.height = compformatdim(P.height);
   return STYLE;
 }
 
@@ -339,15 +468,16 @@ function COMPREQUIREDTEXT(PROPS, SIG, BLOCKID, NAME) {
 }
 
 function COMPSPEC(KIND, TAG, PROPS) {
-  var NUMBER = function (VALUE) { return (typeof VALUE === 'number' && isFinite(VALUE)) ? VALUE : null; };
-  var SIZE = function (VALUE) { if (VALUE === undefined || VALUE === null) return null; return (typeof VALUE === 'string') ? VALUE : NUMBER(VALUE); };
-  var px = function (VALUE) { return (typeof VALUE === 'number') ? String(VALUE) + 'px' : String(VALUE); };
+  var SIZE = function (VALUE) {
+    if (VALUE === undefined || VALUE === null || VALUE === '') return null;
+    return (typeof VALUE === 'string' || typeof VALUE === 'number') ? VALUE : null;
+  };
   return {
     kind: KIND, tag: TAG,
     attrs: { name: PROPS.name, value: PROPS.value, type: PROPS.type, inputmode: PROPS.inputmode, step: PROPS.step, placeholder: PROPS.placeholder, autocomplete: PROPS.autocomplete, for: PROPS.for, label: PROPS.label },
     text: (typeof PROPS.text === 'string') ? PROPS.text : '', motion: null, graphic: (typeof PROPS.graphic === 'string') ? PROPS.graphic : null,
     options: Array.isArray(PROPS.options) ? PROPS.options.slice() : null, level: (typeof PROPS.level === 'number') ? PROPS.level : null,
-    place: { x: NUMBER(PROPS.x), y: NUMBER(PROPS.y), overlap: (Number(PROPS.overlap) === 1) ? 1 : 0, width: SIZE(PROPS.width), height: SIZE(PROPS.height), px: px }
+    place: { x: SIZE(PROPS.x), y: SIZE(PROPS.y), overlap: (Number(PROPS.overlap) === 1) ? 1 : 0, width: SIZE(PROPS.width), height: SIZE(PROPS.height) }
   };
 }
 
@@ -378,8 +508,7 @@ function compmodalshown(openstate) {
 
 function COMPCONTAINERMARKUP(SPEC, OPENSTATE) {
   if (SPEC.kind === 'board') {
-    var BOARDSTYLE = 'position:relative;box-sizing:border-box;' + ((SPEC.place.width !== null) ? 'width:' + COMPSIZEATTR(SPEC.place.width) + ';' : '') + ((SPEC.place.height !== null) ? 'height:' + COMPSIZEATTR(SPEC.place.height) + ';' : '');
-    return '<div role="group"' + COMPCONTAINERATTRS(SPEC) + ' style="' + BOARDSTYLE + '"></div>';
+    return '<div role="group"' + COMPCONTAINERATTRS(SPEC) + ' style="position:relative;box-sizing:border-box;"></div>';
   }
   var SHOWN = compmodalshown(OPENSTATE);
   var CARDSTYLE = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;box-sizing:border-box;padding-top:44px;max-width:92vw;max-height:92vh;overflow:auto;' + ((SPEC.place.width !== null) ? 'width:' + COMPSIZEATTR(SPEC.place.width) + ';' : '') + ((SPEC.place.height !== null) ? 'height:' + COMPSIZEATTR(SPEC.place.height) + ';max-height:none;' : '');
@@ -445,7 +574,7 @@ function CARDWIRE(HOST, FIT, IDOVERRIDE) {
   var INITIALMODE = (typeof FIT === 'string' && COMPFITMODES.indexOf(FIT) !== -1) ? FIT : 'autofit';
   comppaintfitbtn(BTN, INITIALMODE);
 
-  if (CARDWIRED[ID] !== true && BTN) {
+  if (BTN && CARDWIRED[ID] !== BTN) {
     BTN.addEventListener('click', function () {
       var TIMEOUT = mailboxresolve('mailboxwaittimeout');
       var PAINTED = INITIALMODE;
@@ -453,7 +582,7 @@ function CARDWIRE(HOST, FIT, IDOVERRIDE) {
         var REC = REPLY && REPLY.RECORD;
         var CURRENTMODE = (REC && COMPFITMODES.indexOf(REC.FIT) !== -1) ? REC.FIT : INITIALMODE;
         var NEXTMODE = compnextfitmode(CURRENTMODE);
-        PAINTED = NEXTMODE;
+        PAINTED = CURRENTMODE;
         comppaintfitbtn(BTN, NEXTMODE);
         return sendandawait('RENDERACTOR', 'OBJECTFIT', {
           ID: ID,
@@ -465,7 +594,7 @@ function CARDWIRE(HOST, FIT, IDOVERRIDE) {
         if (typeof console !== 'undefined' && console.warn) console.warn('[CARDWIRE] fit failed for "' + ID + '":', ERR && ERR.message ? ERR.message : ERR);
       });
     });
-    CARDWIRED[ID] = true;
+    CARDWIRED[ID] = BTN;
   }
   return Object.freeze({ id: ID, fit: INITIALMODE });
 }
@@ -489,15 +618,13 @@ function COMPMARKUP(SPEC) {
   return OPEN + '>' + COMTESCAPE(SPEC.text) + '</' + SPEC.tag + '>';
 }
 
-
-
 function COMPELEMENTCOMPILER(KIND, TAG, SUFFIX, CHECK) {
   return function (MERGED, ID, SIG) {
     var PROPS = COMPPROPS(MERGED);
     var NAME = COMPNAME(PROPS, KIND, SIG, ID);
     if (CHECK) CHECK(PROPS, SIG, ID, NAME);
     var CONFIG = COMPOBJECTCONFIG[KIND] || COMPOBJECTCONFIG.text;
-    compcheckinterface((typeof OBECREATETYPE !== 'undefined') ? OBECREATETYPE : null, ['ID', 'MARKUP', 'TAG', 'KIND', 'TYPE', 'MOVABLE', 'FIT', 'FITAXIS', 'POLICY', 'PLACE', 'STYLE', 'PARENT', 'OVERLAP', 'REF'], 'OBECREATE');
+    compcheckinterface((typeof OBECREATETYPE !== 'undefined') ? OBECREATETYPE : null, ['ID', 'MARKUP', 'TAG', 'KIND', 'TYPE', 'MOVABLE', 'FIT', 'FITAXIS', 'POLICY', 'PLACE', 'STYLE', 'PARENT', 'OVERLAP', 'ORIGIN', 'GEOMETRY', 'DIMENSIONS', 'REF'], 'OBECREATE');
 
     return function (env) {
       var SPEC = COMPSPEC(KIND, TAG, PROPS);
@@ -572,18 +699,44 @@ function COMPELEMENTCOMPILER(KIND, TAG, SUFFIX, CHECK) {
       return COMPOBJECTCREATE(CONFIG.type, SPEC.tag, KIND, SPEC.place, MOVABLE, FIT, FITAXIS, POLICY, MARKUP, ELEMENTID, null)
         .then(function (builtReply) {
           var ISCONTAINER = CONFIG.container;
-          var ORIGIN = Object.freeze({
-            MODE: ((SPEC.place.x != null) || (SPEC.place.y != null)) ? 'placed' : 'flow',
-            X: SPEC.place.x !== undefined ? SPEC.place.x : null,
-            Y: SPEC.place.y !== undefined ? SPEC.place.y : null,
-            WIDTH: SPEC.place.width !== undefined ? SPEC.place.width : null,
-            HEIGHT: SPEC.place.height !== undefined ? SPEC.place.height : null
+          var DIMENSIONS = Object.freeze({
+            width: compparsedim(SPEC.place.width),
+            height: compparsedim(SPEC.place.height)
+          });
+          var ORIGINALBOX = Object.freeze({
+            mode: ((SPEC.place.x != null) || (SPEC.place.y != null)) ? 'placed' : 'flow',
+            x: compparsedim(SPEC.place.x),
+            y: compparsedim(SPEC.place.y),
+            width: DIMENSIONS.width,
+            height: DIMENSIONS.height
+          });
+          var CURRENTBOX = compboxtolayout(builtReply.GEOMETRY || ORIGINALBOX);
+          var ENFORCER = compenforcerfromactor(builtReply.ENFORCER, DIMENSIONS);
+          var SPACE = compspacefromactor(builtReply.LAYOUT, CURRENTBOX);
+          var LAYOUT = Object.freeze({
+            mode: CURRENTBOX.mode,
+            fit: FIT,
+            fitaxis: FITAXIS,
+            parent: (builtReply.LAYOUT && builtReply.LAYOUT.PARENT) ? builtReply.LAYOUT.PARENT : null,
+            children: Object.freeze([]),
+            gap: ENFORCER.gap,
+            space: SPACE
+          });
+          var GEOMETRY = Object.freeze({
+            original: ORIGINALBOX,
+            current: CURRENTBOX,
+            layout: LAYOUT
           });
 
           var OBJECT = Object.freeze({
             id: ELEMENTID, html: MARKUP, element: builtReply.REF || builtReply.ELEMENT || builtReply.ID || ELEMENTID,
             kind: KIND, tag: SPEC.tag, shape: ISCONTAINER ? COMPSHAPES.container : COMPSHAPES.element,
-            place: compfreezevalue(SPEC.place), origin: ORIGIN, geometry: ORIGIN,
+            place: compfreezevalue(SPEC.place),
+            dimensions: DIMENSIONS,
+            enforcer: ENFORCER,
+            origin: ORIGINALBOX,
+            geometry: GEOMETRY,
+            layout: LAYOUT,
             overlap: (Number(SPEC.place.overlap) === 1) ? 1 : 0,
             movable: MOVABLE, policy: POLICY, fit: FIT, fitaxis: FITAXIS,
             motion: MOTION, motionids: (KIND === 'animation' && builtReply.ELEMENT && typeof ANIMATIONMOTIONIDS === 'function') ? ANIMATIONMOTIONIDS(builtReply.ELEMENT, ELEMENTID) : [],
@@ -595,7 +748,6 @@ function COMPELEMENTCOMPILER(KIND, TAG, SUFFIX, CHECK) {
           OUT[NAME + 'id'] = OBJECT.id;
           OUT[NAME + 'html'] = MARKUP;
 
-
           if (KIND === 'modal') {
             MODALSTATES[OBJECT.id] = compmodalshown(OPENSTATE);
             OUT[NAME + 'open'] = function () { return Promise.resolve(COMPHIDE(OBJECT.id, false)); };
@@ -604,7 +756,6 @@ function COMPELEMENTCOMPILER(KIND, TAG, SUFFIX, CHECK) {
             OUT[NAME + 'isshown'] = compmodalshown(OPENSTATE);
             return wrapblockresult(OUT, SIG);
           }
-
 
           if (KIND === "card") return wrapblockresult(OUT, SIG);
 
@@ -751,6 +902,12 @@ function COMPOFFSET(NODE, TARGETX, TARGETY, HOST) {
 
 function COMPRESPCT(VALUE, SPAN) {
   if (typeof VALUE === 'number' && isFinite(VALUE)) return VALUE;
+  if (typeof VALUE === 'object' && VALUE !== null) {
+    var parsed = compparsedim(VALUE);
+    if (parsed === null) return null;
+    if (parsed.unit === '%') return SPAN > 0 ? Math.round(parsed.value * SPAN / 100) : null;
+    return parsed.value;
+  }
   var S = String(VALUE);
   if (S.charAt(S.length - 1) === '%') {
     var N = parseFloat(S.slice(0, S.length - 1));
@@ -815,7 +972,6 @@ function RENDERHANDLER_ELEMENTINSERT(ENV, ARGS) {
     if (ENTRY.KIND === 'modal') { var APPLIED = MODALWIRE(NODE, ENTRY.OPEN); if (APPLIED && APPLIED.shown === true) OPENED.push(ID); }
     if (ENTRY.KIND === 'card') { CARDWIRE(NODE, ENTRY.FIT, ID); }
   });
-
 
   return COMPATTACHTREE(TARGETID, ATTACHED).then(function (attachResult) {
     return { RESPONSE: { APPLIED: INSERTED.length, TARGETID: TARGETID, INSERTED: INSERTED, REPLACED: REPLACED, STARTED: STARTED, OPENED: OPENED, UNRESOLVED: UNRESOLVED } };
@@ -931,7 +1087,6 @@ function COMPILERINSERTELEMENT(MERGED, ID, SIG) {
     var ELEMENTS_LIST = COMPOSITIONOPTION(PROPS.elements, env, SIG);
     if (!Array.isArray(ELEMENTS_LIST)) throw COMPOSITIONERROR('block "' + String(ID) + '" elements resolved to non-array', 'composition-kind', { BLOCKID: ID });
 
-
     var VALID = ELEMENTS_LIST.every(function (entry, idx) {
       var err = COMPENTRYBROKEN(entry, idx, ID);
       return !err;
@@ -965,9 +1120,6 @@ function compositionregister() {
   });
   REGISTERACTORMESSAGE('RENDERACTOR', ELEMENTBUILDTYPE, RENDERHANDLER_ELEMENTBUILD);
   REGISTERACTORMESSAGE('RENDERACTOR', ELEMENTINSERTTYPE, RENDERHANDLER_ELEMENTINSERT);
-
-
-
 
   objectblock('board', ['objectname', 'id', 'label', 'width', 'height', 'x', 'y', 'movable', 'policy', 'fit', 'axis', 'place'],
     { objectname: 'string', id: 'string', label: 'string', width: 'number', height: 'number' }, COMPILERBOARD);

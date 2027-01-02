@@ -142,8 +142,32 @@ function layoutdeclaredrect(ARGS, ID, VW, VH, ROLE, SC, GAP) {
   return { ID: BASE.ID, LEFT: LEFT, TOP: TOP + OH + G, WIDTH: BASE.WIDTH, HEIGHT: 0, Z: BASE.Z, WANTEDHEIGHT: BASE.WANTEDHEIGHT };
 }
 
+function boardformatdim(VAL) {
+  if (VAL === null || VAL === undefined) return '';
+  if (typeof VAL === 'object') {
+    var AMT = (VAL.AMOUNT !== undefined) ? VAL.AMOUNT : VAL.value;
+    var UNIT = (VAL.UNIT !== undefined) ? VAL.UNIT : VAL.unit;
+    if (typeof AMT === 'number' && isFinite(AMT)) {
+      return String(Math.round(AMT * 1000) / 1000) + (typeof UNIT === 'string' && UNIT.length > 0 ? UNIT : 'px');
+    }
+    return '';
+  }
+  if (typeof VAL === 'number' && isFinite(VAL)) return String(Math.round(VAL)) + 'px';
+  if (typeof VAL === 'string') return VAL;
+  return '';
+}
+
+function boarddimispct(VAL) {
+  if (typeof VAL === 'object' && VAL !== null) return (VAL.UNIT === '%' || VAL.unit === '%');
+  if (typeof VAL === 'string') return VAL.length > 0 && VAL.charAt(VAL.length - 1) === '%';
+  return false;
+}
+
 function BOARDCOMMITGEOMETRY(EL, BOARDEL, GEOM) {
   if (!EL || !EL.style || !GEOM) return false;
+  EL.style.width = boardformatdim(GEOM.width);
+  EL.style.height = boardformatdim(GEOM.height);
+  if (GEOM.z !== null && GEOM.z !== undefined) EL.style.zIndex = String(GEOM.z);
   if (GEOM.mode === 'placed') {
     if (EL.style.position !== 'fixed' && EL.style.position !== 'absolute') {
       EL.style.position = 'relative';
@@ -152,24 +176,29 @@ function BOARDCOMMITGEOMETRY(EL, BOARDEL, GEOM) {
     EL.style.marginRight = '';
     EL.style.left = '';
     EL.style.top = '';
-    if (GEOM.width !== null && GEOM.width !== undefined) EL.style.width = String(Math.round(GEOM.width)) + 'px';
-    if (GEOM.height !== null && GEOM.height !== undefined) EL.style.height = String(Math.round(GEOM.height)) + 'px';
-    if (GEOM.z !== null && GEOM.z !== undefined) EL.style.zIndex = String(GEOM.z);
     var FLOW = (typeof EL.getBoundingClientRect === 'function') ? EL.getBoundingClientRect() : { left: 0, top: 0 };
     var ANCHOR = (BOARDEL && typeof BOARDEL.getBoundingClientRect === 'function')
       ? BOARDEL.getBoundingClientRect()
       : (EL.offsetParent && typeof EL.offsetParent.getBoundingClientRect === 'function' ? EL.offsetParent.getBoundingClientRect() : { left: 0, top: 0 });
     if (GEOM.x !== null && GEOM.x !== undefined) {
-      EL.style.left = String(Math.round(GEOM.x + BOARDLAYOUTNUM(ANCHOR.left, 0) - BOARDLAYOUTNUM(FLOW.left, 0))) + 'px';
+      if (boarddimispct(GEOM.x)) {
+        EL.style.left = boardformatdim(GEOM.x);
+      } else {
+        var XN = (typeof GEOM.x === 'object') ? BOARDLAYOUTNUM(GEOM.x.AMOUNT !== undefined ? GEOM.x.AMOUNT : GEOM.x.value, 0) : BOARDLAYOUTNUM(GEOM.x, 0);
+        EL.style.left = String(Math.round(XN + BOARDLAYOUTNUM(ANCHOR.left, 0) - BOARDLAYOUTNUM(FLOW.left, 0))) + 'px';
+      }
     }
     if (GEOM.y !== null && GEOM.y !== undefined) {
-      EL.style.top = String(Math.round(GEOM.y + BOARDLAYOUTNUM(ANCHOR.top, 0) - BOARDLAYOUTNUM(FLOW.top, 0))) + 'px';
+      if (boarddimispct(GEOM.y)) {
+        EL.style.top = boardformatdim(GEOM.y);
+      } else {
+        var YN = (typeof GEOM.y === 'object') ? BOARDLAYOUTNUM(GEOM.y.AMOUNT !== undefined ? GEOM.y.AMOUNT : GEOM.y.value, 0) : BOARDLAYOUTNUM(GEOM.y, 0);
+        EL.style.top = String(Math.round(YN + BOARDLAYOUTNUM(ANCHOR.top, 0) - BOARDLAYOUTNUM(FLOW.top, 0))) + 'px';
+      }
     }
   } else {
     EL.style.left = '';
     EL.style.top = '';
-    if (GEOM.width !== null && GEOM.width !== undefined) EL.style.width = String(Math.round(GEOM.width)) + 'px';
-    if (GEOM.height !== null && GEOM.height !== undefined) EL.style.height = String(Math.round(GEOM.height)) + 'px';
   }
   if (typeof LAYOUTTABLERECORD === 'function') {
     LAYOUTTABLERECORD(EL, {
@@ -328,7 +357,6 @@ function boardAskRender(MSGTYPE, PAYLOAD) {
   return Promise.resolve({ ERROR: 'RENDERACTOR.' + MSGTYPE + ' unavailable' });
 }
 
-// Unified Promise-based cascading solver for MOVE / RESIZE (atomic plan commit at DEPTH === 0)
 function SOLVECASCADE(ARGS) {
   var ID = String(ARGS.ID);
   var ROUTE = (Array.isArray(ARGS.ROUTE) && ARGS.ROUTE.length > 0)
@@ -501,7 +529,6 @@ function SOLVECASCADE(ARGS) {
   });
 }
 
-// Unified FIT flow: separates fitmonitor (metadata only) from fit (measure -> RESIZE promise -> atomic commit)
 function BOARDSOLVEFIT(ARGS) {
   var ID = String(ARGS.ID);
   var FIT = (typeof ARGS.FIT === 'string' && ARGS.FIT.length > 0)
@@ -541,6 +568,13 @@ function BOARDSOLVEFIT(ARGS) {
 
   function layoutResolveOriginDim(VAL, SPAN) {
     if (VAL === null || VAL === undefined || VAL === '') return null;
+    if (typeof VAL === 'object') {
+      var AMT = (VAL.AMOUNT !== undefined) ? VAL.AMOUNT : VAL.value;
+      var UNIT = (VAL.UNIT !== undefined) ? VAL.UNIT : VAL.unit;
+      if (typeof AMT !== 'number' || !isFinite(AMT)) return null;
+      if (UNIT === '%') return (SPAN > 0) ? Math.round(AMT * SPAN / 100) : null;
+      return Math.round(AMT);
+    }
     if (typeof VAL === 'number' && isFinite(VAL)) return Math.round(VAL);
     var S = String(VAL);
     if (S.charAt(S.length - 1) === '%') {
@@ -557,7 +591,9 @@ function BOARDSOLVEFIT(ARGS) {
     var BBOX = BOARDMEASUREBOX(BOARDID || ID);
     var RESTOREW = ORIG ? layoutResolveOriginDim(ORIG.WIDTH, BBOX.width) : null;
     var RESTOREH = ORIG ? layoutResolveOriginDim(ORIG.HEIGHT, BBOX.height) : null;
-    var HASRESTOREXY = !!(ORIG && (ORIG.X !== null || ORIG.Y !== null));
+    var RESTOREX = ORIG ? layoutResolveOriginDim(ORIG.X, BBOX.width) : null;
+    var RESTOREY = ORIG ? layoutResolveOriginDim(ORIG.Y, BBOX.height) : null;
+    var HASRESTOREXY = !!(ORIG && (RESTOREX !== null || RESTOREY !== null));
     var HASRESTOREDIM = (RESTOREW !== null || RESTOREH !== null);
     if (ORIG && (HASRESTOREXY || HASRESTOREDIM)) {
       return SOLVECASCADE({
@@ -566,8 +602,8 @@ function BOARDSOLVEFIT(ARGS) {
         ROUTE: ROUTE,
         INTENT: 'restore',
         MODE: ORIG.MODE || (HASRESTOREXY ? 'placed' : 'flow'),
-        X: ORIG.X !== null ? ORIG.X : 0,
-        Y: ORIG.Y !== null ? ORIG.Y : 0,
+        X: RESTOREX !== null ? RESTOREX : 0,
+        Y: RESTOREY !== null ? RESTOREY : 0,
         WIDTH: RESTOREW,
         HEIGHT: RESTOREH,
         SEEN: [],
@@ -695,7 +731,6 @@ function BOARDSOLVEINTENT(ARGS) {
   return SOLVECASCADE(ARGS);
 }
 
-// Legacy synchronous helpers retained for compatibility with callers
 function BOARDSOLVECHILD(BOARDID, POLICY, INTENT) {
   var CLAMPED = boardClampCandidate(INTENT.ID, BOARDID, POLICY, INTENT);
   var SOLVED = {

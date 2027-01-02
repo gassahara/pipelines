@@ -417,7 +417,6 @@ function RENDERHANDLER_MEASURECONTENT(ENV, ARGS) {
   var BASETYPO = { fontSize: 16, lineHeight: 20, letterSpacing: 0, wordSpacing: 0, fontWeight: 400, fontFamily: 'sans-serif', whiteSpace: 'normal' };
   var WALKED = renderMeasureNodeRec(EL, BASETYPO, CONSTRAINW, 0);
 
-  // Also check descendant rects inside overflow containers without using bloated parent R.height as a floor
   var minL = Infinity; var minT = Infinity; var maxR = -Infinity; var maxB = -Infinity; var rectCount = 0;
   function scanRects(NODE, DEPTH) {
     if (!NODE || !NODE.children || DEPTH > 6) return;
@@ -560,8 +559,8 @@ function RENDERHANDLER_COMMITPLAN(ENV, ARGS) {
         z: STEP.Z !== undefined ? STEP.Z : null
       });
     } else {
-      if (STEP.WIDTH !== undefined && STEP.WIDTH !== null) EL.style.width = String(Math.round(STEP.WIDTH)) + 'px';
-      if (STEP.HEIGHT !== undefined && STEP.HEIGHT !== null) EL.style.height = String(Math.round(STEP.HEIGHT)) + 'px';
+      EL.style.width = renderformatdim(STEP.WIDTH);
+      EL.style.height = renderformatdim(STEP.HEIGHT);
       if (STEP.MODE === 'placed') {
         if (EL.style.position !== 'fixed' && EL.style.position !== 'absolute') EL.style.position = 'relative';
         EL.style.marginLeft = '';
@@ -570,8 +569,12 @@ function RENDERHANDLER_COMMITPLAN(ENV, ARGS) {
         EL.style.top = '';
         var FLOW = (typeof EL.getBoundingClientRect === 'function') ? EL.getBoundingClientRect() : { left: 0, top: 0 };
         var ANCHOR = (BOARDEL && typeof BOARDEL.getBoundingClientRect === 'function') ? BOARDEL.getBoundingClientRect() : { left: 0, top: 0 };
-        if (STEP.X !== undefined && STEP.X !== null) EL.style.left = String(Math.round(STEP.X + ANCHOR.left - FLOW.left)) + 'px';
-        if (STEP.Y !== undefined && STEP.Y !== null) EL.style.top = String(Math.round(STEP.Y + ANCHOR.top - FLOW.top)) + 'px';
+        if (STEP.X !== undefined && STEP.X !== null) {
+          EL.style.left = (typeof STEP.X === 'object') ? renderformatdim(STEP.X) : (String(Math.round(STEP.X + ANCHOR.left - FLOW.left)) + 'px');
+        }
+        if (STEP.Y !== undefined && STEP.Y !== null) {
+          EL.style.top = (typeof STEP.Y === 'object') ? renderformatdim(STEP.Y) : (String(Math.round(STEP.Y + ANCHOR.top - FLOW.top)) + 'px');
+        }
       } else {
         EL.style.left = '';
         EL.style.top = '';
@@ -1133,6 +1136,21 @@ function RENDERHANDLER_SETHTML(ENV, ARGS) {
 
 var OBJECTFITTYPE;
 
+function renderformatdim(VAL) {
+  if (VAL === null || VAL === undefined) return '';
+  if (typeof VAL === 'object') {
+    var AMT = (VAL.AMOUNT !== undefined) ? VAL.AMOUNT : VAL.value;
+    var UNIT = (VAL.UNIT !== undefined) ? VAL.UNIT : VAL.unit;
+    if (typeof AMT === 'number' && isFinite(AMT)) {
+      return String(Math.round(AMT * 1000) / 1000) + (typeof UNIT === 'string' && UNIT.length > 0 ? UNIT : 'px');
+    }
+    return '';
+  }
+  if (typeof VAL === 'number' && isFinite(VAL)) return String(Math.round(VAL)) + 'px';
+  if (typeof VAL === 'string') return VAL;
+  return '';
+}
+
 function renderapplygeometry(ID, GEOMETRY) {
   if (!ID || !GEOMETRY) return false;
   if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return false;
@@ -1149,27 +1167,34 @@ function renderapplygeometry(ID, GEOMETRY) {
     if (EL.style.position !== 'fixed' && EL.style.position !== 'absolute') EL.style.position = 'relative';
     EL.style.marginLeft = '';
     EL.style.marginRight = '';
-    if (BOX.x != null) EL.style.left = String(Math.round(Number(BOX.x))) + 'px';
-    if (BOX.y != null) EL.style.top = String(Math.round(Number(BOX.y))) + 'px';
+    if (BOX.x != null && typeof BOX.x === 'object') EL.style.left = renderformatdim(BOX.x);
+    else if (BOX.x != null) EL.style.left = String(Math.round(Number(BOX.x))) + 'px';
+    else EL.style.left = '';
+    if (BOX.y != null && typeof BOX.y === 'object') EL.style.top = renderformatdim(BOX.y);
+    else if (BOX.y != null) EL.style.top = String(Math.round(Number(BOX.y))) + 'px';
+    else EL.style.top = '';
   } else {
     EL.style.left = '';
     EL.style.top = '';
   }
-  if (BOX.width != null) EL.style.width = String(Math.round(Number(BOX.width))) + 'px';
-  if (BOX.height != null) EL.style.height = String(Math.round(Number(BOX.height))) + 'px';
+  EL.style.width = renderformatdim(BOX.width);
+  EL.style.height = renderformatdim(BOX.height);
   return true;
 }
 
 function renderapplyplan(REPLY) {
   if (!REPLY || typeof REPLY !== 'object') return 0;
-  var applied = 0;
-  if (REPLY.GEOMETRY && REPLY.ID && renderapplygeometry(REPLY.ID, REPLY.GEOMETRY)) applied += 1;
+  var APPLIED = 0;
+  var TARGETID = REPLY.ID ? String(REPLY.ID) : '';
+  if (REPLY.GEOMETRY && TARGETID && renderapplygeometry(TARGETID, REPLY.GEOMETRY)) APPLIED += 1;
   if (Array.isArray(REPLY.PLAN)) {
     REPLY.PLAN.forEach(function (ENTRY) {
-      if (ENTRY && ENTRY.ID && renderapplygeometry(ENTRY.ID, ENTRY)) applied += 1;
+      if (!ENTRY || !ENTRY.ID) return;
+      if (TARGETID && String(ENTRY.ID) === TARGETID && REPLY.GEOMETRY) return;
+      if (renderapplygeometry(ENTRY.ID, ENTRY)) APPLIED += 1;
     });
   }
-  return applied;
+  return APPLIED;
 }
 
 function RENDERHANDLER_OBJECTFIT(ENV, ARGS) {

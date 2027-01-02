@@ -614,20 +614,12 @@ function FITUNREGISTER(ID) {
 function FITCONTENT(EL) {
   var R = (EL.getBoundingClientRect && typeof EL.getBoundingClientRect === 'function')
     ? EL.getBoundingClientRect() : { width: 0, height: 0, left: 0, top: 0, right: 0, bottom: 0 };
-  var SW = RELAYOUTNUM(EL.scrollWidth, R.width);
-  var SH = RELAYOUTNUM(EL.scrollHeight, R.height);
-  var S = EL.style || {};
-  var CS = (typeof getComputedStyle === 'function' && EL.nodeType === 1) ? getComputedStyle(EL) : S;
-  var ISBORDERBOX = (CS && CS.boxSizing === 'content-box') ? false : true;
-  var BW = RELAYOUTNUM(parseFloat((CS && CS.borderLeftWidth) || S.borderLeftWidth), 0) +
-    RELAYOUTNUM(parseFloat((CS && CS.borderRightWidth) || S.borderRightWidth), 0);
-  var BH = RELAYOUTNUM(parseFloat((CS && CS.borderTopWidth) || S.borderTopWidth), 0) +
-    RELAYOUTNUM(parseFloat((CS && CS.borderBottomWidth) || S.borderBottomWidth), 0);
-  var SCROLLW = ISBORDERBOX ? (SW + BW) : SW;
-  var SCROLLH = ISBORDERBOX ? (SH + BH) : SH;
+  var intrinsic = (typeof objectmeasurecontent === 'function') ? objectmeasurecontent(EL, 0, 0, null) : null;
+  var SW = intrinsic && intrinsic.WIDTH > 0 ? intrinsic.WIDTH : RELAYOUTNUM(EL.scrollWidth, R.width);
+  var SH = intrinsic && intrinsic.HEIGHT > 0 ? intrinsic.HEIGHT : RELAYOUTNUM(EL.scrollHeight, R.height);
   return {
-    W: Math.ceil(Math.max(RELAYOUTNUM(R.width, 0), SCROLLW)),
-    H: Math.ceil(Math.max(RELAYOUTNUM(R.height, 0), SCROLLH)),
+    W: Math.ceil(SW),
+    H: Math.ceil(SH),
     LEFT: RELAYOUTNUM(R.left, 0), TOP: RELAYOUTNUM(R.top, 0),
     RIGHT: RELAYOUTNUM(R.right, 0), BOTTOM: RELAYOUTNUM(R.bottom, 0),
     CURW: RELAYOUTNUM(R.width, 0), CURH: RELAYOUTNUM(R.height, 0)
@@ -656,13 +648,13 @@ function FITAUTOFIT(EL, AXIS, CTX, FITRULES) {
   if (AXIS === 'horizontal' || AXIS === 'both') {
     var W = Math.round(Math.max(1, (CLAMP && availW > 0) ? Math.min(C.W, availW) : C.W));
     if (Math.abs(W - CURW) > 1) {
-      if (LAYOUTSIGNALPOST('fit', EL.id, 'width', W, Math.max(0, Math.round(C.W - C.CURW)))) WANT.push('want-width:' + W);
+      if (LAYOUTSIGNALPOST('fit', EL.id, 'width', W, Math.abs(Math.round(C.W - C.CURW)))) WANT.push('want-width:' + W);
     }
   }
   if (AXIS === 'vertical' || AXIS === 'both') {
     var H = Math.round(Math.max(1, C.H));
     if (Math.abs(H - CURH) > 1) {
-      if (LAYOUTSIGNALPOST('fit', EL.id, 'height', H, Math.max(0, Math.round(C.H - C.CURH)))) WANT.push('want-height:' + H);
+      if (LAYOUTSIGNALPOST('fit', EL.id, 'height', H, Math.abs(Math.round(C.H - C.CURH)))) WANT.push('want-height:' + H);
     }
   }
   return { ORDER: 'autofit', ELEMENT: EL.id, AXIS: AXIS, CONTENTW: C.W, CONTENTH: C.H, WANT: WANT, KEPT: WANT.length > 0 };
@@ -688,12 +680,15 @@ function FITREFIT(EL, CTX, FITSNAP, FITRULES) {
   var BESIDE = (FITRULES && FITRULES.beside) ? FITRULES.beside : 'adaptive';
   var REFLOWGAP = (FITRULES && typeof FITRULES.reflowgap === 'number') ? FITRULES.reflowgap : 8;
   var PUSH = (FITRULES && FITRULES.push === 'flow') ? 'flow' : 'siblings';
-  var growH = Math.max(0, Math.round(C.H - C.CURH));
-  var growW = Math.max(0, Math.round(C.W - C.CURW));
+  var growH = Math.round(C.H - C.CURH);
+  var growW = Math.round(C.W - C.CURW);
+  var ALLOWSHRINK = !(FITRULES && FITRULES.allowShrink === false);
   var ACTIONS = [];
-  if (growH <= 0 && growW <= 0) return { ORDER: 'refit', ELEMENT: EL.id, KEPT: false, REASON: 'content-fits', ACTIONS: ACTIONS };
-  if (growH > 0 && LAYOUTSIGNALPOST('fit', EL.id, 'height', C.H, growH)) ACTIONS.push('want-height:' + C.H);
-  if (growW > 0 && LAYOUTSIGNALPOST('fit', EL.id, 'width', C.W, growW)) ACTIONS.push('want-width:' + C.W);
+  var needH = ALLOWSHRINK ? (Math.abs(growH) > 1) : (growH > 0);
+  var needW = ALLOWSHRINK ? (Math.abs(growW) > 1) : (growW > 0);
+  if (!needH && !needW) return { ORDER: 'refit', ELEMENT: EL.id, KEPT: false, REASON: 'content-fits', ACTIONS: ACTIONS };
+  if (needH && LAYOUTSIGNALPOST('fit', EL.id, 'height', C.H, Math.abs(growH))) ACTIONS.push('want-height:' + C.H);
+  if (needW && LAYOUTSIGNALPOST('fit', EL.id, 'width', C.W, Math.abs(growW))) ACTIONS.push('want-width:' + C.W);
   if (PUSH === 'flow') return { ORDER: 'refit', ELEMENT: EL.id, KEPT: ACTIONS.length > 0, GROWH: growH, GROWW: growW, ACTIONS: ACTIONS, SIBLINGS: 'flow' };
   var newBottom = C.TOP + C.H;
   var newRight = C.LEFT + C.W;
@@ -775,14 +770,14 @@ function RELAYOUTCARDREFLOW(EL) {
 }
 
 function RELAYOUTFITPASS(CTX, FITLIST) {
-  var OUT = [];
   var ENTRIES = Array.isArray(FITLIST) ? FITLIST : [];
-  var FITSNAP = {};
-  ENTRIES.forEach(function (F) { if (F && F.ID) FITSNAP[String(F.ID)] = F; });
-  for (var i = 0; i < ENTRIES.length; i += 1) {
-    var ENTRY = ENTRIES[i];
+  var FITSNAP = ENTRIES.reduce(function (ACC, F) {
+    if (F && F.ID) ACC[String(F.ID)] = F;
+    return ACC;
+  }, {});
+  return ENTRIES.map(function (ENTRY) {
     var EL = (typeof document !== 'undefined' && document.getElementById) ? document.getElementById(ENTRY.ID) : null;
-    if (!EL || EL.nodeType !== 1) { OUT.push({ ORDER: ENTRY.ORDER, ELEMENT: ENTRY.ID, KEPT: false, REASON: 'element-absent' }); continue; }
+    if (!EL || EL.nodeType !== 1) return { ORDER: ENTRY.ORDER, ELEMENT: ENTRY.ID, KEPT: false, REASON: 'element-absent' };
     var FRULES = ENTRY.ENFORCER ? {
       clampviewport: ENTRY.ENFORCER.CLAMPVIEWPORT,
       beside: ENTRY.ENFORCER.BESIDE,
@@ -790,11 +785,14 @@ function RELAYOUTFITPASS(CTX, FITLIST) {
       push: ENTRY.ENFORCER.PUSH,
       allowShrink: ENTRY.ENFORCER.ALLOWSHRINK
     } : LAYOUTRULESfor(EL, 'fit');
-    if (ENTRY.ORDER === 'fixed') { OUT.push({ ORDER: 'fixed', ELEMENT: EL.id, KEPT: false, REASON: 'fixed-anchor' }); continue; }
-    if (ENTRY.ORDER === 'autofit') OUT.push(FITAUTOFIT(EL, ENTRY.AXIS, CTX, FRULES));
-    else OUT.push(FITREFIT(EL, CTX, FITSNAP, FRULES));
-  }
-  return OUT;
+    if (ENTRY.ORDER === 'fixed') {
+      LAYOUTSIGNALFORGET(EL.id, null, 'fit');
+      LAYOUTSIGNALFORGET(EL.id, null, 'flowmove');
+      return { ORDER: 'fixed', ELEMENT: EL.id, KEPT: false, REASON: 'fixed-anchor' };
+    }
+    if (ENTRY.ORDER === 'autofit') return FITAUTOFIT(EL, ENTRY.AXIS, CTX, FRULES);
+    return FITREFIT(EL, CTX, FITSNAP, FRULES);
+  });
 }
 
 var FITMONITORTYPE;
