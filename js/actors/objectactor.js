@@ -545,79 +545,76 @@ function OBJECTLAYOUTNEGOTIATE(children, parentBox, gap) {
       HEIGHT: objectresolvevalue(entry && entry.HEIGHT, availH)
     };
   });
-  var HASPLACED = entries.some(function (entry) { return entry.X !== null || entry.Y !== null; });
-
-  if (HASPLACED) {
-
-
-
-    var groups = entries.reduce(function (acc, entry) {
-      var gy = entry.Y === null ? 0 : entry.Y;
-      var hit = acc.filter(function (g) { return g.Y === gy; })[0];
-      if (!hit) return acc.concat([{ Y: gy, HEIGHT: entry.HEIGHT || 0 }]);
-      return acc.map(function (g) { return g.Y === gy ? { Y: gy, HEIGHT: Math.max(g.HEIGHT, entry.HEIGHT || 0) } : g; });
-    }, []);
-    return Object.freeze(entries.map(function (entry) {
-      var gy = entry.Y === null ? 0 : entry.Y;
-      var group = groups.filter(function (g) { return g.Y === gy; })[0];
-      var groupheight = group ? group.HEIGHT : 0;
-      var height = (entry.FIT === 'fixed' && entry.HEIGHT !== null) ? entry.HEIGHT : (groupheight > 0 ? groupheight : entry.HEIGHT);
-      return Object.freeze({
-        ID: entry.ID,
-        X: Math.round(originX + (entry.X || 0)),
-        Y: Math.round(originY + gy),
-        WIDTH: entry.WIDTH,
-        HEIGHT: height,
-        REASON: 'placed-origin'
-      });
-    }));
+  var placed = entries.filter(function (entry) { return entry.X !== null || entry.Y !== null; });
+  var flowing = entries.filter(function (entry) { return entry.X === null && entry.Y === null; });
+  var groups = placed.reduce(function (acc, entry) {
+    var gy = entry.Y === null ? 0 : entry.Y;
+    var hit = acc.filter(function (g) { return g.Y === gy; })[0];
+    if (!hit) return acc.concat([{ Y: gy, HEIGHT: entry.HEIGHT || 0 }]);
+    return acc.map(function (g) { return g.Y === gy ? { Y: gy, HEIGHT: Math.max(g.HEIGHT, entry.HEIGHT || 0) } : g; });
+  }, []);
+  function settledheight(entry) {
+    var gy = entry.Y === null ? 0 : entry.Y;
+    var group = groups.filter(function (g) { return g.Y === gy; })[0];
+    var groupheight = group ? group.HEIGHT : 0;
+    return (entry.FIT === 'fixed' && entry.HEIGHT !== null) ? entry.HEIGHT : (groupheight > 0 ? groupheight : entry.HEIGHT);
   }
-
-  var rows = [];
-  var row = [];
-  var rowWidth = 0;
-  var rowHeight = 0;
-
-  function flushRow() {
-    if (row.length === 0) return;
-    rows.push({ MEMBERS: row.slice(), WIDTH: rowWidth, HEIGHT: rowHeight });
-    row = [];
-    rowWidth = 0;
-    rowHeight = 0;
-  }
-
-  entries.forEach(function (entry) {
-    var w = entry.WIDTH || 0;
-    var h = entry.HEIGHT || 0;
-    var needs = rowWidth === 0 ? w : rowWidth + gapv + w;
-    if (availW > 0 && row.length > 0 && needs > availW) flushRow();
-    row.push(entry);
-    rowWidth = row.length === 1 ? w : rowWidth + gapv + w;
-    if (h > rowHeight) rowHeight = h;
+  var settled = [];
+  var planbyid = {};
+  var ordered = placed.slice().sort(function (a, b) {
+    var ay = a.Y === null ? 0 : a.Y;
+    var by = b.Y === null ? 0 : b.Y;
+    if (ay !== by) return ay - by;
+    return (a.X || 0) - (b.X || 0);
   });
-  flushRow();
-
-  var plan = [];
-  var y = originY;
-  rows.forEach(function (r) {
-    var x = originX;
-    r.MEMBERS.forEach(function (entry) {
-      plan.push(Object.freeze({
-        ID: entry.ID,
-        X: Math.round(x),
-        Y: Math.round(y),
-        WIDTH: entry.WIDTH,
-        HEIGHT: Math.round(r.HEIGHT),
-        REASON: 'flow-row'
-      }));
-      x += (entry.WIDTH || 0) + gapv;
-    });
-    y += r.HEIGHT + gapv;
+  ordered.forEach(function (entry) {
+    var gx = entry.X === null ? originX : originX + entry.X;
+    var gy = entry.Y === null ? originY : originY + entry.Y;
+    var ew = entry.WIDTH || 0;
+    var height = settledheight(entry);
+    var eh = height || 0;
+    var y = gy;
+    var guard = 0;
+    while (guard < entries.length + 1) {
+      guard += 1;
+      var hit = settled.filter(function (s) {
+        return gx < s.X + s.WIDTH + gapv && gx + ew + gapv > s.X && y < s.Y + s.HEIGHT + gapv && y + eh + gapv > s.Y;
+      })[0];
+      if (!hit) break;
+      y = hit.Y + hit.HEIGHT + gapv;
+    }
+    settled.push({ ID: entry.ID, X: gx, Y: y, WIDTH: ew, HEIGHT: eh });
+    planbyid[entry.ID] = Object.freeze({ ID: entry.ID, X: Math.round(gx), Y: Math.round(y), WIDTH: entry.WIDTH, HEIGHT: height, REASON: 'placed-origin' });
   });
-  return Object.freeze(plan);
+  var columns = settled.reduce(function (acc, s) {
+    var hit = acc.filter(function (c) { return c.X === s.X; })[0];
+    if (!hit) return acc.concat([{ X: s.X, WIDTH: s.WIDTH, BOTTOM: s.Y + s.HEIGHT }]);
+    return acc.map(function (c) { return c.X === s.X ? { X: c.X, WIDTH: Math.max(c.WIDTH, s.WIDTH), BOTTOM: Math.max(c.BOTTOM, s.Y + s.HEIGHT) } : c; });
+  }, []);
+  flowing.forEach(function (entry) {
+    var ew = entry.WIDTH || 0;
+    var eh = entry.HEIGHT || 0;
+    var candidates = columns.filter(function (c) { return availW <= 0 || c.X + ew <= originX + availW; });
+    var column = (candidates.length > 0) ? candidates.reduce(function (best, c) { return best === null || c.BOTTOM < best.BOTTOM ? c : best; }, null) : null;
+    var rightedge = columns.reduce(function (best, c) { return Math.max(best, c.X + c.WIDTH); }, originX);
+    var newx = columns.length === 0 ? originX : rightedge + gapv;
+    var cannew = availW <= 0 || newx + ew <= originX + availW;
+    if (!column || (cannew && columns.length > 0 && originY < column.BOTTOM + gapv)) {
+      if (!cannew && column) {
+        column = column;
+      } else {
+        if (availW > 0 && columns.length > 0 && newx + ew > originX + availW) newx = originX;
+        column = { X: newx, WIDTH: ew, BOTTOM: originY - gapv };
+        columns.push(column);
+      }
+    }
+    var fy = column.BOTTOM + gapv;
+    planbyid[entry.ID] = Object.freeze({ ID: entry.ID, X: Math.round(column.X), Y: Math.round(fy), WIDTH: entry.WIDTH, HEIGHT: entry.HEIGHT, REASON: 'column-flow' });
+    column.BOTTOM = fy + eh;
+    column.WIDTH = Math.max(column.WIDTH, ew);
+  });
+  return Object.freeze(entries.map(function (entry) { return planbyid[entry.ID]; }));
 }
-
-
 
 function objectnegotiatewithoverrides(containerId) {
   var layout = layoutmapread(containerId);
@@ -853,22 +850,47 @@ function OBJECTHANDLERFIT(env, args) {
 
   if (mode === 'fixed') {
     var origin = updated.ORIGIN;
-    if (origin && (origin.WIDTH !== null || origin.HEIGHT !== null)) {
-      var fixedbox = { MODE: origin.MODE, X: origin.X, Y: origin.Y, WIDTH: origin.WIDTH, HEIGHT: origin.HEIGHT, TAG: updated.TAG };
-      var resolvedFixed = OBJECTGEOMETRYRESOLVE(updated.ENFORCER, fixedbox, 0, 0);
-      geometrymapwrite(id, resolvedFixed);
-      objectmirrorprops(id, { GEOMETRY: resolvedFixed });
-      var fixedoverrides = objectboxoverrides(id, updated.ENFORCER, fixedbox, resolvedFixed, 0, 0);
-      return { RESPONSE: Object.freeze({ APPLIED: true, ID: id, FIT: mode, AXIS: axis, GEOMETRY: resolvedFixed, REASON: 'fixed-anchor', OVERRIDES: Object.freeze(fixedoverrides) }) };
+    var priorfixed = geometrymapread(id) || updated.GEOMETRY || {};
+    var fixedel = (typeof document !== 'undefined' && typeof document.getElementById === 'function') ? document.getElementById(id) : null;
+    var fixedrect = (fixedel && typeof fixedel.getBoundingClientRect === 'function') ? fixedel.getBoundingClientRect() : null;
+    var fixedparent = OBJECTSTATE.containerOf(id);
+    var fixedparentgeo = fixedparent ? geometrymapread(fixedparent) : null;
+    var fixedparentel = fixedparent ? document.getElementById(String(fixedparent)) : null;
+    var fixedparentwidth = objectresolvevalue(fixedparentgeo && fixedparentgeo.WIDTH, 0);
+    if (!(fixedparentwidth > 0) && fixedparentel) fixedparentwidth = objectnumber(fixedparentel.clientWidth, 0);
+    var fixedparentheight = objectresolvevalue(fixedparentgeo && fixedparentgeo.HEIGHT, 0);
+    if (!(fixedparentheight > 0) && fixedparentel) fixedparentheight = objectnumber(fixedparentel.clientHeight, 0);
+    var fixedcontent = fixedel ? objectmeasurecontent(fixedel, 0, 0, null) : { WIDTH: 0, HEIGHT: 0 };
+    function pickdim(argval, originval, priorval, rectval, contentval) {
+      if (argval !== null && argval !== undefined) return argval;
+      if (originval !== null && originval !== undefined) return originval;
+      var priorresolved = objectresolvevalue(priorval, 0);
+      if (priorresolved !== null && priorresolved > 0) return priorresolved;
+      if (rectval !== null && rectval !== undefined && rectval > 0) return rectval;
+      return contentval > 0 ? contentval : null;
     }
-    return { RESPONSE: Object.freeze({ APPLIED: true, ID: id, FIT: mode, AXIS: axis, REASON: 'fixed-locked', OVERRIDES: Object.freeze([]) }) };
+    var fixedbox = {
+      MODE: (origin && origin.MODE) || priorfixed.MODE || 'flow',
+      X: (args.X !== null && args.X !== undefined) ? args.X : ((origin && origin.X !== null && origin.X !== undefined) ? origin.X : priorfixed.X),
+      Y: (args.Y !== null && args.Y !== undefined) ? args.Y : ((origin && origin.Y !== null && origin.Y !== undefined) ? origin.Y : priorfixed.Y),
+      WIDTH: pickdim(args.WIDTH, origin && origin.WIDTH, priorfixed.WIDTH, fixedrect && fixedrect.width, fixedcontent.WIDTH),
+      HEIGHT: pickdim(args.HEIGHT, origin && origin.HEIGHT, priorfixed.HEIGHT, fixedrect && fixedrect.height, fixedcontent.HEIGHT),
+      TAG: updated.TAG
+    };
+    var resolvedFixed = OBJECTGEOMETRYRESOLVE(updated.ENFORCER, fixedbox, fixedparentwidth || 0, fixedparentheight || 0);
+    geometrymapwrite(id, resolvedFixed);
+    objectmirrorprops(id, { GEOMETRY: resolvedFixed });
+    var fixednegotiation = (fixedparent && !objectoverlapallowed(updated, args)) ? objectnegotiatewithoverrides(fixedparent) : null;
+    var fixedplan = fixednegotiation ? fixednegotiation.PLAN : Object.freeze([resolvedFixed]);
+    var fixedoverrides = objectboxoverrides(id, updated.ENFORCER, fixedbox, resolvedFixed, fixedparentwidth || 0, fixedparentheight || 0).concat(fixednegotiation ? fixednegotiation.OVERRIDES : []);
+    return { RESPONSE: Object.freeze({ APPLIED: true, ID: id, FIT: mode, AXIS: axis, GEOMETRY: resolvedFixed, PLAN: fixedplan, REASON: 'fixed-anchor', OVERRIDES: Object.freeze(fixedoverrides) }) };
   }
 
   var el = (typeof document !== 'undefined' && typeof document.getElementById === 'function') ? document.getElementById(id) : null;
   var prior = geometrymapread(id) || updated.GEOMETRY || { X: 0, Y: 0, WIDTH: null, HEIGHT: null };
   var content = el ? objectmeasurecontent(el, 0, 0, null) : { WIDTH: 0, HEIGHT: 0 };
-  var wantW = ((axis === 'horizontal' || axis === 'both') && content.WIDTH > 0) ? content.WIDTH : prior.WIDTH;
-  var wantH = ((axis === 'vertical' || axis === 'both') && content.HEIGHT > 0) ? content.HEIGHT : prior.HEIGHT;
+  var wantW = (args.WIDTH !== null && args.WIDTH !== undefined) ? args.WIDTH : (((axis === 'horizontal' || axis === 'both') && content.WIDTH > 0) ? content.WIDTH : prior.WIDTH);
+  var wantH = (args.HEIGHT !== null && args.HEIGHT !== undefined) ? args.HEIGHT : (((axis === 'vertical' || axis === 'both') && content.HEIGHT > 0) ? content.HEIGHT : prior.HEIGHT);
   if (mode === 'refit' && updated.ENFORCER.ALLOWSHRINK === false) {
     if (wantW < objectnumber(prior.WIDTH, 0)) wantW = objectnumber(prior.WIDTH, 0);
     if (wantH < objectnumber(prior.HEIGHT, 0)) wantH = objectnumber(prior.HEIGHT, 0);
@@ -976,7 +998,7 @@ function objectactorregister() {
   OBEWALKTYPE = messagetype('OBEWALK', {});
   OBESETPOSITIONTYPE = messagetype('OBESETPOSITION', { ID: stringtype(), VALUE: optionaltype(objecttype()), OVERLAP: optionaltype(anytype()) });
   OBERESIZETYPE = messagetype('OBERESIZE', { ID: stringtype(), WIDTH: optionaltype(anytype()), HEIGHT: optionaltype(anytype()), OVERLAP: optionaltype(anytype()) });
-  OBEFITTYPE = messagetype('OBEFIT', { ID: stringtype(), MODE: optionaltype(stringtype()), ORDER: optionaltype(stringtype()), AXIS: optionaltype(stringtype()), RENEGOTIATE: optionaltype(booleantype()) });
+  OBEFITTYPE = messagetype('OBEFIT', { ID: stringtype(), MODE: optionaltype(stringtype()), ORDER: optionaltype(stringtype()), AXIS: optionaltype(stringtype()), WIDTH: optionaltype(anytype()), HEIGHT: optionaltype(anytype()), X: optionaltype(anytype()), Y: optionaltype(anytype()), RENEGOTIATE: optionaltype(booleantype()) });
   OBEBUILDTYPE = messagetype('OBEBUILD', { DRAWN: arraytype(), OBJECTS: optionaltype(arraytype()), DECLARED: optionaltype(booleantype()) });
   OBELISTTYPE = messagetype('OBELIST', { BOARD: optionaltype(stringtype()) });
   OBEDIMENSIONTYPE = messagetype('OBEDIMENSION', { BOARDWIDTH: optionaltype(numbertype()), BOARDHEIGHT: optionaltype(numbertype()), VIEWPORTWIDTH: optionaltype(numbertype()), VIEWPORTHEIGHT: optionaltype(numbertype()) });

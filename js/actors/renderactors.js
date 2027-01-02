@@ -46,7 +46,7 @@ var DOMQUERYCOMMANDS = Object.freeze({
   boardof: domquerycmd('boardof', 'getter', 'BOARDOF', ['ID', 'LABEL'], ['id', 'label'], false, ['id']),
   relayout: domquerycmd('relayout', 'message', 'RELAYOUT', ['ID','OPTIONS','VIEWPORT'], ['id','options','viewport'], false, []),
   fitmonitor: domquerycmd('fitmonitor', 'setter', 'FITMONITOR', ['ID','ORDER','AXIS'], ['id','order','axis'], false, ['order']),
-  fit: domquerycmd('fit', 'setter', 'LAYOUTFIT', ['ID','MODE','AXIS'], ['id','mode','axis'], false, ['mode']),
+  fit: domquerycmd('fit', 'setter', 'LAYOUTFIT', ['ID','MODE','AXIS','WIDTH','HEIGHT','X','Y'], ['id','mode','axis','width','height','x','y'], false, ['mode']),
   resize: domquerycmd('resize', 'setter', 'LAYOUTRESIZE', ['ID','WIDTH','HEIGHT','MINWIDTH','MAXWIDTH','MINHEIGHT','MAXHEIGHT','OVERLAP'], ['id','width','height','minwidth','maxwidth','minheight','maxheight','overlap'], false, []),
   hide: domquerycmd('hide', 'setter', 'LAYOUTHIDE', ['ID','MODE'], ['id','mode'], false, []),
   show: domquerycmd('show', 'setter', 'LAYOUTSHOW', ['ID','DISPLAY'], ['id','display'], false, []),

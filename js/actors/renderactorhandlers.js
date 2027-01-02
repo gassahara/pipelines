@@ -1178,7 +1178,8 @@ function RENDERHANDLER_OBJECTFIT(ENV, ARGS) {
     return { RESPONSE: { APPLIED: false, ERROR: '[OBJECTFIT] OBJECTACTOR.OBEFIT is unavailable' } };
   }
   return sendandawait('OBJECTACTOR', 'OBEFIT', {
-    ID: String(ARGS.ID), MODE: ARGS.MODE, ORDER: ARGS.ORDER, AXIS: ARGS.AXIS
+    ID: String(ARGS.ID), MODE: ARGS.MODE, ORDER: ARGS.ORDER, AXIS: ARGS.AXIS,
+    WIDTH: ARGS.WIDTH, HEIGHT: ARGS.HEIGHT, X: ARGS.X, Y: ARGS.Y
   }, (typeof mailboxresolve === 'function') ? mailboxresolve('mailboxwaittimeout') : 25000, 'DOMRESULT')
     .then(function (REPLY) {
       var COMMITTED = renderapplyplan(REPLY);
@@ -2244,7 +2245,11 @@ function renderactorhandlersregister() {
     ID: stringtype(),
     MODE: optionaltype(stringtype()),
     ORDER: optionaltype(stringtype()),
-    AXIS: optionaltype(stringtype())
+    AXIS: optionaltype(stringtype()),
+    WIDTH: optionaltype(anytype()),
+    HEIGHT: optionaltype(anytype()),
+    X: optionaltype(anytype()),
+    Y: optionaltype(anytype())
   });
   LAYOUTHIDETYPE = messagetype('LAYOUTHIDE', {
     ID: stringtype(),
