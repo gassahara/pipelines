@@ -109,12 +109,13 @@ function objectcommitregister(spec) {
   var geometry = objectnormalizebox(spec.GEOMETRY) || origin;
   var policy = (spec.POLICY !== undefined && spec.POLICY !== null) ? objectfreezevalue(spec.POLICY) : (prior ? prior.POLICY : null);
   var enforcer = objectenforcerof(policy);
+  var overlap = (spec.OVERLAP !== undefined) ? ((spec.OVERLAP === 1 || spec.OVERLAP === true || spec.OVERLAP === '1') ? 1 : 0) : (prior ? prior.OVERLAP : 0);
   var children = (type === OBJECTTYPES.BOARD || type === OBJECTTYPES.CARD)
     ? (Array.isArray(spec.CHILDREN) ? spec.CHILDREN.map(String) : (prior ? prior.CHILDREN.slice() : []))
     : [];
 
   var rec = Object.freeze({
-    ID: id, KIND: kind, TYPE: type, TAG: tag, MOVABLE: movable,
+    ID: id, KIND: kind, TYPE: type, TAG: tag, MOVABLE: movable, OVERLAP: overlap,
     POLICY: policy, ENFORCER: enforcer, FIT: fit, FITAXIS: fitaxis,
     ORIGIN: origin, GEOMETRY: geometry, CHILDREN: Object.freeze(children),
     REF: (spec.REF !== undefined) ? spec.REF : (prior ? prior.REF : null),
@@ -157,7 +158,7 @@ function objectcommitattach(targetId, childIds) {
     if (kids.indexOf(cid) === -1) kids.push(cid);
   });
   nextRecords[String(targetId)] = Object.freeze({
-    ID: target.ID, KIND: target.KIND, TYPE: target.TYPE, TAG: target.TAG, MOVABLE: target.MOVABLE,
+    ID: target.ID, KIND: target.KIND, TYPE: target.TYPE, TAG: target.TAG, MOVABLE: target.MOVABLE, OVERLAP: target.OVERLAP,
     POLICY: target.POLICY, ENFORCER: target.ENFORCER, FIT: target.FIT, FITAXIS: target.FITAXIS,
     ORIGIN: target.ORIGIN, GEOMETRY: target.GEOMETRY, CHILDREN: Object.freeze(kids),
     REF: target.REF, META: target.META
@@ -179,7 +180,7 @@ function objectcommitdetach(id) {
   if (prevOwner && nextRecords[prevOwner]) {
     var p = nextRecords[prevOwner];
     nextRecords[prevOwner] = Object.freeze({
-      ID: p.ID, KIND: p.KIND, TYPE: p.TYPE, TAG: p.TAG, MOVABLE: p.MOVABLE,
+      ID: p.ID, KIND: p.KIND, TYPE: p.TYPE, TAG: p.TAG, MOVABLE: p.MOVABLE, OVERLAP: p.OVERLAP,
       POLICY: p.POLICY, ENFORCER: p.ENFORCER, FIT: p.FIT, FITAXIS: p.FITAXIS,
       ORIGIN: p.ORIGIN, GEOMETRY: p.GEOMETRY,
       CHILDREN: Object.freeze(p.CHILDREN.filter(function (c) { return c !== key; })),
@@ -197,6 +198,7 @@ function objectcommitprops(id, patch) {
   var next = Object.freeze({
     ID: rec.ID, KIND: rec.KIND, TYPE: rec.TYPE, TAG: rec.TAG,
     MOVABLE: (patch.MOVABLE !== undefined) ? (patch.MOVABLE === true) : rec.MOVABLE,
+    OVERLAP: (patch.OVERLAP !== undefined) ? ((patch.OVERLAP === 1 || patch.OVERLAP === true || patch.OVERLAP === '1') ? 1 : 0) : rec.OVERLAP,
     POLICY: (patch.POLICY !== undefined && patch.POLICY !== null) ? objectfreezevalue(patch.POLICY) : rec.POLICY,
     ENFORCER: (patch.POLICY !== undefined && patch.POLICY !== null) ? objectenforcerof(patch.POLICY) : rec.ENFORCER,
     FIT: (typeof patch.FIT === 'string' && OBJECTFITMODES.indexOf(patch.FIT) !== -1) ? patch.FIT : rec.FIT,
@@ -547,6 +549,16 @@ function objectmirrordetach(id) {
   ELEMENTSTATE.detach(String(id));
 }
 
+function objectmirrorprops(id, patch) {
+  if (typeof ELEMENTSTATE === 'undefined' || !ELEMENTSTATE || typeof ELEMENTSTATE.setProps !== 'function') return;
+  ELEMENTSTATE.setProps(String(id), patch);
+}
+
+function objectoverlapallowed(rec, args) {
+  if (args && (args.OVERLAP === 1 || args.OVERLAP === true || args.OVERLAP === '1')) return true;
+  return !!rec && rec.OVERLAP === 1;
+}
+
 /* ── Message handlers ─────────────────────────────────────────────── */
 
 function OBJECTHANDLERCREATE(env, args) {
@@ -575,6 +587,7 @@ function OBJECTHANDLERUPDATE(env, args) {
   var rec = OBJECTSTATE.get(String(args.ID));
   if (!rec) return { RESPONSE: Object.freeze({ APPLIED: false, ERROR: 'unknown object: ' + String(args.ID), CODE: 'OBJECTUNKNOWN' }) };
   var updated = OBJECTSTATE.props(String(args.ID), { FIT: args.FIT, FITAXIS: args.FITAXIS !== undefined ? args.FITAXIS : args.FITAXIS });
+  objectmirrorprops(String(args.ID), { FIT: updated.FIT, FITAXIS: updated.FITAXIS });
   return { RESPONSE: Object.freeze({ APPLIED: true, ID: updated.ID, FIT: updated.FIT, FITAXIS: updated.FITAXIS }) };
 }
 
@@ -627,7 +640,8 @@ function OBJECTHANDLERSETPOSITION(env, args) {
   var parentGeo = parent ? geometrymapread(parent) : null;
   var resolved = OBJECTGEOMETRYRESOLVE(rec.ENFORCER, candidate, parentGeo ? parentGeo.WIDTH : 0, parentGeo ? parentGeo.HEIGHT : 0);
   geometrymapwrite(id, resolved);
-  var plan = parent ? objectnegotiatecontainer(parent) : Object.freeze([resolved]);
+  objectmirrorprops(id, { GEOMETRY: resolved });
+  var plan = (parent && !objectoverlapallowed(rec, args)) ? objectnegotiatecontainer(parent) : Object.freeze([resolved]);
   return { RESPONSE: Object.freeze({ APPLIED: true, ID: id, GEOMETRY: resolved, PLAN: plan }) };
 }
 
@@ -648,7 +662,8 @@ function OBJECTHANDLERRESIZE(env, args) {
   });
   var resolved = OBJECTGEOMETRYRESOLVE(rec.ENFORCER, candidate, parentGeo ? parentGeo.WIDTH : 0, parentGeo ? parentGeo.HEIGHT : 0);
   geometrymapwrite(id, resolved);
-  var plan = parent ? objectnegotiatecontainer(parent) : Object.freeze([resolved]);
+  objectmirrorprops(id, { GEOMETRY: resolved });
+  var plan = (parent && !objectoverlapallowed(rec, args)) ? objectnegotiatecontainer(parent) : Object.freeze([resolved]);
   return { RESPONSE: Object.freeze({ APPLIED: true, ID: id, GEOMETRY: resolved, PLAN: plan }) };
 }
 
@@ -661,12 +676,14 @@ function OBJECTHANDLERFIT(env, args) {
   var mode = (typeof modeRaw === 'string' && OBJECTFITMODES.indexOf(modeRaw) !== -1) ? modeRaw : rec.FIT;
   var axis = (typeof args.AXIS === 'string' && OBJECTFITAXES.indexOf(args.AXIS) !== -1) ? args.AXIS : rec.FITAXIS;
   var updated = OBJECTSTATE.props(id, { FIT: mode, FITAXIS: axis });
+  objectmirrorprops(id, { FIT: mode, FITAXIS: axis });
 
   if (mode === 'fixed') {
     var origin = updated.ORIGIN;
     if (origin && (origin.WIDTH !== null || origin.HEIGHT !== null)) {
       var resolvedFixed = OBJECTGEOMETRYRESOLVE(updated.ENFORCER, { MODE: origin.MODE, X: origin.X, Y: origin.Y, WIDTH: origin.WIDTH, HEIGHT: origin.HEIGHT, TAG: updated.TAG }, 0, 0);
       geometrymapwrite(id, resolvedFixed);
+      objectmirrorprops(id, { GEOMETRY: resolvedFixed });
       return { RESPONSE: Object.freeze({ APPLIED: true, ID: id, FIT: mode, AXIS: axis, GEOMETRY: resolvedFixed, REASON: 'fixed-anchor' }) };
     }
     return { RESPONSE: Object.freeze({ APPLIED: true, ID: id, FIT: mode, AXIS: axis, REASON: 'fixed-locked' }) };
@@ -685,7 +702,8 @@ function OBJECTHANDLERFIT(env, args) {
   var parentGeo = parent ? geometrymapread(parent) : null;
   var resolved = OBJECTGEOMETRYRESOLVE(updated.ENFORCER, { MODE: prior.MODE || 'flow', X: prior.X, Y: prior.Y, WIDTH: wantW, HEIGHT: wantH, TAG: updated.TAG }, parentGeo ? parentGeo.WIDTH : 0, parentGeo ? parentGeo.HEIGHT : 0);
   geometrymapwrite(id, resolved);
-  var plan = parent ? objectnegotiatecontainer(parent) : Object.freeze([resolved]);
+  objectmirrorprops(id, { GEOMETRY: resolved });
+  var plan = (parent && !objectoverlapallowed(updated, args)) ? objectnegotiatecontainer(parent) : Object.freeze([resolved]);
   return { RESPONSE: Object.freeze({ APPLIED: true, ID: id, FIT: mode, AXIS: axis, CONTENT: content, GEOMETRY: resolved, PLAN: plan }) };
 }
 
@@ -701,7 +719,8 @@ function OBJECTHANDLERBUILD(env, args) {
     var key = String(entry.ID);
     var given = byid[key] || {};
     if (!OBJECTSTATE.get(key)) {
-      OBJECTSTATE.register({ ID: key, KIND: given.KIND || 'card', TAG: given.TAG || 'div', TYPE: given.TYPE, MOVABLE: given.MOVABLE, FIT: given.FIT, FITAXIS: given.FITAXIS, POLICY: given.POLICY, CHILDREN: given.CHILDREN });
+      var built = OBJECTSTATE.register({ ID: key, KIND: given.KIND || 'card', TAG: given.TAG || 'div', TYPE: given.TYPE, MOVABLE: given.MOVABLE, FIT: given.FIT, FITAXIS: given.FITAXIS, POLICY: given.POLICY, CHILDREN: given.CHILDREN, OVERLAP: given.OVERLAP });
+      objectmirrorregister(built);
     }
     geometrymapwrite(key, Object.freeze({
       MODE: (entry.MODE === 'flow' || entry.MODE === 'placed') ? entry.MODE : ((entry.X !== undefined || entry.Y !== undefined) ? 'placed' : 'flow'),
@@ -765,7 +784,7 @@ function objectactorregister() {
     ID: stringtype(), MARKUP: optionaltype(stringtype()), TAG: optionaltype(stringtype()),
     KIND: optionaltype(stringtype()), TYPE: optionaltype(stringtype()), MOVABLE: optionaltype(booleantype()),
     FIT: optionaltype(stringtype()), FITAXIS: optionaltype(stringtype()), AXIS: optionaltype(stringtype()),
-    POLICY: optionaltype(anytype()), PLACE: optionaltype(objecttype()), STYLE: optionaltype(objecttype()),
+    POLICY: optionaltype(anytype()), OVERLAP: optionaltype(anytype()), PLACE: optionaltype(objecttype()), STYLE: optionaltype(objecttype()),
     PARENT: optionaltype(stringtype()), CHILDREN: optionaltype(arraytype()),
     ORIGIN: optionaltype(objecttype()), GEOMETRY: optionaltype(objecttype()),
     REF: optionaltype(anytype()), META: optionaltype(objecttype())

@@ -44,8 +44,8 @@ function COMPOBJECTCREATE(props, specKind, markup, elementId, parentId) {
     HEIGHT: props.place && props.place.height !== undefined ? props.place.height : null
   });
   var styleAttr = {};
-  if (props.place && props.place.width != null) styleAttr.width = String(props.place.width) + 'px';
-  if (props.place && props.place.height != null) styleAttr.height = String(props.place.height) + 'px';
+  if (props.place && props.place.width != null) styleAttr.width = (typeof props.place.width === 'number') ? String(props.place.width) + 'px' : String(props.place.width);
+  if (props.place && props.place.height != null) styleAttr.height = (typeof props.place.height === 'number') ? String(props.place.height) + 'px' : String(props.place.height);
 
   var NODE = COMPNODEFROM(markup, elementId);
   var ELEMENTREF = null;
@@ -62,6 +62,7 @@ function COMPOBJECTCREATE(props, specKind, markup, elementId, parentId) {
     FIT: props.fit || 'autofit', FITAXIS: props.axis || 'both',
     POLICY: props.policy ? compfreezevalue(props.policy) : null,
     PLACE: originVal, STYLE: styleAttr, PARENT: parentId || null,
+    OVERLAP: (props.place && Number(props.place.overlap) === 1) ? 1 : 0,
     REF: ELEMENTREF
   }, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT').then(function (reply) {
     if (!reply || reply.ERROR !== undefined) {
@@ -337,13 +338,21 @@ function COMPCONTAINERATTRS(SPEC) {
   return (typeof LABEL === 'string' && LABEL.length > 0) ? ' aria-label="' + COMTESCAPE(LABEL) + '"' : '';
 }
 
+function compmodalshown(openstate) {
+  return !(openstate === false || openstate === 'false');
+}
+
 function COMPCONTAINERMARKUP(SPEC, OPENSTATE) {
   if (SPEC.kind === 'board') {
     var BOARDSTYLE = 'position:relative;box-sizing:border-box;' + ((SPEC.place.width !== null) ? 'width:' + COMPSIZEATTR(SPEC.place.width) + ';' : '') + ((SPEC.place.height !== null) ? 'height:' + COMPSIZEATTR(SPEC.place.height) + ';' : '');
     return '<div role="group"' + COMPCONTAINERATTRS(SPEC) + ' style="' + BOARDSTYLE + '"></div>';
   }
-  var CONTENTSTYLE = 'position:relative;z-index:2;box-sizing:border-box;padding-top:44px;' + ((SPEC.place.width !== null) ? 'width:' + COMPSIZEATTR(SPEC.place.width) + ';' : '') + ((SPEC.place.height !== null) ? 'height:' + COMPSIZEATTR(SPEC.place.height) + ';max-height:none;' : '');
-  return '<div role="dialog" aria-modal="true" tabindex="-1"' + COMPCONTAINERATTRS(SPEC) + ' style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:900;">' + '<div aria-hidden="true" style="position:fixed;inset:0;background:rgba(0, 0, 0, 0.62);z-index:1;"></div>' + '<div style="' + CONTENTSTYLE + '"></div>' + '<button type="button" aria-label="Close" style="position:absolute;top:8px;right:8px;z-index:3">×</button></div>';
+  // A modal is a card with a backdrop: a fixed host at high z, a fixed
+  // backdrop, and the card itself fixed and centred by transform.  The
+  // declared open state is honoured from the first markup byte.
+  var SHOWN = compmodalshown(OPENSTATE);
+  var CARDSTYLE = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;box-sizing:border-box;padding-top:44px;max-width:92vw;max-height:92vh;overflow:auto;' + ((SPEC.place.width !== null) ? 'width:' + COMPSIZEATTR(SPEC.place.width) + ';' : '') + ((SPEC.place.height !== null) ? 'height:' + COMPSIZEATTR(SPEC.place.height) + ';max-height:none;' : '');
+  return '<div role="dialog" aria-modal="true" tabindex="-1" aria-hidden="' + (SHOWN ? 'false' : 'true') + '"' + COMPCONTAINERATTRS(SPEC) + ' style="position:fixed;inset:0;display:' + (SHOWN ? 'block' : 'none') + ';z-index:900;">' + '<div aria-hidden="true" style="position:fixed;inset:0;background:rgba(0, 0, 0, 0.62);z-index:1;"></div>' + '<div style="' + CARDSTYLE + '"></div>' + '<button type="button" aria-label="Close" style="position:fixed;top:8px;right:8px;z-index:3">×</button></div>';
 }
 
 function MODALPARTS(HOST) {
@@ -366,7 +375,8 @@ function MODALWIRE(HOST, OPENSTATE) {
     HOST.addEventListener('keydown', function (EVENT) { if (EVENT && (EVENT.key === 'Escape' || EVENT.keyCode === 27)) CLOSEFN(); });
     MODALWIRED[ID] = true;
   }
-  return COMPHIDE(ID, !(OPENSTATE !== false && OPENSTATE !== 'false'));
+  var SHOWN = (OPENSTATE === undefined) ? (HOST.style && HOST.style.display !== 'none') : compmodalshown(OPENSTATE);
+  return COMPHIDE(ID, !SHOWN);
 }
 
 var CARDWIRED = {};
@@ -405,12 +415,16 @@ function CARDWIRE(HOST, FIT, IDOVERRIDE) {
   comppaintfitbtn(BTN, INITIALMODE);
 
   if (CARDWIRED[ID] !== true && BTN) {
+    var CURRENTMODE = INITIALMODE;
     BTN.addEventListener('click', function () {
       var TIMEOUT = mailboxresolve('mailboxwaittimeout');
+      var NEXTMODE = compnextfitmode(CURRENTMODE);
+      CURRENTMODE = NEXTMODE;
+      comppaintfitbtn(BTN, NEXTMODE);
       // Use OBJECTACTOR for fit mode switching
       sendandawait('OBJECTACTOR', 'OBEUPDATE', {
         ID: ID,
-        FIT: compnextfitmode(INITIALMODE),
+        FIT: NEXTMODE,
         FITAXIS: 'both'
       }, TIMEOUT, 'RESPONSE').catch(function (ERR) {
         if (typeof console !== 'undefined' && console.warn) console.warn('[CARDWIRE] fit update failed for "' + ID + '":', ERR && ERR.message ? ERR.message : ERR);
@@ -434,7 +448,8 @@ function COMPMARKUP(SPEC) {
     return OPEN + '>' + OPTIONS + '</' + SPEC.tag + '>';
   }
   if (SPEC.kind === 'card') {
-    return OPEN + ' style="position:relative;">' + '<button type="button" aria-label="Change fit: autofit" title="autofit" style="position:absolute;top:4px;right:4px;z-index:3;display:inline-flex;align-items:center;justify-content:center;padding:4px;">' + FITBUTTONHTML('autofit') + '</button></' + SPEC.tag + '>';
+    var FITMODE = (typeof SPEC.fit === 'string' && COMPFITMODES.indexOf(SPEC.fit) !== -1) ? SPEC.fit : 'autofit';
+    return OPEN + ' style="position:relative;">' + '<button type="button" aria-label="Change fit: ' + FITMODE + '" title="' + FITMODE + '" style="position:absolute;top:4px;right:4px;z-index:3;display:block;line-height:0;padding:4px;">' + FITBUTTONHTML(FITMODE) + '</button></' + SPEC.tag + '>';
   }
   return OPEN + '>' + COMTESCAPE(SPEC.text) + '</' + SPEC.tag + '>';
 }
@@ -451,6 +466,7 @@ function COMPELEMENTCOMPILER(KIND, TAG, SUFFIX, CHECK) {
       var SPEC = COMPSPEC(KIND, TAG, PROPS);
       var FORVALUE = COMPOSITIONOPTION(PROPS.for, env, SIG);
       if (FORVALUE && typeof FORVALUE === 'object') SPEC.attrs.for = String(FORVALUE.id || '');
+      else if (typeof FORVALUE === 'string' && FORVALUE.length > 0) SPEC.attrs.for = FORVALUE;
       var LEVEL = COMPOSITIONOPTION(PROPS.level, env, SIG);
       if (KIND === 'title') {
         if (LEVEL !== 1 && LEVEL !== 2 && LEVEL !== 3) {
@@ -462,14 +478,26 @@ function COMPELEMENTCOMPILER(KIND, TAG, SUFFIX, CHECK) {
       if (KIND === 'input') {
         var TYPE = COMPOSITIONOPTION(PROPS.type, env, SIG);
         SPEC.attrs.type = (COMPGROUNDTYPES.indexOf(TYPE) === -1) ? 'text' : TYPE;
-        if (PROPS.required === true) SPEC.attrs.required = '';
+        if (COMPOSITIONOPTION(PROPS.required, env, SIG) === true) SPEC.attrs.required = '';
       }
+      ['name', 'value', 'placeholder', 'inputmode', 'step', 'autocomplete'].forEach(function (KEY) {
+        var ATTRVALUE = COMPOSITIONOPTION(SPEC.attrs[KEY], env, SIG);
+        if (ATTRVALUE !== undefined) SPEC.attrs[KEY] = ATTRVALUE;
+      });
       var TEXT = COMPOSITIONOPTION(PROPS.text, env, SIG);
       if (typeof TEXT === 'string') SPEC.text = TEXT;
       var OPTIONS = COMPOSITIONOPTION(PROPS.options, env, SIG);
       if (Array.isArray(OPTIONS)) SPEC.options = OPTIONS.slice();
       var PLACE = COMPOSITIONOPTION(PROPS.place, env, SIG);
-      if (PLACE && typeof PLACE === 'object') SPEC.place = PLACE;
+      if (PLACE && typeof PLACE === 'object') {
+        ['x', 'y', 'width', 'height', 'overlap'].forEach(function (KEY) {
+          if (PLACE[KEY] !== undefined) SPEC.place[KEY] = PLACE[KEY];
+        });
+      }
+      ['x', 'y', 'width', 'height', 'overlap'].forEach(function (KEY) {
+        var PLACEVALUE = COMPOSITIONOPTION(SPEC.place[KEY], env, SIG);
+        if (PLACEVALUE !== undefined) SPEC.place[KEY] = PLACEVALUE;
+      });
       var LABEL = COMPOSITIONOPTION(PROPS.label, env, SIG);
       if (typeof LABEL !== 'string' && typeof PROPS.title === 'string') LABEL = PROPS.title;
       if (typeof LABEL === 'string' && LABEL.length > 0) SPEC.attrs['aria-label'] = LABEL;
@@ -488,19 +516,27 @@ function COMPELEMENTCOMPILER(KIND, TAG, SUFFIX, CHECK) {
       if (KIND === 'card' && COMPFITMODES.indexOf(FIT) === -1) {
         throw COMPOSITIONERROR('block "' + String(ID) + '" fit must be one of ' + COMPFITMODES.join(', '), 'composition-argument', { BLOCKID: ID, ARGUMENT: 'fit', RECEIVED: String(FIT) });
       }
+      SPEC.fit = FIT;
+      SPEC.fitaxis = FITAXIS;
 
       var ELEMENTID = COMPID(PROPS, env, SIG, ID, SUFFIX);
       var MOTION = null;
       var MARKUP = null;
       if (KIND === 'animation') {
-        MOTION = COMPMOTION(PROPS, env, SIG, ID, ELEMENTID);
-        MARKUP = String(PROPS.graphic);
+        var GRAPHIC = COMPOSITIONOPTION(PROPS.graphic, env, SIG);
+        var MOTIONPROPS = Object.keys(PROPS).reduce(function (ACC, KEY) { ACC[KEY] = PROPS[KEY]; return ACC; }, {});
+        MOTIONPROPS.graphic = GRAPHIC;
+        MOTION = COMPMOTION(MOTIONPROPS, env, SIG, ID, ELEMENTID);
+        MARKUP = String(GRAPHIC);
       } else {
         MARKUP = COMPMARKUP(SPEC);
       }
 
-      // Single OBJECTCREATE call replaces RENDERACTOR.ELEMENTBUILD + ELEMENTACTOR.ELEMENTREGISTER
-      return COMPOBJECTCREATE(PROPS, KIND, MARKUP, ELEMENTID, null /* parent resolved by insert */)
+      // Single OBJECTCREATE call replaces RENDERACTOR.ELEMENTBUILD + ELEMENTACTOR.ELEMENTREGISTER.
+      // The resolved place/movable/fit/policy are passed as values so the
+      // object record carries the same contract the envelope publishes.
+      var CREATEPROPS = { place: SPEC.place, movable: MOVABLE, fit: FIT, axis: FITAXIS, policy: POLICY };
+      return COMPOBJECTCREATE(CREATEPROPS, KIND, MARKUP, ELEMENTID, null /* parent resolved by insert */)
         .then(function (builtReply) {
           var ISCONTAINER = (KIND === 'board' || KIND === 'modal');
           var ORIGIN = Object.freeze({
@@ -517,7 +553,7 @@ function COMPELEMENTCOMPILER(KIND, TAG, SUFFIX, CHECK) {
             place: compfreezevalue(SPEC.place), origin: ORIGIN, geometry: ORIGIN,
             overlap: (Number(SPEC.place.overlap) === 1) ? 1 : 0,
             movable: MOVABLE, policy: POLICY, fit: FIT, fitaxis: FITAXIS,
-            motion: MOTION, motionids: MOTION && MOTION.ids ? MOTION.ids : [],
+            motion: MOTION, motionids: (KIND === 'animation' && builtReply.ELEMENT && typeof ANIMATIONMOTIONIDS === 'function') ? ANIMATIONMOTIONIDS(builtReply.ELEMENT, ELEMENTID) : [],
             autostart: PROPS.autostart !== false, open: OPENSTATE
           });
 
@@ -528,10 +564,11 @@ function COMPELEMENTCOMPILER(KIND, TAG, SUFFIX, CHECK) {
 
           // Modal-specific methods
           if (KIND === 'modal') {
+            MODALSTATES[OBJECT.id] = compmodalshown(OPENSTATE);
             OUT[NAME + 'open'] = function () { return Promise.resolve(COMPHIDE(OBJECT.id, false)); };
             OUT[NAME + 'close'] = function () { return Promise.resolve(COMPHIDE(OBJECT.id, true)); };
             OUT[NAME + 'shown'] = function () { return COMPSHOWN(OBJECT.id); };
-            OUT[NAME + 'isshown'] = MODALSTATES[OBJECT.id] === true;
+            OUT[NAME + 'isshown'] = compmodalshown(OPENSTATE);
             return wrapblockresult(OUT, SIG);
           }
 
@@ -760,7 +797,7 @@ function COMPHIDE(MODALID, HIDE) {
   var HOST = document.getElementById(ID);
   var SHOWN = false;
   if (HOST) {
-    HOST.style.display = HIDE ? 'none' : 'flex';
+    HOST.style.display = HIDE ? 'none' : 'block';
     HOST.setAttribute('aria-hidden', HIDE ? 'true' : 'false');
     var PARTS = MODALPARTS(HOST);
     if (PARTS.backdrop) PARTS.backdrop.style.display = HIDE ? 'none' : 'block';
@@ -785,6 +822,15 @@ var COMPILERMODAL = COMPELEMENTCOMPILER('modal', 'div', '-modal', function (PROP
 
 function COMPISINSERTABLE(ENTRY) { return !!ENTRY && typeof ENTRY === 'object' && COMPSHAPES[ENTRY.shape] !== undefined && COMPISTYPEABLE(ENTRY.kind, COMPINSERTABLE); }
 function COMPISANIMATION(ENTRY) { return !!ENTRY && ENTRY.kind === 'animation'; }
+function compentryrun(entry) {
+  if (!entry || entry.kind !== 'animation' || !entry.motion || entry.autostart === false) return null;
+  return {
+    motion: { ast: entry.motion.ast, kind: entry.motion.kind },
+    interval: entry.motion.interval,
+    timeout: entry.motion.timeout,
+    dwell: entry.motion.dwell
+  };
+}
 function COMPMOTIONISCOHERENT(MOTION) {
   if (!MOTION || typeof MOTION !== 'object') return 'motion';
   if (!MOTION.ast || typeof MOTION.ast !== 'object') return 'motion.ast';
@@ -847,7 +893,10 @@ function COMPILERINSERTELEMENT(MERGED, ID, SIG) {
         ELEMENT: elRef, ID: String(obj && obj.id || ''), KIND: obj && obj.kind || 'element',
         PLACE: placeObj, MOVABLE: obj && obj.movable === true, POLICY: obj && obj.policy || null,
         ORIGIN: obj && obj.origin || null, GEOMETRY: obj && obj.geometry || null,
-        FIT: obj && obj.fit || 'autofit', FITAXIS: obj && obj.fitaxis || 'both'
+        FIT: obj && obj.fit || 'autofit', FITAXIS: obj && obj.fitaxis || 'both',
+        OPEN: obj && obj.kind === 'modal' ? obj.open : undefined,
+        OVERLAP: obj && obj.overlap === 1 ? 1 : 0,
+        RUN: compentryrun(obj)
       };
     });
 

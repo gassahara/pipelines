@@ -266,8 +266,8 @@ var RENDERINLINETAGS = Object.freeze({
 function renderIsInlineBox(NODE, DISPLAY) {
   if (!NODE) return false;
   if (NODE.nodeType === 3) return true;
-  if (DISPLAY === 'inline' || DISPLAY === 'inline-block' || DISPLAY === 'inline-flex') return true;
-  if (DISPLAY === 'block' || DISPLAY === 'flex' || DISPLAY === 'grid' || DISPLAY === 'table') return false;
+  if (DISPLAY === 'inline' || DISPLAY === 'inline-block') return true;
+  if (DISPLAY === 'block' || DISPLAY === 'grid' || DISPLAY === 'table') return false;
   var TAG = NODE.tagName ? String(NODE.tagName).toLowerCase() : '';
   return RENDERINLINETAGS[TAG] === true;
 }
@@ -324,11 +324,10 @@ function renderMeasureNodeRec(NODE, PARENTTYPO, CONSTRAINW, DEPTH) {
   var INNERCONSTRAIN = CONSTRAINW > 0 ? Math.max(1, CONSTRAINW - PADW) : 0;
   var KIDS = Array.prototype.slice.call(NODE.childNodes || []);
 
-  var ISFLEXROW = (M.display === 'flex' || M.display === 'inline-flex');
   var ACC = KIDS.reduce(function (STATE, KID) {
     var KM = renderMeasureNodeRec(KID, TYPO, INNERCONSTRAIN, DEPTH + 1);
     if (KM.count === 0 && KM.width === 0 && KM.height === 0) return STATE;
-    var INLINE = ISFLEXROW || renderIsInlineBox(KID, (KID.style && KID.style.display) || '');
+    var INLINE = renderIsInlineBox(KID, (KID.style && KID.style.display) || '');
     if (INLINE) {
       var NEXTRUNW = STATE.runW + KM.ml + KM.width + KM.mr;
       var NEXTRUNH = Math.max(STATE.runH, KM.mt + KM.height + KM.mb);
