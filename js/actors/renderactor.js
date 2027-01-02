@@ -1212,7 +1212,11 @@ function renderactorregister() {
   LAYOUTFITTYPE = messagetype('LAYOUTFIT', {
     ID: stringtype(),
     MODE: stringtype(),
-    AXIS: optionaltype(stringtype())
+    AXIS: optionaltype(stringtype()),
+    WIDTH: optionaltype(anytype()),
+    HEIGHT: optionaltype(anytype()),
+    X: optionaltype(anytype()),
+    Y: optionaltype(anytype())
   });
   FITLISTTYPE = messagetype('FITLIST', {});
   REGISTERACTORMESSAGE('LAYOUTACTOR', FITMONITORTYPE, RENDERHANDLER_FITMONITOR);
