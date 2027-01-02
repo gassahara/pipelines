@@ -1131,6 +1131,66 @@ function RENDERHANDLER_SETHTML(ENV, ARGS) {
     .catch(function (ERR) { return { RESPONSE: { ERROR: ERR.message || String(ERR) } }; });
 }
 
+var OBJECTFITTYPE;
+
+function renderapplygeometry(ID, GEOMETRY) {
+  if (!ID || !GEOMETRY) return false;
+  if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return false;
+  var EL = document.getElementById(String(ID));
+  if (!EL || !EL.style) return false;
+  var OWNERID = (typeof ELEMENTOWNERBOARD === 'function') ? ELEMENTOWNERBOARD(String(ID)) : null;
+  var BOARDEL = OWNERID ? document.getElementById(String(OWNERID)) : EL.parentElement;
+  var BOX = {
+    mode: GEOMETRY.MODE || ((GEOMETRY.X != null || GEOMETRY.Y != null) ? 'placed' : 'flow'),
+    x: GEOMETRY.X, y: GEOMETRY.Y, width: GEOMETRY.WIDTH, height: GEOMETRY.HEIGHT, z: GEOMETRY.Z
+  };
+  if (typeof BOARDCOMMITGEOMETRY === 'function') return BOARDCOMMITGEOMETRY(EL, BOARDEL, BOX) === true;
+  if (BOX.mode === 'placed') {
+    if (EL.style.position !== 'fixed' && EL.style.position !== 'absolute') EL.style.position = 'relative';
+    EL.style.marginLeft = '';
+    EL.style.marginRight = '';
+    if (BOX.x != null) EL.style.left = String(Math.round(Number(BOX.x))) + 'px';
+    if (BOX.y != null) EL.style.top = String(Math.round(Number(BOX.y))) + 'px';
+  } else {
+    EL.style.left = '';
+    EL.style.top = '';
+  }
+  if (BOX.width != null) EL.style.width = String(Math.round(Number(BOX.width))) + 'px';
+  if (BOX.height != null) EL.style.height = String(Math.round(Number(BOX.height))) + 'px';
+  return true;
+}
+
+function renderapplyplan(REPLY) {
+  if (!REPLY || typeof REPLY !== 'object') return 0;
+  var applied = 0;
+  if (REPLY.GEOMETRY && REPLY.ID && renderapplygeometry(REPLY.ID, REPLY.GEOMETRY)) applied += 1;
+  if (Array.isArray(REPLY.PLAN)) {
+    REPLY.PLAN.forEach(function (ENTRY) {
+      if (ENTRY && ENTRY.ID && renderapplygeometry(ENTRY.ID, ENTRY)) applied += 1;
+    });
+  }
+  return applied;
+}
+
+function RENDERHANDLER_OBJECTFIT(ENV, ARGS) {
+  if (!ARGS || !ARGS.ID) return { RESPONSE: { APPLIED: false, ERROR: '[OBJECTFIT] requires an id' } };
+  if (typeof ACTORTYPEBOUND !== 'function' || ACTORTYPEBOUND('OBJECTACTOR', 'OBEFIT') !== true || typeof sendandawait !== 'function') {
+    return { RESPONSE: { APPLIED: false, ERROR: '[OBJECTFIT] OBJECTACTOR.OBEFIT is unavailable' } };
+  }
+  return sendandawait('OBJECTACTOR', 'OBEFIT', {
+    ID: String(ARGS.ID), MODE: ARGS.MODE, ORDER: ARGS.ORDER, AXIS: ARGS.AXIS
+  }, (typeof mailboxresolve === 'function') ? mailboxresolve('mailboxwaittimeout') : 25000, 'DOMRESULT')
+    .then(function (REPLY) {
+      var COMMITTED = renderapplyplan(REPLY);
+      var OUT = {};
+      Object.keys(REPLY || {}).forEach(function (KEY) { OUT[KEY] = REPLY[KEY]; });
+      OUT.COMMITTED = COMMITTED;
+      OUT.APPLIED = COMMITTED > 0 || (REPLY && REPLY.APPLIED === true);
+      return { RESPONSE: OUT };
+    })
+    .catch(function (ERR) { return { RESPONSE: { APPLIED: false, ERROR: ERR.message || String(ERR) } }; });
+}
+
 function RENDERHANDLER_SETPOSITION(ENV, ARGS) {
   var V = (ARGS.VALUE && typeof ARGS.VALUE === 'object') ? ARGS.VALUE : {};
   var ROUTE = (ARGS.ID && typeof BUILDROUTE === 'function') ? BUILDROUTE(String(ARGS.ID)) : [String(ARGS.ID || '')];
@@ -1142,7 +1202,7 @@ function RENDERHANDLER_SETPOSITION(ENV, ARGS) {
       VALUE: V,
       OVERLAP: ARGS.OVERLAP
     }, (typeof mailboxresolve === 'function') ? mailboxresolve('mailboxwaittimeout') : 25000, 'DOMRESULT')
-      .then(function (REPLY) { return { RESPONSE: REPLY }; });
+      .then(function (REPLY) { renderapplyplan(REPLY); return { RESPONSE: REPLY }; });
   }
   return WITHELEMENTRETRY(ARGS.ID, null, function (EL) {
     if (V.left !== undefined || V.top !== undefined) {
@@ -1223,7 +1283,7 @@ function LAYOUTHANDLER_RESIZE(ENV, ARGS) {
       MAXHEIGHT: ARGS.MAXHEIGHT,
       OVERLAP: ARGS.OVERLAP
     }, (typeof mailboxresolve === 'function') ? mailboxresolve('mailboxwaittimeout') : 25000, 'DOMRESULT')
-      .then(function (REPLY) { return { RESPONSE: REPLY }; });
+      .then(function (REPLY) { renderapplyplan(REPLY); return { RESPONSE: REPLY }; });
   }
   return WITHELEMENTRETRY(ARGS.ID, null, function (EL) {
     Object.keys(PROPS).forEach(function (K) { EL.style[K] = PROPS[K]; });
@@ -2180,6 +2240,12 @@ function renderactorhandlersregister() {
     MAXHEIGHT: optionaltype(anytype()),
     OVERLAP: optionaltype(anytype())
   });
+  OBJECTFITTYPE = messagetype('OBJECTFIT', {
+    ID: stringtype(),
+    MODE: optionaltype(stringtype()),
+    ORDER: optionaltype(stringtype()),
+    AXIS: optionaltype(stringtype())
+  });
   LAYOUTHIDETYPE = messagetype('LAYOUTHIDE', {
     ID: stringtype(),
     MODE: optionaltype(stringtype())
@@ -2214,6 +2280,7 @@ function renderactorhandlersregister() {
   REGISTERACTORMESSAGE('RENDERACTOR', SETVALUETYPE, RENDERHANDLER_SETVALUE);
   REGISTERACTORMESSAGE('LAYOUTACTOR', SETLAYOUTTYPE, RENDERHANDLER_SETLAYOUT);
   REGISTERACTORMESSAGE('LAYOUTACTOR', LAYOUTRESIZETYPE, LAYOUTHANDLER_RESIZE);
+  REGISTERACTORMESSAGE('RENDERACTOR', OBJECTFITTYPE, RENDERHANDLER_OBJECTFIT);
   REGISTERACTORMESSAGE('LAYOUTACTOR', LAYOUTHIDETYPE, LAYOUTHANDLER_HIDE);
   REGISTERACTORMESSAGE('LAYOUTACTOR', LAYOUTSHOWTYPE, LAYOUTHANDLER_SHOW);
   REGISTERACTORMESSAGE('RENDERACTOR', ORGANIZATIONAUDITTYPE, RENDERHANDLER_ORGANIZATIONAUDIT);

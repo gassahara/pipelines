@@ -26,26 +26,56 @@ function COMPISTYPEABLE(KIND, LIST) {
   return LIST.reduce(function (HIT, ENTRY) { return HIT || ENTRY === KIND; }, false);
 }
 
-// ── Unified Creation: RENDERACTOR+ELEMENTACTOR→OBJECTACTOR ────────────
-// Single round-trip: create DOM node, register type/policy/fit all at once.
 
-function COMPOBJECTCREATE(props, specKind, markup, elementId, parentId) {
-  // Build the DOM node first (the render side), then register the object
-  // record with OBJECTACTOR in one round-trip.  A board object is therefore
-  // a real DOM node plus an object record; consumers read the node back
-  // through the element ref.
-  var resolvedType = (specKind === 'BOARD' || specKind === 'modal') ? 'BOARD' :
-                     (specKind === 'CARD') ? 'CARD' : 'TEXT';
+
+
+var COMPOBJECTCONFIG = Object.freeze({
+  board: Object.freeze({ type: 'BOARD', container: true, movable: false }),
+  modal: Object.freeze({ type: 'BOARD', container: true, movable: false }),
+  card: Object.freeze({ type: 'CARD', container: false, movable: true }),
+  text: Object.freeze({ type: 'TEXT', container: false, movable: true }),
+  title: Object.freeze({ type: 'TEXT', container: false, movable: true }),
+  button: Object.freeze({ type: 'TEXT', container: false, movable: true }),
+  label: Object.freeze({ type: 'TEXT', container: false, movable: true }),
+  input: Object.freeze({ type: 'TEXT', container: false, movable: true }),
+  select: Object.freeze({ type: 'TEXT', container: false, movable: true }),
+  animation: Object.freeze({ type: 'TEXT', container: false, movable: true }),
+  writer: Object.freeze({ type: 'TEXT', container: false, movable: true })
+});
+
+function compcheckinterface(typevalue, keys, label) {
+  if (!typevalue || typeof typevalue.structure !== 'function') return;
+  var structure = typevalue.structure();
+  var members = structure.members || {};
+  var unknown = keys.filter(function (k) { return !Object.prototype.hasOwnProperty.call(members, k); });
+  var missing = structure.required.filter(function (k) { return keys.indexOf(k) === -1; });
+  var diffs = unknown.map(function (k) { return 'unknown field ' + k; }).concat(missing.map(function (k) { return 'missing required field ' + k; }));
+  if (diffs.length > 0) {
+    throw COMPOSITIONERROR('message interface diff for ' + label + ': ' + diffs.join('; '), 'composition-interface', { LABEL: label, DIFFS: diffs });
+  }
+}
+
+function compcheckpayload(typevalue, payload, label) {
+  compcheckinterface(typevalue, Object.keys(payload || {}), label);
+  if (!typevalue || typeof typevalue.validate !== 'function') return;
+  var result = typevalue.validate(payload);
+  if (result.valid !== true) {
+    throw COMPOSITIONERROR('message payload rejected for ' + label + ': ' + result.errors.join('; '), 'composition-interface', { LABEL: label, ERRORS: result.errors });
+  }
+}
+
+function COMPOBJECTCREATE(type, tag, kind, place, movable, fit, fitaxis, policy, markup, elementId, parentId) {
+  var resolvedType = type;
   var originVal = Object.freeze({
-    MODE: (props.place && ((props.place.x != null) || (props.place.y != null))) ? 'placed' : 'flow',
-    X: props.place && props.place.x !== undefined ? props.place.x : null,
-    Y: props.place && props.place.y !== undefined ? props.place.y : null,
-    WIDTH: props.place && props.place.width !== undefined ? props.place.width : null,
-    HEIGHT: props.place && props.place.height !== undefined ? props.place.height : null
+    MODE: (place && ((place.x != null) || (place.y != null))) ? 'placed' : 'flow',
+    X: place && place.x !== undefined ? place.x : null,
+    Y: place && place.y !== undefined ? place.y : null,
+    WIDTH: place && place.width !== undefined ? place.width : null,
+    HEIGHT: place && place.height !== undefined ? place.height : null
   });
   var styleAttr = {};
-  if (props.place && props.place.width != null) styleAttr.width = (typeof props.place.width === 'number') ? String(props.place.width) + 'px' : String(props.place.width);
-  if (props.place && props.place.height != null) styleAttr.height = (typeof props.place.height === 'number') ? String(props.place.height) + 'px' : String(props.place.height);
+  if (place && place.width != null) styleAttr.width = (typeof place.width === 'number') ? String(place.width) + 'px' : String(place.width);
+  if (place && place.height != null) styleAttr.height = (typeof place.height === 'number') ? String(place.height) + 'px' : String(place.height);
 
   var NODE = COMPNODEFROM(markup, elementId);
   var ELEMENTREF = null;
@@ -54,17 +84,20 @@ function COMPOBJECTCREATE(props, specKind, markup, elementId, parentId) {
     ELEMENTREF = (typeof createdomref === 'function') ? createdomref(NODE, null) : NODE;
   }
 
-  return sendandawait('OBJECTACTOR', 'OBECREATE', {
+  var payload = {
     ID: elementId, MARKUP: markup,
-    TAG: (specKind === 'SELECT') ? 'select' : (specKind === 'INPUT') ? 'input' : 'div',
-    KIND: specKind, TYPE: resolvedType,
-    MOVABLE: (typeof props.movable === 'boolean') ? props.movable : ((resolvedType === 'BOARD') ? false : true),
-    FIT: props.fit || 'autofit', FITAXIS: props.axis || 'both',
-    POLICY: props.policy ? compfreezevalue(props.policy) : null,
+    TAG: tag || 'div',
+    KIND: kind, TYPE: resolvedType,
+    MOVABLE: movable,
+    FIT: fit, FITAXIS: fitaxis,
+    POLICY: policy ? compfreezevalue(policy) : null,
     PLACE: originVal, STYLE: styleAttr, PARENT: parentId || null,
-    OVERLAP: (props.place && Number(props.place.overlap) === 1) ? 1 : 0,
+    OVERLAP: (place && Number(place.overlap) === 1) ? 1 : 0,
     REF: ELEMENTREF
-  }, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT').then(function (reply) {
+  };
+  compcheckpayload((typeof OBECREATETYPE !== 'undefined') ? OBECREATETYPE : null, payload, 'OBECREATE');
+
+  return sendandawait('OBJECTACTOR', 'OBECREATE', payload, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT').then(function (reply) {
     if (!reply || reply.ERROR !== undefined) {
       throw COMPOSITIONERROR('objectcreate failed for "' + elementId + '": ' + String(reply && reply.ERROR), 'composition-create', { BLOCKID: elementId });
     }
@@ -75,17 +108,18 @@ function COMPOBJECTCREATE(props, specKind, markup, elementId, parentId) {
 function COMPATTACHTREE(targetId, childEntries) {
   if (!targetId || !Array.isArray(childEntries) || childEntries.length === 0) return Promise.resolve(null);
 
-  // Send single OBEATTACH for all children at once
-  return sendandawait('OBJECTACTOR', 'OBEATTACH', {
+  var payload = {
     TARGET: String(targetId),
     CHILDREN: childEntries.map(function (e) { return String(e.id); })
-  }, mailboxresolve('mailboxwaittimeout'), 'RESPONSE').then(function (result) {
+  };
+  compcheckpayload((typeof OBEATTACHTYPE !== 'undefined') ? OBEATTACHTYPE : null, payload, 'OBEATTACH');
+  return sendandawait('OBJECTACTOR', 'OBEATTACH', payload, mailboxresolve('mailboxwaittimeout'), 'RESPONSE').then(function (result) {
     if (result && result.RESPONSE) return result.RESPONSE;
     return result;
   }).catch(function () { return null; });
 }
 
-// ── Motion / Animation helpers (unchanged) ────────────────────────────
+
 
 function COMPMOTION(PROPS, ENV, SIG, BLOCKID, ANIMATIONID) {
   var GIVEN = COMPOSITIONOPTION(PROPS.motion, ENV, SIG);
@@ -347,9 +381,6 @@ function COMPCONTAINERMARKUP(SPEC, OPENSTATE) {
     var BOARDSTYLE = 'position:relative;box-sizing:border-box;' + ((SPEC.place.width !== null) ? 'width:' + COMPSIZEATTR(SPEC.place.width) + ';' : '') + ((SPEC.place.height !== null) ? 'height:' + COMPSIZEATTR(SPEC.place.height) + ';' : '');
     return '<div role="group"' + COMPCONTAINERATTRS(SPEC) + ' style="' + BOARDSTYLE + '"></div>';
   }
-  // A modal is a card with a backdrop: a fixed host at high z, a fixed
-  // backdrop, and the card itself fixed and centred by transform.  The
-  // declared open state is honoured from the first markup byte.
   var SHOWN = compmodalshown(OPENSTATE);
   var CARDSTYLE = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;box-sizing:border-box;padding-top:44px;max-width:92vw;max-height:92vh;overflow:auto;' + ((SPEC.place.width !== null) ? 'width:' + COMPSIZEATTR(SPEC.place.width) + ';' : '') + ((SPEC.place.height !== null) ? 'height:' + COMPSIZEATTR(SPEC.place.height) + ';max-height:none;' : '');
   return '<div role="dialog" aria-modal="true" tabindex="-1" aria-hidden="' + (SHOWN ? 'false' : 'true') + '"' + COMPCONTAINERATTRS(SPEC) + ' style="position:fixed;inset:0;display:' + (SHOWN ? 'block' : 'none') + ';z-index:900;">' + '<div aria-hidden="true" style="position:fixed;inset:0;background:rgba(0, 0, 0, 0.62);z-index:1;"></div>' + '<div style="' + CARDSTYLE + '"></div>' + '<button type="button" aria-label="Close" style="position:fixed;top:8px;right:8px;z-index:3">×</button></div>';
@@ -418,16 +449,18 @@ function CARDWIRE(HOST, FIT, IDOVERRIDE) {
     var CURRENTMODE = INITIALMODE;
     BTN.addEventListener('click', function () {
       var TIMEOUT = mailboxresolve('mailboxwaittimeout');
+      var PREVIOUSMODE = CURRENTMODE;
       var NEXTMODE = compnextfitmode(CURRENTMODE);
       CURRENTMODE = NEXTMODE;
       comppaintfitbtn(BTN, NEXTMODE);
-      // Use OBJECTACTOR for fit mode switching
-      sendandawait('OBJECTACTOR', 'OBEUPDATE', {
+      sendandawait('RENDERACTOR', 'OBJECTFIT', {
         ID: ID,
-        FIT: NEXTMODE,
-        FITAXIS: 'both'
-      }, TIMEOUT, 'RESPONSE').catch(function (ERR) {
-        if (typeof console !== 'undefined' && console.warn) console.warn('[CARDWIRE] fit update failed for "' + ID + '":', ERR && ERR.message ? ERR.message : ERR);
+        MODE: NEXTMODE,
+        AXIS: 'both'
+      }, TIMEOUT, 'DOMRESULT').catch(function (ERR) {
+        CURRENTMODE = PREVIOUSMODE;
+        comppaintfitbtn(BTN, PREVIOUSMODE);
+        if (typeof console !== 'undefined' && console.warn) console.warn('[CARDWIRE] fit failed for "' + ID + '":', ERR && ERR.message ? ERR.message : ERR);
       });
     });
     CARDWIRED[ID] = true;
@@ -454,13 +487,15 @@ function COMPMARKUP(SPEC) {
   return OPEN + '>' + COMTESCAPE(SPEC.text) + '</' + SPEC.tag + '>';
 }
 
-// ── Unified Compiler Factory ─────────────────────────────────────────
+
 
 function COMPELEMENTCOMPILER(KIND, TAG, SUFFIX, CHECK) {
   return function (MERGED, ID, SIG) {
     var PROPS = COMPPROPS(MERGED);
     var NAME = COMPNAME(PROPS, KIND, SIG, ID);
     if (CHECK) CHECK(PROPS, SIG, ID, NAME);
+    var CONFIG = COMPOBJECTCONFIG[KIND] || COMPOBJECTCONFIG.text;
+    compcheckinterface((typeof OBECREATETYPE !== 'undefined') ? OBECREATETYPE : null, ['ID', 'MARKUP', 'TAG', 'KIND', 'TYPE', 'MOVABLE', 'FIT', 'FITAXIS', 'POLICY', 'PLACE', 'STYLE', 'PARENT', 'OVERLAP', 'REF'], 'OBECREATE');
 
     return function (env) {
       var SPEC = COMPSPEC(KIND, TAG, PROPS);
@@ -505,7 +540,7 @@ function COMPELEMENTCOMPILER(KIND, TAG, SUFFIX, CHECK) {
       SPEC.open = OPENSTATE;
 
       var givenmovable = COMPOSITIONOPTION(PROPS.movable, env, SIG);
-      var MOVABLE = (typeof givenmovable === 'boolean') ? givenmovable : ((KIND === 'board' || KIND === 'modal') ? false : true);
+      var MOVABLE = (typeof givenmovable === 'boolean') ? givenmovable : CONFIG.movable;
       var givenpolicy = COMPOSITIONOPTION(PROPS.policy, env, SIG);
       var POLICY = (givenpolicy && typeof givenpolicy === 'object') ? compfreezevalue(givenpolicy) : null;
       var givenfit = (KIND === 'card') ? COMPFITVALUE(PROPS, env, SIG) : COMPOSITIONOPTION(PROPS.fit, env, SIG);
@@ -532,13 +567,9 @@ function COMPELEMENTCOMPILER(KIND, TAG, SUFFIX, CHECK) {
         MARKUP = COMPMARKUP(SPEC);
       }
 
-      // Single OBJECTCREATE call replaces RENDERACTOR.ELEMENTBUILD + ELEMENTACTOR.ELEMENTREGISTER.
-      // The resolved place/movable/fit/policy are passed as values so the
-      // object record carries the same contract the envelope publishes.
-      var CREATEPROPS = { place: SPEC.place, movable: MOVABLE, fit: FIT, axis: FITAXIS, policy: POLICY };
-      return COMPOBJECTCREATE(CREATEPROPS, KIND, MARKUP, ELEMENTID, null /* parent resolved by insert */)
+      return COMPOBJECTCREATE(CONFIG.type, SPEC.tag, KIND, SPEC.place, MOVABLE, FIT, FITAXIS, POLICY, MARKUP, ELEMENTID, null)
         .then(function (builtReply) {
-          var ISCONTAINER = (KIND === 'board' || KIND === 'modal');
+          var ISCONTAINER = CONFIG.container;
           var ORIGIN = Object.freeze({
             MODE: ((SPEC.place.x != null) || (SPEC.place.y != null)) ? 'placed' : 'flow',
             X: SPEC.place.x !== undefined ? SPEC.place.x : null,
@@ -562,7 +593,7 @@ function COMPELEMENTCOMPILER(KIND, TAG, SUFFIX, CHECK) {
           OUT[NAME + 'id'] = OBJECT.id;
           OUT[NAME + 'html'] = MARKUP;
 
-          // Modal-specific methods
+
           if (KIND === 'modal') {
             MODALSTATES[OBJECT.id] = compmodalshown(OPENSTATE);
             OUT[NAME + 'open'] = function () { return Promise.resolve(COMPHIDE(OBJECT.id, false)); };
@@ -572,7 +603,7 @@ function COMPELEMENTCOMPILER(KIND, TAG, SUFFIX, CHECK) {
             return wrapblockresult(OUT, SIG);
           }
 
-          // Card fit mode resolved at creation — no separate CARDFITMONITOR needed
+
           if (KIND === "card") return wrapblockresult(OUT, SIG);
 
           if (KIND !== 'animation') return wrapblockresult(OUT, SIG);
@@ -783,7 +814,7 @@ function RENDERHANDLER_ELEMENTINSERT(ENV, ARGS) {
     if (ENTRY.KIND === 'card') { CARDWIRE(NODE, ENTRY.FIT, ID); }
   });
 
-  // Unified attach through OBJECTACTOR
+
   return COMPATTACHTREE(TARGETID, ATTACHED).then(function (attachResult) {
     return { RESPONSE: { APPLIED: INSERTED.length, TARGETID: TARGETID, INSERTED: INSERTED, REPLACED: REPLACED, STARTED: STARTED, OPENED: OPENED, UNRESOLVED: UNRESOLVED } };
   });
@@ -857,6 +888,24 @@ function COMPENTRYBROKEN(ENTRY, INDEX, BLOCKID) {
   return null;
 }
 
+function compinsertentry(obj) {
+  return {
+    ELEMENT: obj && obj.element ? obj.element : null,
+    ID: String(obj && obj.id || ''),
+    KIND: obj && obj.kind || 'element',
+    PLACE: obj && obj.place ? compfreezevalue(obj.place) : {},
+    MOVABLE: obj && obj.movable === true,
+    POLICY: obj && obj.policy || null,
+    ORIGIN: obj && obj.origin || null,
+    GEOMETRY: obj && obj.geometry || null,
+    FIT: obj && obj.fit || 'autofit',
+    FITAXIS: obj && obj.fitaxis || 'both',
+    OPEN: obj && obj.kind === 'modal' ? obj.open : undefined,
+    OVERLAP: obj && obj.overlap === 1 ? 1 : 0,
+    RUN: compentryrun(obj)
+  };
+}
+
 function COMPILERINSERTELEMENT(MERGED, ID, SIG) {
   var PROPS = COMPPROPS(MERGED);
   var DECLARED = Object.keys(SIG.outputs || {});
@@ -866,6 +915,8 @@ function COMPILERINSERTELEMENT(MERGED, ID, SIG) {
   if (PROPS.elements === undefined) throw COMPOSITIONERROR('block "' + String(ID) + '" requires elements', 'composition-argument', { BLOCKID: ID, ARGUMENT: 'elements' });
   COMPNAMESVALUE(PROPS.target, SIG, ID, 'target', 'a container object');
   COMPNAMESVALUE(PROPS.elements, SIG, ID, 'elements', 'an array of objects');
+  compcheckinterface((typeof ELEMENTINSERTTYPE !== 'undefined') ? ELEMENTINSERTTYPE : null, ['TARGET', 'TARGETID', 'TARGETKIND', 'ELEMENTS'], 'ELEMENTINSERT');
+  compcheckinterface((typeof OBEATTACHTYPE !== 'undefined') ? OBEATTACHTYPE : null, ['TARGET', 'CHILDREN'], 'OBEATTACH');
 
   return function (env) {
     var TARGET = COMPOSITIONOPTION(PROPS.target, env, SIG);
@@ -878,29 +929,17 @@ function COMPILERINSERTELEMENT(MERGED, ID, SIG) {
     var ELEMENTS_LIST = COMPOSITIONOPTION(PROPS.elements, env, SIG);
     if (!Array.isArray(ELEMENTS_LIST)) throw COMPOSITIONERROR('block "' + String(ID) + '" elements resolved to non-array', 'composition-kind', { BLOCKID: ID });
 
-    // Validate each entry
+
     var VALID = ELEMENTS_LIST.every(function (entry, idx) {
       var err = COMPENTRYBROKEN(entry, idx, ID);
       return !err;
     });
     if (!VALID) throw COMPOSITIONERROR('validation failed for elements list', 'composition-validation', { BLOCKID: ID });
 
-    // Single render call through RENDERACTOR
-    var entries = ELEMENTS_LIST.map(function (obj) {
-      var elRef = obj && obj.element ? obj.element : null;
-      var placeObj = obj && obj.place ? compfreezevalue(obj.place) : {};
-      return {
-        ELEMENT: elRef, ID: String(obj && obj.id || ''), KIND: obj && obj.kind || 'element',
-        PLACE: placeObj, MOVABLE: obj && obj.movable === true, POLICY: obj && obj.policy || null,
-        ORIGIN: obj && obj.origin || null, GEOMETRY: obj && obj.geometry || null,
-        FIT: obj && obj.fit || 'autofit', FITAXIS: obj && obj.fitaxis || 'both',
-        OPEN: obj && obj.kind === 'modal' ? obj.open : undefined,
-        OVERLAP: obj && obj.overlap === 1 ? 1 : 0,
-        RUN: compentryrun(obj)
-      };
-    });
+    var entries = ELEMENTS_LIST.map(compinsertentry);
 
     var renderPayload = { TARGET: RECIPIENT, ELEMENTS: entries, TARGETID: TARGET.id || '', TARGETKIND: TARGET.kind };
+    compcheckpayload((typeof ELEMENTINSERTTYPE !== 'undefined') ? ELEMENTINSERTTYPE : null, renderPayload, 'ELEMENTINSERT');
     return sendandawait('RENDERACTOR', 'ELEMENTINSERT', renderPayload, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT')
       .then(function (result) {
         var REP = result && result.RESPONSE ? result.RESPONSE : result || {};
@@ -925,9 +964,9 @@ function compositionregister() {
   REGISTERACTORMESSAGE('RENDERACTOR', ELEMENTBUILDTYPE, RENDERHANDLER_ELEMENTBUILD);
   REGISTERACTORMESSAGE('RENDERACTOR', ELEMENTINSERTTYPE, RENDERHANDLER_ELEMENTINSERT);
 
-  // Object macros: each language verb still exists, wired to the same
-  // object compiler with a different internal kind/properties.  Current
-  // pipelines keep their block type names.
+
+
+
   objectblock('board', ['objectname', 'id', 'label', 'width', 'height', 'x', 'y', 'movable', 'policy', 'fit', 'axis', 'place'],
     { objectname: 'string', id: 'string', label: 'string', width: 'number', height: 'number' }, COMPILERBOARD);
   objectblock('modal', ['objectname', 'id', 'open', 'label', 'width', 'height', 'x', 'y', 'movable', 'policy'],
