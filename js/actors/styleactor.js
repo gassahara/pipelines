@@ -1,5 +1,60 @@
 var STYLETABLEBLOCK = { current: Object.freeze({}) };
 
+var STYLEMETRICFORBIDDEN = Object.freeze({
+  font: true, fontSize: true, fontStretch: true, lineHeight: true,
+  letterSpacing: true, wordSpacing: true,
+  border: true, borderWidth: true,
+  borderTop: true, borderRight: true, borderBottom: true, borderLeft: true,
+  borderTopWidth: true, borderRightWidth: true, borderBottomWidth: true, borderLeftWidth: true,
+  outline: true, outlineWidth: true, outlineOffset: true,
+  textDecorationThickness: true, textUnderlineOffset: true,
+  strokeWidth: true, backgroundSize: true,
+  whiteSpace: true, wordBreak: true, overflowWrap: true, hyphens: true,
+  textAlign: true, listStylePosition: true,
+  width: true, height: true, minWidth: true, maxWidth: true, minHeight: true, maxHeight: true,
+  margin: true, marginTop: true, marginRight: true, marginBottom: true, marginLeft: true,
+  padding: true, paddingTop: true, paddingRight: true, paddingBottom: true, paddingLeft: true,
+  position: true, display: true, top: true, left: true, right: true, bottom: true, zIndex: true
+});
+
+function STYLENORMALIZEKEY(PROP) {
+  var TEXT = String(PROP || '');
+  if (TEXT.indexOf('--') === 0) return TEXT;
+  function scan(INDEX, CAP, ACC) {
+    if (INDEX >= TEXT.length) return ACC;
+    var CH = TEXT.charAt(INDEX);
+    if (CH === '-') return scan(INDEX + 1, true, ACC);
+    var NEXT = (CAP === true && CH >= 'a' && CH <= 'z') ? CH.toUpperCase() : CH;
+    return scan(INDEX + 1, false, ACC + NEXT);
+  }
+  return scan(0, false, '');
+}
+
+function STYLEPROPALLOWED(PROP) {
+  var NORM = STYLENORMALIZEKEY(PROP);
+  if (NORM.length === 0) return false;
+  if (NORM.indexOf('--') === 0) return true;
+  if (Object.prototype.hasOwnProperty.call(STYLEMETRICFORBIDDEN, NORM)) return false;
+  if (typeof stylerisappearanceprop === 'function') return stylerisappearanceprop(NORM) === true;
+  return true;
+}
+
+function STYLECHECKMETRICMAP(MAP, LABEL, BLOCKID) {
+  if (!MAP || typeof MAP !== 'object' || Array.isArray(MAP)) return;
+  Object.keys(MAP).forEach(function (PROP) {
+    var NORM = STYLENORMALIZEKEY(PROP);
+    if (Object.prototype.hasOwnProperty.call(STYLEMETRICFORBIDDEN, NORM)) {
+      var MERR = new Error('[STYLER] block "' + String(BLOCKID || 'unknown') + '" ' + LABEL
+        + ' forbids size/metric property "' + PROP + '": all size, spacing, border width, and wrapping factors belong to LAYOUTACTOR');
+      MERR.diagnostic = { KIND: 'styler-metric-forbidden', BLOCKID: String(BLOCKID || 'unknown'), PROPERTY: PROP, CONTEXT: LABEL };
+      throw MERR;
+    }
+  });
+  if (typeof stylercheckstylemap === 'function') {
+    stylercheckstylemap(MAP, LABEL, BLOCKID);
+  }
+}
+
 function STYLETABLE() {
   return STYLETABLEBLOCK.current;
 }
@@ -28,7 +83,9 @@ function STYLETABLERECORD(EL, STYLE) {
   var PREV = Object.prototype.hasOwnProperty.call(CURRENT, EL.id) ? CURRENT[EL.id] : null;
   var PROPS = {};
   if (PREV && PREV.PROPS) Object.keys(PREV.PROPS).forEach(function (K) { PROPS[K] = PREV.PROPS[K]; });
-  Object.keys(STYLE).forEach(function (K) { PROPS[K] = STYLE[K]; });
+  Object.keys(STYLE).forEach(function (K) {
+    if (STYLEPROPALLOWED(K)) PROPS[K] = STYLE[K];
+  });
   var NEXT = {};
   Object.keys(CURRENT).forEach(function (K) { NEXT[K] = CURRENT[K]; });
   NEXT[EL.id] = Object.freeze({
@@ -51,22 +108,26 @@ function ENSURESTYLESLICE(ENV) {
   });
 }
 
+function STYLESNAPSHOTREC(STYLE, INDEX, LEN, ACC) {
+  if (INDEX >= LEN) return ACC;
+  var P = STYLE[INDEX];
+  if (typeof STYLE.getPropertyValue === 'function' && STYLEPROPALLOWED(P)) {
+    ACC[P] = STYLE.getPropertyValue(P);
+  }
+  return STYLESNAPSHOTREC(STYLE, INDEX + 1, LEN, ACC);
+}
+
 function STYLESNAPSHOTOF(EL) {
   var OUT = {};
   if (!EL || !EL.style) return OUT;
   try {
     Object.keys(EL.style).forEach(function (K) {
-      if (typeof EL.style[K] !== 'function' && typeof stylerisappearanceprop === 'function' && stylerisappearanceprop(K)) {
+      if (typeof EL.style[K] !== 'function' && STYLEPROPALLOWED(K)) {
         OUT[K] = EL.style[K];
       }
     });
     if (typeof EL.style.length === 'number') {
-      for (var I = 0; I < EL.style.length; I += 1) {
-        var P = EL.style[I];
-        if (typeof EL.style.getPropertyValue === 'function' && typeof stylerisappearanceprop === 'function' && stylerisappearanceprop(P)) {
-          OUT[P] = EL.style.getPropertyValue(P);
-        }
-      }
+      STYLESNAPSHOTREC(EL.style, 0, EL.style.length, OUT);
     }
   } catch (E) { }
   return OUT;
@@ -85,7 +146,7 @@ function stylerulechecktransforms(TRANSFORMS, LABEL, BLOCKNOTE) {
     if (STYLERULETRANSFORMKINDS.indexOf(T.kind) === -1) { FAULT = ATLABEL + ' kind "' + String(T.kind) + '" is not one of ' + STYLERULETRANSFORMKINDS.join(', '); return true; }
     if (T.kind === 'stylefn' && typeof T.stylefn !== 'function') { FAULT = ATLABEL + ' needs a stylefn function'; return true; }
     if (T.kind === 'style') {
-      try { stylercheckstylemap(T.style, ATLABEL + '.style', BLOCKNOTE); }
+      try { STYLECHECKMETRICMAP(T.style, ATLABEL + '.style', BLOCKNOTE); }
       catch (STERR) { FAULT = ATLABEL + ': ' + (STERR && STERR.message ? STERR.message : String(STERR)); return true; }
       if (!T.style || typeof T.style !== 'object' || Array.isArray(T.style)) FAULT = ATLABEL + ' needs a style map';
       return FAULT !== '';
@@ -128,7 +189,7 @@ function STYLERULESVALIDATE(RULES) {
         return;
       }
       if (RULE.style !== undefined) {
-        try { stylercheckstylemap(RULE.style, 'rules[' + AT + '].style', 'policy'); }
+        try { STYLECHECKMETRICMAP(RULE.style, 'rules[' + AT + '].style', 'policy'); }
         catch (STERR) { REJECTED.push({ AT: AT, KIND: 'category', REASON: STERR && STERR.message ? STERR.message : String(STERR) }); return; }
       }
       if (RULE.stylefn !== undefined && typeof RULE.stylefn !== 'function') {
@@ -173,7 +234,7 @@ function STYLERULESVALIDATE(RULES) {
       return;
     }
     if (RULE.style !== undefined) {
-      try { stylercheckstylemap(RULE.style, 'rules[' + AT + '].style', 'policy'); }
+      try { STYLECHECKMETRICMAP(RULE.style, 'rules[' + AT + '].style', 'policy'); }
       catch (STERR2) { REJECTED.push({ AT: AT, KIND: 'rule', REASON: STERR2 && STERR2.message ? STERR2.message : String(STERR2) }); return; }
     }
     APPLIED.push({ KIND: 'rule', RULE: RULE });
@@ -204,10 +265,9 @@ function styleRuleSelectorKey(ENTRY) {
   var R = ENTRY.RULE;
   if (ENTRY.KIND === 'category') {
     var C = R.category || {};
-    var PARTS = [];
-    Object.keys(C).sort().forEach(function (K) {
+    var PARTS = Object.keys(C).sort().map(function (K) {
       var V = C[K];
-      PARTS.push(K + '=' + (typeof V === 'object' && V !== null ? JSON.stringify(V) : String(V)));
+      return K + '=' + (typeof V === 'object' && V !== null ? JSON.stringify(V) : String(V));
     });
     return 'category:' + PARTS.join('&');
   }
@@ -226,8 +286,8 @@ function styleRuleStaticProps(ENTRY) {
   function mergeMap(M) {
     if (!M || typeof M !== 'object') return;
     Object.keys(M).forEach(function (K) {
-      var NORM = (typeof stylernormalizeprop === 'function') ? stylernormalizeprop(K) : K;
-      OUT[NORM] = M[K];
+      var NORM = STYLENORMALIZEKEY(K);
+      if (STYLEPROPALLOWED(NORM)) OUT[NORM] = M[K];
     });
   }
   if (R.style) mergeMap(R.style);
@@ -250,16 +310,15 @@ function styleSubBoardChainFor(TARGETID) {
   if (typeof ELEMENTSTATE === 'undefined' || !ELEMENTSTATE || typeof ELEMENTSTATE.ownerBoardOf !== 'function') {
     return { ROOT: TARGETID, TREE: { ID: TARGETID, SUBBOARDS: [] } };
   }
-  var CUR = String(TARGETID);
-  var GUARD = 0;
-  while (GUARD < 64) {
-    GUARD += 1;
+  function climb(CUR, GUARD) {
+    if (GUARD <= 0) return CUR;
     var UP = ELEMENTSTATE.ownerBoardOf(CUR);
-    if (!UP) break;
-    CUR = UP;
+    if (!UP) return CUR;
+    return climb(UP, GUARD - 1);
   }
-  var TREE = ELEMENTSTATE.boardTree(CUR);
-  return { ROOT: CUR, TREE: TREE || { ID: CUR, SUBBOARDS: [] } };
+  var ROOT = climb(String(TARGETID), 64);
+  var TREE = ELEMENTSTATE.boardTree(ROOT);
+  return { ROOT: ROOT, TREE: TREE || { ID: ROOT, SUBBOARDS: [] } };
 }
 
 function STYLERULESCOMPILE(TARGETID, CANDIDATEENTRIES) {
@@ -373,6 +432,24 @@ function STYLERULESCOMPILE(TARGETID, CANDIDATEENTRIES) {
   };
 }
 
+function STYLEHANDLER_PROPOSE(ENV, ARGS) {
+  var TARGET = String(ARGS.TARGET || ARGS.ID || '');
+  var PLAN = STYLERULESTATE.getCompiled(TARGET);
+  var PROPOSALS = [];
+  if (PLAN && PLAN.EFFECTIVE) {
+    Object.keys(PLAN.EFFECTIVE).forEach(function (SEL) {
+      var PROPS = Object.keys(PLAN.EFFECTIVE[SEL]).reduce(function (ACC, P) {
+        if (STYLEPROPALLOWED(P)) ACC[P] = PLAN.EFFECTIVE[SEL][P].VALUE;
+        return ACC;
+      }, {});
+      if (Object.keys(PROPS).length > 0) {
+        PROPOSALS.push(Object.freeze({ TARGET: TARGET, SELECTOR: SEL, STYLE: Object.freeze(PROPS), DOMAIN: 'appearance' }));
+      }
+    });
+  }
+  return { RESPONSE: Object.freeze({ TARGET: TARGET, PROPOSALS: Object.freeze(PROPOSALS), APPEARANCEONLY: true }) };
+}
+
 function STYLEHANDLER_APPLYSTYLE(ENV, ARGS) {
   var LIST = (typeof DOMWALKELEMENTS === 'function') ? DOMWALKELEMENTS(ARGS.OBJECT) : [];
   var APPLIED = 0;
@@ -383,23 +460,21 @@ function STYLEHANDLER_APPLYSTYLE(ENV, ARGS) {
   var RULES = Array.isArray(ARGS.RULES) ? ARGS.RULES : [];
   LIST.forEach(function (EL) {
     if (FN) {
-      var BEFORE = STYLESNAPSHOTOF(EL);
       FN(EL, CONTEXTENV);
       var AFTER = STYLESNAPSHOTOF(EL);
-      if (typeof stylercheckstylemap === 'function') stylercheckstylemap(AFTER, 'applystyle.fn', EL.id || 'unknown');
+      STYLECHECKMETRICMAP(AFTER, 'applystyle.fn', EL.id || 'unknown');
       STYLETABLERECORD(EL, AFTER);
       APPLIED += 1;
-      void BEFORE;
     }
     if (RULES.length > 0 && typeof SUREWRITESTYLEATTRS === 'function') {
       RULESAPPLIED += SUREWRITESTYLEATTRS(EL, RULES, SC, ARGS.AXES || []);
       STYLETABLERECORD(EL, STYLESNAPSHOTOF(EL));
     }
   });
-  var ENTRIES = [];
-  LIST.forEach(function (EL) {
-    if (EL && EL.id && STYLETABLEGET(EL.id)) ENTRIES.push(STYLETABLEGET(EL.id));
-  });
+  var ENTRIES = LIST.reduce(function (ACC, EL) {
+    if (EL && EL.id && STYLETABLEGET(EL.id)) return ACC.concat([STYLETABLEGET(EL.id)]);
+    return ACC;
+  }, []);
   return { RESPONSE: { APPLIED: APPLIED, RULESAPPLIED: RULESAPPLIED, ENTRIES: ENTRIES } };
 }
 
@@ -500,14 +575,13 @@ function STYLERULESREAPPLYTOPDOWN(ROOTID) {
 }
 
 function STYLERULESREAPPLY() {
-  var OUT = [];
-  STYLERULESTATE.targets().forEach(function (TARGET) {
+  return STYLERULESTATE.targets().reduce(function (OUT, TARGET) {
     var OWN = STYLERULESTATE.own(TARGET);
-    if (OWN === null || OWN.RULES.length === 0) return;
+    if (OWN === null || OWN.RULES.length === 0) return OUT;
     var REPLY = STYLERULESREAPPLYTARGET(TARGET);
-    if (REPLY.APPLIED > 0 || REPLY.ERROR !== undefined) OUT.push(REPLY);
-  });
-  return OUT;
+    if (REPLY.APPLIED > 0 || REPLY.ERROR !== undefined) return OUT.concat([REPLY]);
+    return OUT;
+  }, []);
 }
 
 function STYLEHANDLER_GETSTYLE(ENV, ARGS) {
@@ -522,8 +596,8 @@ function STYLEHANDLER_GETSTYLE(ENV, ARGS) {
 }
 
 function STYLEHANDLER_SETSTYLEMAP(ARGS, MAP, LABEL) {
-  if (typeof stylercheckstylemap === 'function' && MAP && typeof MAP === 'object') {
-    stylercheckstylemap(MAP, LABEL, ARGS.ID || 'unknown');
+  if (MAP && typeof MAP === 'object') {
+    STYLECHECKMETRICMAP(MAP, LABEL, ARGS.ID || 'unknown');
   }
   return WITHELEMENTRETRY(ARGS.ID, null, function (EL) {
     Object.keys(MAP || {}).forEach(function (PROP) { EL.style[PROP] = MAP[PROP]; });
@@ -551,8 +625,8 @@ function STYLEHANDLER_SETACCENT(ENV, ARGS) {
   var HEX = ARGS.HEX;
   if (typeof HEX !== 'string' || HEX.charAt(0) !== '#') return { RESPONSE: { ERROR: 'SETACCENT requires HEX as a #RRGGBB string' } };
   var PROP = ARGS.PROP || 'color';
-  if (typeof stylerisappearanceprop === 'function' && stylerisappearanceprop(PROP) !== true) {
-    return { RESPONSE: { ERROR: 'SETACCENT property "' + PROP + '" is not an appearance property' } };
+  if (STYLEPROPALLOWED(PROP) !== true) {
+    return { RESPONSE: { ERROR: 'SETACCENT property "' + PROP + '" is not an allowed appearance property' } };
   }
   var root = document.getElementById('approot') || document.body;
   if (!root) return { RESPONSE: { ERROR: 'SETACCENT root not found' } };
@@ -572,6 +646,7 @@ var APPLYSTYLETYPE;
 var STYLESETRULESTYPE;
 var STYLEDROPRULESTYPE;
 var STYLERULESQUERYTYPE;
+var STYLEPROPOSETYPE;
 var GETSTYLETYPE;
 var SETSTYLESTYPE;
 var SETSTYLETYPE;
@@ -618,6 +693,10 @@ function styleactorregister() {
   });
   STYLERULESQUERYTYPE = messagetype('STYLERULESQUERY', {
     TARGET: stringtype()
+  });
+  STYLEPROPOSETYPE = messagetype('STYLEPROPOSE', {
+    TARGET: stringtype(),
+    SNAPSHOT: optionaltype(objecttype())
   });
   GETSTYLETYPE = messagetype('GETSTYLE', {
     ID: stringtype()
@@ -697,10 +776,12 @@ function styleactorregister() {
     CENSUS: optionaltype(objecttype())
   });
 
+  // Appearance-only handlers stay on STYLERACTOR
   REGISTERACTORMESSAGE('STYLERACTOR', APPLYSTYLETYPE, STYLEHANDLER_APPLYSTYLE);
   REGISTERACTORMESSAGE('STYLERACTOR', STYLESETRULESTYPE, STYLEHANDLER_SETRULES);
   REGISTERACTORMESSAGE('STYLERACTOR', STYLEDROPRULESTYPE, STYLEHANDLER_DROPRULES);
   REGISTERACTORMESSAGE('STYLERACTOR', STYLERULESQUERYTYPE, STYLEHANDLER_QUERYRULES);
+  REGISTERACTORMESSAGE('STYLERACTOR', STYLEPROPOSETYPE, STYLEHANDLER_PROPOSE);
   REGISTERACTORMESSAGE('STYLERACTOR', GETSTYLETYPE, STYLEHANDLER_GETSTYLE);
   REGISTERACTORMESSAGE('STYLERACTOR', SETSTYLESTYPE, STYLEHANDLER_SETSTYLES);
   REGISTERACTORMESSAGE('STYLERACTOR', SETSTYLETYPE, STYLEHANDLER_SETSTYLE);
@@ -710,14 +791,16 @@ function styleactorregister() {
   REGISTERACTORMESSAGE('STYLERACTOR', CONSOLIDATESTYLESTYPE, OPTIMIZERHANDLERFOR('consolidatestyles'));
   REGISTERACTORMESSAGE('STYLERACTOR', OPTIMIZECONTRASTTYPE, OPTIMIZERHANDLERFOR('optimizecontrast'));
   REGISTERACTORMESSAGE('STYLERACTOR', OPTIMIZEHARMONYTYPE, OPTIMIZERHANDLERFOR('optimizeharmony'));
-  REGISTERACTORMESSAGE('STYLERACTOR', OPTIMIZETEXTVISIBILITYTYPE, OPTIMIZERHANDLERFOR('optimizetextvisibility'));
-  REGISTERACTORMESSAGE('STYLERACTOR', OPTIMIZEBUTTONVISIBILITYTYPE, OPTIMIZERHANDLERFOR('optimizebuttonvisibility'));
   REGISTERACTORMESSAGE('STYLERACTOR', VERIFYCONTRASTTYPE, OPTIMIZERHANDLERFOR('verifycontrast'));
-  REGISTERACTORMESSAGE('STYLERACTOR', VERIFYTEXTVISIBILITYTYPE, OPTIMIZERHANDLERFOR('verifytextvisibility'));
-  REGISTERACTORMESSAGE('STYLERACTOR', VERIFYBUTTONVISIBILITYTYPE, OPTIMIZERHANDLERFOR('verifybuttonvisibility'));
   REGISTERACTORMESSAGE('STYLERACTOR', VERIFYHARMONYTYPE, OPTIMIZERHANDLERFOR('verifyharmony'));
   REGISTERACTORMESSAGE('STYLERACTOR', CHECKFOCUSVISIBILITYTYPE, OPTIMIZERHANDLERFOR('checkfocusvisibility'));
-  REGISTERACTORMESSAGE('STYLERACTOR', LEGIBILITYAUDITTYPE, RENDERHANDLER_LEGIBILITYAUDIT);
+
+  // Size / typography-metric / target-size handlers belong exclusively to LAYOUTACTOR
+  REGISTERACTORMESSAGE('LAYOUTACTOR', OPTIMIZETEXTVISIBILITYTYPE, OPTIMIZERHANDLERFOR('optimizetextvisibility'));
+  REGISTERACTORMESSAGE('LAYOUTACTOR', OPTIMIZEBUTTONVISIBILITYTYPE, OPTIMIZERHANDLERFOR('optimizebuttonvisibility'));
+  REGISTERACTORMESSAGE('LAYOUTACTOR', VERIFYTEXTVISIBILITYTYPE, OPTIMIZERHANDLERFOR('verifytextvisibility'));
+  REGISTERACTORMESSAGE('LAYOUTACTOR', VERIFYBUTTONVISIBILITYTYPE, OPTIMIZERHANDLERFOR('verifybuttonvisibility'));
+  REGISTERACTORMESSAGE('LAYOUTACTOR', LEGIBILITYAUDITTYPE, RENDERHANDLER_LEGIBILITYAUDIT);
 
   STYLEBEHAVIOR = makebehaviour('STYLERACTOR');
   REGISTERDISPATCH('STYLERACTOR', STYLEBEHAVIOR);

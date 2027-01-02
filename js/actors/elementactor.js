@@ -38,26 +38,32 @@ var ELEMENTCOMMANDRULES = Object.freeze({
   resize: Object.freeze({ TYPES: Object.freeze(['CARD', 'ELEMENT', 'BOARD']), ALLOWROOT: false, REQUIRESMOVABLE: true, ACTOR: 'OBJECTACTOR', MSGTYPE: 'OBERESIZE' }),
   fit: Object.freeze({ TYPES: Object.freeze(['CARD', 'BOARD', 'ELEMENT']), ALLOWROOT: true, ACTOR: 'OBJECTACTOR', MSGTYPE: 'OBEFIT' }),
   fitmonitor: Object.freeze({ TYPES: Object.freeze(['CARD', 'BOARD', 'ELEMENT']), ALLOWROOT: true, ACTOR: 'OBJECTACTOR', MSGTYPE: 'OBEFIT' }),
+  measurecontent: Object.freeze({ TYPES: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), ACTOR: 'OBJECTACTOR', MSGTYPE: 'OBEMEASURE' }),
 
   hide: Object.freeze({ TYPES: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), ALLOWROOT: false, ACTOR: 'LAYOUTACTOR', MSGTYPE: 'LAYOUTHIDE' }),
   show: Object.freeze({ TYPES: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), ALLOWROOT: false, ACTOR: 'LAYOUTACTOR', MSGTYPE: 'LAYOUTSHOW' }),
 
   insertelement: Object.freeze({ TYPES: Object.freeze(['BOARD', 'CARD']), ACTOR: 'RENDERACTOR', MSGTYPE: 'ELEMENTINSERT' }),
+  insertinto: Object.freeze({ TYPES: Object.freeze(['BOARD', 'CARD']), ACTOR: 'RENDERACTOR', MSGTYPE: 'ELEMENTINSERT' }),
+  draw: Object.freeze({ TYPES: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), ACTOR: 'RENDERACTOR', MSGTYPE: 'COMMITPLAN' }),
 
+  // Appearance-only commands routed to STYLERACTOR
   setstyle: Object.freeze({ TYPES: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), ACTOR: 'STYLERACTOR', MSGTYPE: 'SETSTYLE' }),
   setstyles: Object.freeze({ TYPES: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), ACTOR: 'STYLERACTOR', MSGTYPE: 'SETSTYLES' }),
   rewritestyleattrs: Object.freeze({ TYPES: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), ACTOR: 'STYLERACTOR', MSGTYPE: 'REWRITESTYLEATTRS' }),
   consolidatestyles: Object.freeze({ TYPES: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), ACTOR: 'STYLERACTOR', MSGTYPE: 'CONSOLIDATESTYLES' }),
   optimizecontrast: Object.freeze({ TYPES: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), ACTOR: 'STYLERACTOR', MSGTYPE: 'OPTIMIZECONTRAST' }),
   optimizeharmony: Object.freeze({ TYPES: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), ACTOR: 'STYLERACTOR', MSGTYPE: 'OPTIMIZEHARMONY' }),
-  optimizetextvisibility: Object.freeze({ TYPES: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), ACTOR: 'STYLERACTOR', MSGTYPE: 'OPTIMIZETEXTVISIBILITY' }),
-  optimizebuttonvisibility: Object.freeze({ TYPES: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), ACTOR: 'STYLERACTOR', MSGTYPE: 'OPTIMIZEBUTTONVISIBILITY' }),
   verifycontrast: Object.freeze({ TYPES: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), ACTOR: 'STYLERACTOR', MSGTYPE: 'VERIFYCONTRAST' }),
   verifyharmony: Object.freeze({ TYPES: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), ACTOR: 'STYLERACTOR', MSGTYPE: 'VERIFYHARMONY' }),
-  verifytextvisibility: Object.freeze({ TYPES: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), ACTOR: 'STYLERACTOR', MSGTYPE: 'VERIFYTEXTVISIBILITY' }),
-  verifybuttonvisibility: Object.freeze({ TYPES: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), ACTOR: 'STYLERACTOR', MSGTYPE: 'VERIFYBUTTONVISIBILITY' }),
   checkfocusvisibility: Object.freeze({ TYPES: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), ACTOR: 'STYLERACTOR', MSGTYPE: 'CHECKFOCUSVISIBILITY' }),
-  legibilityaudit: Object.freeze({ TYPES: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), ACTOR: 'STYLERACTOR', MSGTYPE: 'LEGIBILITYAUDIT' }),
+
+  // Size / typography-metric / target-size / legibility audit commands routed to LAYOUTACTOR
+  optimizetextvisibility: Object.freeze({ TYPES: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), ACTOR: 'LAYOUTACTOR', MSGTYPE: 'OPTIMIZETEXTVISIBILITY' }),
+  optimizebuttonvisibility: Object.freeze({ TYPES: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), ACTOR: 'LAYOUTACTOR', MSGTYPE: 'OPTIMIZEBUTTONVISIBILITY' }),
+  verifytextvisibility: Object.freeze({ TYPES: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), ACTOR: 'LAYOUTACTOR', MSGTYPE: 'VERIFYTEXTVISIBILITY' }),
+  verifybuttonvisibility: Object.freeze({ TYPES: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), ACTOR: 'LAYOUTACTOR', MSGTYPE: 'VERIFYBUTTONVISIBILITY' }),
+  legibilityaudit: Object.freeze({ TYPES: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), ACTOR: 'LAYOUTACTOR', MSGTYPE: 'LEGIBILITYAUDIT' }),
 
   getposition: Object.freeze({ TYPES: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), ACTOR: 'LAYOUTACTOR', MSGTYPE: 'GETPOSITION' }),
   getlayout: Object.freeze({ TYPES: Object.freeze(['BOARD', 'CARD', 'ELEMENT']), ACTOR: 'LAYOUTACTOR', MSGTYPE: 'GETLAYOUT' }),
@@ -151,7 +157,6 @@ function elementrecordvalue(REC) {
   });
 }
 
-// Pure actor-owned value store (no DOM data-* backchannels, no EL.__* properties)
 var ELEMENTSTORE = {
   RECORDS: Object.freeze({}),
   CONTAINEROF: Object.freeze({})
@@ -232,9 +237,10 @@ function elementcommitregister(SPEC) {
   var DEFAULTMOVABLE = (TYPE === ELEMENTTYPES.BOARD && !HASOWNER) ? false : true;
   var MOVABLE = (typeof SPEC.MOVABLE === 'boolean') ? SPEC.MOVABLE : (PRIOR ? PRIOR.MOVABLE : DEFAULTMOVABLE);
   var POLICY = (SPEC.POLICY !== undefined) ? elementfreezevalue(SPEC.POLICY) : (PRIOR ? PRIOR.POLICY : null);
+  var DEFAULTFIT = (TYPE === ELEMENTTYPES.CARD) ? 'autofit' : 'fixed';
   var FIT = (typeof SPEC.FIT === 'string' && ELEMENTFITMODES.indexOf(SPEC.FIT) !== -1)
     ? SPEC.FIT
-    : (PRIOR ? PRIOR.FIT : 'autofit');
+    : (PRIOR ? PRIOR.FIT : DEFAULTFIT);
   var FITAXIS = (typeof SPEC.FITAXIS === 'string' && ELEMENTFITAXES.indexOf(SPEC.FITAXIS) !== -1)
     ? SPEC.FITAXIS
     : ((typeof SPEC.AXIS === 'string' && ELEMENTFITAXES.indexOf(SPEC.AXIS) !== -1) ? SPEC.AXIS : (PRIOR ? PRIOR.FITAXIS : 'both'));

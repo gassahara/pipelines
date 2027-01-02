@@ -1655,9 +1655,8 @@ var stylizercore = {
     createstylizerconstants: function () {
 	return Object.freeze({
 	    safeprops: Object.freeze([
-		'color', 'font-family', 'font-size', 'font-weight', 'font-style',
-		'line-height', 'text-align', 'cursor', 'letter-spacing', 'word-spacing',
-		'text-transform', 'text-decoration', 'font-variant'
+		'color', 'font-family', 'font-weight', 'font-style',
+		'cursor', 'text-transform', 'text-decoration', 'font-variant'
 	    ]),
 	    blockdisplayvalues: Object.freeze(['block', 'grid']),
 	    blocktags: Object.freeze(['div', 'section', 'article', 'header', 'footer', 'nav', 'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'li']),

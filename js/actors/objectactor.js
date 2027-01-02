@@ -1,7 +1,9 @@
+cat <<'EOF' > /mnt/ntfs_nvme0n1p3/gassa/comp/shared-functions/pipelines/js/actors/objectactor.js
 var OBJECTTYPES = Object.freeze({ BOARD: 'BOARD', CARD: 'CARD', TEXT: 'TEXT' });
 var OBJECTKINDS = Object.freeze({ board: 'BOARD', modal: 'BOARD', card: 'CARD', text: 'TEXT', title: 'TEXT', button: 'TEXT', label: 'TEXT', input: 'TEXT', select: 'TEXT', animation: 'TEXT', writer: 'TEXT' });
 var OBJECTFITMODES = Object.freeze(['fixed', 'autofit', 'refit']);
 var OBJECTFITAXES = Object.freeze(['horizontal', 'vertical', 'both']);
+var OBJECTCONTAINERKINDS = Object.freeze({ board: true, modal: true, card: true });
 
 function objectcopykeys(src, dst) { Object.keys(src || {}).forEach(function (k) { dst[k] = src[k]; }); return dst; }
 
@@ -200,7 +202,119 @@ function objectplacementfor(enforcer, tag) {
   return picked.EXACT || picked.WILD || {};
 }
 
+// ── Immutable OBJECTSTORE + VERSIONMAP + MEMOMAP (convergence) ──────
 var OBJECTSTORE = { records: Object.freeze({}), containerOf: Object.freeze({}) };
+var OBJECTVERSIONMAP = Object.freeze({});
+var OBJECTMEMOMAP = Object.freeze({});
+
+function OBJECTENFORCERSIG(enforcer) {
+  var e = enforcer || {};
+  return String(e.OVERLAP || 'allow') + '|' + String(e.OVERFLOW || 'allow') + '|' +
+    String(e.GROWCAP || 0) + '|' + String(e.GAP || 16) + '|' +
+    String(e.REFLOWGAP || 8) + '|' + String(e.BESIDE || 'adaptive') + '|' +
+    String(e.PUSH || 'siblings') + '|' + (e.ALLOWSHRINK === false ? '0' : '1') + '|' +
+    (e.CLAMPVIEWPORT === false ? '0' : '1');
+}
+
+function OBJECTVERSIONOF(id) {
+  var key = String(id);
+  return Object.prototype.hasOwnProperty.call(OBJECTVERSIONMAP, key) ? OBJECTVERSIONMAP[key] : 0;
+}
+
+function OBJECTBUMPVERSIONREC(id, guard) {
+  if (!id || guard <= 0) return;
+  var key = String(id);
+  var nextver = {};
+  objectcopykeys(OBJECTVERSIONMAP, nextver);
+  nextver[key] = OBJECTVERSIONOF(key) + 1;
+  OBJECTVERSIONMAP = Object.freeze(nextver);
+  var nextmemo = Object.keys(OBJECTMEMOMAP).reduce(function (acc, mkey) {
+    if (mkey.indexOf(key + '|') !== 0) acc[mkey] = OBJECTMEMOMAP[mkey];
+    return acc;
+  }, {});
+  OBJECTMEMOMAP = Object.freeze(nextmemo);
+  var parent = OBJECTSTATE.containerOf(key);
+  if (parent && parent !== key) OBJECTBUMPVERSIONREC(parent, guard - 1);
+}
+
+function OBJECTMEMOKEY(id, fit, axis, parentWidth, parentHeight, enforcer, version) {
+  return String(id) + '|' + String(fit || 'fixed') + '|' + String(axis || 'both') + '|' +
+    String(Math.round(parentWidth || 0)) + 'x' + String(Math.round(parentHeight || 0)) + '|' +
+    OBJECTENFORCERSIG(enforcer) + '|v' + String(version || 0);
+}
+
+function OBJECTMEMOFETCH(key) {
+  return Object.prototype.hasOwnProperty.call(OBJECTMEMOMAP, key) ? OBJECTMEMOMAP[key] : null;
+}
+
+function OBJECTMEMOSTORE(key, value) {
+  var next = {};
+  objectcopykeys(OBJECTMEMOMAP, next);
+  next[key] = objectfreezevalue(value);
+  OBJECTMEMOMAP = Object.freeze(next);
+  return next[key];
+}
+
+// ── Compiled per-object DRAW & INSERTINTO factories (pure message dispatch, no this, no document.) ──
+function OBJECTCOMPILEDRAW(id, kind) {
+  var targetid = String(id);
+  var targetkind = String(kind || 'element');
+  return function drawobject(box, extra) {
+    var payload = {
+      ID: targetid,
+      KIND: targetkind,
+      BOX: box || null,
+      EXTRA: extra || null
+    };
+    return sendandawait('RENDERACTOR', 'COMMITPLAN', {
+      PLAN: [Object.freeze({
+        ID: targetid,
+        KIND: targetkind,
+        MODE: (box && (box.mode || box.MODE)) || 'flow',
+        X: box ? (box.x !== undefined ? box.x : box.X) : null,
+        Y: box ? (box.y !== undefined ? box.y : box.Y) : null,
+        WIDTH: box ? (box.width !== undefined ? box.width : box.WIDTH) : null,
+        HEIGHT: box ? (box.height !== undefined ? box.height : box.HEIGHT) : null,
+        Z: box ? (box.z !== undefined ? box.z : box.Z) : null,
+        EXTRA: payload.EXTRA
+      })]
+    }, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT');
+  };
+}
+
+function OBJECTCOMPILEINSERTINTO(id, kind) {
+  var targetid = String(id);
+  var targetkind = String(kind || 'element');
+  if (OBJECTCONTAINERKINDS[targetkind] !== true) return null;
+  return function insertintoobject(children) {
+    var list = Array.isArray(children) ? children : (children ? [children] : []);
+    var entries = list.map(function (obj) {
+      return {
+        ELEMENT: obj && obj.element ? obj.element : null,
+        ID: String((obj && obj.id) || ''),
+        KIND: (obj && obj.kind) || 'element',
+        PLACE: (obj && obj.place) ? objectfreezevalue(obj.place) : {},
+        MOVABLE: !!(obj && obj.movable === true),
+        POLICY: (obj && obj.policy) || null,
+        ORIGIN: (obj && obj.origin) || null,
+        GEOMETRY: (obj && obj.geometry) || null,
+        FIT: (obj && obj.fit) || (obj && obj.kind === 'card' ? 'autofit' : 'fixed'),
+        FITAXIS: (obj && obj.fitaxis) || 'both',
+        OPEN: (obj && obj.kind === 'modal') ? obj.open : undefined,
+        OVERLAP: (obj && obj.overlap === 1) ? 1 : 0,
+        RUN: (obj && obj.kind === 'animation' && obj.motion && obj.autostart !== false)
+          ? { motion: { ast: obj.motion.ast, kind: obj.motion.kind }, interval: obj.motion.interval, timeout: obj.motion.timeout, dwell: obj.motion.dwell }
+          : null
+      };
+    });
+    return sendandawait('RENDERACTOR', 'ELEMENTINSERT', {
+      TARGET: targetid,
+      TARGETID: targetid,
+      TARGETKIND: targetkind,
+      ELEMENTS: entries
+    }, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT');
+  };
+}
 
 function objectcommitregister(spec) {
   var id = String(spec.ID);
@@ -251,6 +365,7 @@ function objectcommitregister(spec) {
     });
   }
   OBJECTSTORE = { records: Object.freeze(nextRecords), containerOf: Object.freeze(nextContainer) };
+  OBJECTBUMPVERSIONREC(id, 32);
   return rec;
 }
 
@@ -279,16 +394,17 @@ function objectcommitattach(targetId, childIds) {
     REF: target.REF, META: target.META
   });
   OBJECTSTORE = { records: Object.freeze(nextRecords), containerOf: Object.freeze(nextContainer) };
+  OBJECTBUMPVERSIONREC(String(targetId), 32);
   return { APPLIED: true, TARGETID: String(targetId), CHILDREN: Object.freeze(kids.slice()) };
 }
 
 function objectcommitdetach(id) {
   var key = String(id);
   var had = Object.prototype.hasOwnProperty.call(OBJECTSTORE.records, key);
+  var prevOwner = Object.prototype.hasOwnProperty.call(OBJECTSTORE.containerOf, key) ? OBJECTSTORE.containerOf[key] : null;
   var nextRecords = {};
   objectcopykeys(OBJECTSTORE.records, nextRecords);
   delete nextRecords[key];
-  var prevOwner = Object.prototype.hasOwnProperty.call(OBJECTSTORE.containerOf, key) ? OBJECTSTORE.containerOf[key] : null;
   var nextContainer = {};
   objectcopykeys(OBJECTSTORE.containerOf, nextContainer);
   delete nextContainer[key];
@@ -303,6 +419,7 @@ function objectcommitdetach(id) {
     });
   }
   OBJECTSTORE = { records: Object.freeze(nextRecords), containerOf: Object.freeze(nextContainer) };
+  if (prevOwner) OBJECTBUMPVERSIONREC(prevOwner, 32);
   return { APPLIED: had, ID: key };
 }
 
@@ -344,7 +461,11 @@ var OBJECTSTATE = Object.freeze({
     return Object.prototype.hasOwnProperty.call(OBJECTSTORE.containerOf, key) ? OBJECTSTORE.containerOf[key] : null;
   },
   list: function () { return Object.keys(OBJECTSTORE.records).map(function (k) { return OBJECTSTORE.records[k]; }); },
-  reset: function () { OBJECTSTORE = { records: Object.freeze({}), containerOf: Object.freeze({}) }; }
+  reset: function () {
+    OBJECTSTORE = { records: Object.freeze({}), containerOf: Object.freeze({}) };
+    OBJECTVERSIONMAP = Object.freeze({});
+    OBJECTMEMOMAP = Object.freeze({});
+  }
 });
 
 var GEOMETRYMAP = Object.freeze({});
@@ -505,7 +626,48 @@ function OBJECTMEASURECONTROL(el, tag, pw, ph, ml, mr, mt, mb) {
   return { WIDTH: Math.ceil(w + ml + mr), HEIGHT: Math.ceil(h + mt + mb), COUNT: 1 };
 }
 
+// Single authoritative measurecontent — accepts either a live DOM node OR a pure frozen snapshot node
+function OBJECTMEASURESNAPSHOTREC(node, maxwidth, depth, acc) {
+  var out = acc || { WIDTH: 0, HEIGHT: 0, COUNT: 0 };
+  var guard = (typeof depth === 'number') ? depth : 0;
+  if (!node || typeof node !== 'object' || guard > 12) return out;
+  if (node.HIDDEN === true || node.CHROME === true) return out;
+  if (node.KIND === 'text') {
+    var trimmed = OBJECTTRIMTEXT(node.TEXT || '');
+    if (trimmed.length === 0) return out;
+    var size = objectnumber(node.FONTSIZE, 16);
+    var lineh = objectnumber(node.LINEHEIGHT, Math.round(size * 1.25));
+    var font = String(node.FONTWEIGHT || 400) + ' ' + String(size) + 'px ' + String(node.FONTFAMILY || 'sans-serif');
+    var m = objectmeasuretext(trimmed, font, objectnumber(node.LETTERSPACING, 0), maxwidth, lineh, size);
+    return { WIDTH: Math.max(out.WIDTH, m.WIDTH), HEIGHT: out.HEIGHT + m.HEIGHT, COUNT: out.COUNT + (m.WIDTH > 0 ? 1 : 0) };
+  }
+  var tag = String(node.TAG || '').toLowerCase();
+  var box = node.BOX || {};
+  var ml = objectnumber(box.ML, 0), mr = objectnumber(box.MR, 0), mt = objectnumber(box.MT, 0), mb = objectnumber(box.MB, 0);
+  var pw = objectnumber(box.PL, 0) + objectnumber(box.PR, 0) + objectnumber(box.BL, 0) + objectnumber(box.BR, 0);
+  var ph = objectnumber(box.PT, 0) + objectnumber(box.PB, 0) + objectnumber(box.BT, 0) + objectnumber(box.BB, 0);
+  if (tag === 'input' || tag === 'select' || tag === 'textarea' || tag === 'svg' || tag === 'img' || tag === 'canvas') {
+    var cw = Math.max(objectnumber(node.INTRINSICW, 0), objectnumber(node.RECTW, 0), 44);
+    var ch = Math.max(objectnumber(node.INTRINSICH, 0), objectnumber(node.RECTH, 0), tag === 'svg' || tag === 'img' || tag === 'canvas' ? 0 : 44);
+    return { WIDTH: Math.max(out.WIDTH, Math.ceil(cw + pw + ml + mr)), HEIGHT: out.HEIGHT + Math.ceil(ch + ph + mt + mb), COUNT: out.COUNT + 1 };
+  }
+  var innerconstrain = (typeof maxwidth === 'number' && maxwidth > 0) ? Math.max(1, maxwidth - pw) : 0;
+  var kids = Array.isArray(node.CHILDREN) ? node.CHILDREN : [];
+  var inner = kids.reduce(function (a, k) { return OBJECTMEASURESNAPSHOTREC(k, innerconstrain, guard + 1, a); }, { WIDTH: 0, HEIGHT: 0, COUNT: 0 });
+  if (guard === 0 && inner.COUNT === 0) return out;
+  var expw = guard > 0 ? objectnumber(node.EXPLICITW, 0) : 0;
+  var exph = guard > 0 ? objectnumber(node.EXPLICITH, 0) : 0;
+  var mincontrol = (tag === 'button') ? 44 : 0;
+  var hasfitbtn = guard === 0 && node.HASFITBTN === true;
+  var w = Math.max(inner.WIDTH + pw + ml + mr, expw, hasfitbtn ? 48 : 0);
+  var h = Math.max(inner.HEIGHT + ph + mt + mb, exph, mincontrol, hasfitbtn ? 48 : 0);
+  return { WIDTH: Math.max(out.WIDTH, Math.ceil(w)), HEIGHT: out.HEIGHT + Math.ceil(h), COUNT: out.COUNT + inner.COUNT };
+}
+
 function objectmeasurecontent(el, maxwidth, depth, acc) {
+  if (el && typeof el === 'object' && el.SNAPSHOT === true) {
+    return OBJECTMEASURESNAPSHOTREC(el, maxwidth, depth, acc);
+  }
   var out = acc || { WIDTH: 0, HEIGHT: 0, COUNT: 0 };
   var guard = (typeof depth === 'number') ? depth : 0;
   if (!el || typeof el.nodeType !== 'number' || guard > 12) return out;
@@ -700,7 +862,7 @@ function OBJECTLAYOUTNEGOTIATE(children, parentBox, gap) {
   var entries = (children || []).map(function (entry) {
     return {
       ID: entry && entry.ID,
-      FIT: (entry && entry.FIT) || 'autofit',
+      FIT: (entry && entry.FIT) || 'fixed',
       X: objectresolvevalue(entry && entry.X, availW),
       Y: objectresolvevalue(entry && entry.Y, availH),
       WIDTH: objectresolvevalue(entry && entry.WIDTH, availW),
@@ -912,6 +1074,7 @@ function OBJECTHANDLERCREATE(env, args) {
       ENFORCER: rec.ENFORCER,
       GEOMETRY: resolved,
       LAYOUT: layout,
+      CONTENTVERSION: OBJECTVERSIONOF(rec.ID),
       OVERRIDES: Object.freeze(overrides)
     })
   };
@@ -955,7 +1118,8 @@ function OBJECTHANDLERATTACH(env, args) {
       CHILDREN: layout.CHILDREN,
       PLAN: Object.freeze(plan),
       OVERRIDES: negotiation.OVERRIDES,
-      PARENTSIZE: psize
+      PARENTSIZE: psize,
+      CONTENTVERSION: OBJECTVERSIONOF(targetId)
     })
   };
 }
@@ -972,7 +1136,14 @@ function OBJECTHANDLERQUERY(env, args) {
   var id = String(args.ID);
   var rec = OBJECTSTATE.get(id);
   if (!rec) return { RESPONSE: Object.freeze({ FOUND: false, ID: id }) };
-  return { RESPONSE: Object.freeze({ FOUND: true, RECORD: rec, GEOMETRY: geometrymapread(id), LAYOUT: layoutmapread(id) }) };
+  return {
+    RESPONSE: Object.freeze({
+      FOUND: true, RECORD: rec,
+      GEOMETRY: geometrymapread(id),
+      LAYOUT: layoutmapread(id),
+      CONTENTVERSION: OBJECTVERSIONOF(id)
+    })
+  };
 }
 
 function OBJECTHANDLERDROP(env, args) {
@@ -992,6 +1163,32 @@ function OBJECTHANDLERWALK(env, args) {
   var roots = Object.keys(OBJECTSTORE.records).filter(function (rid) { return !OBJECTSTORE.containerOf[rid]; });
   var nodes = roots.reduce(function (acc, rid) { return objectwalkrec(rid, 0, acc); }, []);
   return { RESPONSE: Object.freeze({ ROOTS: Object.freeze(roots.slice()), NODES: Object.freeze(nodes), COUNT: nodes.length }) };
+}
+
+function OBJECTHANDLERMEASURE(env, args) {
+  var id = String(args.ID);
+  var rec = OBJECTSTATE.get(id);
+  var parent = rec ? OBJECTSTATE.containerOf(id) : null;
+  var psize = OBJECTPARENTSIZE(parent);
+  var constrainw = (typeof args.CONSTRAINWIDTH === 'number' && args.CONSTRAINWIDTH > 0) ? args.CONSTRAINWIDTH : 0;
+  var ver = OBJECTVERSIONOF(id);
+  var mkey = OBJECTMEMOKEY(id, rec ? rec.FIT : 'fixed', rec ? rec.FITAXIS : 'both', constrainw || psize.WIDTH, psize.HEIGHT, rec ? rec.ENFORCER : null, ver);
+  var cached = (args.FRESH !== true) ? OBJECTMEMOFETCH(mkey) : null;
+  if (cached !== null) {
+    return { RESPONSE: Object.freeze({ ID: id, WIDTH: cached.WIDTH, HEIGHT: cached.HEIGHT, COUNT: cached.COUNT, MEMOHIT: true, KEY: mkey }) };
+  }
+  var source = (args.SNAPSHOT && typeof args.SNAPSHOT === 'object')
+    ? args.SNAPSHOT
+    : ((typeof document !== 'undefined' && typeof document.getElementById === 'function') ? document.getElementById(id) : null);
+  var measured = source ? objectmeasurecontent(source, constrainw, 0, null) : { WIDTH: 0, HEIGHT: 0, COUNT: 0 };
+  var entry = OBJECTMEMOSTORE(mkey, { WIDTH: measured.WIDTH, HEIGHT: measured.HEIGHT, COUNT: measured.COUNT });
+  return { RESPONSE: Object.freeze({ ID: id, WIDTH: entry.WIDTH, HEIGHT: entry.HEIGHT, COUNT: entry.COUNT, MEMOHIT: false, KEY: mkey }) };
+}
+
+function OBJECTHANDLERCONTENTBUMP(env, args) {
+  var id = String(args.ID);
+  OBJECTBUMPVERSIONREC(id, 32);
+  return { RESPONSE: Object.freeze({ ID: id, CONTENTVERSION: OBJECTVERSIONOF(id) }) };
 }
 
 function OBJECTHANDLERSETPOSITION(env, args) {
@@ -1038,6 +1235,7 @@ function OBJECTHANDLERRESIZE(env, args) {
   var resolved = OBJECTPRESERVERESOLVED(rec.ENFORCER, candidate, psize.WIDTH, psize.HEIGHT);
   geometrymapwrite(id, resolved);
   objectmirrorprops(id, { GEOMETRY: resolved });
+  OBJECTBUMPVERSIONREC(id, 32);
   var negotiation = (parent && !objectoverlapallowed(rec, args)) ? objectnegotiatewithoverrides(parent) : null;
   var plan = negotiation ? negotiation.PLAN : Object.freeze([resolved]);
   var overrides = objectboxoverrides(id, rec.ENFORCER, candidate, resolved, psize.WIDTH, psize.HEIGHT).concat(negotiation ? negotiation.OVERRIDES : []);
@@ -1066,23 +1264,16 @@ function OBJECTHANDLERFIT(env, args) {
 
     var resolvedFixed = OBJECTPRESERVERESOLVED(updated.ENFORCER, {
       MODE: origin.MODE || ((targetX !== null || targetY !== null) ? 'placed' : 'flow'),
-      X: targetX,
-      Y: targetY,
-      WIDTH: targetW,
-      HEIGHT: targetH,
-      TAG: updated.TAG
+      X: targetX, Y: targetY, WIDTH: targetW, HEIGHT: targetH, TAG: updated.TAG
     }, psize.WIDTH, psize.HEIGHT);
 
     geometrymapwrite(id, resolvedFixed);
     objectmirrorprops(id, { GEOMETRY: resolvedFixed });
 
     var fixedentry = Object.freeze({
-      ID: id,
-      MODE: resolvedFixed.MODE,
-      X: resolvedFixed.X,
-      Y: resolvedFixed.Y,
-      WIDTH: resolvedFixed.WIDTH,
-      HEIGHT: resolvedFixed.HEIGHT,
+      ID: id, MODE: resolvedFixed.MODE,
+      X: resolvedFixed.X, Y: resolvedFixed.Y,
+      WIDTH: resolvedFixed.WIDTH, HEIGHT: resolvedFixed.HEIGHT,
       REASON: 'fixed-origin'
     });
     var fixednegotiation = (parent && !objectoverlapallowed(updated, args)) ? objectnegotiatewithoverrides(parent) : null;
@@ -1096,21 +1287,27 @@ function OBJECTHANDLERFIT(env, args) {
     return {
       RESPONSE: Object.freeze({
         APPLIED: true, ID: id, FIT: mode, AXIS: axis,
-        GEOMETRY: resolvedFixed,
-        ORIGINAL: updated.ORIGIN,
-        SPACE: fixedspace,
-        PLAN: fixedplan,
-        REASON: 'fixed-anchor',
-        OVERRIDES: Object.freeze(fixedoverrides)
+        GEOMETRY: resolvedFixed, ORIGINAL: updated.ORIGIN,
+        SPACE: fixedspace, PLAN: fixedplan,
+        REASON: 'fixed-anchor', OVERRIDES: Object.freeze(fixedoverrides)
       })
     };
   }
 
-  var el = (typeof document !== 'undefined' && typeof document.getElementById === 'function') ? document.getElementById(id) : null;
-  var prior = geometrymapread(id) || updated.GEOMETRY || { MODE: 'flow', X: null, Y: null, WIDTH: null, HEIGHT: null };
   var constrainw = (mode === 'refit' && psize.WIDTH > 0) ? psize.WIDTH : 0;
-  var content = el ? objectmeasurecontent(el, constrainw, 0, null) : { WIDTH: 0, HEIGHT: 0, COUNT: 0 };
+  var mkey = OBJECTMEMOKEY(id, mode, axis, constrainw || psize.WIDTH, psize.HEIGHT, updated.ENFORCER, OBJECTVERSIONOF(id));
+  var cached = OBJECTMEMOFETCH(mkey);
+  var content = cached;
+  var memohit = cached !== null;
+  if (content === null) {
+    var source = (args.SNAPSHOT && typeof args.SNAPSHOT === 'object')
+      ? args.SNAPSHOT
+      : ((typeof document !== 'undefined' && typeof document.getElementById === 'function') ? document.getElementById(id) : null);
+    content = source ? objectmeasurecontent(source, constrainw, 0, null) : { WIDTH: 0, HEIGHT: 0, COUNT: 0 };
+    OBJECTMEMOSTORE(mkey, { WIDTH: content.WIDTH, HEIGHT: content.HEIGHT, COUNT: content.COUNT });
+  }
 
+  var prior = geometrymapread(id) || updated.GEOMETRY || { MODE: 'flow', X: null, Y: null, WIDTH: null, HEIGHT: null };
   var wantW = (args.WIDTH !== null && args.WIDTH !== undefined)
     ? objectdimension(args.WIDTH)
     : (((axis === 'horizontal' || axis === 'both') && content.COUNT > 0 && content.WIDTH > 0) ? content.WIDTH : prior.WIDTH);
@@ -1131,12 +1328,9 @@ function OBJECTHANDLERFIT(env, args) {
   objectmirrorprops(id, { GEOMETRY: resolved });
 
   var fitentry = Object.freeze({
-    ID: id,
-    MODE: resolved.MODE,
-    X: resolved.X,
-    Y: resolved.Y,
-    WIDTH: resolved.WIDTH,
-    HEIGHT: resolved.HEIGHT,
+    ID: id, MODE: resolved.MODE,
+    X: resolved.X, Y: resolved.Y,
+    WIDTH: resolved.WIDTH, HEIGHT: resolved.HEIGHT,
     REASON: mode === 'refit' ? 'refit-content' : 'autofit-content'
   });
   var negotiation = (mode === 'refit' && parent && !objectoverlapallowed(updated, args)) ? objectnegotiatewithoverrides(parent) : null;
@@ -1150,12 +1344,9 @@ function OBJECTHANDLERFIT(env, args) {
   return {
     RESPONSE: Object.freeze({
       APPLIED: true, ID: id, FIT: mode, AXIS: axis,
-      CONTENT: content,
-      GEOMETRY: resolved,
-      ORIGINAL: updated.ORIGIN,
-      SPACE: space,
-      PLAN: plan,
-      OVERRIDES: Object.freeze(overrides)
+      CONTENT: content, MEMOHIT: memohit,
+      GEOMETRY: resolved, ORIGINAL: updated.ORIGIN,
+      SPACE: space, PLAN: plan, OVERRIDES: Object.freeze(overrides)
     })
   };
 }
@@ -1199,6 +1390,7 @@ function OBJECTHANDLERLIST(env, args) {
       FIT: rec.FIT || (rec.TYPE === OBJECTTYPES.CARD ? 'autofit' : 'fixed'),
       FITAXIS: rec.FITAXIS || 'both',
       ENFORCER: rec.ENFORCER || null,
+      CONTENTVERSION: OBJECTVERSIONOF(rec.ID),
       Z: (geo.Z !== undefined && geo.Z !== null) ? geo.Z : 0,
       MODE: geo.MODE || 'flow'
     })]);
@@ -1229,6 +1421,8 @@ var OBEFITTYPE;
 var OBEBUILDTYPE;
 var OBELISTTYPE;
 var OBEDIMENSIONTYPE;
+var OBEMEASURETYPE;
+var OBECONTENTBUMPTYPE;
 
 var OBJECTBEHAVIOR;
 
@@ -1249,10 +1443,12 @@ function objectactorregister() {
   OBEWALKTYPE = messagetype('OBEWALK', {});
   OBESETPOSITIONTYPE = messagetype('OBESETPOSITION', { ID: stringtype(), VALUE: optionaltype(objecttype()), OVERLAP: optionaltype(anytype()) });
   OBERESIZETYPE = messagetype('OBERESIZE', { ID: stringtype(), WIDTH: optionaltype(anytype()), HEIGHT: optionaltype(anytype()), OVERLAP: optionaltype(anytype()) });
-  OBEFITTYPE = messagetype('OBEFIT', { ID: stringtype(), MODE: optionaltype(stringtype()), ORDER: optionaltype(stringtype()), AXIS: optionaltype(stringtype()), WIDTH: optionaltype(anytype()), HEIGHT: optionaltype(anytype()), X: optionaltype(anytype()), Y: optionaltype(anytype()), RENEGOTIATE: optionaltype(booleantype()) });
+  OBEFITTYPE = messagetype('OBEFIT', { ID: stringtype(), MODE: optionaltype(stringtype()), ORDER: optionaltype(stringtype()), AXIS: optionaltype(stringtype()), WIDTH: optionaltype(anytype()), HEIGHT: optionaltype(anytype()), X: optionaltype(anytype()), Y: optionaltype(anytype()), SNAPSHOT: optionaltype(objecttype()), RENEGOTIATE: optionaltype(booleantype()) });
   OBEBUILDTYPE = messagetype('OBEBUILD', { DRAWN: arraytype(), OBJECTS: optionaltype(arraytype()), DECLARED: optionaltype(booleantype()) });
   OBELISTTYPE = messagetype('OBELIST', { BOARD: optionaltype(stringtype()) });
   OBEDIMENSIONTYPE = messagetype('OBEDIMENSION', { BOARDWIDTH: optionaltype(numbertype()), BOARDHEIGHT: optionaltype(numbertype()), VIEWPORTWIDTH: optionaltype(numbertype()), VIEWPORTHEIGHT: optionaltype(numbertype()) });
+  OBEMEASURETYPE = messagetype('OBEMEASURE', { ID: stringtype(), SNAPSHOT: optionaltype(objecttype()), CONSTRAINWIDTH: optionaltype(numbertype()), FRESH: optionaltype(booleantype()) });
+  OBECONTENTBUMPTYPE = messagetype('OBECONTENTBUMP', { ID: stringtype() });
 
   REGISTERACTORMESSAGE('OBJECTACTOR', OBECREATETYPE, OBJECTHANDLERCREATE);
   REGISTERACTORMESSAGE('OBJECTACTOR', OBEATTACHTYPE, OBJECTHANDLERATTACH);
@@ -1266,6 +1462,8 @@ function objectactorregister() {
   REGISTERACTORMESSAGE('OBJECTACTOR', OBEBUILDTYPE, OBJECTHANDLERBUILD);
   REGISTERACTORMESSAGE('OBJECTACTOR', OBELISTTYPE, OBJECTHANDLERLIST);
   REGISTERACTORMESSAGE('OBJECTACTOR', OBEDIMENSIONTYPE, OBJECTHANDLERDIMENSION);
+  REGISTERACTORMESSAGE('OBJECTACTOR', OBEMEASURETYPE, OBJECTHANDLERMEASURE);
+  REGISTERACTORMESSAGE('OBJECTACTOR', OBECONTENTBUMPTYPE, OBJECTHANDLERCONTENTBUMP);
 
   OBJECTBEHAVIOR = makebehaviour('OBJECTACTOR');
   REGISTERDISPATCH('OBJECTACTOR', OBJECTBEHAVIOR);

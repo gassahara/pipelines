@@ -5532,27 +5532,22 @@ function RUNGOALS(GOALS, DOM, PARAMS, ENV, MODE) {
 
 var STYLERAPPEARANCEPROPS = Object.freeze({
   color: true, background: true, backgroundColor: true, backgroundImage: true,
-  backgroundPosition: true, backgroundRepeat: true, backgroundSize: true,
+  backgroundPosition: true, backgroundRepeat: true,
   backgroundClip: true, backgroundOrigin: true, backgroundAttachment: true,
   accentColor: true, caretColor: true, colorScheme: true, opacity: true,
-  border: true, borderColor: true, borderStyle: true, borderWidth: true,
-  borderTop: true, borderRight: true, borderBottom: true, borderLeft: true,
+  borderColor: true, borderStyle: true,
   borderTopColor: true, borderRightColor: true, borderBottomColor: true, borderLeftColor: true,
   borderTopStyle: true, borderRightStyle: true, borderBottomStyle: true, borderLeftStyle: true,
-  borderTopWidth: true, borderRightWidth: true, borderBottomWidth: true, borderLeftWidth: true,
   borderRadius: true, borderTopLeftRadius: true, borderTopRightRadius: true,
   borderBottomLeftRadius: true, borderBottomRightRadius: true,
-  outline: true, outlineColor: true, outlineStyle: true, outlineWidth: true, outlineOffset: true,
-  font: true, fontFamily: true, fontSize: true, fontWeight: true, fontStyle: true,
-  fontVariant: true, fontStretch: true, lineHeight: true, letterSpacing: true, wordSpacing: true,
-  textAlign: true, textDecoration: true, textDecorationColor: true, textDecorationLine: true,
-  textDecorationStyle: true, textDecorationThickness: true, textUnderlineOffset: true,
-  textTransform: true, textShadow: true, textOverflow: true, whiteSpace: true,
-  wordBreak: true, overflowWrap: true, hyphens: true,
+  outlineColor: true, outlineStyle: true,
+  fontFamily: true, fontWeight: true, fontStyle: true, fontVariant: true,
+  textDecoration: true, textDecorationColor: true, textDecorationLine: true,
+  textDecorationStyle: true, textTransform: true, textShadow: true, textOverflow: true,
   boxShadow: true, filter: true, backdropFilter: true, mixBlendMode: true,
   cursor: true, pointerEvents: true, userSelect: true, visibility: true,
-  listStyle: true, listStyleType: true, listStylePosition: true, appearance: true,
-  fill: true, fillOpacity: true, stroke: true, strokeWidth: true, strokeOpacity: true,
+  listStyle: true, listStyleType: true, appearance: true,
+  fill: true, fillOpacity: true, stroke: true, strokeOpacity: true,
   strokeDasharray: true, strokeDashoffset: true, strokeLinecap: true, strokeLinejoin: true,
   transition: true, transitionProperty: true, transitionDuration: true,
   transitionTimingFunction: true, transitionDelay: true
@@ -5562,7 +5557,14 @@ function stylernormalizeprop(PROP) {
   if (typeof PROP !== 'string') return '';
   if (PROP.indexOf('--') === 0) return PROP;
   if (PROP.indexOf('-') === -1) return PROP;
-  return PROP.replace(/-([a-z])/g, function (_, CH) { return CH.toUpperCase(); });
+  function scan(I, CAP, ACC) {
+    if (I >= PROP.length) return ACC;
+    var CH = PROP.charAt(I);
+    if (CH === '-') return scan(I + 1, true, ACC);
+    var NEXT = (CAP === true && CH >= 'a' && CH <= 'z') ? CH.toUpperCase() : CH;
+    return scan(I + 1, false, ACC + NEXT);
+  }
+  return scan(0, false, '');
 }
 
 function stylerisappearanceprop(PROP) {
@@ -6684,14 +6686,14 @@ optimizertype('harmony', {
 });
 
 optimizertype('textvisibility', {
-  domain: 'style', actor: 'STYLERACTOR', commands: { apply: 'optimizetextvisibility', check: 'verifytextvisibility' },
+  domain: 'layout', actor: 'LAYOUTACTOR', commands: { apply: 'optimizetextvisibility', check: 'verifytextvisibility' },
   params: blockparams('object', ['id', 'themestyles', 'options'], { id: 'string', themestyles: 'object', options: 'object' }),
   apply: function (root, args, sc) { return SUOPTIMIZETEXTVISIBILITY(root, args.themestyles || {}, args.options || {}, sc); },
   check: function (root, args, sc) { return SUVERIFYTEXTVISIBILITY(root, sc); }
 });
 
 optimizertype('buttonvisibility', {
-  domain: 'style', actor: 'STYLERACTOR', commands: { apply: 'optimizebuttonvisibility', check: 'verifybuttonvisibility' },
+  domain: 'layout', actor: 'LAYOUTACTOR', commands: { apply: 'optimizebuttonvisibility', check: 'verifybuttonvisibility' },
   params: blockparams('object', ['id'], { id: 'string' }),
   apply: function (root, args, sc) { return SUOPTIMIZEBUTTONVISIBILITY(root, sc); },
   check: function (root, args, sc) { return SUVERIFYBUTTONVISIBILITY(root, sc); }
@@ -6833,7 +6835,7 @@ optimizertype('boardorganizer', {
 });
 
 optimizertype('legibility', {
-  domain: 'legibility', actor: 'STYLERACTOR', commands: { check: 'legibilityaudit', apply: 'legibilityaudit' },
+  domain: 'layout', actor: 'LAYOUTACTOR', commands: { check: 'legibilityaudit', apply: 'legibilityaudit' },
   params: blockparams('object', ['id', 'value', 'options', 'census', 'pass', 'correct'], { id: 'string', value: 'any', options: 'object', census: 'object', pass: 'number', correct: 'boolean' }),
   check: function (root, args, sc) {
     var profile = args.profile || legibilityprofile.defaults.profile;

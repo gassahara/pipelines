@@ -348,7 +348,6 @@ function COMPSIGNAL(ID, SPEC, ACTION, PATCH) {
   if (ACTION === 'UPDATE' && (!PATCH || typeof PATCH !== 'object')) {
     return Promise.reject(COMPOSITIONERROR('update takes an object of motion, interval, timeout, dwell', 'composition-argument', { ID: ID }));
   }
-  if (PAYLOAD.MOTION) PAYLOAD.MOTION = PAYLOAD.MOTION;
   if (typeof SPEC.interval === 'number') PAYLOAD.INTERVAL = SPEC.interval;
   if (SPEC.timeout !== null && typeof SPEC.timeout === 'number') PAYLOAD.TIMEOUT = SPEC.timeout;
   if (typeof SPEC.dwell === 'number') PAYLOAD.DWELL = SPEC.dwell;
@@ -619,6 +618,39 @@ function COMPMARKUP(SPEC) {
   return OPEN + '>' + COMTESCAPE(SPEC.text) + '</' + SPEC.tag + '>';
 }
 
+function compcompiledraw(elementid, kind, defaultbox) {
+  return function draw(box, extra) {
+    var chosen = (box && typeof box === 'object') ? box : defaultbox;
+    if (typeof OBJECTCOMPILEDRAW === 'function') return OBJECTCOMPILEDRAW(elementid, kind)(chosen, extra);
+    return sendandawait('RENDERACTOR', 'COMMITPLAN', {
+      PLAN: [Object.freeze({
+        ID: elementid,
+        KIND: kind,
+        MODE: (chosen && chosen.mode) || 'flow',
+        X: chosen ? chosen.x : null,
+        Y: chosen ? chosen.y : null,
+        WIDTH: chosen ? chosen.width : null,
+        HEIGHT: chosen ? chosen.height : null,
+        EXTRA: extra || null
+      })]
+    }, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT');
+  };
+}
+
+function compcompileinsertinto(elementid, kind) {
+  if (COMPISTYPEABLE(kind, COMPCONTAINERS) !== true) return null;
+  if (typeof OBJECTCOMPILEINSERTINTO === 'function') return OBJECTCOMPILEINSERTINTO(elementid, kind);
+  return function insertinto(children) {
+    var list = Array.isArray(children) ? children : (children ? [children] : []);
+    return sendandawait('RENDERACTOR', 'ELEMENTINSERT', {
+      TARGET: elementid,
+      TARGETID: elementid,
+      TARGETKIND: kind,
+      ELEMENTS: list.map(compinsertentry)
+    }, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT');
+  };
+}
+
 function COMPELEMENTCOMPILER(KIND, TAG, SUFFIX, CHECK) {
   return function (MERGED, ID, SIG) {
     var PROPS = COMPPROPS(MERGED);
@@ -729,8 +761,10 @@ function COMPELEMENTCOMPILER(KIND, TAG, SUFFIX, CHECK) {
             current: CURRENTBOX,
             layout: LAYOUT
           });
+          var DRAWFN = compcompiledraw(ELEMENTID, KIND, ORIGINALBOX);
+          var INSERTFN = compcompileinsertinto(ELEMENTID, KIND);
 
-          var OBJECT = Object.freeze({
+          var OBJFIELDS = {
             id: ELEMENTID, html: MARKUP, element: builtReply.REF || builtReply.ELEMENT || builtReply.ID || ELEMENTID,
             kind: KIND, tag: SPEC.tag, shape: ISCONTAINER ? COMPSHAPES.container : COMPSHAPES.element,
             place: compfreezevalue(SPEC.place),
@@ -739,11 +773,14 @@ function COMPELEMENTCOMPILER(KIND, TAG, SUFFIX, CHECK) {
             origin: ORIGINALBOX,
             geometry: GEOMETRY,
             layout: LAYOUT,
+            draw: DRAWFN,
             overlap: (Number(SPEC.place.overlap) === 1) ? 1 : 0,
             movable: MOVABLE, policy: POLICY, fit: FIT, fitaxis: FITAXIS,
             motion: MOTION, motionids: (KIND === 'animation' && builtReply.ELEMENT && typeof ANIMATIONMOTIONIDS === 'function') ? ANIMATIONMOTIONIDS(builtReply.ELEMENT, ELEMENTID) : [],
             autostart: PROPS.autostart !== false, open: OPENSTATE
-          });
+          };
+          if (INSERTFN !== null) OBJFIELDS.insertinto = INSERTFN;
+          var OBJECT = Object.freeze(OBJFIELDS);
 
           var OUT = {};
           OUT[NAME] = OBJECT;
@@ -1083,9 +1120,6 @@ function COMPILERINSERTELEMENT(MERGED, ID, SIG) {
     if (!TARGET || typeof TARGET !== 'object') throw COMPOSITIONERROR('block "' + String(ID) + '" target resolved to non-object', 'composition-kind', { BLOCKID: ID });
     if (TARGET.shape !== 'container' && !(TARGET.shape === 'element' && TARGET.kind === 'card')) throw COMPOSITIONERROR('block "' + String(ID) + '" target cannot take children', 'composition-shape', { BLOCKID: ID });
     if (!COMPISTYPEABLE(TARGET.kind, COMPCONTAINERS)) throw COMPOSITIONERROR('block "' + String(ID) + '" target kind cannot take children', 'composition-kind', { BLOCKID: ID });
-    var RECIPIENT = TARGET.element || (TARGET.parts && TARGET.parts.content) || TARGET.id;
-    if (!RECIPIENT) throw COMPOSITIONERROR('block "' + String(ID) + '" target carries no element', 'composition-build', { BLOCKID: ID });
-
     var ELEMENTS_LIST = COMPOSITIONOPTION(PROPS.elements, env, SIG);
     if (!Array.isArray(ELEMENTS_LIST)) throw COMPOSITIONERROR('block "' + String(ID) + '" elements resolved to non-array', 'composition-kind', { BLOCKID: ID });
 
@@ -1095,8 +1129,16 @@ function COMPILERINSERTELEMENT(MERGED, ID, SIG) {
     });
     if (!VALID) throw COMPOSITIONERROR('validation failed for elements list', 'composition-validation', { BLOCKID: ID });
 
-    var entries = ELEMENTS_LIST.map(compinsertentry);
+    if (typeof TARGET.insertinto === 'function') {
+      return TARGET.insertinto(ELEMENTS_LIST).then(function (result) {
+        var REP = result && result.RESPONSE ? result.RESPONSE : result || {};
+        return wrapblockresult({ insertion: REP }, SIG);
+      });
+    }
 
+    var RECIPIENT = TARGET.element || (TARGET.parts && TARGET.parts.content) || TARGET.id;
+    if (!RECIPIENT) throw COMPOSITIONERROR('block "' + String(ID) + '" target carries no element', 'composition-build', { BLOCKID: ID });
+    var entries = ELEMENTS_LIST.map(compinsertentry);
     var renderPayload = { TARGET: RECIPIENT, ELEMENTS: entries, TARGETID: TARGET.id || '', TARGETKIND: TARGET.kind };
     compcheckpayload((typeof ELEMENTINSERTTYPE !== 'undefined') ? ELEMENTINSERTTYPE : null, renderPayload, 'ELEMENTINSERT');
     return sendandawait('RENDERACTOR', 'ELEMENTINSERT', renderPayload, mailboxresolve('mailboxwaittimeout'), 'DOMRESULT')
