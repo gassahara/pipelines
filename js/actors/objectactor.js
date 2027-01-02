@@ -855,7 +855,7 @@ function OBJECTHANDLERFIT(env, args) {
     var fixedrect = (fixedel && typeof fixedel.getBoundingClientRect === 'function') ? fixedel.getBoundingClientRect() : null;
     var fixedparent = OBJECTSTATE.containerOf(id);
     var fixedparentgeo = fixedparent ? geometrymapread(fixedparent) : null;
-    var fixedparentel = fixedparent ? document.getElementById(String(fixedparent)) : null;
+    var fixedparentel = (fixedparent && typeof document !== 'undefined' && typeof document.getElementById === 'function') ? document.getElementById(String(fixedparent)) : null;
     var fixedparentwidth = objectresolvevalue(fixedparentgeo && fixedparentgeo.WIDTH, 0);
     if (!(fixedparentwidth > 0) && fixedparentel) fixedparentwidth = objectnumber(fixedparentel.clientWidth, 0);
     var fixedparentheight = objectresolvevalue(fixedparentgeo && fixedparentgeo.HEIGHT, 0);
@@ -946,6 +946,7 @@ function OBJECTHANDLERLIST(env, args) {
     var geo = geometrymapread(rec.ID) || rec.GEOMETRY || { X: null, Y: null, WIDTH: null, HEIGHT: null };
     return acc.concat([Object.freeze({
       ID: rec.ID, X: geo.X, Y: geo.Y, WIDTH: geo.WIDTH, HEIGHT: geo.HEIGHT,
+      FIT: rec.FIT || 'autofit', FITAXIS: rec.FITAXIS || 'both',
       Z: (geo.Z !== undefined && geo.Z !== null) ? geo.Z : 0, MODE: geo.MODE || 'flow'
     })]);
   }, []);

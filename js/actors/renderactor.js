@@ -90,13 +90,28 @@ function RELAYOUTAPPLY() {
         if (PROP === 'top' && typeof RULE.gap === 'number' && RULE.gap > 0) {
           var SELFH = RELAYOUTNUM(parseFloat(EL.style.height), 0);
           var SIBS = RELAYOUTSIBLINGS(EL);
-          var MAXBOT = -1;
-          for (var S = 0; S < SIBS.length; S += 1) {
-            if (SIBS[S].bottom <= WANT + SELFH && SIBS[S].top >= CURP - 1 && SIBS[S].bottom > MAXBOT) MAXBOT = SIBS[S].bottom;
-          }
-          if (MAXBOT >= 0 && WANT < MAXBOT + RULE.gap) {
-            WANT = Math.round(MAXBOT + RULE.gap);
-            POLICY = POLICY === null ? 'gap-held' : POLICY + '+gap-held';
+          var ERECTNOW = (typeof EL.getBoundingClientRect === 'function') ? EL.getBoundingClientRect() : null;
+          var PRECTNOW = (PARENT && typeof PARENT.getBoundingClientRect === 'function') ? PARENT.getBoundingClientRect() : { top: 0 };
+          if (ERECTNOW) {
+            var ELRELTOP = RELAYOUTNUM(ERECTNOW.top, 0) - RELAYOUTNUM(PRECTNOW.top, 0);
+            var GAPGUARD = 0;
+            var GAPMOVED = true;
+            while (GAPMOVED && GAPGUARD < SIBS.length + 1) {
+              GAPGUARD += 1;
+              GAPMOVED = false;
+              for (var S = 0; S < SIBS.length; S += 1) {
+                var SIB = SIBS[S];
+                var XOVERLAP = SIB.left < ERECTNOW.right && ERECTNOW.left < SIB.right;
+                if (!XOVERLAP) continue;
+                var SIBSTYLEBOT = (RELAYOUTNUM(SIB.bottom, 0) - RELAYOUTNUM(PRECTNOW.top, 0)) - ELRELTOP + CURP;
+                var SIBSTYLETOP = (RELAYOUTNUM(SIB.top, 0) - RELAYOUTNUM(PRECTNOW.top, 0)) - ELRELTOP + CURP;
+                if (SIBSTYLETOP < WANT + SELFH && SIBSTYLEBOT > WANT - RULE.gap && SIBSTYLEBOT + RULE.gap > WANT) {
+                  WANT = Math.round(SIBSTYLEBOT + RULE.gap);
+                  POLICY = POLICY === null ? 'gap-held' : POLICY + '+gap-held';
+                  GAPMOVED = true;
+                }
+              }
+            }
           }
         }
         if (EL.style.position !== 'fixed' && EL.style.position !== 'absolute') EL.style.position = 'relative';
@@ -779,28 +794,44 @@ function RELAYOUTFITPASS(CTX, FITLIST) {
 var FITMONITORTYPE;
 
 function RENDERHANDLER_FITMONITOR(ENV, ARGS) {
-  var R = FITREGISTER(ARGS.ID, ARGS.ORDER, ARGS.AXIS);
-  return { RESPONSE: R };
+  if (typeof ACTORTYPEBOUND !== 'function' || ACTORTYPEBOUND('OBJECTACTOR', 'OBEUPDATE') !== true || typeof sendandawait !== 'function') {
+    return { RESPONSE: { APPLIED: false, REASON: 'objectactor-unavailable' } };
+  }
+  return sendandawait('OBJECTACTOR', 'OBEUPDATE', {
+    ID: String(ARGS.ID), FIT: ARGS.ORDER, FITAXIS: ARGS.AXIS
+  }, (typeof mailboxresolve === 'function') ? mailboxresolve('mailboxwaittimeout') : 25000, 'RESPONSE')
+    .then(function (REPLY) { return { RESPONSE: REPLY }; })
+    .catch(function (ERR) { return { RESPONSE: { APPLIED: false, ERROR: ERR.message || String(ERR) } }; });
 }
 
 var LAYOUTFITTYPE;
 
 function RENDERHANDLER_LAYOUTFIT(ENV, ARGS) {
-  var R = FITREGISTER(ARGS.ID, ARGS.MODE, ARGS.AXIS);
-  var EL = (typeof document !== 'undefined' && document.getElementById) ? document.getElementById(ARGS.ID) : null;
-  if (!EL) return { RESPONSE: R };
-  var OWNERID = (typeof ELEMENTOWNERBOARD === 'function') ? ELEMENTOWNERBOARD(String(ARGS.ID)) : null;
-  var ROOTARG = OWNERID || EL.parentElement || ARGS.ID;
-  return RELAYOUTRUN(ROOTARG, { trigger: 'fitbutton' }, null, null, RELAYOUTNOW()).then(function (REPORT) {
-    R.REPORT = REPORT;
-    return { RESPONSE: R };
-  });
+  if (typeof ACTORTYPEBOUND !== 'function' || ACTORTYPEBOUND('RENDERACTOR', 'OBJECTFIT') !== true || typeof sendandawait !== 'function') {
+    return { RESPONSE: { APPLIED: false, REASON: 'objectfit-unavailable' } };
+  }
+  return sendandawait('RENDERACTOR', 'OBJECTFIT', {
+    ID: String(ARGS.ID), MODE: ARGS.MODE, AXIS: ARGS.AXIS,
+    WIDTH: ARGS.WIDTH, HEIGHT: ARGS.HEIGHT, X: ARGS.X, Y: ARGS.Y
+  }, (typeof mailboxresolve === 'function') ? mailboxresolve('mailboxwaittimeout') : 25000, 'DOMRESULT')
+    .then(function (REPLY) { return { RESPONSE: REPLY }; })
+    .catch(function (ERR) { return { RESPONSE: { APPLIED: false, ERROR: ERR.message || String(ERR) } }; });
 }
 
 var FITLISTTYPE;
 
 function RENDERHANDLER_FITLIST(ENV, ARGS) {
-  return { RESPONSE: { CARDS: LAYOUTSTATE.fitlist(), COUNT: LAYOUTSTATE.fitlist().length } };
+  if (typeof ACTORTYPEBOUND !== 'function' || ACTORTYPEBOUND('OBJECTACTOR', 'OBELIST') !== true || typeof sendandawait !== 'function') {
+    return { RESPONSE: { CARDS: [], COUNT: 0 } };
+  }
+  return sendandawait('OBJECTACTOR', 'OBELIST', {}, 2000, 'RESPONSE')
+    .then(function (REPLY) {
+      var CARDS = ((REPLY && REPLY.CARDS) || []).filter(function (C) { return C && FITMODES.indexOf(C.FIT) !== -1; }).map(function (C) {
+        return { ID: String(C.ID), ORDER: C.FIT, AXIS: C.FITAXIS || '' };
+      });
+      return { RESPONSE: { CARDS: CARDS, COUNT: CARDS.length } };
+    })
+    .catch(function () { return { RESPONSE: { CARDS: [], COUNT: 0 } }; });
 }
 
 function RELAYOUTEMPTYREPORT(ROOTLABEL, TRIGGER) {
@@ -833,7 +864,7 @@ function RELAYOUTCONTEXTFROMPIN(PIN, ROOT) {
   };
 }
 
-function RELAYOUTRUN(ROOTORID, OPTS, CTXPIN, DRAWN, START) {
+function RELAYOUTRUN(ROOTORID, OPTS, CTXPIN, DRAWN, START, FITLISTIN) {
   var ROOT = RELAYOUTROOT(ROOTORID);
   var REPORT = RELAYOUTEMPTYREPORT((typeof ROOTORID === 'string') ? ROOTORID : 'body', String(OPTS.trigger || 'direct'));
   REPORT.PASS = LAYOUTSTATE.pass();
@@ -870,7 +901,7 @@ function RELAYOUTRUN(ROOTORID, OPTS, CTXPIN, DRAWN, START) {
     if (ROOT.id && typeof BOARDTRICKLEDOWN === 'function' && typeof ELEMENTTYPEOF === 'function' && ELEMENTTYPEOF(ROOT.id) === 'BOARD') {
       BOARDTRICKLEDOWN(ROOT.id);
     }
-    var FITLIST = LAYOUTSTATE.fitlist();
+    var FITLIST = (Array.isArray(FITLISTIN) ? FITLISTIN : []).filter(function (F) { return F && F.ID && FITMODES.indexOf(F.ORDER) !== -1; });
     var FITTED = {};
     FITLIST.forEach(function (F) { FITTED[String(F.ID)] = F; });
     var CENSUS = RELAYOUTCENSUS(ROOT);
@@ -980,8 +1011,13 @@ function RELAYOUTPASS(ROOTORID, OPTIONS, CTXPIN) {
   return sendandawait('OBJECTACTOR', 'OBELIST', {}, 2000, 'RESPONSE')
     .then(function (REPLY) {
       var DRAWN = {};
-      ((REPLY && REPLY.CARDS) || []).forEach(function (C) { if (C && C.ID) DRAWN[String(C.ID)] = C; });
-      return RELAYOUTRUN(ROOTORID, OPTS, CTXPIN, DRAWN, START);
+      var FITLISTIN = [];
+      ((REPLY && REPLY.CARDS) || []).forEach(function (C) {
+        if (!C || !C.ID) return;
+        DRAWN[String(C.ID)] = C;
+        if (FITMODES.indexOf(C.FIT) !== -1) FITLISTIN.push({ ID: String(C.ID), ORDER: C.FIT, AXIS: C.FITAXIS || '' });
+      });
+      return RELAYOUTRUN(ROOTORID, OPTS, CTXPIN, DRAWN, START, FITLISTIN);
     })
     .then(function (REPORT) { LAYOUTSTATE.inpass(false); return REPORT; },
           function (ERR) { LAYOUTSTATE.inpass(false); throw ERR; });
