@@ -1,4 +1,3 @@
-cat <<'EOF' > /mnt/ntfs_nvme0n1p3/gassa/comp/shared-functions/pipelines/js/actors/objectactor.js
 var OBJECTTYPES = Object.freeze({ BOARD: 'BOARD', CARD: 'CARD', TEXT: 'TEXT' });
 var OBJECTKINDS = Object.freeze({ board: 'BOARD', modal: 'BOARD', card: 'CARD', text: 'TEXT', title: 'TEXT', button: 'TEXT', label: 'TEXT', input: 'TEXT', select: 'TEXT', animation: 'TEXT', writer: 'TEXT' });
 var OBJECTFITMODES = Object.freeze(['fixed', 'autofit', 'refit']);
