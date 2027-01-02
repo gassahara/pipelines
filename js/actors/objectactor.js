@@ -512,10 +512,46 @@ function objectnegotiatecontainer(containerId) {
   return OBJECTLAYOUTNEGOTIATE(entries, parentBox, gap);
 }
 
+/* ── Mirror into ELEMENTSTATE ──────────────────────────────────────── */
+/* The layout-rules engine and the element dispatch router still read    */
+/* ELEMENTSTATE (elementactor).  OBJECTACTOR is the single object model; */
+/* to keep those consumers working it mirrors each board/card/element     */
+/* into ELEMENTSTATE so a policy/layout command can resolve its target.   */
+
+function objectmirrorregister(rec) {
+  if (typeof ELEMENTSTATE === 'undefined' || !ELEMENTSTATE || typeof ELEMENTSTATE.register !== 'function') return;
+  if (rec.TYPE !== 'BOARD' && rec.TYPE !== 'CARD' && rec.TYPE !== 'TEXT') return;
+  ELEMENTSTATE.register({
+    ID: rec.ID,
+    TYPE: (rec.TYPE === 'TEXT') ? 'ELEMENT' : rec.TYPE,
+    KIND: rec.KIND,
+    TAG: rec.TAG,
+    MOVABLE: rec.MOVABLE,
+    POLICY: rec.POLICY,
+    FIT: rec.FIT,
+    FITAXIS: rec.FITAXIS,
+    ORIGIN: rec.ORIGIN,
+    GEOMETRY: rec.GEOMETRY,
+    CHILDREN: rec.CHILDREN.slice()
+  });
+}
+
+function objectmirrorattach(targetId, childIds) {
+  if (typeof ELEMENTSTATE === 'undefined' || !ELEMENTSTATE || typeof ELEMENTSTATE.attach !== 'function') return;
+  var kids = (Array.isArray(childIds) ? childIds : []).map(String);
+  ELEMENTSTATE.attach(String(targetId), kids);
+}
+
+function objectmirrordetach(id) {
+  if (typeof ELEMENTSTATE === 'undefined' || !ELEMENTSTATE || typeof ELEMENTSTATE.detach !== 'function') return;
+  ELEMENTSTATE.detach(String(id));
+}
+
 /* ── Message handlers ─────────────────────────────────────────────── */
 
 function OBJECTHANDLERCREATE(env, args) {
   var rec = OBJECTSTATE.register(args);
+  objectmirrorregister(rec);
   var parent = (typeof args.PARENT === 'string' && args.PARENT.length > 0) ? args.PARENT : null;
   var resolved = OBJECTGEOMETRYRESOLVE(rec.ENFORCER, { MODE: rec.GEOMETRY ? rec.GEOMETRY.MODE : 'flow', X: rec.GEOMETRY ? rec.GEOMETRY.X : null, Y: rec.GEOMETRY ? rec.GEOMETRY.Y : null, WIDTH: rec.GEOMETRY ? rec.GEOMETRY.WIDTH : null, HEIGHT: rec.GEOMETRY ? rec.GEOMETRY.HEIGHT : null, TAG: rec.TAG }, 0, 0);
   geometrymapwrite(rec.ID, resolved);
@@ -529,6 +565,7 @@ function OBJECTHANDLERATTACH(env, args) {
   if (result.APPLIED !== true) return { RESPONSE: Object.freeze(result) };
   var target = OBJECTSTATE.get(targetId);
   var layout = layoutmapwrite(targetId, result.CHILDREN, target.ENFORCER.GAP);
+  objectmirrorattach(targetId, result.CHILDREN);
   var plan = objectnegotiatecontainer(targetId);
   plan.forEach(function (p) { geometrymapwrite(p.ID, Object.freeze({ MODE: 'placed', X: p.X, Y: p.Y, WIDTH: p.WIDTH, HEIGHT: p.HEIGHT })); });
   return { RESPONSE: Object.freeze({ APPLIED: true, TARGETID: targetId, CHILDREN: layout.CHILDREN, PLAN: plan }) };
@@ -549,6 +586,7 @@ function OBJECTHANDLERQUERY(env, args) {
 }
 
 function OBJECTHANDLERDROP(env, args) {
+  objectmirrordetach(String(args.ID));
   var result = OBJECTSTATE.detach(String(args.ID));
   return { RESPONSE: Object.freeze(result) };
 }

@@ -748,7 +748,8 @@ var frameworkdependencies = {
       { "name": "makebehaviour", "type": "load" },
       { "name": "DISPATCHTOACTOR", "type": "call" },
       { "name": "verbositylevel", "type": "call" },
-      { "name": "SETWORLDMAPVERBOSITY", "type": "call" }
+      { "name": "SETWORLDMAPVERBOSITY", "type": "call" },
+      { "name": "ELEMENTSTATE", "type": "call" }
     ],
     "provide": [
       "OBJECTTYPES", "OBJECTKINDS", "OBJECTFITMODES", "OBJECTFITAXES",
