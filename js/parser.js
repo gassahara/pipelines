@@ -5963,11 +5963,9 @@ function compilepolicyblock(MERGED, ID, SIG) {
       BERR.diagnostic = { KIND: 'policy-board', BLOCKID: ID, RECEIVED: typeof BOARD };
       throw BERR;
     }
-    if (typeof document !== 'undefined' && typeof document.getElementById === 'function' && !document.getElementById(TARGET)) {
-      var NERR = new Error('[POLICY] block "' + ID + '" board "' + TARGET + '" not found');
-      NERR.diagnostic = { KIND: 'policy-board-absent', BLOCKID: ID, BOARD: TARGET };
-      throw NERR;
-    }
+    var CHECKROSTER = (typeof ACTORTYPEBOUND === 'function' && ACTORTYPEBOUND('OBJECTACTOR', 'OBEQUERY') === true)
+      ? sendandawait('OBJECTACTOR', 'OBEQUERY', { ID: TARGET }, mailboxresolve('mailboxwaittimeout'), 'RESPONSE')
+      : Promise.resolve({ FOUND: true, ID: TARGET });
     var VERBS = POLICYVERBS(KIND);
     var applied = 0;
     var rejected = [];
@@ -5985,7 +5983,16 @@ function compilepolicyblock(MERGED, ID, SIG) {
       if (RULESARG !== undefined) MSG.RULES = RULESARG;
       return sendandawait(VERBS.actor, OP, MSG, mailboxresolve('mailboxwaittimeout'), 'RESPONSE');
     }
-    var chain = Promise.resolve(null);
+    var chain = CHECKROSTER.then(function (ROSTERREPLY) {
+      var INROSTER = !!(ROSTERREPLY && ROSTERREPLY.FOUND === true);
+      var INDOM = (typeof document !== 'undefined' && typeof document.getElementById === 'function' && !!document.getElementById(TARGET));
+      if (!INROSTER && !INDOM) {
+        var NERR = new Error('[POLICY] block "' + ID + '" board "' + TARGET + '" not found in object roster');
+        NERR.diagnostic = { KIND: 'policy-board-absent', BLOCKID: ID, BOARD: TARGET };
+        throw NERR;
+      }
+      return null;
+    });
     if (MODE === 'install') {
       var RULES = PARAMRESOLVE(PARAMS.rules, env, SIG);
       if (!Array.isArray(RULES)) {
@@ -5995,7 +6002,7 @@ function compilepolicyblock(MERGED, ID, SIG) {
       }
       var CHECK = POLICYREJECT(KIND, RULES, ID);
       applied = CHECK.APPLIED.length;
-      chain = sendPolicy(VERBS.set, 'install', RULES)
+      chain = chain.then(function () { return sendPolicy(VERBS.set, 'install', RULES); })
         .then(function (SETREPLY) {
           var REPLY = (SETREPLY && typeof SETREPLY === 'object') ? SETREPLY : {};
           applied = (REPLY.APPLIED === undefined ? applied : REPLY.APPLIED);
@@ -6023,7 +6030,7 @@ function compilepolicyblock(MERGED, ID, SIG) {
         });
     }
     if (MODE === 'drop') {
-      chain = sendPolicy(VERBS.drop, 'drop', undefined)
+      chain = chain.then(function () { return sendPolicy(VERBS.drop, 'drop', undefined); })
         .then(function (DROPREPLY) {
           applied = (DROPREPLY && typeof DROPREPLY === 'object' && DROPREPLY.APPLIED === true) ? 1 : 0;
           overwrites = (DROPREPLY && Array.isArray(DROPREPLY.OVERWRITES)) ? DROPREPLY.OVERWRITES : [];

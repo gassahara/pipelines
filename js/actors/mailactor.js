@@ -4,8 +4,6 @@ var LISTTYPE;
 var DELETETYPE;
 var DBRESULTTYPE;
 
-
-
 var DBTAGCOUNTER = 0;
 
 function GENERATEDBTAG() {
@@ -50,7 +48,7 @@ function GETSTORAGE() {
 }
 
 function ENSUREDBSLICE(ENV) {
-  return ENSUREENVSLICE(ENV, 'db', function() { return { STORE: {} }; });
+  return ENSUREENVSLICE(ENV, 'db', function () { return { STORE: {} }; });
 }
 
 function SERIALIZEFORPERSISTENCE(VALUE, SEEN, REFMAP) {
@@ -70,12 +68,12 @@ function SERIALIZEFORPERSISTENCE(VALUE, SEEN, REFMAP) {
   if (VALUE instanceof Error) return { TYPEMARKER: 'error', NAME: VALUE.name, MESSAGE: VALUE.message, STACK: VALUE.stack };
   if (typeof Map !== 'undefined' && VALUE instanceof Map) {
     var MAPOBJ = { TYPEMARKER: 'map', ENTRIES: [] };
-    VALUE.forEach(function(VAL, KEY) { MAPOBJ.ENTRIES.push([SERIALIZEFORPERSISTENCE(KEY, SEEN, REFMAP), SERIALIZEFORPERSISTENCE(VAL, SEEN, REFMAP)]); });
+    VALUE.forEach(function (VAL, KEY) { MAPOBJ.ENTRIES.push([SERIALIZEFORPERSISTENCE(KEY, SEEN, REFMAP), SERIALIZEFORPERSISTENCE(VAL, SEEN, REFMAP)]); });
     return MAPOBJ;
   }
   if (typeof Set !== 'undefined' && VALUE instanceof Set) {
     var SETARR = [];
-    VALUE.forEach(function(ITEM) { SETARR.push(SERIALIZEFORPERSISTENCE(ITEM, SEEN, REFMAP)); });
+    VALUE.forEach(function (ITEM) { SETARR.push(SERIALIZEFORPERSISTENCE(ITEM, SEEN, REFMAP)); });
     return { TYPEMARKER: 'set', VALUES: SETARR };
   }
   if (typeof VALUE === 'object') {
@@ -85,10 +83,10 @@ function SERIALIZEFORPERSISTENCE(VALUE, SEEN, REFMAP) {
     REFMAP.push(VALUE);
     SEEN.push(VALUE);
     var RESULT;
-    if (Array.isArray(VALUE)) RESULT = VALUE.map(function(ITEM) { return SERIALIZEFORPERSISTENCE(ITEM, SEEN, REFMAP); });
+    if (Array.isArray(VALUE)) RESULT = VALUE.map(function (ITEM) { return SERIALIZEFORPERSISTENCE(ITEM, SEEN, REFMAP); });
     else {
       RESULT = {};
-      Object.keys(VALUE).forEach(function(KEY) { RESULT[KEY] = SERIALIZEFORPERSISTENCE(VALUE[KEY], SEEN, REFMAP); });
+      Object.keys(VALUE).forEach(function (KEY) { RESULT[KEY] = SERIALIZEFORPERSISTENCE(VALUE[KEY], SEEN, REFMAP); });
     }
     SEEN.pop();
     return RESULT;
@@ -106,6 +104,34 @@ function PERSIST(STORE) {
   var STORAGE = GETSTORAGE();
   if (!STORAGE) return false;
   return PERSISTATTEMPT(STORE, ROOT, STORAGE);
+}
+
+// ── Async RT backup scheduler for DBACTOR (live mirror stays immediate in memory) ──
+var DBRTSTATE = { TIMER: null, PENDING: null, DEBOUNCEMS: 250 };
+
+function DBRTFLUSH() {
+  if (DBRTSTATE.TIMER !== null) {
+    clearTimeout(DBRTSTATE.TIMER);
+    DBRTSTATE.TIMER = null;
+  }
+  var SNAP = DBRTSTATE.PENDING;
+  DBRTSTATE.PENDING = null;
+  if (SNAP === null) return false;
+  return PERSIST(SNAP);
+}
+
+function DBRTSCHEDULE(STORE) {
+  DBRTSTATE.PENDING = STORE;
+  if (DBRTSTATE.TIMER !== null) return true;
+  DBRTSTATE.TIMER = setTimeout(function () {
+    DBRTSTATE.TIMER = null;
+    var RUN = function () { DBRTFLUSH(); };
+    if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+      try { window.requestIdleCallback(RUN, { timeout: 500 }); return; } catch (IGN) { }
+    }
+    RUN();
+  }, DBRTSTATE.DEBOUNCEMS);
+  return true;
 }
 
 var PAIRSTORE = {};
@@ -140,13 +166,13 @@ function CONSOLIDATEGRAPH(NODE) {
     if (Array.isArray(NODE)) return NODE.map(CONSOLIDATEGRAPH);
     if (NODE.BRIEFCASE && typeof NODE.BRIEFCASE === 'object') {
       var BRIEFCASE = NODE.BRIEFCASE;
-      Object.keys(BRIEFCASE).forEach(function(KEY) { var REFID = STOREPAIR(KEY, BRIEFCASE[KEY]); BRIEFCASE[KEY] = { PAIRREFERENCE: REFID }; });
+      Object.keys(BRIEFCASE).forEach(function (KEY) { var REFID = STOREPAIR(KEY, BRIEFCASE[KEY]); BRIEFCASE[KEY] = { PAIRREFERENCE: REFID }; });
     }
     if (NODE.ELEMENT === 'BLOCK') {
-      Object.keys(NODE).forEach(function(KEY) { if (KEY === 'ELEMENTS') return; var REFID = STOREPAIR(KEY, NODE[KEY]); NODE[KEY] = { PAIRREFERENCE: REFID }; });
+      Object.keys(NODE).forEach(function (KEY) { if (KEY === 'ELEMENTS') return; var REFID = STOREPAIR(KEY, NODE[KEY]); NODE[KEY] = { PAIRREFERENCE: REFID }; });
       return NODE;
     }
-    Object.keys(NODE).forEach(function(KEY) { NODE[KEY] = CONSOLIDATEGRAPH(NODE[KEY]); });
+    Object.keys(NODE).forEach(function (KEY) { NODE[KEY] = CONSOLIDATEGRAPH(NODE[KEY]); });
     return NODE;
   }
   return NODE;
@@ -158,7 +184,7 @@ function RESTOREGRAPH(NODE) {
     var REFID = NODE.PAIRREFERENCE;
     if (REFID) { var ENTRY = PAIRSTORE['REF:' + REFID]; return ENTRY ? ENTRY.VALUE : undefined; }
     if (Array.isArray(NODE)) return NODE.map(RESTOREGRAPH);
-    Object.keys(NODE).forEach(function(KEY) { NODE[KEY] = RESTOREGRAPH(NODE[KEY]); });
+    Object.keys(NODE).forEach(function (KEY) { NODE[KEY] = RESTOREGRAPH(NODE[KEY]); });
     return NODE;
   }
   return NODE;
@@ -168,23 +194,14 @@ function DBBEHAVIORSTORE(ENV, MESSAGE) {
   logdebug(DBSTATE, '[DBACTOR]', 'ACTION STORE KEY:', MESSAGE.KEY);
   var NEXTENV = ENSUREDBSLICE(ENV);
   var STORE = NEXTENV.db.STORE;
-
-  try {
-    var SERIALIZED = JSON.stringify(SERIALIZEFORPERSISTENCE(MESSAGE.VALUE));
-    if (SERIALIZED.length > MAXENTRYBYTES) {
-      return { ENV: NEXTENV, RESPONSE: { ERROR: 'value too large' } };
-    }
-  } catch (E) {
-    return { ENV: NEXTENV, RESPONSE: { ERROR: E.message || String(E) } };
-  }
   var KEYS = Object.keys(STORE);
   if (KEYS.length >= MAXKEYS && !STORE[MESSAGE.KEY]) {
     var OLDEST = KEYS[0];
     if (OLDEST) delete STORE[OLDEST];
   }
   STORE[MESSAGE.KEY] = MESSAGE.VALUE;
-  var PERSISTED = PERSIST(STORE);
-  return { ENV: NEXTENV, RESPONSE: PERSISTED ? { RESULT: true } : { ERROR: 'persist failed' } };
+  DBRTSCHEDULE(STORE);
+  return { ENV: NEXTENV, RESPONSE: { RESULT: true } };
 }
 
 function DBBEHAVIORRESTORE(ENV, MESSAGE) {
@@ -209,8 +226,8 @@ function DBBEHAVIORDELETE(ENV, MESSAGE) {
   var NEXTENV = ENSUREDBSLICE(ENV);
   var STORE = NEXTENV.db.STORE;
   delete STORE[MESSAGE.KEY];
-  var PERSISTEDDEL = PERSIST(STORE);
-  return { ENV: NEXTENV, RESPONSE: PERSISTEDDEL ? { RESULT: true } : { ERROR: 'persist failed' } };
+  DBRTSCHEDULE(STORE);
+  return { ENV: NEXTENV, RESPONSE: { RESULT: true } };
 }
 
 function DBBEHAVIORDEFAULT(ENV, MESSAGE) {
@@ -220,11 +237,11 @@ function DBBEHAVIORDEFAULT(ENV, MESSAGE) {
 
 function DBBEHAVIORDISPATCH(ENV, MESSAGE) {
   switch (MESSAGE.TYPE) {
-    case 'STORE':   return DBBEHAVIORSTORE(ENV, MESSAGE);
+    case 'STORE': return DBBEHAVIORSTORE(ENV, MESSAGE);
     case 'RESTORE': return DBBEHAVIORRESTORE(ENV, MESSAGE);
-    case 'LIST':    return DBBEHAVIORLIST(ENV, MESSAGE);
-    case 'DELETE':  return DBBEHAVIORDELETE(ENV, MESSAGE);
-    default:        return DBBEHAVIORDEFAULT(ENV, MESSAGE);
+    case 'LIST': return DBBEHAVIORLIST(ENV, MESSAGE);
+    case 'DELETE': return DBBEHAVIORDELETE(ENV, MESSAGE);
+    default: return DBBEHAVIORDEFAULT(ENV, MESSAGE);
   }
 }
 
@@ -233,19 +250,18 @@ function DBBEHAVIOR(ENV, MESSAGE) {
   return DBBEHAVIORDISPATCH(ENV, MESSAGE);
 }
 
-
 function makedbverb(verb, buildpayload, fallback) {
-  return function(KEY, VALUE) {
+  return function (KEY, VALUE) {
     return SENDDBINSTRUCTION(verb, buildpayload(KEY, VALUE), { responsetype: 'DBRESULT' })
-      .then(function(RESPONSE) { return RESPONSE && RESPONSE.RESULT !== undefined ? RESPONSE.RESULT : fallback; });
+      .then(function (RESPONSE) { return RESPONSE && RESPONSE.RESULT !== undefined ? RESPONSE.RESULT : fallback; });
   };
 }
 
-var DBSTORESEND = makedbverb('STORE', function(KEY, VALUE) { return { KEY: KEY, VALUE: VALUE }; }, undefined);
-var DBRESTORESEND = makedbverb('RESTORE', function(KEY) { return { KEY: KEY }; }, undefined);
-var DBLISTSEND = makedbverb('LIST', function() { return {}; }, undefined);
-var DBLISTPREFIXSEND = makedbverb('LIST', function(PREFIX) { return { PREFIX: PREFIX }; }, []);
-var DBDELETESEND = makedbverb('DELETE', function(KEY) { return { KEY: KEY }; }, undefined);
+var DBSTORESEND = makedbverb('STORE', function (KEY, VALUE) { return { KEY: KEY, VALUE: VALUE }; }, undefined);
+var DBRESTORESEND = makedbverb('RESTORE', function (KEY) { return { KEY: KEY }; }, undefined);
+var DBLISTSEND = makedbverb('LIST', function () { return {}; }, undefined);
+var DBLISTPREFIXSEND = makedbverb('LIST', function (PREFIX) { return { PREFIX: PREFIX }; }, []);
+var DBDELETESEND = makedbverb('DELETE', function (KEY) { return { KEY: KEY }; }, undefined);
 
 function DBSTORE(KEY, VALUE) { return DBSTORESEND(KEY, VALUE); }
 function DBRESTORE(KEY) { return DBRESTORESEND(KEY); }
@@ -259,10 +275,98 @@ function STARTDBACTOR(OPTIONS) {
     if (LVL !== undefined) { SETWORLDMAPVERBOSITY(LVL); }
   }
   return {
-    GETSTATE: function() { return GETACTORSTATE('WORLDMAPACTOR'); },
-    DISPATCH: function(MESSAGE) { return DISPATCHTOACTOR('DBACTOR', DBBEHAVIOR, MESSAGE); }
+    GETSTATE: function () { return GETACTORSTATE('WORLDMAPACTOR'); },
+    DISPATCH: function (MESSAGE) { return DISPATCHTOACTOR('DBACTOR', DBBEHAVIOR, MESSAGE); }
   };
 }
+
+// ── Redis-style in-memory MAILBOX (decoupled from DBACTOR, microtask drain + async RT mirror) ──
+var MAILMEM = {
+  QUEUES: Object.freeze({}),
+  KEYS: Object.freeze({}),
+  DRAINING: Object.freeze({}),
+  DIRTY: false,
+  RTTIMER: null,
+  RTDEBOUNCEMS: 500
+};
+
+function MAILMEMCOPY(SRC) {
+  var OUT = {};
+  Object.keys(SRC || {}).forEach(function (K) { OUT[K] = SRC[K]; });
+  return OUT;
+}
+
+function MAILMEMSET(KEY, VALUE) {
+  var NEXT = MAILMEMCOPY(MAILMEM.KEYS);
+  NEXT[String(KEY)] = VALUE;
+  MAILMEM.KEYS = Object.freeze(NEXT);
+  MAILRTSCHEDULE();
+  return VALUE;
+}
+
+function MAILMEMGET(KEY) {
+  var K = String(KEY);
+  return Object.prototype.hasOwnProperty.call(MAILMEM.KEYS, K) ? MAILMEM.KEYS[K] : null;
+}
+
+function MAILMEMDEL(KEY) {
+  var K = String(KEY);
+  if (!Object.prototype.hasOwnProperty.call(MAILMEM.KEYS, K)) return false;
+  var NEXT = Object.keys(MAILMEM.KEYS).reduce(function (ACC, CUR) {
+    if (CUR !== K) ACC[CUR] = MAILMEM.KEYS[CUR];
+    return ACC;
+  }, {});
+  MAILMEM.KEYS = Object.freeze(NEXT);
+  MAILRTSCHEDULE();
+  return true;
+}
+
+function MAILMEMENQUEUE(RECIPIENT, MESSAGE) {
+  var R = String(RECIPIENT);
+  var PRIOR = Array.isArray(MAILMEM.QUEUES[R]) ? MAILMEM.QUEUES[R] : [];
+  var NEXTQ = MAILMEMCOPY(MAILMEM.QUEUES);
+  NEXTQ[R] = Object.freeze(PRIOR.concat([MESSAGE]));
+  MAILMEM.QUEUES = Object.freeze(NEXTQ);
+  MAILUNOPENEDCOUNT = MAILUNOPENEDCOUNT + 1;
+  return NEXTQ[R].length;
+}
+
+function MAILMEMDEQUEUE(RECIPIENT) {
+  var R = String(RECIPIENT);
+  var PRIOR = Array.isArray(MAILMEM.QUEUES[R]) ? MAILMEM.QUEUES[R] : [];
+  if (PRIOR.length === 0) return null;
+  var HEAD = PRIOR[0];
+  var NEXTQ = MAILMEMCOPY(MAILMEM.QUEUES);
+  NEXTQ[R] = Object.freeze(PRIOR.slice(1));
+  MAILMEM.QUEUES = Object.freeze(NEXTQ);
+  MAILUNOPENEDCOUNT = Math.max(0, MAILUNOPENEDCOUNT - 1);
+  return HEAD;
+}
+
+function MAILRTBACKUP() {
+  if (MAILMEM.DIRTY !== true) return Promise.resolve(false);
+  MAILMEM.DIRTY = false;
+  var SERIALIZABLE = Object.keys(MAILMEM.KEYS).reduce(function (ACC, K) {
+    var V = MAILMEM.KEYS[K];
+    if (V !== null && typeof V !== 'function') ACC[K] = V;
+    return ACC;
+  }, {});
+  if (Object.keys(SERIALIZABLE).length === 0) return Promise.resolve(true);
+  return DBSTORE('mailbox:rtmirror', SERIALIZABLE).catch(function () { return false; });
+}
+
+function MAILRTSCHEDULE() {
+  MAILMEM.DIRTY = true;
+  if (MAILMEM.RTTIMER !== null) return;
+  MAILMEM.RTTIMER = setTimeout(function () {
+    MAILMEM.RTTIMER = null;
+    if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+      try { window.requestIdleCallback(function () { MAILRTBACKUP(); }, { timeout: 1000 }); return; } catch (IGN) { }
+    }
+    MAILRTBACKUP();
+  }, MAILMEM.RTDEBOUNCEMS);
+}
+
 var MAILVERBOSITYCONSTANTS;
 var MAILSTATE;
 
@@ -271,10 +375,19 @@ var RESPONSETYPE;
 var SENDTYPE;
 var ACKTYPE;
 
-
 var MAILACTORVOCABULARY = {};
-
 var MAILACTORENVELOPEKEYS;
+
+// Self-contained message interface registration (no separate dispatch registry required)
+function REGISTERINTERFACE(TYPEVALUE, HANDLERFN, OWNER) {
+  if (typeof TYPEVALUE !== 'function' || typeof TYPEVALUE.typename !== 'string') {
+    throw new Error('[REGISTERINTERFACE] TYPEVALUE must come from messagetype');
+  }
+  var RECIPIENT = (typeof OWNER === 'string' && OWNER.length > 0) ? OWNER : String(TYPEVALUE.owner || 'BROADCAST');
+  TYPEVALUE.owner = RECIPIENT;
+  if (typeof HANDLERFN === 'function') TYPEVALUE.handler = HANDLERFN;
+  return REGISTERACTORMESSAGE(RECIPIENT, TYPEVALUE, HANDLERFN || null);
+}
 
 function ACTORTYPEBOUND(ACTORNAME, TYPE) {
   if (typeof MAILACTORVOCABULARY === 'undefined' || !MAILACTORVOCABULARY) return false;
@@ -285,25 +398,24 @@ function ACTORTYPEBOUND(ACTORNAME, TYPE) {
 function ACTORFORTYPE(TYPE) {
   if (typeof MAILACTORVOCABULARY === 'undefined' || !MAILACTORVOCABULARY) return null;
   var ACTORS = Object.keys(MAILACTORVOCABULARY);
-  var FOUND = null;
-  for (var I = 0; I < ACTORS.length; I += 1) {
-    var ENTRY = MAILACTORVOCABULARY[ACTORS[I]];
+  var HIT = ACTORS.reduce(function (ACC, ACTOR) {
+    var ENTRY = MAILACTORVOCABULARY[ACTOR];
     if (ENTRY && Object.prototype.hasOwnProperty.call(ENTRY, TYPE)) {
-      if (FOUND !== null && FOUND !== ACTORS[I]) return null;
-      FOUND = ACTORS[I];
+      if (ACC.COUNT === 0) return { COUNT: 1, NAME: ACTOR };
+      return { COUNT: ACC.COUNT + 1, NAME: null };
     }
-  }
-  return FOUND;
+    return ACC;
+  }, { COUNT: 0, NAME: null });
+  return HIT.COUNT === 1 ? HIT.NAME : null;
 }
 
 function MAILACTORINTERFACES(ACTORNAME) {
   var ENTRY = MAILACTORVOCABULARY[ACTORNAME] || {};
-  var MAP = {};
-  Object.keys(ENTRY).forEach(function (TYPE) {
+  return Object.keys(ENTRY).reduce(function (MAP, TYPE) {
     var TYPEVALUE = MAILACTORRESOLVETYPE(ACTORNAME, TYPE);
     MAP[TYPE] = (TYPEVALUE && TYPEVALUE.iface) ? TYPEVALUE.iface : {};
-  });
-  return MAP;
+    return MAP;
+  }, {});
 }
 
 function MAILACTORRESOLVETYPE(ACTORNAME, TYPE) {
@@ -321,68 +433,34 @@ function MAILACTORVALIDATE(ACTORNAME, MESSAGE) {
     expected: null, path: null, expectedkind: null
   };
   if (!MESSAGE || typeof MESSAGE !== 'object') {
-    RESULT.reason = 'NOT_AN_OBJECT';
-    RESULT.error = 'message must be a non-null object';
-    return RESULT;
+    RESULT.reason = 'NOT_AN_OBJECT'; RESULT.error = 'message must be a non-null object'; return RESULT;
   }
   var TYPE = MESSAGE.TYPE || MESSAGE.type;
   if (!TYPE || typeof TYPE !== 'string') {
-    RESULT.reason = 'MISSING_TYPE';
-    RESULT.type = String(TYPE);
-    RESULT.error = 'message type must be a string, got: ' + typeof TYPE;
-    return RESULT;
+    RESULT.reason = 'MISSING_TYPE'; RESULT.type = String(TYPE); RESULT.error = 'message type must be a string, got: ' + typeof TYPE; return RESULT;
   }
   RESULT.type = TYPE;
   var TYPEVALUE = MAILACTORRESOLVETYPE(ACTORNAME, TYPE);
   if (!TYPEVALUE) {
-    RESULT.reason = 'UNKNOWN_TYPE';
-    RESULT.error = 'unknown message type: ' + TYPE;
-    return RESULT;
+    RESULT.reason = 'UNKNOWN_TYPE'; RESULT.error = 'unknown message type: ' + TYPE; return RESULT;
   }
   RESULT.expected = typeof TYPEVALUE.structure === 'function' ? TYPEVALUE.structure() : null;
-  var KEYS = Object.keys(MESSAGE);
-  for (var I = 0; I < KEYS.length; I += 1) {
-    var K = KEYS[I];
-    if (MAILACTORENVELOPEKEYS[K] === true) continue;
-    if (MESSAGE[K] === undefined) continue;
+  Object.keys(MESSAGE).forEach(function (K) {
+    if (MAILACTORENVELOPEKEYS[K] === true || MESSAGE[K] === undefined) return;
     RESULT.received.push(K);
     var SPEC = TYPEVALUE.iface[K];
     if (SPEC === undefined) RESULT.undeclared.push(K);
     else if (SPEC.replyonly === true) RESULT.replyonly.push(K);
-  }
-  if (RESULT.undeclared.length > 0) {
-    RESULT.reason = 'UNDECLARED';
-    RESULT.error = 'undeclared fields: ' + RESULT.undeclared.join(', ');
-    return RESULT;
-  }
-  if (RESULT.replyonly.length > 0) {
-    RESULT.reason = 'REPLY_ONLY';
-    RESULT.error = 'reply-only fields: ' + RESULT.replyonly.join(', ');
-    return RESULT;
-  }
+  });
+  if (RESULT.undeclared.length > 0) { RESULT.reason = 'UNDECLARED'; RESULT.error = 'undeclared fields: ' + RESULT.undeclared.join(', '); return RESULT; }
+  if (RESULT.replyonly.length > 0) { RESULT.reason = 'REPLY_ONLY'; RESULT.error = 'reply-only fields: ' + RESULT.replyonly.join(', '); return RESULT; }
   var PARSED = MAILPARSE(TYPEVALUE, MESSAGE);
   if (PARSED.ok !== true) {
-    RESULT.reason = PARSED.error.reason;
-    RESULT.path = PARSED.error.path;
-    RESULT.expectedkind = PARSED.error.expected;
-    if (PARSED.error.reason === 'MISSING') {
-      RESULT.missing = [PARSED.error.path];
-      RESULT.error = 'missing required field ' + PARSED.error.path;
-    } else if (PARSED.error.reason === 'KIND') {
-      RESULT.error = 'field ' + PARSED.error.path + ' expected ' + PARSED.error.expected + ' got ' + PARSED.error.received;
-    } else if (PARSED.error.reason === 'REPLY_ONLY') {
-      RESULT.replyonly = [PARSED.error.path];
-      RESULT.error = 'reply-only fields: ' + PARSED.error.path;
-    } else if (PARSED.error.reason === 'UNDECLARED') {
-      RESULT.undeclared = [PARSED.error.path];
-      RESULT.error = 'undeclared fields: ' + PARSED.error.path;
-    } else {
-      RESULT.error = PARSED.error.reason;
-    }
+    RESULT.reason = PARSED.error.reason; RESULT.path = PARSED.error.path; RESULT.expectedkind = PARSED.error.expected;
+    RESULT.error = PARSED.error.reason + ' at ' + String(PARSED.error.path);
     return RESULT;
   }
   RESULT.valid = true;
-  RESULT.error = null;
   return RESULT;
 }
 
@@ -402,51 +480,32 @@ function MAILACTORBUILD(ACTORNAME, TYPEARG, PAYLOAD) {
   if (!TYPEVALUE && typeof TYPEARG === 'function') TYPEVALUE = TYPEARG;
   if (!TYPEVALUE && typeof GETMESSAGETYPE === 'function') TYPEVALUE = GETMESSAGETYPE(TYPE);
   var OUT = {};
-  if (TYPEVALUE && TYPEVALUE.iface) {
-    var PROJECTED = TYPEVALUE.project(PAYLOAD && typeof PAYLOAD === 'object' ? PAYLOAD : {});
-    var PKEYS = Object.keys(PROJECTED);
-    for (var I = 0; I < PKEYS.length; I += 1) {
-      var PK = PKEYS[I];
-      if (MAILACTORENVELOPEKEYS[PK] === true) continue;
-      OUT[PK] = PROJECTED[PK];
-    }
-  } else if (PAYLOAD && typeof PAYLOAD === 'object') {
-    var AKEYS = Object.keys(PAYLOAD);
-    for (var J = 0; J < AKEYS.length; J += 1) {
-      var AK = AKEYS[J];
-      if (MAILACTORENVELOPEKEYS[AK] === true) continue;
-      OUT[AK] = PAYLOAD[AK];
-    }
-  }
+  var SOURCE = (TYPEVALUE && TYPEVALUE.iface) ? TYPEVALUE.project(PAYLOAD && typeof PAYLOAD === 'object' ? PAYLOAD : {}) : (PAYLOAD && typeof PAYLOAD === 'object' ? PAYLOAD : {});
+  Object.keys(SOURCE).forEach(function (K) {
+    if (MAILACTORENVELOPEKEYS[K] !== true) OUT[K] = SOURCE[K];
+  });
   return { TYPE: TYPE, PAYLOAD: OUT };
 }
 
 function REGISTERACTORMESSAGE(ACTORNAME, TYPEVALUE, HANDLERFN) {
-  if (typeof ACTORNAME !== 'string' || ACTORNAME.length === 0) {
-    throw new Error('[REGISTERACTORMESSAGE] ACTORNAME must be a non-empty string');
-  }
-  if (typeof TYPEVALUE !== 'function' || typeof TYPEVALUE.typename !== 'string' || TYPEVALUE.typename.length === 0) {
-    throw new Error('[REGISTERACTORMESSAGE] TYPEVALUE must be a type value produced by messagetype');
-  }
-  if (HANDLERFN !== null && HANDLERFN !== undefined && typeof HANDLERFN !== 'function') {
-    throw new Error('[REGISTERACTORMESSAGE] handler for ' + TYPEVALUE.typename + ' must be a function or null');
-  }
+  if (typeof ACTORNAME !== 'string' || ACTORNAME.length === 0) throw new Error('[REGISTERACTORMESSAGE] ACTORNAME must be a non-empty string');
+  if (typeof TYPEVALUE !== 'function' || typeof TYPEVALUE.typename !== 'string' || TYPEVALUE.typename.length === 0) throw new Error('[REGISTERACTORMESSAGE] TYPEVALUE must be a type value produced by messagetype');
+  if (HANDLERFN !== null && HANDLERFN !== undefined && typeof HANDLERFN !== 'function') throw new Error('[REGISTERACTORMESSAGE] handler for ' + TYPEVALUE.typename + ' must be a function or null');
   REGISTERMESSAGETYPE(TYPEVALUE);
   if (HANDLERFN === null || HANDLERFN === undefined) REGISTERBROADCASTTYPE(TYPEVALUE.typename);
   var ENTRY = MAILACTORVOCABULARY[ACTORNAME];
-  if (!ENTRY) {
-    ENTRY = {};
-    MAILACTORVOCABULARY[ACTORNAME] = ENTRY;
-  }
+  if (!ENTRY) { ENTRY = {}; MAILACTORVOCABULARY[ACTORNAME] = ENTRY; }
+  TYPEVALUE.owner = ACTORNAME;
+  if (typeof HANDLERFN === 'function') TYPEVALUE.handler = HANDLERFN;
   ENTRY[TYPEVALUE.typename] = { type: TYPEVALUE, handler: HANDLERFN || null };
   return ENTRY[TYPEVALUE.typename];
 }
 
 function RESOLVEHANDLER(ACTORNAME, TYPE) {
   var ENTRY = MAILACTORVOCABULARY[ACTORNAME];
-  if (ENTRY && ENTRY[TYPE] && typeof ENTRY[TYPE].handler === 'function') {
-    return ENTRY[TYPE].handler;
-  }
+  if (ENTRY && ENTRY[TYPE] && typeof ENTRY[TYPE].handler === 'function') return ENTRY[TYPE].handler;
+  var TV = MAILACTORRESOLVETYPE(ACTORNAME, TYPE);
+  if (TV && typeof TV.handler === 'function') return TV.handler;
   return null;
 }
 
@@ -455,34 +514,22 @@ function EXTRACTPAYLOAD(ACTORNAME, TYPE, MESSAGE) {
   if (!TYPEVALUE) return {};
   var PROJECTED = TYPEVALUE.project(MESSAGE);
   Object.keys(MAILACTORENVELOPEKEYS).forEach(function (K) {
-    if (MAILACTORENVELOPEKEYS[K] === true && Object.prototype.hasOwnProperty.call(PROJECTED, K)) {
-      delete PROJECTED[K];
-    }
+    if (MAILACTORENVELOPEKEYS[K] === true && Object.prototype.hasOwnProperty.call(PROJECTED, K)) delete PROJECTED[K];
   });
   return PROJECTED;
 }
 
 function INVOKEHANDLER(ACTORNAME, ENV, MESSAGE) {
-  if (!MESSAGE || typeof MESSAGE !== 'object') {
-    return { matched: false, result: undefined };
-  }
+  if (!MESSAGE || typeof MESSAGE !== 'object') return { matched: false, result: undefined };
   var TYPE = MESSAGE.TYPE;
-  if (typeof TYPE !== 'string' || TYPE.length === 0) {
-    return { matched: false, result: undefined };
-  }
+  if (typeof TYPE !== 'string' || TYPE.length === 0) return { matched: false, result: undefined };
   var HANDLER = RESOLVEHANDLER(ACTORNAME, TYPE);
-  if (typeof HANDLER !== 'function') {
-    return { matched: false, result: undefined };
-  }
+  if (typeof HANDLER !== 'function') return { matched: false, result: undefined };
   var TYPEVALUE = MAILACTORRESOLVETYPE(ACTORNAME, TYPE);
   var EXTRACTED = EXTRACTPAYLOAD(ACTORNAME, TYPE, MESSAGE);
   var PARSED = TYPEVALUE ? MAILPARSE(TYPEVALUE, EXTRACTED) : { ok: true, value: EXTRACTED, error: null };
   if (PARSED.ok !== true) {
-    return {
-      matched: true,
-      result: { RESPONSE: { ERROR: 'message parse failed', DIAGNOSTIC: PARSED.error } },
-      parsefailed: true
-    };
+    return { matched: true, result: { RESPONSE: { ERROR: 'message parse failed', DIAGNOSTIC: PARSED.error } }, parsefailed: true };
   }
   var OUT = { matched: true, result: HANDLER(ENV, PARSED.value) };
   if (typeof DISPATCHAFTERHOOKS === 'function') {
@@ -492,66 +539,39 @@ function INVOKEHANDLER(ACTORNAME, ENV, MESSAGE) {
 }
 
 var EXPECTATIONS = {};
-
 var BROADCASTTYPESREF = { current: Object.freeze({}) };
-
-function GETBROADCASTTYPES() {
-  return BROADCASTTYPESREF.current;
-}
-
+function GETBROADCASTTYPES() { return BROADCASTTYPESREF.current; }
 function REGISTERBROADCASTTYPE(TYPE) {
-  if (typeof TYPE !== 'string' || TYPE.length === 0) {
-    throw new Error('[REGISTERBROADCASTTYPE] TYPE must be a non-empty string');
-  }
+  if (typeof TYPE !== 'string' || TYPE.length === 0) throw new Error('[REGISTERBROADCASTTYPE] TYPE must be a non-empty string');
   var CURRENT = BROADCASTTYPESREF.current;
   if (CURRENT[TYPE] !== undefined) return TYPE;
-  var NEXT = {};
-  copykeys(CURRENT, NEXT);
-  NEXT[TYPE] = true;
+  var NEXT = {}; copykeys(CURRENT, NEXT); NEXT[TYPE] = true;
   BROADCASTTYPESREF.current = Object.freeze(NEXT);
   return TYPE;
 }
 
 var MAILBOXEXEMPTREF = { current: Object.freeze({}) };
-
 function REGISTERMAILBOXEXEMPT(RECIPIENT) {
-  if (typeof RECIPIENT !== 'string' || RECIPIENT.length === 0) {
-    throw new Error('[REGISTERMAILBOXEXEMPT] RECIPIENT must be a non-empty string');
-  }
+  if (typeof RECIPIENT !== 'string' || RECIPIENT.length === 0) throw new Error('[REGISTERMAILBOXEXEMPT] RECIPIENT must be a non-empty string');
   var CURRENT = MAILBOXEXEMPTREF.current;
   if (CURRENT[RECIPIENT] !== undefined) return RECIPIENT;
-  var NEXT = {};
-  copykeys(CURRENT, NEXT);
-  NEXT[RECIPIENT] = true;
+  var NEXT = {}; copykeys(CURRENT, NEXT); NEXT[RECIPIENT] = true;
   MAILBOXEXEMPTREF.current = Object.freeze(NEXT);
   return RECIPIENT;
 }
-
 REGISTERMAILBOXEXEMPT('BROADCAST');
 
 function CREATEEXPECTATION(TAG, RECIPIENT, SENDER, TYPE, CONTEXT, RESPONSESPEC) {
-  if (EXPECTATIONS[TAG] && EXPECTATIONS[TAG].STATUS === 'PENDING') {
-    return EXPECTATIONS[TAG];
-  }
+  if (EXPECTATIONS[TAG] && EXPECTATIONS[TAG].STATUS === 'PENDING') return EXPECTATIONS[TAG];
   var EXPECTATION = {
-    TAG: TAG,
-    RECIPIENT: RECIPIENT,
-    SENDER: SENDER || 'system',
-    TYPE: TYPE,
-    CONTEXT: CONTEXT,
-    RESPONSESPEC: RESPONSESPEC,
-    STATUS: 'PENDING',
-    CREATEDAT: Date.now(),
-    RESOLVEDAT: null,
-    ERROR: null,
-    READ: 'UNREAD',
-    RESOLVERS: [],
-    REJECTERS: [],
-    TIMEOUTID: null
+    TAG: TAG, RECIPIENT: RECIPIENT, SENDER: SENDER || 'system', TYPE: TYPE,
+    CONTEXT: CONTEXT, RESPONSESPEC: RESPONSESPEC, STATUS: 'PENDING',
+    CREATEDAT: Date.now(), RESOLVEDAT: null, ERROR: null, READ: 'UNREAD',
+    RESOLVERS: [], REJECTERS: [], TIMEOUTID: null
   };
   EXPECTATIONS[TAG] = EXPECTATION;
-  EXPECTATION.TIMEOUTID = setTimeout(function() {
-    if (EXPECTATIONS[TAG] && (EXPECTATIONS[TAG].STATUS === 'PENDING')) {
+  EXPECTATION.TIMEOUTID = setTimeout(function () {
+    if (EXPECTATIONS[TAG] && EXPECTATIONS[TAG].STATUS === 'PENDING') {
       REJECTEXPECTATION(TAG, { MESSAGE: 'Response timeout for tag ' + TAG });
     }
   }, mailboxresolve('expectationtimeout'));
@@ -559,10 +579,10 @@ function CREATEEXPECTATION(TAG, RECIPIENT, SENDER, TYPE, CONTEXT, RESPONSESPEC) 
 }
 
 function ARMEXPECTATIONRESOLVER(TAG, ONRESOLVE, ONREJECT) {
-  var EXPECTATION = EXPECTATIONS[TAG];
-  if (EXPECTATION && EXPECTATION.STATUS === 'PENDING') {
-    if (typeof ONRESOLVE === 'function') EXPECTATION.RESOLVERS.push(ONRESOLVE);
-    if (typeof ONREJECT === 'function') EXPECTATION.REJECTERS.push(ONREJECT);
+  var EXP = EXPECTATIONS[TAG];
+  if (EXP && EXP.STATUS === 'PENDING') {
+    if (typeof ONRESOLVE === 'function') EXP.RESOLVERS.push(ONRESOLVE);
+    if (typeof ONREJECT === 'function') EXP.REJECTERS.push(ONREJECT);
     return true;
   }
   return false;
@@ -571,69 +591,36 @@ function ARMEXPECTATIONRESOLVER(TAG, ONRESOLVE, ONREJECT) {
 function RESOLVEEXPECTATION(TAG, ENVELOPE) {
   var EXP = EXPECTATIONS[TAG];
   if (!EXP) return;
-  EXP.STATUS = 'RESOLVED';
-  EXP.RESOLVEDAT = Date.now();
-  EXP.READ = 'READ';
-  if (EXP.TIMEOUTID) {
-    clearTimeout(EXP.TIMEOUTID);
-    EXP.TIMEOUTID = null;
-  }
+  EXP.STATUS = 'RESOLVED'; EXP.RESOLVEDAT = Date.now(); EXP.READ = 'READ';
+  if (EXP.TIMEOUTID) { clearTimeout(EXP.TIMEOUTID); EXP.TIMEOUTID = null; }
   delete EXPECTATIONS[TAG];
-  var FIREPAYLOAD = ENVELOPE;
-  var RESOLVERS = EXP.RESOLVERS.slice();
-  RESOLVERS.forEach(function(FN) {
-    try { FN(FIREPAYLOAD); } catch (E) {  }
-  });
+  EXP.RESOLVERS.slice().forEach(function (FN) { try { FN(ENVELOPE); } catch (E) { } });
 }
 
 function REJECTEXPECTATION(TAG, ERROR) {
   var EXP = EXPECTATIONS[TAG];
   if (!EXP) return;
-  EXP.STATUS = 'TIMEOUT';
-  EXP.RESOLVEDAT = Date.now();
-  EXP.ERROR = ERROR;
-  EXP.READ = 'READ';
-  if (EXP.TIMEOUTID) {
-    clearTimeout(EXP.TIMEOUTID);
-    EXP.TIMEOUTID = null;
-  }
-  var SPEC = EXP.RESPONSESPEC;
-  var REJECTIONERROR = new Error(ERROR && ERROR.MESSAGE ? ERROR.MESSAGE : 'Expectation rejected');
-  REJECTIONERROR.diagnostic = REJECTIONERROR.diagnostic || {};
-  REJECTIONERROR.diagnostic.KIND = 'mailbox-wait-timeout';
-  if (SPEC && typeof SPEC.reject === 'function') {
-    SPEC.reject(REJECTIONERROR);
-  }
+  EXP.STATUS = 'TIMEOUT'; EXP.RESOLVEDAT = Date.now(); EXP.ERROR = ERROR; EXP.READ = 'READ';
+  if (EXP.TIMEOUTID) { clearTimeout(EXP.TIMEOUTID); EXP.TIMEOUTID = null; }
+  var ERR = new Error(ERROR && ERROR.MESSAGE ? ERROR.MESSAGE : 'Expectation rejected');
+  ERR.diagnostic = ERR.diagnostic || {}; ERR.diagnostic.KIND = 'mailbox-wait-timeout';
+  if (EXP.RESPONSESPEC && typeof EXP.RESPONSESPEC.reject === 'function') EXP.RESPONSESPEC.reject(ERR);
   delete EXPECTATIONS[TAG];
-  var REJECTERS = EXP.REJECTERS.slice();
-  REJECTERS.forEach(function(FN) {
-    try { FN(REJECTIONERROR); } catch (E) {  }
-  });
+  EXP.REJECTERS.slice().forEach(function (FN) { try { FN(ERR); } catch (E) { } });
 }
 
 var BLOCKEXECUTEDTYPE;
-
 var BLOCKFAILEDTYPE;
 
 function WAITFORMAILBOX(FILTER, TIMEOUT) {
   if (TIMEOUT === undefined) TIMEOUT = mailboxresolve('expectationtimeout');
   var TAGVAL = FILTER && FILTER.TAG;
-  if (!TAGVAL) {
-    return Promise.reject(new Error('[WAITFORMAILBOX] FILTER must carry a TAG'));
-  }
+  if (!TAGVAL) return Promise.reject(new Error('[WAITFORMAILBOX] FILTER must carry a TAG'));
   CREATEEXPECTATION(TAGVAL, FILTER.RECIPIENT || '', FILTER.SENDER || 'system', null, null, null);
   return new Promise(function (RESOLVE, REJECT) {
     var SETTLED = false;
-    function ONSETTLE(FN, ARG) {
-      if (SETTLED) return;
-      SETTLED = true;
-      FN(ARG);
-    }
-    ARMEXPECTATIONRESOLVER(
-      TAGVAL,
-      function (PAYLOADVAL) { ONSETTLE(RESOLVE, PAYLOADVAL); },
-      function (ERR) { ONSETTLE(REJECT, ERR); }
-    );
+    function ONSETTLE(FN, ARG) { if (SETTLED) return; SETTLED = true; FN(ARG); }
+    ARMEXPECTATIONRESOLVER(TAGVAL, function (P) { ONSETTLE(RESOLVE, P); }, function (E) { ONSETTLE(REJECT, E); });
     setTimeout(function () {
       if (SETTLED) return;
       var TIMEOUTERR = new Error('Mailbox wait timeout for tag: ' + TAGVAL);
@@ -648,54 +635,56 @@ var BROADCASTSUBSCRIPTIONS = {};
 var BROADCASTSUBCOUNTER = 0;
 
 function SUBSCRIBEBROADCAST(PATTERN, HANDLER) {
-  if (!PATTERN || typeof PATTERN !== 'object') {
-    throw new Error('[SUBSCRIBEBROADCAST] PATTERN must be a non-null object');
-  }
-  if (typeof HANDLER !== 'function') {
-    throw new Error('[SUBSCRIBEBROADCAST] HANDLER must be a function');
-  }
-  var WRAPPED = function (MESSAGE) {
-    return Promise.resolve().then(function () {
-      return HANDLER(MESSAGE);
-    });
-  };
+  if (!PATTERN || typeof PATTERN !== 'object') throw new Error('[SUBSCRIBEBROADCAST] PATTERN must be a non-null object');
+  if (typeof HANDLER !== 'function') throw new Error('[SUBSCRIBEBROADCAST] HANDLER must be a function');
   BROADCASTSUBCOUNTER += 1;
   var SUBID = 'BSUB' + BROADCASTSUBCOUNTER;
-  BROADCASTSUBSCRIPTIONS[SUBID] = { PATTERN: PATTERN, HANDLER: WRAPPED };
+  BROADCASTSUBSCRIPTIONS[SUBID] = { PATTERN: PATTERN, HANDLER: function (M) { return Promise.resolve().then(function () { return HANDLER(M); }); } };
   return SUBID;
 }
 
 function UNSUBSCRIBEBROADCAST(SUBID) {
-  if (typeof SUBID !== 'string' || SUBID.length === 0) return false;
-  if (!BROADCASTSUBSCRIPTIONS[SUBID]) return false;
+  if (typeof SUBID !== 'string' || SUBID.length === 0 || !BROADCASTSUBSCRIPTIONS[SUBID]) return false;
   delete BROADCASTSUBSCRIPTIONS[SUBID];
   return true;
 }
 
 function PATTERNMATCHES(PATTERN, MESSAGE) {
-  var KEYS = Object.keys(PATTERN);
-  return KEYS.every(function(KEY) {
-    if (MESSAGE[KEY] === undefined) return false;
-    return MESSAGE[KEY] === PATTERN[KEY];
-  });
+  return Object.keys(PATTERN).every(function (KEY) { return MESSAGE[KEY] !== undefined && MESSAGE[KEY] === PATTERN[KEY]; });
 }
 
 function DISPATCHBROADCAST(MESSAGE) {
-  var SUBIDS = Object.keys(BROADCASTSUBSCRIPTIONS);
-  return SUBIDS.reduce(function (CHAIN, SUBID) {
+  return Object.keys(BROADCASTSUBSCRIPTIONS).reduce(function (CHAIN, SUBID) {
     return CHAIN.then(function () {
       var SUB = BROADCASTSUBSCRIPTIONS[SUBID];
-      if (!SUB) return;
-      if (!PATTERNMATCHES(SUB.PATTERN, MESSAGE)) return;
-      return Promise.resolve().then(function () {
-        return SUB.HANDLER(MESSAGE);
-      }).catch(function (E) {  });
+      if (!SUB || !PATTERNMATCHES(SUB.PATTERN, MESSAGE)) return;
+      return Promise.resolve().then(function () { return SUB.HANDLER(MESSAGE); }).catch(function () { });
     });
   }, Promise.resolve());
 }
 
 function GENERATETAG() {
   return 'TAG' + Date.now() + Math.random().toString(36).slice(2, 10);
+}
+
+// ── Microtask in-memory MAILBOX drain (no localStorage polling!) ─────
+function MAILMEMDRAIN(RECIPIENT) {
+  var R = String(RECIPIENT);
+  if (MAILMEM.DRAINING[R] === true) return Promise.resolve();
+  var NEXTD = MAILMEMCOPY(MAILMEM.DRAINING);
+  NEXTD[R] = true;
+  MAILMEM.DRAINING = Object.freeze(NEXTD);
+  function step() {
+    var MSG = MAILMEMDEQUEUE(R);
+    if (MSG === null) {
+      var DONE = MAILMEMCOPY(MAILMEM.DRAINING);
+      delete DONE[R];
+      MAILMEM.DRAINING = Object.freeze(DONE);
+      return Promise.resolve();
+    }
+    return Promise.resolve().then(function () { return MAILDELIVER(MSG); }).then(step);
+  }
+  return step();
 }
 
 function SENDINSTRUCTION(RECIPIENT, TYPEARG, PAYLOAD, TAG, SENDER, RESPONSESPEC, CONTEXT, WAITMODE) {
@@ -718,10 +707,7 @@ function SENDINSTRUCTION(RECIPIENT, TYPEARG, PAYLOAD, TAG, SENDER, RESPONSESPEC,
   var BUILT = MAILACTORBUILD(RECIPIENT, TYPEARG, PAYLOAD);
   var FLATMESSAGE = { TYPE: TYPE, SENDER: SENDER, TAG: TAG, RECIPIENT: RECIPIENT, WAITMODE: WAITMODE };
   Object.keys(BUILT.PAYLOAD).forEach(function (KEY) {
-    if (KEY !== 'TYPE' && KEY !== 'SENDER' && KEY !== 'TAG' &&
-        KEY !== 'RECIPIENT' && KEY !== 'RESPONSESPEC' && KEY !== 'CONTEXT' && KEY !== 'WAITMODE') {
-      FLATMESSAGE[KEY] = BUILT.PAYLOAD[KEY];
-    }
+    if (MAILACTORENVELOPEKEYS[KEY] !== true) FLATMESSAGE[KEY] = BUILT.PAYLOAD[KEY];
   });
   if (RESPONSESPEC) FLATMESSAGE.RESPONSESPEC = RESPONSESPEC;
   if (CONTEXT) FLATMESSAGE.CONTEXT = CONTEXT;
@@ -731,30 +717,24 @@ function SENDINSTRUCTION(RECIPIENT, TYPEARG, PAYLOAD, TAG, SENDER, RESPONSESPEC,
   if (TYPEVALUE) {
     var PARSED = MAILPARSE(TYPEVALUE, FLATMESSAGE);
     if (PARSED.ok !== true) {
-      var SUFFIX = '';
-      if (CONTEXT && typeof CONTEXT === 'object') {
-        SUFFIX = ' [origin ' + String(CONTEXT.ORIGIN === undefined ? '' : CONTEXT.ORIGIN) +
-          ' block ' + String(CONTEXT.BLOCKID === undefined ? '' : CONTEXT.BLOCKID) +
-          ' cmd ' + String(CONTEXT.CMD === undefined ? '' : CONTEXT.CMD) + ']';
-      }
       var VALIDATIONERROR = new Error('[MAILACTOR] Message validation failed for ' + RECIPIENT + ': ' +
-        PARSED.error.reason + ' at ' + String(PARSED.error.path) + ' (type ' + TYPE +
-        (PARSED.error.expected ? ', expected ' + PARSED.error.expected : '') + ')' + SUFFIX);
+        PARSED.error.reason + ' at ' + String(PARSED.error.path) + ' (type ' + TYPE + ')');
       VALIDATIONERROR.diagnostic = {
-        KIND: 'mailactor-message-invalid',
-        RECIPIENT: RECIPIENT,
-        TYPE: TYPE,
-        ERROR: PARSED.error,
-        EXPECTED: typeof TYPEVALUE.structure === 'function' ? TYPEVALUE.structure() : null,
+        KIND: 'mailactor-message-invalid', RECIPIENT: RECIPIENT, TYPE: TYPE,
+        ERROR: PARSED.error, EXPECTED: typeof TYPEVALUE.structure === 'function' ? TYPEVALUE.structure() : null,
         ORIGIN: CONTEXT || null
       };
       throw VALIDATIONERROR;
     }
   } else if (IFACES && Object.keys(IFACES).length > 0) {
     throw new Error('[MAILACTOR] Message validation failed for ' + RECIPIENT + ': unknown message type: ' + TYPE);
-  } else if (typeof GETACTORCONSUMER(RECIPIENT) === 'function') {
-    throw new Error('[MAILACTOR] no-interface-for-recipient: ' + RECIPIENT +
-      ' has a registered dispatch behaviour but no registered message-type ifaces');
+  }
+
+  // Response envelopes resolve pending expectations immediately in memory
+  if (TAG && EXPECTATIONS[TAG] && EXPECTATIONS[TAG].STATUS === 'PENDING' &&
+      typeof GETRESPONSETYPES === 'function' && GETRESPONSETYPES()[TYPE] === true) {
+    RESOLVEEXPECTATION(TAG, FLATMESSAGE);
+    return Promise.resolve(TAG);
   }
 
   var STRATEGY = INFERDISPATCHSTRATEGY(RECIPIENT, TYPE, FLATMESSAGE, SENDER, TAG, RESPONSESPEC);
@@ -763,103 +743,58 @@ function SENDINSTRUCTION(RECIPIENT, TYPEARG, PAYLOAD, TAG, SENDER, RESPONSESPEC,
     ENQUEUEBATCH(RECIPIENT, TYPE, FLATMESSAGE, TAG, SENDER, RESPONSESPEC);
     return Promise.resolve(TAG);
   }
-  if (STRATEGY.route === 'broadcast') {
-    if (GETBROADCASTTYPES()[TYPE] === true) {
-      DISPATCHBROADCAST(FLATMESSAGE);
-    }
+  if (STRATEGY.route === 'broadcast' || RECIPIENT === 'BROADCAST') {
+    if (GETBROADCASTTYPES()[TYPE] === true) DISPATCHBROADCAST(FLATMESSAGE);
     return Promise.resolve(TAG);
   }
-  if (STRATEGY.route === 'direct') {
-    var CONSUMER = GETACTORCONSUMER(RECIPIENT);
-    if (typeof CONSUMER === 'function') {
-      var INSTALLER = function(stagedmessage) {
-        var stagedspec = stagedmessage && stagedmessage.RESPONSESPEC;
-        if (stagedspec && stagedmessage.TAG) {
-          CREATEEXPECTATION(
-            stagedmessage.TAG,
-            RECIPIENT,
-            stagedmessage.SENDER || 'system',
-            stagedmessage.TYPE,
-            stagedmessage.CONTEXT || null,
-            stagedspec
-          );
-        }
-      };
-      return DISPATCHTOACTOR(RECIPIENT, CONSUMER, FLATMESSAGE, INSTALLER);
-    }
+
+  // Fast direct microtask delivery when caller expects a Promise response or actor handler is bound
+  var CONSUMER = GETACTORCONSUMER(RECIPIENT);
+  if (typeof CONSUMER === 'function') {
+    var INSTALLER = function (stagedmessage) {
+      var stagedspec = stagedmessage && stagedmessage.RESPONSESPEC;
+      if (stagedspec && stagedmessage.TAG) {
+        CREATEEXPECTATION(stagedmessage.TAG, RECIPIENT, stagedmessage.SENDER || 'system', stagedmessage.TYPE, stagedmessage.CONTEXT || null, stagedspec);
+      }
+    };
+    return DISPATCHTOACTOR(RECIPIENT, CONSUMER, FLATMESSAGE, INSTALLER);
   }
-  MAILUNOPENEDCOUNT = MAILUNOPENEDCOUNT + 1;
-  return DBSTORE('mail:unopened:' + TAG, FLATMESSAGE)
-    .then(function () { return TAG; })
-    .catch(function (ERR) {
-      MAILUNOPENEDCOUNT = Math.max(0, MAILUNOPENEDCOUNT - 1);
-      throw ERR;
-    });
+
+  // In-memory Redis-style mailbox queue (no DBACTOR / localStorage blocking!)
+  var IFACEHANDLER = RESOLVEHANDLER(RECIPIENT, TYPE);
+  if (typeof IFACEHANDLER === 'function') {
+    var ENV = (typeof GETACTORSTATE === 'function') ? (GETACTORSTATE(RECIPIENT) || {}) : {};
+    return Promise.resolve().then(function () { return INVOKEHANDLER(RECIPIENT, ENV, FLATMESSAGE); })
+      .then(function (OUT) { return (OUT && OUT.result !== undefined) ? OUT.result : TAG; });
+  }
+  MAILMEMENQUEUE(RECIPIENT, FLATMESSAGE);
+  return MAILMEMDRAIN(RECIPIENT).then(function () { return TAG; });
 }
 
 function SENDRESPONSE(RECIPIENT, TAG, RESULT, SENDER, RESPONSETYPE) {
-  if (RESPONSETYPE === undefined) {
-    throw new Error('[SENDRESPONSE] responseType is required');
-  }
+  if (RESPONSETYPE === undefined) throw new Error('[SENDRESPONSE] responseType is required');
   var TYPEVALUE = (typeof RESPONSETYPE === 'function') ? RESPONSETYPE : GETMESSAGETYPE(RESPONSETYPE);
-  if (!TYPEVALUE) {
-    throw new Error('[SENDRESPONSE] unknown response type: ' + RESPONSETYPE);
-  }
-  var PAYLOAD = { RESULT: RESULT };
-  SENDINSTRUCTION(RECIPIENT, TYPEVALUE, PAYLOAD, TAG, SENDER, undefined, null, 'mailbox');
+  if (!TYPEVALUE) throw new Error('[SENDRESPONSE] unknown response type: ' + RESPONSETYPE);
+  SENDINSTRUCTION(RECIPIENT, TYPEVALUE, { RESULT: RESULT }, TAG, SENDER, undefined, null, 'mailbox');
 }
 
 var MAILUNOPENEDCOUNT = 0;
 var MAILOPENEDCOUNT = 0;
-var MAILCONSUMERBOOTED = false;
+var MAILCONSUMERBOOTED = true;
 
 function MAILCONSUMERSTEP() {
-  if (MAILCONSUMERBOOTED === true && MAILUNOPENEDCOUNT === 0 && MAILOPENEDCOUNT === 0) {
-    return;
-  }
-  MAILCONSUMERBOOTED = true;
-  MAILGCSTEP().then(MAILREADSTEP).catch(function (ERR) {
-    logwarn(MAILSTATE, '[MAILACTOR]', 'CONSUMER STEP FAILED:',
-            ERR && ERR.message ? ERR.message : String(ERR));
+  Object.keys(MAILMEM.QUEUES).forEach(function (R) {
+    if (Array.isArray(MAILMEM.QUEUES[R]) && MAILMEM.QUEUES[R].length > 0) MAILMEMDRAIN(R);
   });
 }
-
-function MAILGCSTEP() {
-  return DBLISTPREFIX('mail:opened:').then(function (OPENED) {
-    return OPENED.reduce(function (CHAIN, K) {
-      return CHAIN.then(function () { return DBDELETE(K); })
-        .then(function () { MAILOPENEDCOUNT = Math.max(0, MAILOPENEDCOUNT - 1); });
-    }, Promise.resolve());
-  });
-}
-
-function MAILREADSTEP() {
-  return DBLISTPREFIX('mail:unopened:').then(function (UNOPENED) {
-    return UNOPENED.reduce(function (CHAIN, K) {
-      return CHAIN.then(function () { return MAILCONSUMEONE(K); });
-    }, Promise.resolve());
-  });
-}
-
+function MAILGCSTEP() { return Promise.resolve(); }
+function MAILREADSTEP() { return Promise.resolve(MAILCONSUMERSTEP()); }
 function MAILCONSUMEONE(KEY) {
-  return DBRESTORE(KEY).then(function (MESSAGE) {
-    if (MESSAGE === null || MESSAGE === undefined) {
-      MAILUNOPENEDCOUNT = Math.max(0, MAILUNOPENEDCOUNT - 1);
-      return;
-    }
-    var TAG = MESSAGE.TAG;
-    var VALIDATION = MAILACTORVALIDATE(MESSAGE.RECIPIENT, MESSAGE);
-    if (VALIDATION.valid !== true) {
-      logwarn(MAILSTATE, '[MAILACTOR]', 'DISCARDED INVALID MESSAGE:', VALIDATION.error);
-      MAILUNOPENEDCOUNT = Math.max(0, MAILUNOPENEDCOUNT - 1);
-      return DBDELETE(KEY);
-    }
-    return DBDELETE(KEY)
-      .then(function () { MAILUNOPENEDCOUNT = Math.max(0, MAILUNOPENEDCOUNT - 1); })
-      .then(function () { return DBSTORE('mail:opened:' + TAG, MESSAGE); })
-      .then(function () { MAILOPENEDCOUNT = MAILOPENEDCOUNT + 1; })
-      .then(function () { MAILDELIVER(MESSAGE); });
-  });
+  var MESSAGE = MAILMEMGET(KEY);
+  if (MESSAGE === null) return Promise.resolve();
+  MAILMEMDEL(KEY);
+  MAILOPENEDCOUNT = MAILOPENEDCOUNT + 1;
+  return Promise.resolve().then(function () { return MAILDELIVER(MESSAGE); });
 }
 
 function MAILDELIVER(MESSAGE) {
@@ -875,84 +810,58 @@ function MAILDELIVER(MESSAGE) {
   }
   var STRATEGY = INFERDISPATCHSTRATEGY(RECIPIENT, TYPE, MESSAGE, SENDER, TAG, RESPONSESPEC);
   if (STRATEGY.suppress === true) return;
-  if (STRATEGY.route === 'broadcast') { DISPATCHBROADCAST(MESSAGE); return; }
-  if (STRATEGY.route === 'direct') {
-    var CONSUMER = GETACTORCONSUMER(RECIPIENT);
-    if (typeof CONSUMER === 'function') { DISPATCHTOACTOR(RECIPIENT, CONSUMER, MESSAGE); return; }
+  if (STRATEGY.route === 'broadcast' || RECIPIENT === 'BROADCAST') { DISPATCHBROADCAST(MESSAGE); return; }
+  var CONSUMER = GETACTORCONSUMER(RECIPIENT);
+  if (typeof CONSUMER === 'function') { DISPATCHTOACTOR(RECIPIENT, CONSUMER, MESSAGE); return; }
+  var HANDLER = RESOLVEHANDLER(RECIPIENT, TYPE);
+  if (typeof HANDLER === 'function') {
+    INVOKEHANDLER(RECIPIENT, (typeof GETACTORSTATE === 'function' ? GETACTORSTATE(RECIPIENT) : {}) || {}, MESSAGE);
+    return;
   }
   logwarn(MAILSTATE, '[MAILACTOR]', 'DISCARDED UNROUTABLE ENVELOPE:', TYPE, TAG);
 }
 
 var MAILCONSUMERINTERVALID = null;
-
 function MAILCONSUMERSCHEDULE() {
-  MAILCONSUMERINTERVALID = setTimeout(function () {
-    MAILCONSUMERSTEP();
-    MAILCONSUMERSCHEDULE();
-  }, mailboxresolve('pollinterval'));
+  // Microtask-driven mailbox needs no polling interval; backup runs asynchronously via MAILRTSCHEDULE.
+  MAILCONSUMERINTERVALID = null;
 }
 
 function mailactorregister() {
-STORETYPE = messagetype('STORE', {
-  KEY: stringtype(),
-  VALUE: anytype()
-});
-RESTORETYPE = messagetype('RESTORE', {
-  KEY: stringtype()
-});
-LISTTYPE = messagetype('LIST', {});
-DELETETYPE = messagetype('DELETE', {
-  KEY: stringtype()
-});
-DBRESULTTYPE = messagetype('DBRESULT', {});
-REGISTERMESSAGETYPE(STORETYPE);
-REGISTERMESSAGETYPE(RESTORETYPE);
-REGISTERMESSAGETYPE(LISTTYPE);
-REGISTERMESSAGETYPE(DELETETYPE);
-REGISTERMESSAGETYPE(DBRESULTTYPE);
-REGISTERRESPONSETYPE('DBRESULT');
-DBVERBOSITYCONSTANTS = createverbosityconstants();
-DBSTATE = { level: DBVERBOSITYCONSTANTS.INFO };
-REGISTERDISPATCH('DBACTOR', DBBEHAVIOR);
-MAILVERBOSITYCONSTANTS = createverbosityconstants();
-MAILSTATE = { level: MAILVERBOSITYCONSTANTS.INFO };
-PINGTYPE = messagetype('PING', {
-  SENDER: optionaltype(stringtype()),
-  TAG: optionaltype(stringtype())
-});
-RESPONSETYPE = messagetype('RESPONSE', {});
-SENDTYPE = messagetype('SEND', {
-  RECIPIENT: stringtype(),
-  MESSAGE: objecttype()
-});
-ACKTYPE = messagetype('ACK', {
-  RECIPIENT: stringtype(),
-  IDS: arraytype()
-});
-REGISTERMESSAGETYPE(RESPONSETYPE);
-REGISTERMESSAGETYPE(SENDTYPE);
-REGISTERMESSAGETYPE(ACKTYPE);
-REGISTERRESPONSETYPE('RESPONSE');
-MAILACTORENVELOPEKEYS = MESSAGEENVELOPEKEYS;
-BLOCKEXECUTEDTYPE = messagetype('BLOCKEXECUTED', {
-  PIPELINEID: optionaltype(stringtype()),
-  STAGEPATH: optionaltype(arraytype()),
-  ELEMENTID: optionaltype(stringtype()),
-  TOKEN: optionaltype(stringtype()),
-  RESULT: objecttype()
-});
-REGISTERACTORMESSAGE('BROADCAST', BLOCKEXECUTEDTYPE, null);
-BLOCKFAILEDTYPE = messagetype('BLOCKFAILED', {
-  PIPELINEID: optionaltype(stringtype()),
-  STAGEPATH: optionaltype(arraytype()),
-  ELEMENTID: optionaltype(stringtype()),
-  TOKEN: optionaltype(stringtype()),
-  ERROR: stringtype(),
-  DIAGNOSTIC: objecttype()
-});
-REGISTERACTORMESSAGE('BROADCAST', BLOCKFAILEDTYPE, null);
-  (function startmailconsumer() {
-    if (typeof mailboxresolve === 'function') { MAILCONSUMERSCHEDULE(); }
-    else { setTimeout(function () { startmailconsumer(); }, 10); }
-  })();
+  STORETYPE = messagetype('STORE', { KEY: stringtype(), VALUE: anytype() });
+  RESTORETYPE = messagetype('RESTORE', { KEY: stringtype() });
+  LISTTYPE = messagetype('LIST', {});
+  DELETETYPE = messagetype('DELETE', { KEY: stringtype() });
+  DBRESULTTYPE = messagetype('DBRESULT', {});
+  REGISTERMESSAGETYPE(STORETYPE);
+  REGISTERMESSAGETYPE(RESTORETYPE);
+  REGISTERMESSAGETYPE(LISTTYPE);
+  REGISTERMESSAGETYPE(DELETETYPE);
+  REGISTERMESSAGETYPE(DBRESULTTYPE);
+  REGISTERRESPONSETYPE('DBRESULT');
+  DBVERBOSITYCONSTANTS = createverbosityconstants();
+  DBSTATE = { level: DBVERBOSITYCONSTANTS.INFO };
+  REGISTERDISPATCH('DBACTOR', DBBEHAVIOR);
+  MAILVERBOSITYCONSTANTS = createverbosityconstants();
+  MAILSTATE = { level: MAILVERBOSITYCONSTANTS.INFO };
+  PINGTYPE = messagetype('PING', { SENDER: optionaltype(stringtype()), TAG: optionaltype(stringtype()) });
+  RESPONSETYPE = messagetype('RESPONSE', {});
+  SENDTYPE = messagetype('SEND', { RECIPIENT: stringtype(), MESSAGE: objecttype() });
+  ACKTYPE = messagetype('ACK', { RECIPIENT: stringtype(), IDS: arraytype() });
+  REGISTERMESSAGETYPE(RESPONSETYPE);
+  REGISTERMESSAGETYPE(SENDTYPE);
+  REGISTERMESSAGETYPE(ACKTYPE);
+  REGISTERRESPONSETYPE('RESPONSE');
+  MAILACTORENVELOPEKEYS = MESSAGEENVELOPEKEYS;
+  BLOCKEXECUTEDTYPE = messagetype('BLOCKEXECUTED', {
+    PIPELINEID: optionaltype(stringtype()), STAGEPATH: optionaltype(arraytype()),
+    ELEMENTID: optionaltype(stringtype()), TOKEN: optionaltype(stringtype()), RESULT: objecttype()
+  });
+  REGISTERACTORMESSAGE('BROADCAST', BLOCKEXECUTEDTYPE, null);
+  BLOCKFAILEDTYPE = messagetype('BLOCKFAILED', {
+    PIPELINEID: optionaltype(stringtype()), STAGEPATH: optionaltype(arraytype()),
+    ELEMENTID: optionaltype(stringtype()), TOKEN: optionaltype(stringtype()),
+    ERROR: stringtype(), DIAGNOSTIC: objecttype()
+  });
+  REGISTERACTORMESSAGE('BROADCAST', BLOCKFAILEDTYPE, null);
 }

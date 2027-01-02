@@ -132,7 +132,7 @@ function RENDERSNAPSHOT(EL, DEPTH) {
   });
 }
 
-// ── Strictly acyclic 1-pass negotiator (OBJECTACTOR -> LAYOUTACTOR -> STYLERACTOR -> single COMMITPLAN) ──
+// ── Strictly acyclic 1-pass negotiator (transporting ENFORCER, POLICY, and ROSTER explicitly) ──
 function RENDERNEGOTIATE(TARGETID, OPTS, SEEN, DEPTH) {
   var ID = String(TARGETID || '');
   var D = (typeof DEPTH === 'number') ? DEPTH : 0;
@@ -146,66 +146,98 @@ function RENDERNEGOTIATE(TARGETID, OPTS, SEEN, DEPTH) {
   var SNAP = RENDERSNAPSHOT(EL, 0);
   if (!SNAP) return Promise.resolve({ ID: ID, SKIPPED: true, REASON: 'snapshot-empty' });
 
-  var HASOBJ = typeof ACTORTYPEBOUND === 'function' && ACTORTYPEBOUND('OBJECTACTOR', 'OBEMEASURE') === true;
-  var HASLAY = typeof ACTORTYPEBOUND === 'function' && ACTORTYPEBOUND('LAYOUTACTOR', 'LAYOUTPROPOSE') === true;
-  var HASSTY = typeof ACTORTYPEBOUND === 'function' && ACTORTYPEBOUND('STYLERACTOR', 'STYLEPROPOSE') === true;
   var TIMEOUT = (typeof mailboxresolve === 'function') ? mailboxresolve('mailboxwaittimeout') : 25000;
 
-  var MEASUREP = HASOBJ
-    ? sendandawait('OBJECTACTOR', 'OBEMEASURE', { ID: ID, SNAPSHOT: SNAP }, TIMEOUT, 'RESPONSE')
-    : Promise.resolve({ ID: ID, WIDTH: SNAP.RECTW, HEIGHT: SNAP.RECTH, COUNT: SNAP.CHILDREN.length, MEMOHIT: false });
+  // 1. Fetch object roster record so ENFORCER, POLICY, DIMENSIONS are transported as values
+  var ROSTERP = (typeof ACTORTYPEBOUND === 'function' && ACTORTYPEBOUND('OBJECTACTOR', 'OBEQUERY') === true)
+    ? sendandawait('OBJECTACTOR', 'OBEQUERY', { ID: ID }, TIMEOUT, 'RESPONSE')
+    : Promise.resolve({ FOUND: false, ID: ID });
 
-  return MEASUREP.then(function (MEASURED) {
-    if (MEASURED && MEASURED.MEMOHIT === true && !(OPTS && OPTS.force === true)) {
-      return { ID: ID, CONVERGED: true, MEMOHIT: true, MEASURED: MEASURED, APPLIED: 0 };
-    }
-    var LAYP = HASLAY
-      ? sendandawait('LAYOUTACTOR', 'LAYOUTPROPOSE', { ID: ID, SNAPSHOT: SNAP, MEASURED: MEASURED }, TIMEOUT, 'RESPONSE')
-      : Promise.resolve({ ID: ID, PLAN: [] });
-    var STYP = HASSTY
-      ? sendandawait('STYLERACTOR', 'STYLEPROPOSE', { TARGET: ID, SNAPSHOT: SNAP }, TIMEOUT, 'RESPONSE')
-      : Promise.resolve({ TARGET: ID, PROPOSALS: [] });
+  return ROSTERP.then(function (ROSTERREPLY) {
+    var REC = (ROSTERREPLY && ROSTERREPLY.RECORD) ? ROSTERREPLY.RECORD : null;
+    var ENFORCER = (REC && REC.ENFORCER) ? REC.ENFORCER : null;
+    var POLICY = (REC && REC.POLICY) ? REC.POLICY : null;
+    var DIMENSIONS = (REC && REC.DIMENSIONS) ? REC.DIMENSIONS : null;
 
-    return Promise.all([LAYP, STYP]).then(function (PAIR) {
-      var LAYRES = PAIR[0] || {};
-      var STYRES = PAIR[1] || {};
-      var PLAN = Array.isArray(LAYRES.PLAN) ? LAYRES.PLAN : [];
-      var COMMITTED = 0;
+    // 2. Measure content via OBJECTACTOR (memoized by CONTENTVERSION)
+    var HASOBJ = typeof ACTORTYPEBOUND === 'function' && ACTORTYPEBOUND('OBJECTACTOR', 'OBEMEASURE') === true;
+    var MEASUREP = HASOBJ
+      ? sendandawait('OBJECTACTOR', 'OBEMEASURE', { ID: ID, SNAPSHOT: SNAP }, TIMEOUT, 'RESPONSE')
+      : Promise.resolve({ ID: ID, WIDTH: SNAP.RECTW, HEIGHT: SNAP.RECTH, COUNT: SNAP.CHILDREN.length, MEMOHIT: false });
 
-      if (PLAN.length > 0 && typeof renderapplyplan === 'function') {
-        COMMITTED = renderapplyplan({ ID: ID, PLAN: PLAN });
+    return MEASUREP.then(function (MEASURED) {
+      if (MEASURED && MEASURED.MEMOHIT === true && !(OPTS && OPTS.force === true)) {
+        return { ID: ID, CONVERGED: true, MEMOHIT: true, MEASURED: MEASURED, APPLIED: 0 };
       }
-      var STYLEPROPS = Array.isArray(STYRES.PROPOSALS) ? STYRES.PROPOSALS : [];
-      STYLEPROPS.forEach(function (ENTRY) {
-        if (!ENTRY || !ENTRY.STYLE) return;
-        Object.keys(ENTRY.STYLE).forEach(function (P) {
-          if (typeof STYLEPROPALLOWED !== 'function' || STYLEPROPALLOWED(P) === true) {
-            if (EL.style[P] !== ENTRY.STYLE[P]) {
-              EL.style[P] = ENTRY.STYLE[P];
-              RELAYOUTRECORDPUSH({ ELEMENTID: ID, PROPERTY: P, WRITTEN: String(ENTRY.STYLE[P]), PASS: LAYOUTSTATE.pass() });
-              COMMITTED += 1;
+
+      // 3. Solicit layout proposals from LAYOUTACTOR, transporting ENFORCER and POLICY
+      var HASLAY = typeof ACTORTYPEBOUND === 'function' && ACTORTYPEBOUND('LAYOUTACTOR', 'LAYOUTPROPOSE') === true;
+      var LAYP = HASLAY
+        ? sendandawait('LAYOUTACTOR', 'LAYOUTPROPOSE', {
+            ID: ID,
+            SNAPSHOT: SNAP,
+            MEASURED: MEASURED,
+            ENFORCER: ENFORCER,
+            POLICY: POLICY,
+            DIMENSIONS: DIMENSIONS
+          }, TIMEOUT, 'RESPONSE')
+        : Promise.resolve({ ID: ID, PLAN: [] });
+
+      // 4. Solicit appearance proposals from STYLERACTOR, transporting POLICY
+      var HASSTY = typeof ACTORTYPEBOUND === 'function' && ACTORTYPEBOUND('STYLERACTOR', 'STYLEPROPOSE') === true;
+      var STYP = HASSTY
+        ? sendandawait('STYLERACTOR', 'STYLEPROPOSE', {
+            TARGET: ID,
+            SNAPSHOT: SNAP,
+            POLICY: POLICY
+          }, TIMEOUT, 'RESPONSE')
+        : Promise.resolve({ TARGET: ID, PROPOSALS: [] });
+
+      return Promise.all([LAYP, STYP]).then(function (PAIR) {
+        var LAYRES = PAIR[0] || {};
+        var STYRES = PAIR[1] || {};
+        var PLAN = Array.isArray(LAYRES.PLAN) ? LAYRES.PLAN : [];
+        var COMMITTED = 0;
+
+        // 5. Apply layout plan
+        if (PLAN.length > 0 && typeof renderapplyplan === 'function') {
+          COMMITTED = renderapplyplan({ ID: ID, PLAN: PLAN });
+        }
+
+        // 6. Apply appearance-only style proposals
+        var STYLEPROPS = Array.isArray(STYRES.PROPOSALS) ? STYRES.PROPOSALS : [];
+        STYLEPROPS.forEach(function (ENTRY) {
+          if (!ENTRY || !ENTRY.STYLE) return;
+          Object.keys(ENTRY.STYLE).forEach(function (P) {
+            if (typeof STYLEPROPALLOWED !== 'function' || STYLEPROPALLOWED(P) === true) {
+              if (EL.style[P] !== ENTRY.STYLE[P]) {
+                EL.style[P] = ENTRY.STYLE[P];
+                RELAYOUTRECORDPUSH({ ELEMENTID: ID, PROPERTY: P, WRITTEN: String(ENTRY.STYLE[P]), PASS: LAYOUTSTATE.pass() });
+                COMMITTED += 1;
+              }
             }
-          }
+          });
         });
-      });
 
-      var PARENT = (typeof ELEMENTSTATE !== 'undefined' && ELEMENTSTATE && typeof ELEMENTSTATE.containerOf === 'function')
-        ? ELEMENTSTATE.containerOf(ID)
-        : null;
-      var PREC = (PARENT && typeof ELEMENTSTATE !== 'undefined' && ELEMENTSTATE) ? ELEMENTSTATE.get(PARENT) : null;
-      var BOXCHANGED = COMMITTED > 0 && (Math.abs(RELAYOUTNUM(MEASURED.WIDTH, SNAP.RECTW) - SNAP.RECTW) > 1 ||
-        Math.abs(RELAYOUTNUM(MEASURED.HEIGHT, SNAP.RECTH) - SNAP.RECTH) > 1);
-      if (PARENT && PREC && PREC.FIT !== 'fixed' && BOXCHANGED) {
-        return RENDERNEGOTIATE(PARENT, OPTS, NEXTSEEN, D + 1).then(function (UP) {
-          return { ID: ID, CONVERGED: true, APPLIED: COMMITTED, MEASURED: MEASURED, PARENT: UP };
-        });
-      }
-      return { ID: ID, CONVERGED: true, APPLIED: COMMITTED, MEASURED: MEASURED, STYLEAPPLIED: STYLEPROPS.length };
+        // 7. Bubble to parent only if box changed AND parent is not fixed
+        var PARENT = (typeof ELEMENTSTATE !== 'undefined' && ELEMENTSTATE && typeof ELEMENTSTATE.containerOf === 'function')
+          ? ELEMENTSTATE.containerOf(ID)
+          : null;
+        var PREC = (PARENT && typeof ELEMENTSTATE !== 'undefined' && ELEMENTSTATE) ? ELEMENTSTATE.get(PARENT) : null;
+        var BOXCHANGED = COMMITTED > 0 && (Math.abs(RELAYOUTNUM(MEASURED.WIDTH, SNAP.RECTW) - SNAP.RECTW) > 1 ||
+          Math.abs(RELAYOUTNUM(MEASURED.HEIGHT, SNAP.RECTH) - SNAP.RECTH) > 1);
+        if (PARENT && PREC && PREC.FIT !== 'fixed' && BOXCHANGED) {
+          return RENDERNEGOTIATE(PARENT, OPTS, NEXTSEEN, D + 1).then(function (UP) {
+            return { ID: ID, CONVERGED: true, APPLIED: COMMITTED, MEASURED: MEASURED, PARENT: UP };
+          });
+        }
+        return { ID: ID, CONVERGED: true, APPLIED: COMMITTED, MEASURED: MEASURED, STYLEAPPLIED: STYLEPROPS.length };
+      });
     });
   });
 }
 
-// Only structural mutations trigger relayout — never SETSTYLE, OBJECTFIT, LOADINGINDICATOR, or GET*
+// Only structural mutations trigger relayout
 var RELAYOUTTRIGGERTYPES = Object.freeze({
   ELEMENTINSERT: 1, REMOVE: 1, CLEAR: 1, DRAW: 1, BOARDLAYOUT: 1,
   HTML: 1, SETHTML: 1, SETPOSITION: 1, LAYOUTRESIZE: 1,

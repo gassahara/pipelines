@@ -162,24 +162,46 @@ function BOARDCOMMITGEOMETRY(EL, BOARDEL, GEOM) {
   return true;
 }
 
-// ── Pure layout proposal handler for RENDERACTOR negotiator (zero DOM writes) ──
+// ── Pure layout proposal handler for RENDERACTOR negotiator (transporting ENFORCER, POLICY, DIMENSIONS) ──
 function LAYOUTHANDLER_PROPOSE(ENV, ARGS) {
   var ID = String(ARGS.ID || '');
   var REC = (typeof ELEMENTSTATE !== 'undefined' && ELEMENTSTATE) ? ELEMENTSTATE.get(ID) : null;
   var MEAS = ARGS.MEASURED || {};
+  var ENFORCER = ARGS.ENFORCER || (REC && REC.ENFORCER) || null;
+  var DIMS = ARGS.DIMENSIONS || (REC && REC.DIMENSIONS) || null;
   var PLAN = [];
   if (REC && REC.TYPE === 'CARD' && REC.FIT !== 'fixed' && MEAS.COUNT > 0) {
     var AXIS = REC.FITAXIS || 'both';
     var CUR = REC.GEOMETRY || {};
     var W = (AXIS === 'horizontal' || AXIS === 'both') ? (MEAS.WIDTH > 0 ? MEAS.WIDTH : CUR.WIDTH) : CUR.WIDTH;
     var H = (AXIS === 'vertical' || AXIS === 'both') ? (MEAS.HEIGHT > 0 ? MEAS.HEIGHT : CUR.HEIGHT) : CUR.HEIGHT;
-    PLAN.push(Object.freeze({ ID: ID, MODE: CUR.MODE || 'flow', X: CUR.X || null, Y: CUR.Y || null, WIDTH: W, HEIGHT: H, REASON: 'layoutpropose-' + REC.FIT }));
-  } else if (REC && REC.TYPE === 'CARD' && REC.FIT === 'fixed' && REC.ORIGIN) {
-    PLAN.push(Object.freeze({ ID: ID, MODE: REC.ORIGIN.MODE || 'flow', X: REC.ORIGIN.X, Y: REC.ORIGIN.Y, WIDTH: REC.ORIGIN.WIDTH, HEIGHT: REC.ORIGIN.HEIGHT, REASON: 'layoutpropose-fixed' }));
+    if (ENFORCER && ENFORCER.ALLOWSHRINK === false && REC.FIT === 'refit') {
+      if (typeof CUR.WIDTH === 'number' && W < CUR.WIDTH) W = CUR.WIDTH;
+      if (typeof CUR.HEIGHT === 'number' && H < CUR.HEIGHT) H = CUR.HEIGHT;
+    }
+    PLAN.push(Object.freeze({
+      ID: ID,
+      MODE: CUR.MODE || 'flow',
+      X: CUR.X || null,
+      Y: CUR.Y || null,
+      WIDTH: W,
+      HEIGHT: H,
+      REASON: 'layoutpropose-' + REC.FIT
+    }));
+  } else if (REC && REC.TYPE === 'CARD' && REC.FIT === 'fixed') {
+    var ORIG = REC.ORIGIN || {};
+    PLAN.push(Object.freeze({
+      ID: ID,
+      MODE: ORIG.MODE || 'flow',
+      X: ORIG.X !== undefined ? ORIG.X : null,
+      Y: ORIG.Y !== undefined ? ORIG.Y : null,
+      WIDTH: (DIMS && DIMS.WIDTH !== null && DIMS.WIDTH !== undefined) ? DIMS.WIDTH : (ORIG.WIDTH !== undefined ? ORIG.WIDTH : null),
+      HEIGHT: (DIMS && DIMS.HEIGHT !== null && DIMS.HEIGHT !== undefined) ? DIMS.HEIGHT : (ORIG.HEIGHT !== undefined ? ORIG.HEIGHT : null),
+      REASON: 'layoutpropose-fixed'
+    }));
   }
-  return { RESPONSE: Object.freeze({ ID: ID, PLAN: Object.freeze(PLAN), LAYOUTONLY: true }) };
+  return { RESPONSE: Object.freeze({ ID: ID, PLAN: Object.freeze(PLAN), LAYOUTONLY: true, ENFORCER: ENFORCER }) };
 }
-
 function BOARDMEASUREBOX(BOARDID) {
   var RECORDED = BOARDGEOMETRYSTATE.getBoard(BOARDID);
   var EL = (typeof document !== 'undefined' && typeof document.getElementById === 'function') ? document.getElementById(String(BOARDID)) : null;
