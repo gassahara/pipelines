@@ -582,12 +582,13 @@ function CARDWIRE(HOST, FIT, IDOVERRIDE) {
         var REC = REPLY && REPLY.RECORD;
         var CURRENTMODE = (REC && COMPFITMODES.indexOf(REC.FIT) !== -1) ? REC.FIT : INITIALMODE;
         var NEXTMODE = compnextfitmode(CURRENTMODE);
+        var AXIS = (REC && COMPFITAXES.indexOf(REC.FITAXIS) !== -1) ? REC.FITAXIS : 'both';
         PAINTED = CURRENTMODE;
         comppaintfitbtn(BTN, NEXTMODE);
         return sendandawait('RENDERACTOR', 'OBJECTFIT', {
           ID: ID,
           MODE: NEXTMODE,
-          AXIS: 'both'
+          AXIS: AXIS
         }, TIMEOUT, 'DOMRESULT');
       }).catch(function (ERR) {
         comppaintfitbtn(BTN, PAINTED);
@@ -673,7 +674,8 @@ function COMPELEMENTCOMPILER(KIND, TAG, SUFFIX, CHECK) {
       var givenpolicy = COMPOSITIONOPTION(PROPS.policy, env, SIG);
       var POLICY = (givenpolicy && typeof givenpolicy === 'object') ? compfreezevalue(givenpolicy) : null;
       var givenfit = (KIND === 'card') ? COMPFITVALUE(PROPS, env, SIG) : COMPOSITIONOPTION(PROPS.fit, env, SIG);
-      var FIT = (typeof givenfit === 'string' && COMPFITMODES.indexOf(givenfit) !== -1) ? givenfit : 'autofit';
+      var DEFAULTFIT = (KIND === 'card') ? 'autofit' : 'fixed';
+      var FIT = (typeof givenfit === 'string' && COMPFITMODES.indexOf(givenfit) !== -1) ? givenfit : DEFAULTFIT;
       var givenAxis = COMPOSITIONOPTION(PROPS.axis, env, SIG);
       var FITAXIS = (typeof givenAxis === 'string' && COMPFITAXES.indexOf(givenAxis) !== -1) ? givenAxis : 'both';
 
@@ -967,7 +969,7 @@ function RENDERHANDLER_ELEMENTINSERT(ENV, ARGS) {
     TARGET.appendChild(NODE);
     COMPPLACEONINSERT(NODE, ENTRY.PLACE, String(ENTRY.KIND || ''));
     INSERTED.push(ID);
-    ATTACHED.push({ ID: ID, KIND: String(ENTRY.KIND || 'element'), MOVABLE: ENTRY.MOVABLE === true, POLICY: ENTRY.POLICY || null, ORIGIN: ENTRY.ORIGIN || null, GEOMETRY: ENTRY.GEOMETRY || null, FIT: ENTRY.FIT || 'autofit', FITAXIS: ENTRY.FITAXIS || 'both' });
+    ATTACHED.push({ ID: ID, KIND: String(ENTRY.KIND || 'element'), MOVABLE: ENTRY.MOVABLE === true, POLICY: ENTRY.POLICY || null, ORIGIN: ENTRY.ORIGIN || null, GEOMETRY: ENTRY.GEOMETRY || null, FIT: ENTRY.FIT || 'fixed', FITAXIS: ENTRY.FITAXIS || 'both' });
     if (ENTRY.RUN && typeof GRAPHICSTART === 'function') { var BEGAN = GRAPHICSTART(ID, ENTRY.RUN); if (BEGAN && BEGAN.ERROR === undefined) STARTED.push(ID); }
     if (ENTRY.KIND === 'modal') { var APPLIED = MODALWIRE(NODE, ENTRY.OPEN); if (APPLIED && APPLIED.shown === true) OPENED.push(ID); }
     if (ENTRY.KIND === 'card') { CARDWIRE(NODE, ENTRY.FIT, ID); }
@@ -1056,7 +1058,7 @@ function compinsertentry(obj) {
     POLICY: obj && obj.policy || null,
     ORIGIN: obj && obj.origin || null,
     GEOMETRY: obj && obj.geometry || null,
-    FIT: obj && obj.fit || 'autofit',
+    FIT: obj && obj.fit || (obj && obj.kind === 'card' ? 'autofit' : 'fixed'),
     FITAXIS: obj && obj.fitaxis || 'both',
     OPEN: obj && obj.kind === 'modal' ? obj.open : undefined,
     OVERLAP: obj && obj.overlap === 1 ? 1 : 0,

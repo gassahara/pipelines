@@ -211,7 +211,8 @@ function objectcommitregister(spec) {
   var tag = (typeof spec.TAG === 'string' && spec.TAG.length > 0) ? spec.TAG.toLowerCase() : (prior ? prior.TAG : 'div');
   var movableDef = (type === OBJECTTYPES.BOARD) ? false : true;
   var movable = (typeof spec.MOVABLE === 'boolean') ? spec.MOVABLE : (prior ? prior.MOVABLE : movableDef);
-  var fit = (typeof spec.FIT === 'string' && OBJECTFITMODES.indexOf(spec.FIT) !== -1) ? spec.FIT : (prior ? prior.FIT : 'autofit');
+  var defaultFit = (type === OBJECTTYPES.CARD) ? 'autofit' : 'fixed';
+  var fit = (typeof spec.FIT === 'string' && OBJECTFITMODES.indexOf(spec.FIT) !== -1) ? spec.FIT : (prior ? prior.FIT : defaultFit);
   var fitaxis = (typeof spec.FITAXIS === 'string' && OBJECTFITAXES.indexOf(spec.FITAXIS) !== -1) ? spec.FITAXIS
     : ((typeof spec.AXIS === 'string' && OBJECTFITAXES.indexOf(spec.AXIS) !== -1) ? spec.AXIS : (prior ? prior.FITAXIS : 'both'));
   var origin = (prior && prior.ORIGIN) ? prior.ORIGIN : (objectnormalizebox(spec.ORIGIN !== undefined ? spec.ORIGIN : spec.PLACE) || null);
@@ -474,12 +475,44 @@ function OBJECTEXPLICITSTYLEPX(el, prop) {
   return (dim && dim.UNIT === 'px' && dim.AMOUNT > 0) ? dim.AMOUNT : 0;
 }
 
+function OBJECTMEASURECONTROL(el, tag, pw, ph, ml, mr, mt, mb) {
+  var explicitw = OBJECTEXPLICITSTYLEPX(el, 'width');
+  var explicith = OBJECTEXPLICITSTYLEPX(el, 'height');
+  var rect = (typeof el.getBoundingClientRect === 'function') ? el.getBoundingClientRect() : null;
+  var rw = rect ? objectnumber(rect.width, 0) : 0;
+  var rh = rect ? objectnumber(rect.height, 0) : 0;
+  var size = objectfontsize(objectstyleof(el, 'fontSize', 16), 16);
+  var font = objectstyleof(el, 'fontFamily', 'sans-serif');
+  var weight = objectstyleof(el, 'fontWeight', '400');
+  var spacing = objectstylepx(el, 'letterSpacing');
+  var lineh = objectstylepx(el, 'lineHeight') || Math.round(size * 1.25);
+  var textw = 0;
+  if (tag === 'select') {
+    var opts = Array.prototype.slice.call(el.children || []);
+    textw = opts.reduce(function (best, opt) {
+      var t = (opt && typeof opt.textContent === 'string') ? opt.textContent : '';
+      var m = objectmeasuretext(t, weight + ' ' + size + 'px ' + font, spacing, 0, lineh, size);
+      return Math.max(best, m.WIDTH);
+    }, 0) + 36;
+  } else {
+    var sample = String((el && el.value) || (el && el.getAttribute && el.getAttribute('placeholder')) || '');
+    textw = sample.length > 0
+      ? objectmeasuretext(sample, weight + ' ' + size + 'px ' + font, spacing, 0, lineh, size).WIDTH + 24
+      : 160;
+  }
+  var w = explicitw > 0 ? explicitw : Math.max(rw, textw + pw, 44);
+  var h = explicith > 0 ? explicith : Math.max(rh, lineh + ph, 44);
+  return { WIDTH: Math.ceil(w + ml + mr), HEIGHT: Math.ceil(h + mt + mb), COUNT: 1 };
+}
+
 function objectmeasurecontent(el, maxwidth, depth, acc) {
-  var out = acc || { WIDTH: 0, HEIGHT: 0 };
+  var out = acc || { WIDTH: 0, HEIGHT: 0, COUNT: 0 };
   var guard = (typeof depth === 'number') ? depth : 0;
   if (!el || typeof el.nodeType !== 'number' || guard > 12) return out;
 
   if (el.nodeType === 3) {
+    var trimmed = OBJECTTRIMTEXT(el.nodeValue);
+    if (trimmed.length === 0) return out;
     var parent = el.parentNode;
     var size = objectfontsize(objectstyleof(parent, 'fontSize', 16), 16);
     var font = objectstyleof(parent, 'fontFamily', 'sans-serif');
@@ -487,7 +520,11 @@ function objectmeasurecontent(el, maxwidth, depth, acc) {
     var spacing = objectstylepx(parent, 'letterSpacing');
     var lineh = objectstylepx(parent, 'lineHeight') || Math.round(size * 1.25);
     var measured = objectmeasuretext(el.nodeValue, weight + ' ' + size + 'px ' + font, spacing, maxwidth, lineh, size);
-    return { WIDTH: Math.max(out.WIDTH, measured.WIDTH), HEIGHT: out.HEIGHT + measured.HEIGHT };
+    return {
+      WIDTH: Math.max(out.WIDTH, measured.WIDTH),
+      HEIGHT: out.HEIGHT + measured.HEIGHT,
+      COUNT: out.COUNT + (measured.WIDTH > 0 ? 1 : 0)
+    };
   }
   if (el.nodeType !== 1 || OBJECTIGNOREDCHROME(el)) return out;
 
@@ -501,6 +538,15 @@ function objectmeasurecontent(el, maxwidth, depth, acc) {
   var ph = objectstylepx(el, 'paddingTop') + objectstylepx(el, 'paddingBottom') +
     objectstylepx(el, 'borderTopWidth') + objectstylepx(el, 'borderBottomWidth');
 
+  if (tag === 'input' || tag === 'select' || tag === 'textarea') {
+    var ctrl = OBJECTMEASURECONTROL(el, tag, pw, ph, ml, mr, mt, mb);
+    return {
+      WIDTH: Math.max(out.WIDTH, ctrl.WIDTH),
+      HEIGHT: out.HEIGHT + ctrl.HEIGHT,
+      COUNT: out.COUNT + ctrl.COUNT
+    };
+  }
+
   if (tag === 'svg' || tag === 'img' || tag === 'canvas') {
     var aw = el.getAttribute ? objectnumber(el.getAttribute('width'), 0) : 0;
     var ah = el.getAttribute ? objectnumber(el.getAttribute('height'), 0) : 0;
@@ -513,7 +559,8 @@ function objectmeasurecontent(el, maxwidth, depth, acc) {
     }
     return {
       WIDTH: Math.max(out.WIDTH, Math.ceil(ew + pw + ml + mr)),
-      HEIGHT: out.HEIGHT + Math.ceil(eh + ph + mt + mb)
+      HEIGHT: out.HEIGHT + Math.ceil(eh + ph + mt + mb),
+      COUNT: out.COUNT + 1
     };
   }
 
@@ -521,11 +568,15 @@ function objectmeasurecontent(el, maxwidth, depth, acc) {
   var children = Array.prototype.slice.call(el.childNodes || []);
   var inner = children.reduce(function (accinner, child) {
     return objectmeasurecontent(child, innerconstrain, guard + 1, accinner);
-  }, { WIDTH: 0, HEIGHT: 0 });
+  }, { WIDTH: 0, HEIGHT: 0, COUNT: 0 });
+
+  if (guard === 0 && inner.COUNT === 0) {
+    return { WIDTH: out.WIDTH, HEIGHT: out.HEIGHT, COUNT: out.COUNT };
+  }
 
   var explicitw = guard > 0 ? OBJECTEXPLICITSTYLEPX(el, 'width') : 0;
   var explicith = guard > 0 ? OBJECTEXPLICITSTYLEPX(el, 'height') : 0;
-  var controlh = (tag === 'button' || tag === 'input' || tag === 'select') ? 44 : 0;
+  var controlh = (tag === 'button') ? 44 : 0;
   var hasfitbtn = guard === 0 && Array.prototype.slice.call(el.children || []).some(function (k) {
     return k && k.tagName && String(k.tagName).toLowerCase() === 'button' &&
       typeof k.getAttribute === 'function' && String(k.getAttribute('aria-label') || '').indexOf('Change fit') === 0;
@@ -534,7 +585,11 @@ function objectmeasurecontent(el, maxwidth, depth, acc) {
   var width = Math.max(inner.WIDTH + pw + ml + mr, explicitw);
   var height = Math.max(inner.HEIGHT + ph + mt + mb, explicith, controlh, hasfitbtn ? 48 : 0);
   if (hasfitbtn) width = Math.max(width, 48);
-  return { WIDTH: Math.max(out.WIDTH, Math.ceil(width)), HEIGHT: out.HEIGHT + Math.ceil(height) };
+  return {
+    WIDTH: Math.max(out.WIDTH, Math.ceil(width)),
+    HEIGHT: out.HEIGHT + Math.ceil(height),
+    COUNT: out.COUNT + inner.COUNT + (explicitw > 0 || explicith > 0 || controlh > 0 ? 1 : 0)
+  };
 }
 
 function OBJECTGEOMETRYRESOLVE(enforcer, box, parentWidth, parentHeight) {
@@ -746,7 +801,7 @@ function objectnegotiatewithoverrides(containerId) {
       Y: pick(recgeo.Y, origin.Y, geo.Y),
       WIDTH: pick(recgeo.WIDTH, origin.WIDTH, geo.WIDTH),
       HEIGHT: pick(recgeo.HEIGHT, origin.HEIGHT, geo.HEIGHT),
-      FIT: rec ? rec.FIT : 'autofit',
+      FIT: rec ? rec.FIT : 'fixed',
       REC: rec
     };
   });
@@ -1054,14 +1109,14 @@ function OBJECTHANDLERFIT(env, args) {
   var el = (typeof document !== 'undefined' && typeof document.getElementById === 'function') ? document.getElementById(id) : null;
   var prior = geometrymapread(id) || updated.GEOMETRY || { MODE: 'flow', X: null, Y: null, WIDTH: null, HEIGHT: null };
   var constrainw = (mode === 'refit' && psize.WIDTH > 0) ? psize.WIDTH : 0;
-  var content = el ? objectmeasurecontent(el, constrainw, 0, null) : { WIDTH: 0, HEIGHT: 0 };
+  var content = el ? objectmeasurecontent(el, constrainw, 0, null) : { WIDTH: 0, HEIGHT: 0, COUNT: 0 };
 
   var wantW = (args.WIDTH !== null && args.WIDTH !== undefined)
     ? objectdimension(args.WIDTH)
-    : (((axis === 'horizontal' || axis === 'both') && content.WIDTH > 0) ? content.WIDTH : prior.WIDTH);
+    : (((axis === 'horizontal' || axis === 'both') && content.COUNT > 0 && content.WIDTH > 0) ? content.WIDTH : prior.WIDTH);
   var wantH = (args.HEIGHT !== null && args.HEIGHT !== undefined)
     ? objectdimension(args.HEIGHT)
-    : (((axis === 'vertical' || axis === 'both') && content.HEIGHT > 0) ? content.HEIGHT : prior.HEIGHT);
+    : (((axis === 'vertical' || axis === 'both') && content.COUNT > 0 && content.HEIGHT > 0) ? content.HEIGHT : prior.HEIGHT);
 
   if (mode === 'refit' && updated.ENFORCER.ALLOWSHRINK === false) {
     var pw = objectresolvevalue(prior.WIDTH, psize.WIDTH);
@@ -1139,9 +1194,13 @@ function OBJECTHANDLERLIST(env, args) {
     if (board && owner !== board) return acc;
     var geo = geometrymapread(rec.ID) || rec.GEOMETRY || { X: null, Y: null, WIDTH: null, HEIGHT: null };
     return acc.concat([Object.freeze({
-      ID: rec.ID, X: geo.X, Y: geo.Y, WIDTH: geo.WIDTH, HEIGHT: geo.HEIGHT,
-      FIT: rec.FIT || 'autofit', FITAXIS: rec.FITAXIS || 'both', ENFORCER: rec.ENFORCER || null,
-      Z: (geo.Z !== undefined && geo.Z !== null) ? geo.Z : 0, MODE: geo.MODE || 'flow'
+      ID: rec.ID, KIND: rec.KIND, TYPE: rec.TYPE,
+      X: geo.X, Y: geo.Y, WIDTH: geo.WIDTH, HEIGHT: geo.HEIGHT,
+      FIT: rec.FIT || (rec.TYPE === OBJECTTYPES.CARD ? 'autofit' : 'fixed'),
+      FITAXIS: rec.FITAXIS || 'both',
+      ENFORCER: rec.ENFORCER || null,
+      Z: (geo.Z !== undefined && geo.Z !== null) ? geo.Z : 0,
+      MODE: geo.MODE || 'flow'
     })]);
   }, []);
   return { RESPONSE: Object.freeze({ CARDS: Object.freeze(cards), COUNT: cards.length }) };

@@ -615,11 +615,20 @@ function FITCONTENT(EL) {
   var R = (EL.getBoundingClientRect && typeof EL.getBoundingClientRect === 'function')
     ? EL.getBoundingClientRect() : { width: 0, height: 0, left: 0, top: 0, right: 0, bottom: 0 };
   var intrinsic = (typeof objectmeasurecontent === 'function') ? objectmeasurecontent(EL, 0, 0, null) : null;
+  if (intrinsic !== null && intrinsic.COUNT === 0) {
+    return {
+      W: 0, H: 0, EMPTY: true,
+      LEFT: RELAYOUTNUM(R.left, 0), TOP: RELAYOUTNUM(R.top, 0),
+      RIGHT: RELAYOUTNUM(R.right, 0), BOTTOM: RELAYOUTNUM(R.bottom, 0),
+      CURW: RELAYOUTNUM(R.width, 0), CURH: RELAYOUTNUM(R.height, 0)
+    };
+  }
   var SW = intrinsic && intrinsic.WIDTH > 0 ? intrinsic.WIDTH : RELAYOUTNUM(EL.scrollWidth, R.width);
   var SH = intrinsic && intrinsic.HEIGHT > 0 ? intrinsic.HEIGHT : RELAYOUTNUM(EL.scrollHeight, R.height);
   return {
     W: Math.ceil(SW),
     H: Math.ceil(SH),
+    EMPTY: false,
     LEFT: RELAYOUTNUM(R.left, 0), TOP: RELAYOUTNUM(R.top, 0),
     RIGHT: RELAYOUTNUM(R.right, 0), BOTTOM: RELAYOUTNUM(R.bottom, 0),
     CURW: RELAYOUTNUM(R.width, 0), CURH: RELAYOUTNUM(R.height, 0)
@@ -629,6 +638,7 @@ function FITCONTENT(EL) {
 function FITAUTOFIT(EL, AXIS, CTX, FITRULES) {
   var C = FITCONTENT(EL);
   if (C.CURW <= 0 && C.CURH <= 0) return { ORDER: 'autofit', ELEMENT: EL.id, AXIS: AXIS, KEPT: false, REASON: 'element-hidden' };
+  if (C.EMPTY === true || C.W <= 0 || C.H <= 0) return { ORDER: 'autofit', ELEMENT: EL.id, AXIS: AXIS, KEPT: false, REASON: 'empty-content' };
   var VW = RELAYOUTNUM(CTX.VIEWPORTWIDTH, 0);
   var availW = Math.max(0, VW - Math.max(0, C.LEFT));
   if (EL.parentElement && typeof EL.parentElement.getBoundingClientRect === 'function') {
@@ -677,6 +687,7 @@ function FITSIBLINGS(EL) {
 function FITREFIT(EL, CTX, FITSNAP, FITRULES) {
   var C = FITCONTENT(EL);
   if (C.CURW <= 0 && C.CURH <= 0) return { ORDER: 'refit', ELEMENT: EL.id, KEPT: false, REASON: 'element-hidden', ACTIONS: [] };
+  if (C.EMPTY === true || C.W <= 0 || C.H <= 0) return { ORDER: 'refit', ELEMENT: EL.id, KEPT: false, REASON: 'empty-content', ACTIONS: [] };
   var BESIDE = (FITRULES && FITRULES.beside) ? FITRULES.beside : 'adaptive';
   var REFLOWGAP = (FITRULES && typeof FITRULES.reflowgap === 'number') ? FITRULES.reflowgap : 8;
   var PUSH = (FITRULES && FITRULES.push === 'flow') ? 'flow' : 'siblings';
@@ -830,7 +841,9 @@ function RENDERHANDLER_FITLIST(ENV, ARGS) {
   }
   return sendandawait('OBJECTACTOR', 'OBELIST', {}, 2000, 'RESPONSE')
     .then(function (REPLY) {
-      var CARDS = ((REPLY && REPLY.CARDS) || []).filter(function (C) { return C && FITMODES.indexOf(C.FIT) !== -1; }).map(function (C) {
+      var CARDS = ((REPLY && REPLY.CARDS) || []).filter(function (C) {
+        return C && (C.KIND === 'card' || C.TYPE === 'CARD') && FITMODES.indexOf(C.FIT) !== -1;
+      }).map(function (C) {
         return { ID: String(C.ID), ORDER: C.FIT, AXIS: C.FITAXIS || '', ENFORCER: C.ENFORCER || null };
       });
       return { RESPONSE: { CARDS: CARDS, COUNT: CARDS.length } };
@@ -1013,7 +1026,9 @@ function RELAYOUTPASS(ROOTORID, OPTIONS, CTXPIN) {
       ((REPLY && REPLY.CARDS) || []).forEach(function (C) {
         if (!C || !C.ID) return;
         DRAWN[String(C.ID)] = C;
-        if (FITMODES.indexOf(C.FIT) !== -1) FITLISTIN.push({ ID: String(C.ID), ORDER: C.FIT, AXIS: C.FITAXIS || '', ENFORCER: C.ENFORCER || null });
+        if ((C.KIND === 'card' || C.TYPE === 'CARD') && FITMODES.indexOf(C.FIT) !== -1) {
+          FITLISTIN.push({ ID: String(C.ID), ORDER: C.FIT, AXIS: C.FITAXIS || '', ENFORCER: C.ENFORCER || null });
+        }
       });
       return RELAYOUTRUN(ROOTORID, OPTS, CTXPIN, DRAWN, START, FITLISTIN);
     })
