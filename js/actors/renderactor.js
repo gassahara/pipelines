@@ -783,7 +783,13 @@ function RELAYOUTFITPASS(CTX, FITLIST) {
     var ENTRY = ENTRIES[i];
     var EL = (typeof document !== 'undefined' && document.getElementById) ? document.getElementById(ENTRY.ID) : null;
     if (!EL || EL.nodeType !== 1) { OUT.push({ ORDER: ENTRY.ORDER, ELEMENT: ENTRY.ID, KEPT: false, REASON: 'element-absent' }); continue; }
-    var FRULES = LAYOUTRULESfor(EL, 'fit');
+    var FRULES = ENTRY.ENFORCER ? {
+      clampviewport: ENTRY.ENFORCER.CLAMPVIEWPORT,
+      beside: ENTRY.ENFORCER.BESIDE,
+      reflowgap: ENTRY.ENFORCER.REFLOWGAP,
+      push: ENTRY.ENFORCER.PUSH,
+      allowShrink: ENTRY.ENFORCER.ALLOWSHRINK
+    } : LAYOUTRULESfor(EL, 'fit');
     if (ENTRY.ORDER === 'fixed') { OUT.push({ ORDER: 'fixed', ELEMENT: EL.id, KEPT: false, REASON: 'fixed-anchor' }); continue; }
     if (ENTRY.ORDER === 'autofit') OUT.push(FITAUTOFIT(EL, ENTRY.AXIS, CTX, FRULES));
     else OUT.push(FITREFIT(EL, CTX, FITSNAP, FRULES));
@@ -827,7 +833,7 @@ function RENDERHANDLER_FITLIST(ENV, ARGS) {
   return sendandawait('OBJECTACTOR', 'OBELIST', {}, 2000, 'RESPONSE')
     .then(function (REPLY) {
       var CARDS = ((REPLY && REPLY.CARDS) || []).filter(function (C) { return C && FITMODES.indexOf(C.FIT) !== -1; }).map(function (C) {
-        return { ID: String(C.ID), ORDER: C.FIT, AXIS: C.FITAXIS || '' };
+        return { ID: String(C.ID), ORDER: C.FIT, AXIS: C.FITAXIS || '', ENFORCER: C.ENFORCER || null };
       });
       return { RESPONSE: { CARDS: CARDS, COUNT: CARDS.length } };
     })
@@ -959,20 +965,14 @@ function RELAYOUTRUN(ROOTORID, OPTS, CTXPIN, DRAWN, START, FITLISTIN) {
     }
     REPORT.APPLIED = APPLIED;
     REPORT.APPLIEDTOTAL = TOTAL;
-    if (typeof BOARDSOLVEFIT === 'function') {
-      REPORT.MONITORFIT = [];
-      REPORT.MOVEMENTS = RELAYOUTAPPLY();
-      REPORT.NEGOTIATIONROUNDS = 1;
-    } else {
+    REPORT.MONITORFIT = RELAYOUTFITPASS(CTX, FITLIST);
+    REPORT.MOVEMENTS = RELAYOUTAPPLY();
+    REPORT.NEGOTIATIONROUNDS = 1;
+    while (REPORT.NEGOTIATIONROUNDS < 4 &&
+           REPORT.MOVEMENTS.some(function (M) { return M.VALUE !== null; })) {
       REPORT.MONITORFIT = RELAYOUTFITPASS(CTX, FITLIST);
       REPORT.MOVEMENTS = RELAYOUTAPPLY();
-      REPORT.NEGOTIATIONROUNDS = 1;
-      while (REPORT.NEGOTIATIONROUNDS < 4 &&
-             REPORT.MOVEMENTS.some(function (M) { return M.VALUE !== null; })) {
-        REPORT.MONITORFIT = RELAYOUTFITPASS(CTX, FITLIST);
-        REPORT.MOVEMENTS = RELAYOUTAPPLY();
-        REPORT.NEGOTIATIONROUNDS += 1;
-      }
+      REPORT.NEGOTIATIONROUNDS += 1;
     }
     var REMEASURED = RELAYOUTMEASURE(ROOT, OPTS);
     REPORT.CONTEXT.UTILISATIONAFTER = REMEASURED.TOTALS.UTILISATION;
@@ -1015,7 +1015,7 @@ function RELAYOUTPASS(ROOTORID, OPTIONS, CTXPIN) {
       ((REPLY && REPLY.CARDS) || []).forEach(function (C) {
         if (!C || !C.ID) return;
         DRAWN[String(C.ID)] = C;
-        if (FITMODES.indexOf(C.FIT) !== -1) FITLISTIN.push({ ID: String(C.ID), ORDER: C.FIT, AXIS: C.FITAXIS || '' });
+        if (FITMODES.indexOf(C.FIT) !== -1) FITLISTIN.push({ ID: String(C.ID), ORDER: C.FIT, AXIS: C.FITAXIS || '', ENFORCER: C.ENFORCER || null });
       });
       return RELAYOUTRUN(ROOTORID, OPTS, CTXPIN, DRAWN, START, FITLISTIN);
     })

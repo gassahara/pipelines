@@ -321,6 +321,7 @@ function geometrymapwrite(id, box) {
   objectcopykeys(GEOMETRYMAP, next);
   next[String(id)] = box;
   GEOMETRYMAP = Object.freeze(next);
+  if (OBJECTSTATE.get(String(id))) OBJECTSTATE.props(String(id), { GEOMETRY: box });
   return box;
 }
 
@@ -578,7 +579,7 @@ function OBJECTLAYOUTNEGOTIATE(children, parentBox, gap) {
     while (guard < entries.length + 1) {
       guard += 1;
       var hit = settled.filter(function (s) {
-        return gx < s.X + s.WIDTH + gapv && gx + ew + gapv > s.X && y < s.Y + s.HEIGHT + gapv && y + eh + gapv > s.Y;
+        return gx < s.X + s.WIDTH && gx + ew > s.X && y < s.Y + s.HEIGHT && y + eh > s.Y;
       })[0];
       if (!hit) break;
       y = hit.Y + hit.HEIGHT + gapv;
@@ -619,15 +620,15 @@ function OBJECTLAYOUTNEGOTIATE(children, parentBox, gap) {
 function objectnegotiatewithoverrides(containerId) {
   var layout = layoutmapread(containerId);
   var container = OBJECTSTATE.get(containerId);
-  var parentGeo = geometrymapread(containerId) || (container && container.GEOMETRY) || {};
+  var parentGeo = (container && container.GEOMETRY) || geometrymapread(containerId) || {};
   var parentEl = (typeof document !== 'undefined' && typeof document.getElementById === 'function') ? document.getElementById(String(containerId)) : null;
   var parentWidth = objectresolvevalue(parentGeo.WIDTH, 0);
   if (!(parentWidth > 0) && parentEl) parentWidth = objectnumber(parentEl.clientWidth, 0);
   var parentHeight = objectresolvevalue(parentGeo.HEIGHT, 0);
   if (!(parentHeight > 0) && parentEl) parentHeight = objectnumber(parentEl.clientHeight, 0);
   var parentBox = { X: 0, Y: 0, WIDTH: parentWidth || 0, HEIGHT: parentHeight || 0 };
-  var gap = layout ? layout.GAP : (container && container.ENFORCER ? container.ENFORCER.GAP : 16);
-  var children = layout ? layout.CHILDREN.slice() : (container ? container.CHILDREN.slice() : []);
+  var gap = (container && container.ENFORCER) ? container.ENFORCER.GAP : (layout ? layout.GAP : 16);
+  var children = container ? container.CHILDREN.slice() : (layout ? layout.CHILDREN.slice() : []);
   var entries = children.map(function (cid) {
     var rec = OBJECTSTATE.get(cid);
     var geo = geometrymapread(cid) || {};
@@ -636,10 +637,10 @@ function objectnegotiatewithoverrides(containerId) {
     function pick(a, b, c) { return a != null ? a : (b != null ? b : c); }
     return {
       ID: cid,
-      X: pick(geo.X, recgeo.X, origin.X),
-      Y: pick(geo.Y, recgeo.Y, origin.Y),
-      WIDTH: pick(geo.WIDTH, recgeo.WIDTH, origin.WIDTH),
-      HEIGHT: pick(geo.HEIGHT, recgeo.HEIGHT, origin.HEIGHT),
+      X: pick(recgeo.X, origin.X, geo.X),
+      Y: pick(recgeo.Y, origin.Y, geo.Y),
+      WIDTH: pick(recgeo.WIDTH, origin.WIDTH, geo.WIDTH),
+      HEIGHT: pick(recgeo.HEIGHT, origin.HEIGHT, geo.HEIGHT),
       FIT: rec ? rec.FIT : 'autofit',
       REC: rec
     };
@@ -861,6 +862,10 @@ function OBJECTHANDLERFIT(env, args) {
     var fixedparentheight = objectresolvevalue(fixedparentgeo && fixedparentgeo.HEIGHT, 0);
     if (!(fixedparentheight > 0) && fixedparentel) fixedparentheight = objectnumber(fixedparentel.clientHeight, 0);
     var fixedcontent = fixedel ? objectmeasurecontent(fixedel, 0, 0, null) : { WIDTH: 0, HEIGHT: 0 };
+    var originwidth = objectresolvevalue(origin && origin.WIDTH, fixedparentwidth || 0);
+    var originheight = objectresolvevalue(origin && origin.HEIGHT, fixedparentheight || 0);
+    var originx = objectresolvevalue(origin && origin.X, fixedparentwidth || 0);
+    var originy = objectresolvevalue(origin && origin.Y, fixedparentheight || 0);
     function pickdim(argval, originval, priorval, rectval, contentval) {
       if (argval !== null && argval !== undefined) return argval;
       if (originval !== null && originval !== undefined) return originval;
@@ -871,10 +876,10 @@ function OBJECTHANDLERFIT(env, args) {
     }
     var fixedbox = {
       MODE: (origin && origin.MODE) || priorfixed.MODE || 'flow',
-      X: (args.X !== null && args.X !== undefined) ? args.X : ((origin && origin.X !== null && origin.X !== undefined) ? origin.X : priorfixed.X),
-      Y: (args.Y !== null && args.Y !== undefined) ? args.Y : ((origin && origin.Y !== null && origin.Y !== undefined) ? origin.Y : priorfixed.Y),
-      WIDTH: pickdim(args.WIDTH, origin && origin.WIDTH, priorfixed.WIDTH, fixedrect && fixedrect.width, fixedcontent.WIDTH),
-      HEIGHT: pickdim(args.HEIGHT, origin && origin.HEIGHT, priorfixed.HEIGHT, fixedrect && fixedrect.height, fixedcontent.HEIGHT),
+      X: (args.X !== null && args.X !== undefined) ? args.X : (originx !== null ? originx : priorfixed.X),
+      Y: (args.Y !== null && args.Y !== undefined) ? args.Y : (originy !== null ? originy : priorfixed.Y),
+      WIDTH: pickdim(args.WIDTH, originwidth, priorfixed.WIDTH, fixedrect && fixedrect.width, fixedcontent.WIDTH),
+      HEIGHT: pickdim(args.HEIGHT, originheight, priorfixed.HEIGHT, fixedrect && fixedrect.height, fixedcontent.HEIGHT),
       TAG: updated.TAG
     };
     var resolvedFixed = OBJECTGEOMETRYRESOLVE(updated.ENFORCER, fixedbox, fixedparentwidth || 0, fixedparentheight || 0);
@@ -946,7 +951,7 @@ function OBJECTHANDLERLIST(env, args) {
     var geo = geometrymapread(rec.ID) || rec.GEOMETRY || { X: null, Y: null, WIDTH: null, HEIGHT: null };
     return acc.concat([Object.freeze({
       ID: rec.ID, X: geo.X, Y: geo.Y, WIDTH: geo.WIDTH, HEIGHT: geo.HEIGHT,
-      FIT: rec.FIT || 'autofit', FITAXIS: rec.FITAXIS || 'both',
+      FIT: rec.FIT || 'autofit', FITAXIS: rec.FITAXIS || 'both', ENFORCER: rec.ENFORCER || null,
       Z: (geo.Z !== undefined && geo.Z !== null) ? geo.Z : 0, MODE: geo.MODE || 'flow'
     })]);
   }, []);

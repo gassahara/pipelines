@@ -1183,6 +1183,12 @@ function RENDERHANDLER_OBJECTFIT(ENV, ARGS) {
   }, (typeof mailboxresolve === 'function') ? mailboxresolve('mailboxwaittimeout') : 25000, 'DOMRESULT')
     .then(function (REPLY) {
       var COMMITTED = renderapplyplan(REPLY);
+      if (typeof RELAYOUTSCHEDULE === 'function') {
+        var OWNERID = (typeof ELEMENTOWNERBOARD === 'function') ? ELEMENTOWNERBOARD(String(ARGS.ID)) : null;
+        var FITEL = (typeof document !== 'undefined' && typeof document.getElementById === 'function') ? document.getElementById(String(ARGS.ID)) : null;
+        var RELAYROOT = OWNERID || (FITEL && FITEL.parentElement && FITEL.parentElement.id) || String(ARGS.ID);
+        RELAYOUTSCHEDULE(RELAYROOT, { trigger: 'OBJECTFIT' });
+      }
       var OUT = {};
       Object.keys(REPLY || {}).forEach(function (KEY) { OUT[KEY] = REPLY[KEY]; });
       OUT.COMMITTED = COMMITTED;

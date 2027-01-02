@@ -446,20 +446,22 @@ function CARDWIRE(HOST, FIT, IDOVERRIDE) {
   comppaintfitbtn(BTN, INITIALMODE);
 
   if (CARDWIRED[ID] !== true && BTN) {
-    var CURRENTMODE = INITIALMODE;
     BTN.addEventListener('click', function () {
       var TIMEOUT = mailboxresolve('mailboxwaittimeout');
-      var PREVIOUSMODE = CURRENTMODE;
-      var NEXTMODE = compnextfitmode(CURRENTMODE);
-      CURRENTMODE = NEXTMODE;
-      comppaintfitbtn(BTN, NEXTMODE);
-      sendandawait('RENDERACTOR', 'OBJECTFIT', {
-        ID: ID,
-        MODE: NEXTMODE,
-        AXIS: 'both'
-      }, TIMEOUT, 'DOMRESULT').catch(function (ERR) {
-        CURRENTMODE = PREVIOUSMODE;
-        comppaintfitbtn(BTN, PREVIOUSMODE);
+      var PAINTED = INITIALMODE;
+      sendandawait('OBJECTACTOR', 'OBEQUERY', { ID: ID }, TIMEOUT, 'RESPONSE').then(function (REPLY) {
+        var REC = REPLY && REPLY.RECORD;
+        var CURRENTMODE = (REC && COMPFITMODES.indexOf(REC.FIT) !== -1) ? REC.FIT : INITIALMODE;
+        var NEXTMODE = compnextfitmode(CURRENTMODE);
+        PAINTED = NEXTMODE;
+        comppaintfitbtn(BTN, NEXTMODE);
+        return sendandawait('RENDERACTOR', 'OBJECTFIT', {
+          ID: ID,
+          MODE: NEXTMODE,
+          AXIS: 'both'
+        }, TIMEOUT, 'DOMRESULT');
+      }).catch(function (ERR) {
+        comppaintfitbtn(BTN, PAINTED);
         if (typeof console !== 'undefined' && console.warn) console.warn('[CARDWIRE] fit failed for "' + ID + '":', ERR && ERR.message ? ERR.message : ERR);
       });
     });
